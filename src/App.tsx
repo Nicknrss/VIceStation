@@ -60,7 +60,7 @@ export function App() {
     return (
       <div className="boot-screen">
         <div className="settings-card">
-          <h2>Não foi possível iniciar o Vice Station</h2>
+          <h2>Não foi possível iniciar o VIceStation</h2>
           <p>{boot.message}</p>
           <button className="button primary" onClick={() => location.reload()}>
             Recarregar

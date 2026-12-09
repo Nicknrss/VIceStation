@@ -3,10 +3,10 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '0.2.9';
+export const APP_VERSION = '0.5.0';
 
-/** Repositório do Vice Station (atualizações do app). Manter igual a build.publish em package.json. */
-export const APP_REPO = { owner: 'Nicknrss', repo: 'vice-station' } as const;
+/** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
+export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
 /** Repositório oficial do LARP City (builds do port). */
 export const LARP_REPO = { owner: 'larpcity', repo: 'larp' } as const;
 export const GAME_EXE = 'Game_Scarlett_Master.exe';
@@ -59,15 +59,21 @@ export interface Settings {
   profile: Profile | null;
   /** Oferecer builds de teste (pré-lançamento) do LARP City. */
   includePrereleases: boolean;
-  /** Procurar atualizações do Vice Station ao abrir o app. */
+  /** Procurar atualizações do VIceStation ao abrir o app. */
   autoCheckAppUpdates: boolean;
   /** Última pasta escolhida para instalar o LARP City. */
   installParentDir: string | null;
+  /** Pasta dos backups de saves; null = %APPDATA%\vice-station\backups. */
+  backupDir: string | null;
+  /** Fazer backup automático dos saves antes de iniciar o jogo (só se mudaram desde o último). */
+  autoBackupBeforeLaunch: boolean;
+  /** Quantos backups automáticos manter (os manuais nunca são apagados automaticamente). */
+  autoBackupKeep: number;
   systemInfo: SystemInfo | null;
   onboarding: {
     completed: boolean;
     completedAt: string | null;
-    /** Versão do Vice Station em que o onboarding foi concluído. Apenas informativo: não bloqueia a abertura. */
+    /** Versão do VIceStation em que o onboarding foi concluído. Apenas informativo: não bloqueia a abertura. */
     appVersion: string | null;
   };
   /** Indica que os dados antigos do localStorage (≤ 0.2.6) já foram importados. */
@@ -104,7 +110,7 @@ export interface ExeResult {
   message: string;
 }
 
-export interface IpcResult<T> {
+export interface IpcResult<T = undefined> {
   ok: boolean;
   data?: T;
   error?: string;
@@ -194,11 +200,67 @@ export interface AppUpdateState {
   checkedAt?: string;
 }
 
+/** Um save do jogo (container do XGameSave do LARP): data\7952987A\saves\<usuário>\<config>\<pasta>\v<N>. */
+export interface SaveContainer {
+  /** Nome exato do container, lido do manifest. */
+  name: string;
+  /** Nome de exibição gravado pelo jogo (pode ser vazio). */
+  display: string;
+  /** Pasta do container, relativa a saves\. */
+  relPath: string;
+  version: number;
+  blobs: number;
+  bytes: number;
+  modifiedAt: string;
+}
+
+export interface SavesInfo {
+  larpDir: string;
+  /** <larp>\data\7952987A */
+  titleDir: string;
+  exists: boolean;
+  containers: SaveContainer[];
+  savesBytes: number;
+  /** Armazenamento local persistente do jogo (storage\), que precisa ir junto dos saves. */
+  storageBytes: number;
+  hasStorage: boolean;
+  hasSettingsIni: boolean;
+  totalBytes: number;
+  lastModifiedAt: string | null;
+}
+
+export type BackupReason = 'manual' | 'before-launch' | 'before-restore';
+
+export interface BackupEntry {
+  id: string;
+  file: string;
+  createdAt: string;
+  reason: BackupReason;
+  note: string;
+  larpDir: string;
+  larpVersion: string | null;
+  containers: number;
+  /** Tamanho dos dados copiados (antes de compactar). */
+  dataBytes: number;
+  /** Tamanho do arquivo .zip. */
+  zipBytes: number;
+  sha256: string;
+  /** false se o .zip sumiu ou não confere com o SHA-256 registrado. */
+  ok: boolean;
+}
+
+export interface BackupsInfo {
+  dir: string;
+  isDefaultDir: boolean;
+  freeBytes: number | null;
+  backups: BackupEntry[];
+}
+
 export type LarpOptionKey = 'frame_rate' | 'stream_budget' | 'fsr_fg_version';
 
 export interface LarpInfo {
   dir: string;
-  /** true quando a pasta tem tudo o que o Vice Station precisa para iniciar o jogo. */
+  /** true quando a pasta tem tudo o que o VIceStation precisa para iniciar o jogo. */
   ok: boolean;
   build: LarpBuild | null;
   /** Resultado da comparação do SHA-256 real do bin\larp.exe com o BUILD.txt. */
@@ -223,7 +285,7 @@ export interface GameStatus {
   source: 'vice-station' | 'external' | null;
   pid: number | null;
   startedAt: string | null;
-  /** Última execução encerrada (iniciada pelo Vice Station). */
+  /** Última execução encerrada (iniciada pelo VIceStation). */
   lastExit: { code: number | null; at: string; durationSec: number } | null;
 }
 
@@ -264,6 +326,14 @@ export interface ViceStationApi {
   installAppUpdate(): Promise<void>;
   onAppUpdate(cb: (s: AppUpdateState) => void): () => void;
   openExternal(url: string): Promise<void>;
+  listSaves(): Promise<SavesInfo | null>;
+  listBackups(): Promise<BackupsInfo>;
+  createBackup(note: string): Promise<IpcResult<BackupEntry>>;
+  restoreBackup(id: string): Promise<IpcResult<{ safetyBackup: BackupEntry | null }>>;
+  deleteBackup(id: string): Promise<IpcResult>;
+  chooseBackupDir(): Promise<IpcResult<BackupsInfo> | null>;
+  openBackupDir(): Promise<void>;
+  openSavesDir(): Promise<void>;
   readLogTail(lines: number): Promise<string>;
   openLogFolder(): Promise<void>;
   showInFolder(file: string): Promise<void>;

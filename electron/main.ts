@@ -1,5 +1,5 @@
 /**
- * Processo principal do Vice Station: ciclo de vida do app, janela, tema nativo e IPC.
+ * Processo principal do VIceStation: ciclo de vida do app, janela, tema nativo e IPC.
  *
  * Segurança do renderer: contextIsolation, sandbox, sem nodeIntegration, navegação externa bloqueada
  * e cada handler IPC valida a origem da chamada.
@@ -12,7 +12,9 @@ import fs from 'node:fs';
 import { APP_REPO, APP_VERSION, LARP_REPO, type AppInfo, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, getUpdateState, installUpdate, onUpdateState } from './app-updater';
+import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
 import { inspectLarp, larpPaths, readPlayLog, writeOptions } from './larp';
+import { listSaves, titleDir } from './saves';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
 import { configureGameDir, getStatus, launch, onStatusChange } from './launcher';
@@ -23,8 +25,10 @@ import { detectSystem } from './system';
 const isDev = process.argv.includes('--dev');
 const DEV_URL = 'http://localhost:5173';
 
-// Permite isolar os dados em testes automatizados sem tocar nas configurações reais do usuário.
-if (process.env.VICE_STATION_USER_DATA) app.setPath('userData', process.env.VICE_STATION_USER_DATA);
+// Pasta de dados fixa em %APPDATA%\vice-station, independente do nome exibido (productName "VIceStation"):
+// trocar o nome do produto nunca pode mudar onde ficam configurações, logs e backups.
+// Nos testes automatizados, VICE_STATION_USER_DATA isola os dados sem tocar nos reais do usuário.
+app.setPath('userData', process.env.VICE_STATION_USER_DATA || path.join(app.getPath('appData'), 'vice-station'));
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -219,7 +223,83 @@ function registerIpc(): void {
     }
     const configured = await ensureGameDir(false);
     if (!configured.ok) return configured;
-    return launch(info.dir, s.profile ?? 'series-x');
+    // Backup automático dos saves antes de jogar (só se mudaram desde o último). Falha não impede o jogo.
+    let backupNote = '';
+    if (s.autoBackupBeforeLaunch && !(await getStatus()).running) {
+      try {
+        await autoBackupBeforeLaunch({ dir: backupDir(), larpDir: info.dir, larpVersion: info.build?.version ?? null, containers: listSaves(info.dir).containers.length, keep: s.autoBackupKeep });
+      } catch (error) {
+        log('warn', 'Backup automático antes de jogar falhou:', error);
+        backupNote = ` Atenção: o backup automático dos saves falhou (${error instanceof Error ? error.message : String(error)}).`;
+      }
+    }
+    const result = await launch(info.dir, s.profile ?? 'series-x');
+    return backupNote && result.ok ? { ...result, message: result.message + backupNote } : result;
+  });
+
+  // ---------- Saves e backups ----------
+  const defaultBackupDir = () => path.join(app.getPath('userData'), 'backups');
+  const backupDir = () => loadSettings().backupDir ?? defaultBackupDir();
+  const backupsInfo = () => listBackups(backupDir(), !loadSettings().backupDir);
+  const larpContext = async () => {
+    const s = loadSettings();
+    if (!s.larpDir) throw new Error('Configure a pasta do LARP City em Meu jogo.');
+    const info = await inspectLarp(s.larpDir, gpuVendor());
+    return { dir: info.dir, version: info.build?.version ?? null };
+  };
+  const ensureGameClosed = async () => {
+    if ((await getStatus()).running) throw new Error('Feche o jogo antes: os saves podem estar sendo gravados.');
+  };
+  const result = async <T>(fn: () => Promise<T>) => {
+    try {
+      return { ok: true, data: await fn() };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  handle('saves:list', async () => {
+    const s = loadSettings();
+    if (!s.larpDir) return null;
+    const ctx = await larpContext();
+    return listSaves(ctx.dir);
+  });
+  handle('backups:list', () => backupsInfo());
+  handle('backups:create', (_e, note: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      return createBackup({ dir: backupDir(), larpDir: ctx.dir, larpVersion: ctx.version, reason: 'manual', note: typeof note === 'string' ? note : '', containers: listSaves(ctx.dir).containers.length });
+    }),
+  );
+  handle('backups:restore', (_e, id: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      return restoreBackup({ dir: backupDir(), id: String(id), larpDir: ctx.dir, larpVersion: ctx.version, containers: listSaves(ctx.dir).containers.length });
+    }),
+  );
+  handle('backups:delete', (_e, id: unknown) => result(() => deleteBackup(backupDir(), String(id))));
+  handle('backups:choose-dir', async event => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const options: Electron.OpenDialogOptions = { title: 'Pasta dos backups de saves', properties: ['openDirectory', 'createDirectory'], defaultPath: backupDir() };
+    const picked = process.env.VICE_STATION_TEST_PICK_BACKUP_DIR || (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths[0];
+    if (!picked) return null;
+    // Escolher a pasta padrão de novo volta ao modo padrão.
+    updateSettings({ backupDir: path.resolve(picked) === path.resolve(defaultBackupDir()) ? null : picked });
+    return result(() => backupsInfo());
+  });
+  handle('backups:open-dir', async () => {
+    const dir = backupDir();
+    fs.mkdirSync(dir, { recursive: true });
+    await shell.openPath(dir);
+  });
+  handle('saves:open-dir', async () => {
+    const s = loadSettings();
+    if (!s.larpDir) return;
+    const ctx = await larpContext();
+    const dir = fs.existsSync(titleDir(ctx.dir)) ? titleDir(ctx.dir) : path.join(ctx.dir, 'data');
+    if (fs.existsSync(dir)) await shell.openPath(dir);
   });
   handle('game:status', () => getStatus());
 
@@ -252,7 +332,7 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 680,
     show: false,
-    title: 'Vice Station',
+    title: 'VIceStation',
     icon: path.join(__dirname, '..', '..', 'assets', 'icon-256.png'),
     autoHideMenuBar: true,
     // Com Mica o fundo precisa ser transparente para o material aparecer; sem Mica usamos grafite opaco.
@@ -302,14 +382,14 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     initLogger();
-    log('info', `Vice Station ${APP_VERSION} iniciado · Electron ${process.versions.electron} · ${os.release()} · ${isDev ? 'dev' : 'produção'}`);
+    log('info', `VIceStation ${APP_VERSION} iniciado · Electron ${process.versions.electron} · ${os.release()} · ${isDev ? 'dev' : 'produção'}`);
     applyThemeMode(loadSettings().themeMode);
     nativeTheme.on('updated', () => mainWindow?.webContents.send('theme:changed', effectiveTheme()));
     onStatusChange(status => mainWindow?.webContents.send('game:status', status));
     onUpdateState(state => mainWindow?.webContents.send('app-update:state', state));
     registerIpc();
     createWindow();
-    // Procura atualização do Vice Station alguns segundos depois de abrir (só no app instalado e se permitido).
+    // Procura atualização do VIceStation alguns segundos depois de abrir (só no app instalado e se permitido).
     if (loadSettings().autoCheckAppUpdates) setTimeout(() => void checkForUpdate(), 6000);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

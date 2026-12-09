@@ -129,7 +129,7 @@ export function SettingsPage() {
   );
 }
 
-/** Atualização do próprio Vice Station (GitHub Releases), sempre com confirmação do usuário. */
+/** Atualização do próprio VIceStation (GitHub Releases), sempre com confirmação do usuário. */
 function AppUpdateCard() {
   const { t, settings, update, locale } = useApp();
   const [state, setState] = useState<AppUpdateState | null>(null);

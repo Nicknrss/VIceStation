@@ -5,7 +5,9 @@ import { useApp } from '../state/AppContext';
 import { useGameStatus } from '../state/useGame';
 import { GamePage } from './pages/GamePage';
 import { OverviewPage } from './pages/OverviewPage';
+import { BackupsPage } from './pages/BackupsPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { SavesPage } from './pages/SavesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { UpdatesPage } from './pages/UpdatesPage';
 
@@ -16,8 +18,8 @@ const NAV: { id: PageId; label: StringKey; icon: string; subtitle: StringKey }[]
   { id: 'game', label: 'myGame', icon: '▣', subtitle: 'gameSubtitle' },
   { id: 'updates', label: 'updates', icon: '↻', subtitle: 'updatesSubtitle' },
   { id: 'achievements', label: 'achievements', icon: '◇', subtitle: 'notAvailable' },
-  { id: 'backups', label: 'backups', icon: '◫', subtitle: 'notAvailable' },
-  { id: 'saves', label: 'saves', icon: '▤', subtitle: 'notAvailable' },
+  { id: 'backups', label: 'backups', icon: '◫', subtitle: 'backupsSubtitle' },
+  { id: 'saves', label: 'saves', icon: '▤', subtitle: 'savesSubtitle' },
   { id: 'settings', label: 'settings', icon: '⚙', subtitle: 'settingsSubtitle' },
 ];
 
@@ -80,7 +82,7 @@ export function Dashboard() {
       <section className={page === 'overview' ? 'content' : 'content narrow'}>
         <div className="page-heading">
           <div>
-            <div className="eyebrow">VICE STATION</div>
+            <div className="eyebrow">VIceStation</div>
             <h1 data-testid="page-title">{t(current.label)}</h1>
             <p>{t(current.subtitle)}</p>
           </div>
@@ -90,10 +92,12 @@ export function Dashboard() {
           {page === 'game' && <GamePage />}
           {page === 'settings' && <SettingsPage />}
           {page === 'updates' && <UpdatesPage />}
-          {(page === 'achievements' || page === 'backups' || page === 'saves') && <PlaceholderPage page={page} />}
+          {page === 'backups' && <BackupsPage />}
+          {page === 'saves' && <SavesPage onBackups={() => setPage('backups')} />}
+          {page === 'achievements' && <PlaceholderPage page={page} />}
         </div>
         <footer>
-          VICE STATION <span>•</span> {info.version}
+          VIceStation <span>•</span> {info.version}
         </footer>
       </section>
     </div>

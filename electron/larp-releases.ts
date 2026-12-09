@@ -5,7 +5,7 @@
  *   larp-v1.3.0-windows-FULL.zip                NVIDIA (build "padrão", sem sufixo de fabricante)
  *   larp-v1.3.0-amd-windows-amd-FULL.zip        AMD
  *   larp-v1.3.1-arc-rc.1-windows-arc-FULL.zip   Intel Arc (por enquanto só builds de teste)
- *   ...-linux-FULL.zip                          Linux/Proton (ignorado: o Vice Station é para Windows)
+ *   ...-linux-FULL.zip                          Linux/Proton (ignorado: o VIceStation é para Windows)
  *   ...-UPDATE.zip                              pacotes de atualização: nunca usados para instalar
  *
  * O nome do arquivo só escolhe o candidato; quem confirma fabricante e tipo é o BUILD.txt após extrair.
@@ -66,7 +66,7 @@ export function apiBase(): string {
   return process.env.VICE_STATION_LARP_API ?? `https://api.github.com/repos/${LARP_REPO.owner}/${LARP_REPO.repo}`;
 }
 
-export const USER_AGENT = `Vice-Station/${APP_VERSION}`;
+export const USER_AGENT = `VIceStation/${APP_VERSION}`;
 
 /**
  * Busca as releases (até 50). Em caso de falha de rede devolve o último resultado salvo em cache,

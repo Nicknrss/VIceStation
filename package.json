@@ -1,16 +1,16 @@
 {
   "name": "vice-station",
-  "version": "0.2.9",
-  "description": "Vice Station: launcher e gerenciador do LARP City para Windows",
+  "version": "0.5.0",
+  "description": "VIceStation: launcher e gerenciador do LARP City para Windows",
   "license": "GPL-3.0-only",
   "author": "Nicknrss",
-  "homepage": "https://github.com/Nicknrss/vice-station#readme",
+  "homepage": "https://github.com/Nicknrss/VIceStation#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Nicknrss/vice-station.git"
+    "url": "https://github.com/Nicknrss/VIceStation.git"
   },
   "bugs": {
-    "url": "https://github.com/Nicknrss/vice-station/issues"
+    "url": "https://github.com/Nicknrss/VIceStation/issues"
   },
   "main": "build/electron/main.js",
   "scripts": {
@@ -42,7 +42,7 @@
   },
   "build": {
     "appId": "com.vicestation.desktop",
-    "productName": "Vice Station",
+    "productName": "VIceStation",
     "directories": {
       "output": "dist",
       "buildResources": "assets"
@@ -60,10 +60,10 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Vice-Station-Setup.exe",
+      "artifactName": "VIceStation-Setup.exe",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Vice Station",
+      "shortcutName": "VIceStation",
       "deleteAppDataOnUninstall": false,
       "differentialPackage": true
     },
@@ -71,7 +71,7 @@
       {
         "provider": "github",
         "owner": "Nicknrss",
-        "repo": "vice-station",
+        "repo": "VIceStation",
         "releaseType": "release"
       }
     ]

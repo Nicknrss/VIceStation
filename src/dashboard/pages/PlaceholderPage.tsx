@@ -1,12 +1,10 @@
 import type { StringKey } from '../../i18n';
 import { useApp } from '../../state/AppContext';
 
-type Page = 'achievements' | 'backups' | 'saves';
+type Page = 'achievements';
 
 const CONTENT: Record<Page, [StringKey, StringKey, StringKey]> = {
   achievements: ['achievementsTitle', 'achievementsText', 'achievementsNext'],
-  backups: ['backupsTitle', 'backupsText', 'backupsNext'],
-  saves: ['savesTitle', 'savesText', 'savesNext'],
 };
 
 /**
@@ -19,7 +17,7 @@ export function PlaceholderPage({ page }: { page: Page }) {
   return (
     <article className="settings-card" data-testid={`placeholder-${page}`}>
       <div className="eyebrow">
-        {t(page)} · VICE STATION {info.version}
+        {t(page)} · VIceStation {info.version}
       </div>
       <h2>{t(title)}</h2>
       <p>{t(text)}</p>

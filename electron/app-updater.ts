@@ -1,5 +1,5 @@
 /**
- * Atualização do próprio Vice Station via GitHub Releases (electron-updater).
+ * Atualização do próprio VIceStation via GitHub Releases (electron-updater).
  *
  * - Nada é baixado nem instalado sem o usuário pedir: autoDownload desligado.
  * - Depois de baixada, a atualização é instalada ao clicar "Reiniciar e atualizar" ou ao fechar o app.
@@ -95,7 +95,7 @@ export async function downloadUpdate(): Promise<AppUpdateState> {
 
 export function installUpdate(): void {
   if (state.status !== 'downloaded') return;
-  log('info', `Reiniciando para instalar o Vice Station ${state.version}.`);
+  log('info', `Reiniciando para instalar o VIceStation ${state.version}.`);
   // isSilent=false: mostra o instalador; isForceRunAfter=true: reabre o app ao terminar.
   autoUpdater.quitAndInstall(false, true);
 }

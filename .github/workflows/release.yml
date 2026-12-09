@@ -1,5 +1,5 @@
-# Publica uma nova versão do Vice Station quando uma tag vX.Y.Z é enviada.
-# Gera Vice-Station-Setup.exe, o .blockmap e o latest.yml (usado pela atualização automática do app)
+# Publica uma nova versão do VIceStation quando uma tag vX.Y.Z é enviada.
+# Gera VIceStation-Setup.exe, o .blockmap e o latest.yml (usado pela atualização automática do app)
 # e anexa tudo a uma release no GitHub. A versão da tag precisa ser igual à do package.json.
 name: Release
 

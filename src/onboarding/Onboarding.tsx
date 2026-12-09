@@ -1,6 +1,6 @@
 /**
  * Assistente de primeira execução. Cada escolha é gravada no settings.json assim que é feita;
- * "Abrir Vice Station" grava onboarding.completed e só então o App troca para o painel.
+ * "Abrir VIceStation" grava onboarding.completed e só então o App troca para o painel.
  */
 import { useEffect, useRef, useState } from 'react';
 import { LOCALES, type Locale } from '../../shared/types';
@@ -111,7 +111,7 @@ export function Onboarding() {
       <main className="wizard-main">
         <header className="wizard-top">
           <span className="top-caption">
-            VICE STATION <b> / </b> <span>{t(STEPS[step]).toLocaleUpperCase(locale)}</span>
+            VIceStation <b> / </b> <span>{t(STEPS[step]).toLocaleUpperCase(locale)}</span>
           </span>
           <button
             className="theme-button"
@@ -129,7 +129,7 @@ export function Onboarding() {
               <div className="hero-symbol">
                 <LogoMark size={44} />
               </div>
-              <div className="welcome-brand">VICE STATION</div>
+              <div className="welcome-brand">VIceStation</div>
               <div className="eyebrow">{t('welcomeEyebrow')}</div>
               <h1>
                 <Lines text={t('welcomeTitle')} />

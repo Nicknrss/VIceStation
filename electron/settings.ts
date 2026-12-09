@@ -1,5 +1,5 @@
 /**
- * Configurações persistentes do Vice Station, guardadas pelo main process em
+ * Configurações persistentes do VIceStation, guardadas pelo main process em
  * %APPDATA%/vice-station/settings.json.
  *
  * - Escrita atômica (arquivo temporário + rename) para não corromper o JSON se o app fechar no meio.
@@ -23,6 +23,9 @@ const DEFAULTS: Settings = {
   includePrereleases: false,
   autoCheckAppUpdates: true,
   installParentDir: null,
+  backupDir: null,
+  autoBackupBeforeLaunch: true,
+  autoBackupKeep: 10,
   systemInfo: null,
   onboarding: { completed: false, completedAt: null, appVersion: null },
   legacyImported: false,
@@ -101,6 +104,9 @@ function normalize(raw: unknown): Settings {
     includePrereleases: r.includePrereleases === true,
     autoCheckAppUpdates: r.autoCheckAppUpdates !== false,
     installParentDir: isAbsPath(r.installParentDir) ? r.installParentDir : null,
+    backupDir: isAbsPath(r.backupDir) ? r.backupDir : null,
+    autoBackupBeforeLaunch: r.autoBackupBeforeLaunch !== false,
+    autoBackupKeep: Number.isInteger(r.autoBackupKeep) && (r.autoBackupKeep as number) >= 1 && (r.autoBackupKeep as number) <= 100 ? (r.autoBackupKeep as number) : 10,
     systemInfo: normalizeSystemInfo(r.systemInfo),
     onboarding: {
       completed: ob.completed === true,

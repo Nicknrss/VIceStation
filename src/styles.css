@@ -1,5 +1,5 @@
 /*
- * Vice Station 0.2.8 — estilos consolidados.
+ * VIceStation 0.2.8 — estilos consolidados.
  * Substitui as camadas de patches 0.2.1–0.2.5 por variáveis de tema. Visual preservado:
  * superfícies grafite neutras, translúcidas sobre o Mica do Windows 11, navegação superior.
  * Sem Mica (Windows 10 / 11 21H2) o body recebe data-material="none" e um fundo sólido.
@@ -1317,4 +1317,68 @@ body[data-theme='light'] .release-notes {
   .release-list li {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- 0.5.0: saves e backups ---------- */
+.path-line {
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 12px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  margin: 6px 0 14px;
+}
+.note-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+.text-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.text-input:focus {
+  outline: none;
+  border-color: var(--text-2);
+}
+.backup-list li {
+  grid-template-columns: minmax(220px, 1.1fr) 2fr auto;
+}
+.row-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.row-actions .button {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.warn-text {
+  color: var(--warn);
+  font-weight: 600;
+}
+.inline-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.inline-field select {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
 }

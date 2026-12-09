@@ -15,7 +15,8 @@ const tempDirs = [];
 const running = new Set();
 
 export function tempDir(name) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `vs-${name}-`));
+  // Caminho completo: no GitHub Actions o TEMP vem no formato curto 8.3 (RUNNER~1), e o app grava o caminho real.
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), `vs-${name}-`)));
   tempDirs.push(dir);
   return dir;
 }

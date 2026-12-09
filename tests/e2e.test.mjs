@@ -1,5 +1,5 @@
 /**
- * Testes de ponta a ponta do Vice Station rodando o Electron real (Playwright).
+ * Testes de ponta a ponta do VIceStation rodando o Electron real (Playwright).
  * Cada teste usa uma pasta de dados temporária (VICE_STATION_USER_DATA), sem tocar nas
  * configurações reais do usuário.
  *
@@ -23,7 +23,8 @@ const ELECTRON = require('electron');
 const tempDirs = [];
 
 function tempDir(name) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `vs-${name}-`));
+  // Caminho completo: no GitHub Actions o TEMP vem no formato curto 8.3 (RUNNER~1), e o app grava o caminho real.
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), `vs-${name}-`)));
   tempDirs.push(dir);
   return dir;
 }
@@ -86,7 +87,7 @@ async function navigate(page, id, expected) {
 function makeFakeLarp(root) {
   const dir = path.join(root, 'Larp AMD 9.9.9');
   fs.mkdirSync(path.join(dir, 'bin'), { recursive: true });
-  const exe = Buffer.from('fake larp.exe para testes do Vice Station');
+  const exe = Buffer.from('fake larp.exe para testes do VIceStation');
   fs.writeFileSync(path.join(dir, 'bin', 'larp.exe'), exe);
   const sha = createHash('sha256').update(exe).digest('hex').toUpperCase();
   fs.writeFileSync(path.join(dir, 'BUILD.txt'), `LarpCity v9.9.9-amd - Windows AMD (FULL)\nOfficial LarpCity builds come only from https://github.com/larpcity/larp/releases\nBranch: release/amd-v9.9.9\nCommit: 0123456789abcdef0123456789abcdef01234567\nShader Cache Impact: NONE\nlarp.exe SHA-256: ${sha}\n`);
@@ -97,7 +98,7 @@ function makeFakeLarp(root) {
   return dir;
 }
 
-describe(`Vice Station ${VERSION}`, { timeout: 240000 }, () => {
+describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
   const userData = tempDir('ab');
   const fakeGameDir = tempDir('game');
   const fakeExe = path.join(fakeGameDir, 'Game_Scarlett_Master.exe');
@@ -148,7 +149,7 @@ describe(`Vice Station ${VERSION}`, { timeout: 240000 }, () => {
       const s = readSettings(userData);
       assert.equal(s.onboarding.completed, true);
       assert.equal(s.onboarding.appVersion, VERSION);
-      assert.equal(s.gameExePath, fs.realpathSync(fakeExe));
+      assert.equal(s.gameExePath, fs.realpathSync.native(fakeExe));
       assert.equal(s.larpDir, larpDir);
       assert.ok(s.profile === 'series-x' || s.profile === 'series-s', 'perfil salvo');
       assert.ok(s.systemInfo && s.systemInfo.os, 'informações do sistema persistidas');
@@ -175,7 +176,7 @@ describe(`Vice Station ${VERSION}`, { timeout: 240000 }, () => {
 
       // Logs: a página de configurações mostra o log real.
       const logText = await page.locator('[data-testid="log-view"]').innerText();
-      assert.match(logText, new RegExp(`Vice Station ${VERSION.replace(/\./g, '\\.')} iniciado`));
+      assert.match(logText, new RegExp(`VIceStation ${VERSION.replace(/\./g, '\\.')} iniciado`));
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
     } finally {
       await safeClose(app);
@@ -193,7 +194,7 @@ describe(`Vice Station ${VERSION}`, { timeout: 240000 }, () => {
       assert.equal(await page.getAttribute('[data-testid="game-indicator"]', 'aria-label'), 'Em execução');
       assert.equal(await page.locator('[data-testid="play"]').isDisabled(), true, 'não deixa iniciar duas vezes');
       // configure.ps1 gravou a pasta do jogo; launch.ps1 leu e gravou o play.log com o perfil.
-      assert.equal(fs.readFileSync(path.join(larpDir, 'game-dir.txt'), 'utf8').replace(/^﻿/, '').trim(), fs.realpathSync(fakeGameDir));
+      assert.equal(fs.readFileSync(path.join(larpDir, 'game-dir.txt'), 'utf8').replace(/^﻿/, '').trim(), fs.realpathSync.native(fakeGameDir));
       const profile = readSettings(userData).profile;
       await page.waitForFunction(() => !document.querySelector('[data-testid="game-indicator"]')?.classList.contains('running'), null, { timeout: 20000 });
       assert.match(fs.readFileSync(path.join(larpDir, 'logs', 'play.log'), 'utf8'), new RegExp(`series-${profile === 'series-s' ? 's' : 'x'}`));
@@ -252,7 +253,7 @@ describe(`Vice Station ${VERSION}`, { timeout: 240000 }, () => {
       await page.waitForSelector('[data-testid="wizard"]');
       const s = readSettings(userData);
       assert.equal(s.onboarding.completed, false);
-      assert.equal(s.gameExePath, fs.realpathSync(fakeExe), 'o executável continua salvo');
+      assert.equal(s.gameExePath, fs.realpathSync.native(fakeExe), 'o executável continua salvo');
       // "Configurar depois" conclui de novo e abre o painel.
       await page.click('[data-testid="skip-setup"]');
       await page.waitForSelector('[data-testid="dashboard"]');

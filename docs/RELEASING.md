@@ -1,15 +1,15 @@
 # Como publicar uma versão
 
-O Vice Station se atualiza pelas **GitHub Releases** deste repositório (`Nicknrss/vice-station`).
+O VIceStation se atualiza pelas **GitHub Releases** deste repositório (`Nicknrss/VIceStation`).
 O app instalado lê o `latest.yml` da release mais recente; por isso toda versão precisa ser publicada pelo
 `electron-builder` (workflow ou `npm run release`), e não só com o `.exe` anexado à mão.
 
 ## Primeira vez
 
-1. Crie o repositório **público** `vice-station` em https://github.com/Nicknrss (sem README, LICENSE nem .gitignore: eles já estão aqui).
+1. Crie o repositório **público** `VIceStation` em https://github.com/Nicknrss (sem README, LICENSE nem .gitignore: eles já estão aqui).
 2. Nesta pasta:
    ```bash
-   git remote add origin https://github.com/Nicknrss/vice-station.git
+   git remote add origin https://github.com/Nicknrss/VIceStation.git
    git branch -M main
    git push -u origin main
    ```
@@ -24,13 +24,13 @@ Se o repositório tiver outro nome, troque em dois lugares: `build.publish` no `
 3. `npm test`
 4. Commit e tag:
    ```bash
-   git commit -am "Vice Station 0.3.0"
+   git commit -am "VIceStation 0.3.0"
    git tag v0.3.0
    git push && git push --tags
    ```
-5. O workflow **Release** roda os testes, gera `Vice-Station-Setup.exe`, `Vice-Station-Setup.exe.blockmap` e `latest.yml`
+5. O workflow **Release** roda os testes, gera `VIceStation-Setup.exe`, `VIceStation-Setup.exe.blockmap` e `latest.yml`
    e publica a release. Edite a release no GitHub para colar as notas do CHANGELOG: elas aparecem no app em
-   Configurações → Atualizações do Vice Station.
+   Configurações → Atualizações do VIceStation.
 
 ### Publicar da sua máquina (alternativa)
 

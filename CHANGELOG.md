@@ -1,8 +1,29 @@
 # Changelog
 
-## 0.2.9
+## 0.5.0
+Primeira versão publicada no GitHub (github.com/Nicknrss/VIceStation). Inclui tudo da 0.2.9, que não chegou a ser publicada.
+
 ### Adicionado
-- **Baixar e instalar o LARP City.** O Vice Station consulta as releases oficiais de `github.com/larpcity/larp`, identifica a placa de vídeo (NVIDIA, AMD ou Intel Arc) e oferece a build **FULL** certa. O usuário escolhe a pasta de instalação, com espaço livre e espaço necessário mostrados antes. A instalação:
+- **Saves:** lista os saves reais da instalação do LARP City (`data\7952987A\saves`) no formato do próprio LARP: nome de exibição, nome interno, data, tamanho, arquivos e número da gravação, além do tamanho do armazenamento do jogo (`storage\`). Somente leitura.
+- **Backups:**
+  - backup manual com observação, num `.zip` da pasta `7952987A` inteira (`saves\` e `storage\` juntos, como o LARP exige), conferido e registrado com SHA-256;
+  - restaurar com um clique: confere o SHA-256, cria antes um backup de segurança dos saves atuais, extrai numa pasta temporária e só troca depois de validar (com volta atrás se a troca falhar);
+  - apagar backup com confirmação;
+  - pasta dos backups configurável (padrão `%APPDATA%\vice-station\backups`), com espaço livre;
+  - **backup automático antes de jogar**, só quando os saves mudaram desde o último, mantendo os N mais recentes desse tipo (3 a 50; padrão 10). Backups manuais e de segurança nunca são apagados automaticamente;
+  - backups e restauração bloqueados com o jogo aberto.
+
+### Alterado
+- O nome do app passa a ser **VIceStation** em todo lugar (janela, interface, instalador `VIceStation-Setup.exe`, atalhos, README). A pasta de dados continua `%APPDATA%\vice-station`, agora fixada no código, então nenhuma configuração se perde.
+- Repositório renomeado para `Nicknrss/VIceStation`; a atualização automática do app usa as releases dele.
+
+### Corrigido
+- Testes estáveis no GitHub Actions: arquivos de teste em série, caminhos temporários completos (o runner usa nomes curtos 8.3) e espera pelo efeito do clique.
+- Tamanhos abaixo de 1 MB apareciam como "0 MB".
+
+## 0.2.9 (não publicada)
+### Adicionado
+- **Baixar e instalar o LARP City.** O VIceStation consulta as releases oficiais de `github.com/larpcity/larp`, identifica a placa de vídeo (NVIDIA, AMD ou Intel Arc) e oferece a build **FULL** certa. O usuário escolhe a pasta de instalação, com espaço livre e espaço necessário mostrados antes. A instalação:
   - baixa para uma pasta temporária no mesmo disco, com progresso e botão Cancelar;
   - confere o SHA-256 do arquivo com o publicado pelo GitHub;
   - extrai com o `tar.exe` do Windows e valida o `BUILD.txt` (FULL, fabricante esperado, SHA-256 do `larp.exe`, arquivos obrigatórios);
@@ -11,8 +32,8 @@
 - **Migração de saves e configurações:** ao instalar uma versão nova, copia `data\`, `controls.ini`, `game-dir.txt` e os valores do `options.ini` da instalação atual. A instalação anterior não é alterada.
 - **Página Atualizações funcional:** versão instalada × mais recente para a sua placa, novidades da release, histórico com links para o GitHub, opção de mostrar builds de teste e dados guardados para uso sem internet.
 - Onboarding: na etapa Compatibilidade, escolha entre **Baixar e instalar** e **Já tenho instalado**.
-- **Atualização do próprio Vice Station** (electron-updater + GitHub Releases de `Nicknrss/vice-station`). Em Configurações: versão atual, Verificar agora, novidades, progresso do download e Reiniciar e atualizar. A verificação ao abrir pode ser desligada, e nada é baixado nem instalado sem confirmação.
-- Arquivos do repositório no GitHub: README com capturas de tela, LICENSE (GPL-3.0), workflows de CI e de release (gera `Vice-Station-Setup.exe` e `latest.yml` a partir de uma tag `vX.Y.Z`), modelos de issue e `docs/RELEASING.md`.
+- **Atualização do próprio VIceStation** (electron-updater + GitHub Releases de `Nicknrss/VIceStation`). Em Configurações: versão atual, Verificar agora, novidades, progresso do download e Reiniciar e atualizar. A verificação ao abrir pode ser desligada, e nada é baixado nem instalado sem confirmação.
+- Arquivos do repositório no GitHub: README com capturas de tela, LICENSE (GPL-3.0), workflows de CI e de release (gera `VIceStation-Setup.exe` e `latest.yml` a partir de uma tag `vX.Y.Z`), modelos de issue e `docs/RELEASING.md`.
 - Suporte a builds Intel Arc no `BUILD.txt` e na recomendação de build.
 
 ### Corrigido
@@ -32,7 +53,7 @@
 - **Meu jogo**: versão, fabricante, pacote FULL/UPDATE, commit e integridade da build; `game-dir.txt`; perfil; editor do `options.ini` (`frame_rate`, `stream_budget` e `fsr_fg_version` nas builds AMD) com validação idêntica à do `launch.ps1`, comentários preservados e cópia `options.ini.bak`; visualização do `logs\play.log`.
 - **Nova identidade visual**: monograma "VC" minimalista inspirado no logotipo oficial, na barra superior, nas boas-vindas e na Visão geral, com acabamento prateado que acompanha os temas claro e escuro.
 - **Ícone do app** (janela, barra de tarefas, executável e instalador), gerado por `npm run icon` a partir do mesmo desenho.
-- Instalador com o nome `Vice-Station-Setup.exe`, atalhos na área de trabalho e no menu Iniciar e preservação dos dados do usuário na desinstalação.
+- Instalador com o nome `VIceStation-Setup.exe`, atalhos na área de trabalho e no menu Iniciar e preservação dos dados do usuário na desinstalação.
 
 ### Corrigido
 - A barra de navegação quebrava em duas linhas em janelas de 1240 px.

@@ -15,7 +15,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
       <div className="welcome-card">
         <div className="welcome-copy">
           <div className="pill">
-            <span /> VICE STATION
+            <span /> VIceStation
           </div>
           <h2>{t('dashboardWelcome')}</h2>
           <p>{t('dashboardText')}</p>
@@ -31,7 +31,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
           <div className="orbit orbit-two" />
           <LogoMark size={46} />
           <div className="art-caption">
-            VICE STATION <small>LARP CITY LAUNCHER</small>
+            VIceStation <small>LARP CITY LAUNCHER</small>
           </div>
         </div>
       </div>

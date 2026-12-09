@@ -31,7 +31,7 @@ function setStatus(next: Partial<GameStatus>): void {
   listener?.(status);
 }
 
-/** Procura o jogo aberto por fora do Vice Station (ou que continuou aberto após reiniciar o app). */
+/** Procura o jogo aberto por fora do VIceStation (ou que continuou aberto após reiniciar o app). */
 async function findRunningGame(): Promise<number | null> {
   try {
     const { stdout } = await execFileAsync('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 10000, maxBuffer: 8 * 1024 * 1024 });
@@ -75,7 +75,7 @@ export async function configureGameDir(larpDir: string, gameDir: string): Promis
 export async function launch(larpDir: string, profile: Profile): Promise<LaunchResult> {
   const current = await getStatus();
   if (current.running) {
-    return { ok: false, message: current.source === 'external' ? 'O jogo já está aberto (iniciado fora do Vice Station).' : 'O jogo já está em execução.' };
+    return { ok: false, message: current.source === 'external' ? 'O jogo já está aberto (iniciado fora do VIceStation).' : 'O jogo já está em execução.' };
   }
   const script = larpPaths(larpDir).launchPs1;
   const args = [...PS_ARGS, script, ...(profile === 'series-s' ? ['-SeriesS'] : [])];

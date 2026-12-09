@@ -178,12 +178,12 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     }
   });
 
-  test('atualização do Vice Station: desativada fora do app instalado, com aviso claro', { timeout: 60000 }, async () => {
+  test('atualização do VIceStation: desativada fora do app instalado, com aviso claro', { timeout: 60000 }, async () => {
     const { app, page } = await launch(userData, env());
     try {
       await navigate(page, 'settings', 'Configurações');
       await page.waitForSelector('[data-testid="app-update-status"]');
-      assert.match(await page.locator('[data-testid="app-update-status"]').innerText(), /Vice-Station-Setup\.exe/);
+      assert.match(await page.locator('[data-testid="app-update-status"]').innerText(), /VIceStation-Setup\.exe/);
       assert.equal(await page.locator('[data-testid="check-app-update"]').isDisabled(), true);
     } finally {
       await safeClose(app);
