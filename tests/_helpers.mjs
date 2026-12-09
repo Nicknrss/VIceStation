@@ -44,7 +44,8 @@ export async function launch(userData, extraEnv = {}) {
   const app = await electron.launch({
     executablePath: ELECTRON,
     args: [ROOT, '--lang=pt-BR'],
-    env: { ...process.env, VICE_STATION_USER_DATA: userData, ...extraEnv },
+    // A atualização automática do LARP fica fora dos testes, menos nos que a ligam com um atraso curto.
+    env: { ...process.env, VICE_STATION_USER_DATA: userData, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '3600000', ...extraEnv },
     timeout: 30000,
   });
   running.add(app);

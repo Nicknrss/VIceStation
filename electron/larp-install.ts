@@ -116,7 +116,7 @@ export function larpFolderName(variant: LarpVariant): string {
 }
 
 /** "Larp AMD (v1.3.0 anterior)", com sufixo numérico se já existir. */
-async function previousName(parentDir: string, dir: string, variant: LarpVariant): Promise<string> {
+async function previousName(parentDir: string, dir: string, folderName: string): Promise<string> {
   let version = '';
   try {
     const first = (await fsp.readFile(path.join(dir, 'BUILD.txt'), 'utf8')).replace(/^\uFEFF/, '').split(/\r?\n/)[0];
@@ -125,7 +125,7 @@ async function previousName(parentDir: string, dir: string, variant: LarpVariant
   } catch {
     /* sem versão legível */
   }
-  const base = `${larpFolderName(variant)} (${version ? `v${version} ` : ''}anterior)`;
+  const base = `${folderName} (${version ? `v${version} ` : ''}anterior)`;
   let candidate = path.join(parentDir, base);
   for (let i = 2; fs.existsSync(candidate); i++) candidate = path.join(parentDir, `${base} ${i}`);
   return candidate;
@@ -136,6 +136,8 @@ export interface InstallJob {
   version: string;
   parentDir: string;
   migrateFrom: string | null;
+  /** Instalar exatamente nesta pasta (a instalação atual, numa atualização), mantendo o nome dela. */
+  targetDir?: string | null;
   detectedVendor: LarpVariant | null;
   onProgress(p: InstallProgress): void;
 }
@@ -144,11 +146,13 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
   if (current) return { ok: false, message: 'Já existe uma instalação em andamento.' };
   const controller = new AbortController();
   current = controller;
-  const { asset, parentDir, onProgress } = job;
+  const { asset, onProgress } = job;
+  const parentDir = job.targetDir ? path.dirname(job.targetDir) : job.parentDir;
   const stamp = Date.now();
   const staging = path.join(parentDir, `.vice-station-download-${stamp}`);
   // Nome fixo por fabricante ("Larp AMD", "Larp NVIDIA", "Larp Intel Arc"): fácil de achar e o mesmo a cada versão.
-  const finalDir = path.join(parentDir, larpFolderName(asset.variant));
+  // Numa atualização, a versão nova entra na própria pasta da instalação atual, com o mesmo nome.
+  const finalDir = job.targetDir ?? path.join(parentDir, larpFolderName(asset.variant));
   let previousDir: string | null = null;
   const zipFile = path.join(staging, asset.name);
   const extractDir = path.join(staging, 'extract');
@@ -245,7 +249,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     onProgress({ phase: 'finishing' });
     let keptAs: string | null = null;
     if (previousDir) {
-      keptAs = await previousName(parentDir, previousDir, asset.variant);
+      keptAs = await previousName(parentDir, previousDir, path.basename(finalDir));
       await fsp.rename(previousDir, keptAs);
     } else if (fs.existsSync(finalDir)) {
       await fsp.rmdir(finalDir); // pasta vazia

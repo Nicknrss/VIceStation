@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../components/Logo';
 import type { StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
-import { useGameStatus } from '../state/useGame';
+import { useGameStatus, useLarpAutoUpdate } from '../state/useGame';
 import { GamePage } from './pages/GamePage';
 import { ControlsPage } from './pages/ControlsPage';
 import { GameSettingsPage } from './pages/GameSettingsPage';
@@ -108,6 +108,7 @@ export function Dashboard() {
             <p>{t(current.subtitle)}</p>
           </div>
         </div>
+        {page !== 'updates' && <AutoUpdateBanner onOpen={() => setPage('updates')} />}
         <div className="page-body" key={page}>
           {page === 'overview' && <OverviewPage onNavigate={setPage} />}
           {page === 'game' && <GamePage />}
@@ -125,5 +126,30 @@ export function Dashboard() {
         </footer>
       </section>
     </div>
+  );
+}
+
+/** Aviso da atualização automática do LARP nas outras páginas: durante a instalação e quando termina. */
+function AutoUpdateBanner({ onOpen }: { onOpen(): void }) {
+  const { t } = useApp();
+  const auto = useLarpAutoUpdate();
+  const [hidden, setHidden] = useState<string | null>(null);
+  if (!auto || hidden === auto.at) return null;
+  const version = auto.version ?? '';
+  const text =
+    auto.status === 'installing' ? t('autoUpdateInstalling', { version }) : auto.status === 'done' ? t('autoUpdateDone', { version }) : auto.status === 'error' && auto.message ? t('autoUpdateError', { error: auto.message }) : null;
+  if (!text) return null;
+  return (
+    <button
+      className={`auto-update-banner ${auto.status === 'error' ? 'error' : 'ok'}`}
+      data-testid="auto-update-banner"
+      onClick={() => {
+        if (auto.status !== 'installing') setHidden(auto.at);
+        onOpen();
+      }}
+    >
+      {auto.status === 'installing' && <span className="spinner-dot" aria-hidden="true" />}
+      <span>{text}</span>
+    </button>
   );
 }

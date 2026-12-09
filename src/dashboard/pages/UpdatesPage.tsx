@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { InstallDirChoice } from '../../../shared/types';
+import type { InstallDirChoice, InstallProgress, LarpAutoUpdateState } from '../../../shared/types';
 import { compareVersions, coreVersion } from '../../../shared/versions';
 import { LARP_REPO } from '../../../shared/types';
 import { api } from '../../api';
 import { InstallLarp } from '../../components/InstallLarp';
 import { ReleaseNotes } from '../../components/ReleaseNotes';
 import { useApp } from '../../state/AppContext';
-import { useLarpInfo } from '../../state/useGame';
+import { useLarpAutoUpdate, useLarpInfo } from '../../state/useGame';
 import { formatBytes, useReleases } from '../../state/useReleases';
 
 export function UpdatesPage() {
@@ -16,6 +16,9 @@ export function UpdatesPage() {
   const [showInstall, setShowInstall] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
+  const [moveTo, setMoveTo] = useState<InstallDirChoice | null>(null);
+  const auto = useLarpAutoUpdate();
+  const autoRunning = auto?.status === 'installing';
 
   async function checkNow() {
     setChecked(false);
@@ -26,7 +29,7 @@ export function UpdatesPage() {
   const installed = larp.info?.build?.version ?? null;
   const latest = recommended?.release.tag ?? null;
   const newer = installed && latest ? compareVersions(latest, installed) > 0 : false;
-  const flowVisible = !installed || newer || showInstall;
+  const flowVisible = !autoRunning && (!installed || newer || showInstall);
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale) : '?');
   const history = (data?.releases ?? []).filter(r => (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.variant === vendor))).slice(0, 10);
 
@@ -65,24 +68,25 @@ export function UpdatesPage() {
             <h2 data-testid="update-status">
               {!installed ? t('notInstalled') : newer ? t('updateAvailable', { version: latest ?? '' }) : t('upToDate')}
             </h2>
+            {auto && <AutoUpdateStatus state={auto} />}
             {done && !flowVisible && (
               <div className="inline-result ok" data-testid="install-result">
                 {done}
               </div>
             )}
             {flowVisible && (
-              <>
-                {installed && newer && <div className="muted-note">{t('updateNewFolder', { vendor: recommended.asset.variant === 'Intel' ? 'Intel Arc' : recommended.asset.variant })}</div>}
-                <InstallLarp
-                  release={recommended.release}
-                  asset={recommended.asset}
-                  onInstalled={(_dir, message) => {
-                    setDone(message);
-                    setShowInstall(false);
-                    void larp.refresh();
-                  }}
-                />
-              </>
+              <InstallLarp
+                key={moveTo?.dir ?? 'current'}
+                release={recommended.release}
+                asset={recommended.asset}
+                moveTo={moveTo}
+                onInstalled={(_dir, message) => {
+                  setDone(message);
+                  setShowInstall(false);
+                  setMoveTo(null);
+                  void larp.refresh();
+                }}
+              />
             )}
             {installed && !newer && !showInstall && (
               <>
@@ -96,7 +100,12 @@ export function UpdatesPage() {
                     {t('noNewVersion')}
                   </div>
                 )}
-                <InstallDirLine />
+                <InstallDirLine
+                  onMove={choice => {
+                    setMoveTo(choice);
+                    setShowInstall(true);
+                  }}
+                />
                 <div className="button-row">
                   <button className="button primary" onClick={() => void checkNow()} disabled={loading} data-testid="check-larp-update">
                     {loading ? t('checkingReleases') : t('checkForUpdates')}
@@ -106,6 +115,15 @@ export function UpdatesPage() {
                   </button>
                 </div>
               </>
+            )}
+            {installed && (
+              <label className="check-row">
+                <input type="checkbox" checked={settings.autoUpdateLarp} onChange={e => void update({ autoUpdateLarp: e.target.checked })} data-testid="auto-update-larp" />
+                <span>
+                  <strong>{t('larpAutoUpdate')}</strong>
+                  <small>{t('larpAutoUpdateHint')}</small>
+                </span>
+              </label>
             )}
           </>
         )}
@@ -162,8 +180,39 @@ export function UpdatesPage() {
   );
 }
 
-/** Pasta onde as próximas atualizações do LARP serão instaladas, com a opção de mudar. */
-function InstallDirLine() {
+/** Andamento da atualização automática feita em segundo plano pelo main process. */
+function AutoUpdateStatus({ state }: { state: LarpAutoUpdateState }) {
+  const { t } = useApp();
+  const [progress, setProgress] = useState<InstallProgress | null>(null);
+  useEffect(() => api.onInstallProgress(setProgress), []);
+  const version = state.version ?? '';
+  if (state.status === 'installing') {
+    const pct = progress?.phase === 'downloading' && progress.total ? Math.min(100, Math.round(((progress.received ?? 0) / progress.total) * 100)) : null;
+    return (
+      <div className="progress-block" data-testid="auto-update-progress">
+        <div className="progress-head">
+          <span>{t('autoUpdateInstalling', { version })}</span>
+          {pct !== null && <b>{pct}%</b>}
+        </div>
+        <div className={`progress-track big${pct === null ? ' indeterminate' : ''}`}>
+          <i style={{ width: pct === null ? '35%' : `${pct}%` }} />
+        </div>
+        <div className="button-row">
+          <button className="button secondary" onClick={() => void api.cancelInstall()} disabled={progress?.phase === 'finishing'} data-testid="auto-update-cancel">
+            {t('cancel')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (state.status === 'waiting-game') return <div className="muted-note" data-testid="auto-update-waiting">{t('autoUpdateWaiting', { version })}</div>;
+  if (state.status === 'done') return <div className="inline-result ok" data-testid="auto-update-done">{t('autoUpdateDone', { version })}</div>;
+  if (state.status === 'error' && state.message) return <div className="inline-result error" data-testid="auto-update-error">{t('autoUpdateError', { error: state.message })}</div>;
+  return null;
+}
+
+/** Pasta da instalação atual, onde as atualizações entram; "Mudar local" instala em outra pasta. */
+function InstallDirLine({ onMove }: { onMove(choice: InstallDirChoice): void }) {
   const { t } = useApp();
   const [dir, setDir] = useState<InstallDirChoice | null>(null);
   useEffect(() => {
@@ -171,7 +220,7 @@ function InstallDirLine() {
   }, []);
   async function change() {
     const r = await api.chooseInstallDir();
-    if (r) setDir(r);
+    if (r) onMove(r);
   }
   return (
     <div className="folder-picker" data-testid="install-dir-line">

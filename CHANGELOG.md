@@ -13,7 +13,16 @@
 - **Configuração recomendada para o PC** (Ajustes do jogo e Meu jogo): lê a placa de vídeo, a VRAM, a RAM e a tela e propõe upscaler, resolução, modo do upscaler, texturas, Reflex, pipelines na memória, perfil Series X/S e `stream_budget`, cada um com o motivo. Nada muda até você aplicar, e você escolhe quais aplicar.
 - **Importar e exportar configurações** (Ajustes do jogo): gráficos do F10, opções de menu e controles num `.ini`, no mesmo formato do F10 → Export settings do LARP. Pastas, caminhos e orçamentos de memória da máquina nunca entram. Na importação, o que foi pulado aparece com o motivo, e os arquivos anteriores ficam em `.bak`.
 - **Importar e exportar saves** (Saves): exporta `saves\` e `storage\` juntos num `.zip`. Importa de `.zip`, de backup do VIceStation ou de pasta, sempre com backup de segurança antes. Numa instalação nova, sem a pasta `data\`, a página oferece importar e cria `data\7952987A\saves`.
-- **Atualizar o LARP sem escolher a pasta de novo:** a atualização vai para a mesma pasta da instalação atual, e a opção "Mudar local" aparece em Atualizações e na tela de instalação.
+- **O LARP City se atualiza sozinho, na pasta atual.** Ao abrir o VIceStation e a cada 6 horas, ele procura uma versão nova do LARP para o fabricante da build instalada:
+  - se houver, baixa e instala **na própria pasta da instalação atual**, mesmo que ela tenha outro nome (ex.: `Meu LARP`), com os saves, o `controls.ini` e as opções;
+  - passa pelas mesmas verificações da instalação manual: SHA-256 do download e `BUILD.txt`. Se algo falha, a instalação atual fica como estava;
+  - a versão anterior é renomeada para `<pasta> (vX anterior)`, nunca apagada;
+  - com o jogo aberto, espera ele fechar; o botão Jogar fica bloqueado durante a atualização;
+  - sem internet, não instala nada a partir de dados salvos;
+  - mostra um aviso no topo das páginas, com progresso, e dá para cancelar em Atualizações;
+  - pode ser desligado em Atualizações ("Atualizar o LARP City automaticamente"), e vem ligado.
+
+  A atualização manual também entra na pasta atual, sem perguntar. "Mudar local" instala em outra pasta, que passa a ser a do LARP.
 - **14 idiomas completos:** espanhol, francês, alemão, italiano, japonês, chinês simplificado, coreano, russo, polonês, turco, holandês e árabe passam de parciais a 100%. Isso vale para a interface e para o catálogo do LARP: nomes e descrições dos 23 ajustes principais, opções, grupos, 45 ações de controle e nomes de teclas. O árabe usa layout da direita para a esquerda. Um teste confere todas as chaves e os marcadores `{x}` de cada idioma.
 
 ### Alterado

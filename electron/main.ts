@@ -23,6 +23,7 @@ import { lockAchievement, readAchievements, unlockAchievement } from './achievem
 import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
+import { getAutoUpdateState, runAutoUpdate, type AutoUpdateDeps } from './larp-auto-update';
 import { configureGameDir, getStatus, launch, onStatusChange, stopGame } from './launcher';
 import { getLogFile, initLogger, log, readTail } from './logger';
 import { importLegacy, loadSettings, updateSettings } from './settings';
@@ -152,10 +153,11 @@ function registerIpc(): void {
     updateSettings({ installParentDir: picked });
     return { dir: picked, freeBytes: await freeBytes(picked) };
   });
-  // Atualizações vão para a pasta já escolhida (ou a da instalação atual), sem perguntar de novo.
+  // Atualizações vão para a própria pasta da instalação atual, sem perguntar de novo.
   handle('larp:install-dir', async (): Promise<InstallDirChoice | null> => {
     const s = loadSettings();
-    const dir = s.installParentDir ?? (s.larpDir ? path.dirname(s.larpDir) : null);
+    const current = s.larpDir && fs.existsSync(path.join(s.larpDir, 'BUILD.txt')) ? s.larpDir : null;
+    const dir = current ?? s.installParentDir ?? (s.larpDir ? path.dirname(s.larpDir) : null);
     if (!dir || !fs.existsSync(dir)) return null;
     return { dir, freeBytes: await freeBytes(dir) };
   });
@@ -167,11 +169,15 @@ function registerIpc(): void {
     const release = releases.releases.find(r => r.tag === req.tag);
     const asset = release?.assets.find(a => a.name === req.assetName && a.kind === 'FULL');
     if (!release || !asset) return { ok: false, message: releases.error ? `Não foi possível consultar o GitHub: ${releases.error}` : 'Build FULL não encontrada na release escolhida.' };
-    const migrateFrom = typeof req.migrateFrom === 'string' && path.isAbsolute(req.migrateFrom) ? req.migrateFrom : null;
+    // Atualização na pasta atual: a versão nova entra no lugar da instalada, e os saves vêm sempre junto.
+    const current = loadSettings().larpDir;
+    const targetDir = req.replaceCurrent && current && fs.existsSync(path.join(current, 'BUILD.txt')) ? current : null;
+    const migrateFrom = targetDir ?? (typeof req.migrateFrom === 'string' && path.isAbsolute(req.migrateFrom) ? req.migrateFrom : null);
     const result = await installLarp({
       asset,
       version: release.tag,
       parentDir: req.parentDir,
+      targetDir,
       migrateFrom,
       detectedVendor: gpuVendor(),
       onProgress: p => event.sender.send('larp:install-progress', p),
@@ -180,6 +186,7 @@ function registerIpc(): void {
     return result;
   });
   handle('larp:install-cancel', () => cancelInstall());
+  handle('larp:auto-update-state', () => getAutoUpdateState());
 
   handle('app-update:state', () => getUpdateState());
   handle('app-update:check', () => checkForUpdate());
@@ -240,6 +247,7 @@ function registerIpc(): void {
   handle('game:launch', async (_e, opts: { ignoreVendorMismatch?: boolean } | undefined): Promise<LaunchResult> => {
     const s = loadSettings();
     if (!s.larpDir) return { ok: false, message: 'Selecione a pasta do LARP City em Meu jogo.' };
+    if (isInstalling()) return { ok: false, message: 'O LARP City está sendo atualizado. Espere terminar para jogar.' };
     const info = await inspectLarp(s.larpDir, gpuVendor());
     if (!info.ok) return { ok: false, message: info.problems.join(' ') };
     const vendor = gpuVendor();
@@ -698,6 +706,29 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.focus();
   });
 
+  /** Atualização automática do LARP: ao abrir, a cada 6 horas e quando o jogo fecha com uma versão nova pendente. */
+  function startLarpAutoUpdate() {
+    const deps: AutoUpdateDeps = {
+      settings: () => loadSettings(),
+      releasesCache: path.join(app.getPath('userData'), 'larp-releases.json'),
+      detectedVendor: () => {
+        const s = loadSettings();
+        const v = s.systemInfo?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA')?.vendor ?? s.systemInfo?.gpuDetails.find(g => g.vendor === 'Intel')?.vendor;
+        return v === 'AMD' || v === 'NVIDIA' || v === 'Intel' ? v : null;
+      },
+      gameRunning: async () => (await getStatus()).running,
+      onInstalled: larpDir => updateSettings({ larpDir }),
+      onState: s => mainWindow?.webContents.send('larp:auto-update', s),
+      onProgress: p => mainWindow?.webContents.send('larp:install-progress', p),
+    };
+    const delay = Number(process.env.VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS ?? 8000);
+    setTimeout(() => void runAutoUpdate(deps), Number.isFinite(delay) ? delay : 8000);
+    setInterval(() => void runAutoUpdate(deps), 6 * 60 * 60 * 1000);
+    onStatusChange(status => {
+      if (!status.running && getAutoUpdateState().status === 'waiting-game') setTimeout(() => void runAutoUpdate(deps), 5000);
+    });
+  }
+
   app.whenReady().then(() => {
     initLogger();
     log('info', `VIceStation ${APP_VERSION} iniciado · Electron ${process.versions.electron} · ${os.release()} · ${isDev ? 'dev' : 'produção'}`);
@@ -723,6 +754,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     // Procura atualização do VIceStation alguns segundos depois de abrir (só no app instalado e se permitido).
     if (loadSettings().autoCheckAppUpdates) setTimeout(() => void checkForUpdate(), 6000);
+    startLarpAutoUpdate();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });

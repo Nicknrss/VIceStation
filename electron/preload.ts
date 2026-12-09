@@ -5,7 +5,7 @@
  * aqui e os tipos de shared/ são importados apenas como tipo (apagados na compilação).
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { AppUpdateState, EffectiveTheme, GameStatus, InstallProgress, ViceStationApi } from '../shared/types';
+import type { AppUpdateState, EffectiveTheme, GameStatus, InstallProgress, LarpAutoUpdateState, ViceStationApi } from '../shared/types';
 
 const api: ViceStationApi = {
   getAppInfo: () => ipcRenderer.invoke('app:info'),
@@ -66,6 +66,12 @@ const api: ViceStationApi = {
   openSavesDir: () => ipcRenderer.invoke('saves:open-dir'),
   getControls: () => ipcRenderer.invoke('controls:get'),
   getInstallDir: () => ipcRenderer.invoke('larp:install-dir'),
+  getLarpAutoUpdate: () => ipcRenderer.invoke('larp:auto-update-state'),
+  onLarpAutoUpdate: cb => {
+    const listener = (_e: IpcRendererEvent, s: LarpAutoUpdateState) => cb(s);
+    ipcRenderer.on('larp:auto-update', listener);
+    return () => ipcRenderer.removeListener('larp:auto-update', listener);
+  },
   exportSettings: () => ipcRenderer.invoke('transfer:export-settings'),
   importSettings: () => ipcRenderer.invoke('transfer:import-settings'),
   exportSaves: () => ipcRenderer.invoke('transfer:export-saves'),

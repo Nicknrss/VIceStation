@@ -23,15 +23,15 @@ const EARLY_FAILURE_MS = 5000;
 let status: GameStatus = { running: false, source: null, pid: null, startedAt: null, lastExit: null };
 /** true entre o pedido de Parar e o fim do processo: o fechamento não é um erro do jogo. */
 let stopRequested = false;
-let listener: ((s: GameStatus) => void) | null = null;
+const listeners = new Set<(s: GameStatus) => void>();
 
 export function onStatusChange(cb: (s: GameStatus) => void): void {
-  listener = cb;
+  listeners.add(cb);
 }
 
 function setStatus(next: Partial<GameStatus>): void {
   status = { ...status, ...next };
-  listener?.(status);
+  for (const cb of listeners) cb(status);
 }
 
 /** Procura o jogo aberto por fora do VIceStation (ou que continuou aberto após reiniciar o app). */

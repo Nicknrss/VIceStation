@@ -1503,3 +1503,39 @@ details > summary h3 { display: inline; margin: 0; font-size: 14px; }
 @keyframes ach-pill { 0% { max-width: 64px; opacity: 0; } 5% { max-width: 64px; opacity: 1; } 14% { max-width: 640px; } 88% { max-width: 640px; opacity: 1; } 96% { max-width: 64px; opacity: 1; } 100% { max-width: 64px; opacity: 0; } }
 @keyframes ach-text { 0%, 12% { opacity: 0; transform: translateY(8px); } 18%, 84% { opacity: 1; transform: none; } 90%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ach-toast, .ach-toast-badge, .ach-toast-text { animation: none; } }
+
+/* Aviso da atualização automática do LARP, acima do conteúdo das páginas */
+.auto-update-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  background: var(--surface, rgba(127, 127, 127, 0.08));
+  color: var(--ok);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+.auto-update-banner.error {
+  color: var(--error);
+}
+.spinner-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+  animation: spinner-dot 1s ease-in-out infinite alternate;
+}
+@keyframes spinner-dot {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner-dot { animation: none; }
+}

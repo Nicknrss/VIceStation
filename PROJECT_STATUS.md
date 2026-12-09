@@ -5,7 +5,7 @@ A 1.0.0 ainda está em preparação: o usuário vai acrescentar mais coisas ante
 - **Conquistas locais:** as 55 do GTA VI, 1.000 G, com notificação animada; o jogador marca o que conquistou.
 - **Configuração recomendada para o PC.**
 - **Importar e exportar** configurações (formato do F10) e saves.
-- **Atualização do LARP na mesma pasta**, com a opção "Mudar local".
+- **Atualização automática do LARP**, na própria pasta atual, com a opção "Mudar local".
 - **14 idiomas completos**, incluindo o catálogo de ajustes e controles do LARP.
 
 ## Arquitetura
@@ -25,6 +25,7 @@ electron/   main process (CommonJS compilado por tsc → build/electron)
   controls.ts        controls.ini e menu_style.ini do LARP; launch-vicestation.ps1 quando a escolha de ícones exige
   transfer.ts        importar/exportar configurações (formato do F10) e saves (.zip com saves e storage)
   recommend.ts       configuração recomendada a partir de GPU, VRAM, RAM e tela
+  larp-auto-update.ts atualização automática do LARP City na pasta atual
   achievements.ts    conquistas locais (achievements.json): desbloquear, desmarcar, Mítica automática
   diagnose.ts        diagnóstico de fechamentos (código + play.log + crashes.log), verificações preventivas e correções
   backups.ts         backup, restauração com backup de segurança, backup automático antes de jogar
@@ -66,7 +67,7 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 - **Conquistas locais:** 55 conquistas (1.000 G) com resumo, filtros, busca, secretas escondidas até Mostrar, Mítica automática, Desmarcar com confirmação e notificação animada com som opcional. Nada sai do PC.
 - **Configuração recomendada:** upscaler, resolução, modo, texturas, Reflex, pipelines, perfil e `stream_budget` pela GPU, VRAM, RAM e tela, com motivo e escolha do que aplicar.
 - **Importar/exportar configurações** (formato do F10, sem nada específico da máquina) e **saves** (`.zip`, backup ou pasta, com backup de segurança; cria `data\\7952987A\\saves` numa instalação nova).
-- Atualização do LARP na mesma pasta da instalação atual, com "Mudar local".
+- **Atualização automática do LARP** na própria pasta da instalação atual (ao abrir e a cada 6 h; espera o jogo fechar; desligável), com aviso e progresso; manual também na pasta atual, com "Mudar local".
 - Persistência entre sessões e importação automática dos dados da 0.2.6.
 
 ## Ainda não implementado
@@ -84,7 +85,7 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
-- `npm test`: **95 de 95 passando**. Novos nesta versão:
+- `npm test`: **97 de 97 passando**. Novos nesta versão:
   - **i18n:** os 14 idiomas com todas as chaves, sem texto vazio e com os mesmos marcadores `{x}` do pt-BR; o catálogo do LARP completo em 13 idiomas (o inglês usa o original);
   - **conquistas:**
     - base com 55 itens, 1.000 G, 28 secretas, ids únicos e uma Mítica;
@@ -94,8 +95,9 @@ Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
     - interface: a secreta revela, o desbloqueio mostra a notificação ("10 G – Baited My Tackle") e soma o G, persiste entre aberturas, o filtro funciona e "Desmarcar" volta a 0 G; a última conquista dispara a da Mítica em seguida;
   - **configurações e saves:** ida e volta no formato do F10; arquivo do F10 com valores ruins; recusas; criar `data\\7952987A\\saves`; exportar e importar `.zip`; importar por cima com backup de segurança; só saves sem storage; interface de Saves e de Ajustes do jogo;
   - **recomendação:** quatro máquinas, de NVIDIA de 8 GB a RX 9070 XT, tela fora da lista e sem dados da placa;
-  - **instalação:** linha da pasta de atualização e atualização sem escolher a pasta.
-- Conferido visualmente: árabe da direita para a esquerda; alemão com textos longos; a página de Conquistas; a notificação a 150 ms (só o círculo) e a 1,3 s (a pílula aberta).
+  - **instalação:** a atualização manual entra na pasta atual sem perguntar;
+  - **atualização automática:** com o LARP v9.9.0 numa pasta chamada `Meu LARP`, o app instala a v9.9.9 sozinho nessa mesma pasta, traz o save, guarda `Meu LARP (v9.9.0 anterior)`, não deixa temporários e mostra o aviso na Visão geral; desligada, nada é baixado.
+- Conferido visualmente: o aviso e o progresso da atualização automática e o resultado; árabe da direita para a esquerda; alemão com textos longos; a página de Conquistas; a notificação a 150 ms (só o círculo) e a 1,3 s (a pílula aberta).
 - Conquistas: o `game_scarlett_master.exe` contém `XblAchievementsUpdateAchievementAsyncInternal` e `XblAchievementsUpdateAchievementForTitleIdAsync`, e o `larp.exe` v1.3.0 não tem nenhuma string de conquista. Os arquivos do jogo e do LARP foram só lidos.
 
 Não testado:

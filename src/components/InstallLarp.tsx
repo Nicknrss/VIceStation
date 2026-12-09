@@ -8,9 +8,22 @@ import { formatBytes } from '../state/useReleases';
  * Fluxo de instalação de uma build FULL: escolher a pasta (com espaço livre), opcionalmente trazer saves
  * da instalação atual, baixar com progresso e cancelar. Toda a validação acontece no main process.
  */
-export function InstallLarp({ release, asset, onInstalled }: { release: LarpRelease; asset: LarpReleaseAsset; onInstalled?(dir: string, message: string): void }) {
+export function InstallLarp({
+  release,
+  asset,
+  onInstalled,
+  moveTo,
+}: {
+  release: LarpRelease;
+  asset: LarpReleaseAsset;
+  onInstalled?(dir: string, message: string): void;
+  /** Pasta já escolhida em "Mudar local": instala lá em vez de na pasta atual. */
+  moveTo?: InstallDirChoice | null;
+}) {
   const { t, settings, setSettings } = useApp();
-  const [dir, setDir] = useState<InstallDirChoice | null>(null);
+  const [dir, setDir] = useState<InstallDirChoice | null>(moveTo ?? null);
+  // Atualização na própria pasta da instalação atual (o padrão quando já há um LARP instalado).
+  const inPlace = !!settings.larpDir && dir?.dir === settings.larpDir;
   const [migrate, setMigrate] = useState(true);
   const [progress, setProgress] = useState<InstallProgress | null>(null);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -40,7 +53,7 @@ export function InstallLarp({ release, asset, onInstalled }: { release: LarpRele
     setResult(null);
     setProgress({ phase: 'preparing' });
     try {
-      const r = await api.installLarp({ tag: release.tag, assetName: asset.name, parentDir: dir.dir, migrateFrom: migrate ? settings.larpDir : null });
+      const r = await api.installLarp({ tag: release.tag, assetName: asset.name, parentDir: dir.dir, migrateFrom: inPlace || migrate ? settings.larpDir : null, replaceCurrent: inPlace });
       setResult({ ok: r.ok, text: r.message });
       if (r.ok && r.larpDir) {
         setSettings(await api.getSettings());
@@ -91,10 +104,10 @@ export function InstallLarp({ release, asset, onInstalled }: { release: LarpRele
         </button>
       </div>
       <div className="muted-note" data-testid="install-dir-hint">
-        {dir && settings.larpDir ? t('installFolderUpdateHint', { folder: dir.dir }) : t('installFolderHint')}
+        {inPlace ? t('installInPlaceHint', { folder: dir.dir }) : t('installFolderHint')}
       </div>
       {dir && !enough && <div className="inline-result error">{t('notEnoughSpace')}</div>}
-      {settings.larpDir && (
+      {settings.larpDir && !inPlace && (
         <label className="check-row">
           <input type="checkbox" checked={migrate} onChange={e => setMigrate(e.target.checked)} disabled={running} />
           <span>

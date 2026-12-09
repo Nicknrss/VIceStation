@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { GameStatus, LarpInfo, LarpVariant, Profile, SystemInfo } from '../../shared/types';
+import type { GameStatus, LarpAutoUpdateState, LarpInfo, LarpVariant, Profile, SystemInfo } from '../../shared/types';
 import { api } from '../api';
 import { useApp } from './AppContext';
 
@@ -26,8 +26,25 @@ export function useLarpInfo() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  // Depois de uma atualização automática a pasta é a mesma, mas a build mudou.
+  useEffect(() => api.onLarpAutoUpdate(s => s.status === 'done' && void refresh()), [refresh]);
 
   return { info, setInfo, loading, refresh };
+}
+
+/** Estado da atualização automática do LARP City feita em segundo plano. */
+export function useLarpAutoUpdate() {
+  const [state, setState] = useState<LarpAutoUpdateState | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void api.getLarpAutoUpdate().then(s => alive && setState(cur => cur ?? s));
+    const off = api.onLarpAutoUpdate(setState);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
+  return state;
 }
 
 /** Estado do jogo, atualizado por eventos do main process e por verificação periódica. */

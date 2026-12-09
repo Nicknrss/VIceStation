@@ -61,6 +61,8 @@ export interface Settings {
   includePrereleases: boolean;
   /** Procurar atualizações do VIceStation ao abrir o app. */
   autoCheckAppUpdates: boolean;
+  /** Baixar e instalar sozinho as versões novas do LARP City, na pasta da instalação atual. */
+  autoUpdateLarp: boolean;
   /** Última pasta escolhida para instalar o LARP City. */
   installParentDir: string | null;
   /** Pasta dos backups de saves; null = %APPDATA%\vice-station\backups. */
@@ -231,6 +233,17 @@ export interface InstallRequest {
   parentDir: string;
   /** Instalação anterior de onde copiar saves (data\), controls.ini, game-dir.txt e as opções. */
   migrateFrom: string | null;
+  /** Atualizar dentro da pasta da instalação atual (settings.larpDir), em vez de parentDir. */
+  replaceCurrent?: boolean;
+}
+
+/** Atualização automática do LARP City, feita pelo VIceStation em segundo plano. */
+export interface LarpAutoUpdateState {
+  status: 'idle' | 'checking' | 'up-to-date' | 'waiting-game' | 'installing' | 'done' | 'error';
+  /** Versão sendo instalada ou instalada. */
+  version: string | null;
+  message: string | null;
+  at: string | null;
 }
 
 export type InstallPhase = 'preparing' | 'downloading' | 'verifying' | 'extracting' | 'validating' | 'migrating' | 'finishing' | 'done' | 'error' | 'cancelled';
@@ -484,6 +497,8 @@ export interface ViceStationApi {
   onLarpFilesChanged(cb: (files: string[]) => void): () => void;
   /** Pasta onde o LARP é instalado/atualizado (a escolhida ou a da instalação atual). */
   getInstallDir(): Promise<InstallDirChoice | null>;
+  getLarpAutoUpdate(): Promise<LarpAutoUpdateState>;
+  onLarpAutoUpdate(cb: (s: LarpAutoUpdateState) => void): () => void;
   /** null em data quando o usuário cancela o diálogo. */
   exportSettings(): Promise<IpcResult<string | null>>;
   importSettings(): Promise<IpcResult<ImportReport | null>>;
