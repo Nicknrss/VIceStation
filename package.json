@@ -1,0 +1,41 @@
+{
+  "name": "vice-station",
+  "version": "0.2.6",
+  "description": "Vice Station desktop app - dashboard startup and onboarding transition fixes",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "audit": "npm audit",
+    "audit:prod": "npm audit --omit=dev"
+  },
+  "devDependencies": {
+    "electron": "45.6.2",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "com.vicestation.desktop",
+    "productName": "Vice Station",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "overrides": {
+    "tar": "8.0.5",
+    "minimatch@>=11": "11.0.11"
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true
+  }
+}
