@@ -5,7 +5,7 @@
  * aqui e os tipos de shared/ são importados apenas como tipo (apagados na compilação).
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { EffectiveTheme, ViceStationApi } from '../shared/types';
+import type { EffectiveTheme, GameStatus, ViceStationApi } from '../shared/types';
 
 const api: ViceStationApi = {
   getAppInfo: () => ipcRenderer.invoke('app:info'),
@@ -23,6 +23,19 @@ const api: ViceStationApi = {
   chooseGameExe: () => ipcRenderer.invoke('game:choose-exe'),
   inspectGameExe: file => ipcRenderer.invoke('game:inspect-exe', file),
   detectSystem: () => ipcRenderer.invoke('system:detect'),
+  chooseLarpDir: () => ipcRenderer.invoke('larp:choose-dir'),
+  inspectLarp: dir => ipcRenderer.invoke('larp:inspect', dir),
+  writeLarpOptions: options => ipcRenderer.invoke('larp:write-options', options),
+  configureGameDir: () => ipcRenderer.invoke('game:configure'),
+  launchGame: opts => ipcRenderer.invoke('game:launch', opts),
+  getGameStatus: () => ipcRenderer.invoke('game:status'),
+  onGameStatus: cb => {
+    const listener = (_e: IpcRendererEvent, s: GameStatus) => cb(s);
+    ipcRenderer.on('game:status', listener);
+    return () => ipcRenderer.removeListener('game:status', listener);
+  },
+  readPlayLog: lines => ipcRenderer.invoke('larp:play-log', lines),
+  openPath: target => ipcRenderer.invoke('shell:open-path', target),
   readLogTail: lines => ipcRenderer.invoke('logs:tail', lines),
   openLogFolder: () => ipcRenderer.invoke('logs:open-folder'),
   showInFolder: file => ipcRenderer.invoke('shell:show-in-folder', file),

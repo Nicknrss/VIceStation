@@ -1,5 +1,5 @@
 /*
- * Vice Station 0.2.7 — estilos consolidados.
+ * Vice Station 0.2.8 — estilos consolidados.
  * Substitui as camadas de patches 0.2.1–0.2.5 por variáveis de tema. Visual preservado:
  * superfícies grafite neutras, translúcidas sobre o Mica do Windows 11, navegação superior.
  * Sem Mica (Windows 10 / 11 21H2) o body recebe data-material="none" e um fundo sólido.
@@ -23,6 +23,9 @@
   --ok: #8fbd91;
   --error: #d99a9a;
   --radius: 8px;
+  --logo-a: #fafafa;
+  --logo-b: #9a9a9a;
+  --warn: #d8b878;
   color-scheme: dark;
 }
 body[data-theme='light'] {
@@ -42,6 +45,9 @@ body[data-theme='light'] {
   --solid-bg: #f3f3f3;
   --ok: #3f7d44;
   --error: #a33b3b;
+  --logo-a: #6a6a6a;
+  --logo-b: #1c1c1c;
+  --warn: #8a6516;
   color-scheme: light;
 }
 
@@ -321,16 +327,6 @@ body[data-material='none'] {
   background: var(--surface);
   box-shadow: 0 18px 55px rgba(0, 0, 0, 0.14);
 }
-.hero-ring {
-  position: absolute;
-  inset: 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 24px;
-}
-.hero-v {
-  font-size: 62px;
-  font-weight: 300;
-}
 .welcome-brand {
   font-size: clamp(26px, 4vw, 40px);
   font-weight: 750;
@@ -592,17 +588,6 @@ body[data-material='none'] {
   gap: 12px;
   flex: 0 0 auto;
 }
-.brand-mark {
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--border-strong);
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  font-size: 21px;
-  font-weight: 700;
-  background: var(--surface);
-}
 .brand strong {
   display: block;
   font-size: 13px;
@@ -761,51 +746,6 @@ body[data-material='none'] {
   width: 270px;
   height: 270px;
 }
-.device {
-  width: 130px;
-  height: 94px;
-  border: 1px solid var(--text-3);
-  border-radius: 8px;
-  padding: 8px;
-  z-index: 1;
-  background: var(--surface-strong);
-}
-.device-top {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 8px;
-}
-.device-top i {
-  width: 4px;
-  height: 4px;
-  background: var(--text-3);
-  border-radius: 50%;
-}
-.device-screen {
-  border: 1px solid var(--border-strong);
-  height: 62px;
-  padding: 8px;
-}
-.screen-line {
-  height: 4px;
-  background: var(--text-3);
-  width: 55%;
-  margin-bottom: 6px;
-  opacity: 0.6;
-}
-.screen-line.wide {
-  width: 85%;
-}
-.screen-box {
-  display: flex;
-  gap: 5px;
-  margin-top: 10px;
-}
-.screen-box span {
-  height: 15px;
-  flex: 1;
-  background: var(--border-strong);
-}
 .art-caption {
   position: absolute;
   bottom: 13px;
@@ -958,4 +898,241 @@ body[data-theme='light'] .log-view {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ---------- 0.2.8: marca, jogar, LARP ---------- */
+.logo-mark {
+  display: block;
+  flex: 0 0 auto;
+}
+.brand-word strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 3.2px;
+}
+.brand-word small {
+  display: block;
+  color: var(--text-3);
+  font-size: 8.5px;
+  letter-spacing: 1.9px;
+  margin-top: 4px;
+}
+.hero-symbol {
+  width: 150px;
+  height: 104px;
+  border-radius: 28px;
+}
+.welcome-art .logo-mark {
+  z-index: 1;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.25));
+}
+.hero-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.launch {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 420px;
+}
+.play-button {
+  min-width: 150px;
+  gap: 12px;
+}
+.launch.large .play-button {
+  height: 46px;
+  min-width: 190px;
+  font-size: 13px;
+}
+.play-icon {
+  font-size: 11px;
+}
+.play-icon.running {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 25%, transparent);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--ok) 5%, transparent);
+  }
+}
+.launch-note {
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 8px;
+}
+.launch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.launch-card > div:first-child {
+  flex: 1 1 320px;
+}
+.system-status.running i {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.check-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.check-list li {
+  padding-left: 20px;
+  position: relative;
+}
+.check-list li::before {
+  position: absolute;
+  left: 0;
+}
+.check-list li.ok {
+  color: var(--ok);
+}
+.check-list li.ok::before {
+  content: '✓';
+}
+.check-list li.error {
+  color: var(--error);
+}
+.check-list li.error::before {
+  content: '✕';
+}
+.check-list li.warn {
+  color: var(--warn);
+}
+.check-list li.warn::before {
+  content: '!';
+  font-weight: 700;
+  left: 4px;
+}
+.profile-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+.profile-option {
+  text-align: left;
+  padding: 14px 15px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+.profile-option:hover {
+  background: var(--hover);
+}
+.profile-option.selected {
+  border-color: var(--text-2);
+  background: var(--active);
+}
+.profile-option:focus-visible {
+  outline: 2px solid var(--text-2);
+  outline-offset: 2px;
+}
+.profile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.profile-head strong {
+  font-size: 13px;
+}
+.profile-text {
+  display: block;
+  font-size: 11px;
+  color: var(--text-2);
+  line-height: 1.55;
+  margin-top: 6px;
+}
+.badge {
+  font-size: 8.5px;
+  letter-spacing: 1px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 4px 6px;
+  color: var(--text-2);
+}
+.options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.option-field {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+}
+.option-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.option-hint {
+  font-size: 10.5px;
+  color: var(--text-3);
+  line-height: 1.5;
+}
+input.select-control {
+  height: 40px;
+}
+.ok-text {
+  color: var(--ok);
+}
+.error-text {
+  color: var(--error);
+}
+.mono {
+  font-family: 'Cascadia Mono', Consolas, monospace;
+}
+@media (max-width: 720px) {
+  .profile-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Navegação em uma linha a partir de ~1100 px: itens mais compactos e status só com o indicador. */
+.top-nav {
+  gap: 2px;
+}
+.nav-item {
+  padding: 0 11px;
+  gap: 8px;
+}
+@media (max-width: 1360px) {
+  .system-status > span {
+    display: none;
+  }
+}
+.launch-card p {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.7;
+  margin: 6px 0 0;
+}
+.launch-card h2 {
+  margin: 8px 0 0;
+}
+.field-label + .folder-picker,
+.field-label + .profile-options {
+  margin-top: 0;
 }

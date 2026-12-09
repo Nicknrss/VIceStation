@@ -1,6 +1,6 @@
 {
   "name": "vice-station",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Vice Station: launcher e gerenciador do LARP City para Windows",
   "main": "build/electron/main.js",
   "scripts": {
@@ -11,7 +11,8 @@
     "test": "npm run typecheck && npm run build && node --test tests/",
     "dist": "npm run build && electron-builder --win nsis",
     "audit": "npm audit",
-    "audit:prod": "npm audit --omit=dev"
+    "audit:prod": "npm audit --omit=dev",
+    "icon": "electron scripts/render-icon.cjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -32,19 +33,27 @@
     "appId": "com.vicestation.desktop",
     "productName": "Vice Station",
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "assets"
     },
     "files": [
       "build/**/*",
       "!build/**/*.map",
+      "assets/icon-256.png",
       "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "assets/icon.png"
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Vice-Station-Setup.exe",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Vice Station",
+      "deleteAppDataOnUninstall": false
     }
   },
   "overrides": {

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.8
+### Adicionado
+- **Iniciar o jogo de verdade.** O botão Jogar (Visão geral e Meu jogo) executa o `bin\launch.ps1` oficial do LARP City com o perfil escolhido (`-SeriesS` para Series S). Antes de iniciar, o app:
+  - lê o `BUILD.txt` e confere o SHA-256 real do `bin\larp.exe`; se não conferir, não inicia;
+  - confirma que o `Game_Scarlett_Master.exe` existe;
+  - grava o `game-dir.txt` executando o `bin\configure.ps1 -GameDir`, quando ele falta ou aponta para outra pasta;
+  - verifica se o jogo já está aberto (`larp.exe` ou `game_scarlett_master.exe`);
+  - avisa se a build é de outro fabricante que não o da placa de vídeo.
+- Estado do jogo em tempo real (em execução, aberto por fora, última sessão com duração e código de saída) e falhas imediatas do `launch.ps1` mostradas com a mensagem do script.
+- Nova etapa **Compatibilidade** no onboarding (6 etapas): build recomendada pelo fabricante da GPU, seleção e validação da pasta do LARP e escolha do perfil. Series S é recomendado para placas de 6 a 12 GB de VRAM, como indica o README do LARP.
+- **Meu jogo**: versão, fabricante, pacote FULL/UPDATE, commit e integridade da build; `game-dir.txt`; perfil; editor do `options.ini` (`frame_rate`, `stream_budget` e `fsr_fg_version` nas builds AMD) com validação idêntica à do `launch.ps1`, comentários preservados e cópia `options.ini.bak`; visualização do `logs\play.log`.
+- **Nova identidade visual**: monograma "VC" minimalista inspirado no logotipo oficial, na barra superior, nas boas-vindas e na Visão geral, com acabamento prateado que acompanha os temas claro e escuro.
+- **Ícone do app** (janela, barra de tarefas, executável e instalador), gerado por `npm run icon` a partir do mesmo desenho.
+- Instalador com o nome `Vice-Station-Setup.exe`, atalhos na área de trabalho e no menu Iniciar e preservação dos dados do usuário na desinstalação.
+
+### Corrigido
+- A barra de navegação quebrava em duas linhas em janelas de 1240 px.
+
 ## 0.2.7
 ### Corrigido
 - **Painel "morto" ao reabrir o app (cenário B).** Na 0.2.6, `renderer.js` chamava `openDashboard()` → `navigate()` antes de declarar `const pageKeys`; o `ReferenceError` interrompia o script e os cliques da navegação, do tema e o acompanhamento do tema do Windows nunca eram registrados. A inicialização foi reescrita: o estado `onboarding.completed` gravado pelo main process é a única fonte da verdade, e a tela (assistente ou painel) é derivada dele.

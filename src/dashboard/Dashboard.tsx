@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Brand } from '../components/Logo';
 import type { StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
+import { useGameStatus } from '../state/useGame';
 import { GamePage } from './pages/GamePage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
@@ -18,6 +20,25 @@ const NAV: { id: PageId; label: StringKey; icon: string; subtitle: StringKey }[]
   { id: 'settings', label: 'settings', icon: '⚙', subtitle: 'settingsSubtitle' },
 ];
 
+function GameIndicator() {
+  const { t } = useApp();
+  const status = useGameStatus();
+  const running = !!status?.running;
+  return (
+    <span
+      className={`system-status${running ? ' running' : ''}`}
+      data-testid="game-indicator"
+      data-running={running}
+      title={running ? t('gameRunning') : t('systemReady')}
+      aria-label={running ? t('gameRunning') : t('systemReady')}
+      role="status"
+    >
+      <i />
+      <span>{running ? t('gameRunning') : t('systemReady')}</span>
+    </span>
+  );
+}
+
 export function Dashboard() {
   const { t, update, theme, info } = useApp();
   const [page, setPage] = useState<PageId>('overview');
@@ -26,13 +47,7 @@ export function Dashboard() {
   return (
     <div className="app-shell" data-testid="dashboard">
       <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark">V</div>
-          <div>
-            <strong>VICE STATION</strong>
-            <small>PC PORT MANAGER</small>
-          </div>
-        </div>
+        <Brand />
         <nav className="top-nav" aria-label="Navegação principal">
           {NAV.map(n => (
             <button
@@ -48,10 +63,7 @@ export function Dashboard() {
           ))}
         </nav>
         <div className="top-actions">
-          <span className="system-status">
-            <i />
-            <span>{t('systemReady')}</span>
-          </span>
+          <GameIndicator />
           <button
             className="avatar"
             aria-label={t('changeTheme')}

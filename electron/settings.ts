@@ -18,6 +18,8 @@ const DEFAULTS: Settings = {
   languageChosen: false,
   themeMode: 'system',
   gameExePath: null,
+  larpDir: null,
+  profile: null,
   systemInfo: null,
   onboarding: { completed: false, completedAt: null, appVersion: null },
   legacyImported: false,
@@ -91,6 +93,8 @@ function normalize(raw: unknown): Settings {
     languageChosen: r.languageChosen === true,
     themeMode: isTheme(r.themeMode) ? r.themeMode : DEFAULTS.themeMode,
     gameExePath: isAbsPath(r.gameExePath) ? r.gameExePath : null,
+    larpDir: isAbsPath(r.larpDir) ? r.larpDir : null,
+    profile: r.profile === 'series-x' || r.profile === 'series-s' ? r.profile : null,
     systemInfo: normalizeSystemInfo(r.systemInfo),
     onboarding: {
       completed: ob.completed === true,

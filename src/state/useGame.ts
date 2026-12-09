@@ -1,0 +1,71 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { GameStatus, LarpInfo, Profile, SystemInfo } from '../../shared/types';
+import { api } from '../api';
+import { useApp } from './AppContext';
+
+/** Inspeciona a pasta do LARP salva (BUILD.txt, integridade, options.ini, game-dir.txt). */
+export function useLarpInfo() {
+  const { settings } = useApp();
+  const [info, setInfo] = useState<LarpInfo | null>(null);
+  const [loading, setLoading] = useState(false);
+  const dir = settings.larpDir;
+
+  const refresh = useCallback(async () => {
+    if (!dir) {
+      setInfo(null);
+      return;
+    }
+    setLoading(true);
+    try {
+      setInfo(await api.inspectLarp(dir));
+    } finally {
+      setLoading(false);
+    }
+  }, [dir]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  return { info, setInfo, loading, refresh };
+}
+
+/** Estado do jogo, atualizado por eventos do main process e por verificação periódica. */
+export function useGameStatus(): GameStatus | null {
+  const [status, setStatus] = useState<GameStatus | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const poll = () => void api.getGameStatus().then(s => alive && setStatus(s)).catch(() => {});
+    poll();
+    const timer = window.setInterval(poll, 5000);
+    const off = api.onGameStatus(setStatus);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      off();
+    };
+  }, []);
+  return status;
+}
+
+export function gpuVendor(sys: SystemInfo | null): 'AMD' | 'NVIDIA' | null {
+  const v = sys?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA')?.vendor;
+  return v === 'AMD' || v === 'NVIDIA' ? v : null;
+}
+
+/**
+ * Perfil recomendado pelo README do LARP: Series S para placas de 6 a 12 GB de VRAM, Series X acima disso.
+ * Sem VRAM conhecida, não há recomendação.
+ */
+export function recommendedProfile(sys: SystemInfo | null): Profile | null {
+  const gpu = sys?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA') ?? sys?.gpuDetails[0];
+  if (!gpu || gpu.vramGB == null || gpu.vramSource !== 'registry') return null;
+  return gpu.vramGB > 12 ? 'series-x' : 'series-s';
+}
+
+export function formatDuration(sec: number): string {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return h ? `${h} h ${m} min` : m ? `${m} min ${s} s` : `${s} s`;
+}

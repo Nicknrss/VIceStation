@@ -4,12 +4,15 @@
  * Segurança do renderer: contextIsolation, sandbox, sem nodeIntegration, navegação externa bloqueada
  * e cada handler IPC valida a origem da chamada.
  */
-import { app, BrowserWindow, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { APP_VERSION, type AppInfo, type LegacyLocalData, type SettingsPatch, type ThemeMode } from '../shared/types';
+import fs from 'node:fs';
+import { APP_VERSION, type AppInfo, type LarpInfo, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
+import { inspectLarp, larpPaths, readPlayLog, writeOptions } from './larp';
+import { configureGameDir, getStatus, launch, onStatusChange } from './launcher';
 import { getLogFile, initLogger, log, readTail } from './logger';
 import { importLegacy, loadSettings, updateSettings } from './settings';
 import { detectSystem } from './system';
@@ -103,6 +106,71 @@ function registerIpc(): void {
     }
   });
 
+  const gpuVendor = () => loadSettings().systemInfo?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA')?.vendor ?? null;
+
+  handle('larp:choose-dir', async (event): Promise<LarpInfo | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const current = loadSettings().larpDir;
+    const options: Electron.OpenDialogOptions = { title: 'Selecione a pasta do LARP City (a que contém BUILD.txt)', properties: ['openDirectory'], defaultPath: current ?? undefined };
+    // Gancho exclusivo dos testes automatizados (o diálogo nativo não é automatizável).
+    const picked = process.env.VICE_STATION_TEST_PICK_LARP
+      ? process.env.VICE_STATION_TEST_PICK_LARP
+      : (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths[0];
+    if (!picked) return null;
+    const info = await inspectLarp(picked, gpuVendor());
+    log(info.ok ? 'info' : 'warn', 'Pasta do LARP inspecionada:', info.dir, info.build?.title ?? '(sem BUILD.txt)', 'integridade', info.integrity, info.problems);
+    if (info.ok) updateSettings({ larpDir: info.dir });
+    return info;
+  });
+  handle('larp:inspect', (_e, dir: unknown) => {
+    if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new Error('Caminho inválido.');
+    return inspectLarp(dir, gpuVendor());
+  });
+  handle('larp:write-options', async (_e, patch: Partial<Record<LarpOptionKey, string>>) => {
+    const dir = loadSettings().larpDir;
+    if (!dir) throw new Error('A pasta do LARP City não está configurada.');
+    await writeOptions(dir, patch ?? {});
+    log('info', 'options.ini atualizado:', patch);
+    return inspectLarp(dir, gpuVendor());
+  });
+  handle('larp:play-log', (_e, lines: number) => {
+    const dir = loadSettings().larpDir;
+    return dir ? readPlayLog(dir, Number(lines) || 60) : '';
+  });
+
+  /** Garante que game-dir.txt aponta para a pasta do executável escolhido; roda configure.ps1 se preciso. */
+  async function ensureGameDir(force: boolean): Promise<LaunchResult> {
+    const s = loadSettings();
+    if (!s.larpDir) return { ok: false, message: 'Selecione a pasta do LARP City em Meu jogo.' };
+    if (!s.gameExePath || !fs.existsSync(s.gameExePath)) return { ok: false, message: 'O executável do jogo (Game_Scarlett_Master.exe) não foi encontrado. Selecione-o em Meu jogo.' };
+    const gameDir = path.dirname(s.gameExePath);
+    const info = await inspectLarp(s.larpDir, gpuVendor());
+    if (!force && info.gameDir && path.resolve(info.gameDir).toLowerCase() === gameDir.toLowerCase()) return { ok: true, message: 'game-dir.txt já está correto.' };
+    return configureGameDir(info.dir, gameDir);
+  }
+
+  handle('game:configure', () => ensureGameDir(true));
+  handle('game:launch', async (_e, opts: { ignoreVendorMismatch?: boolean } | undefined): Promise<LaunchResult> => {
+    const s = loadSettings();
+    if (!s.larpDir) return { ok: false, message: 'Selecione a pasta do LARP City em Meu jogo.' };
+    const info = await inspectLarp(s.larpDir, gpuVendor());
+    if (!info.ok) return { ok: false, message: info.problems.join(' ') };
+    const vendor = gpuVendor();
+    if (!opts?.ignoreVendorMismatch && vendor && info.build?.vendor && vendor !== info.build.vendor) {
+      return { ok: false, message: `vendor-mismatch:${info.build.vendor}:${vendor}` };
+    }
+    const configured = await ensureGameDir(false);
+    if (!configured.ok) return configured;
+    return launch(info.dir, s.profile ?? 'series-x');
+  });
+  handle('game:status', () => getStatus());
+
+  handle('shell:open-path', async (_e, target: unknown) => {
+    const s = loadSettings();
+    const dir = target === 'larp' ? s.larpDir : target === 'game' && s.gameExePath ? path.dirname(s.gameExePath) : target === 'logs-larp' && s.larpDir ? larpPaths(s.larpDir).logsDir : null;
+    if (dir && fs.existsSync(dir)) await shell.openPath(dir);
+  });
+
   handle('logs:tail', (_e, lines: number) => readTail(Number(lines) || 200));
   handle('logs:open-folder', async () => {
     await shell.openPath(path.dirname(getLogFile()));
@@ -127,6 +195,7 @@ function createWindow(): void {
     minHeight: 680,
     show: false,
     title: 'Vice Station',
+    icon: path.join(__dirname, '..', '..', 'assets', 'icon-256.png'),
     autoHideMenuBar: true,
     // Com Mica o fundo precisa ser transparente para o material aparecer; sem Mica usamos grafite opaco.
     backgroundColor: mica ? '#00000000' : effectiveTheme() === 'dark' ? '#202020' : '#f3f3f3',
@@ -178,6 +247,7 @@ if (!app.requestSingleInstanceLock()) {
     log('info', `Vice Station ${APP_VERSION} iniciado · Electron ${process.versions.electron} · ${os.release()} · ${isDev ? 'dev' : 'produção'}`);
     applyThemeMode(loadSettings().themeMode);
     nativeTheme.on('updated', () => mainWindow?.webContents.send('theme:changed', effectiveTheme()));
+    onStatusChange(status => mainWindow?.webContents.send('game:status', status));
     registerIpc();
     createWindow();
     app.on('activate', () => {

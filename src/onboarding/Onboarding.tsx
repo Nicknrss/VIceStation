@@ -6,11 +6,14 @@ import { useEffect, useRef, useState } from 'react';
 import { LOCALES, type Locale } from '../../shared/types';
 import { api, errorMessage } from '../api';
 import { HardwareGrid } from '../components/HardwareGrid';
+import { LarpPicker, ProfilePicker } from '../components/LarpPicker';
+import { LogoMark } from '../components/Logo';
+import { gpuVendor, recommendedProfile, useLarpInfo } from '../state/useGame';
 import { completeness, LANGUAGE_NAMES, type StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
 
-const STEPS: StringKey[] = ['stepWelcome', 'stepLanguage', 'stepGame', 'stepSystem', 'stepFinish'];
-const CAPTIONS = ['WELCOME', 'LANGUAGE', 'GAME EXECUTABLE', 'SYSTEM CHECK', 'COMPLETE'];
+const STEPS: StringKey[] = ['stepWelcome', 'stepLanguage', 'stepGame', 'stepSystem', 'stepCompat', 'stepFinish'];
+const CAPTIONS = ['WELCOME', 'LANGUAGE', 'GAME EXECUTABLE', 'SYSTEM CHECK', 'COMPATIBILITY', 'COMPLETE'];
 
 type Msg = { ok: boolean; text: string } | null;
 
@@ -28,6 +31,7 @@ export function Onboarding() {
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState('');
   const detectStarted = useRef(false);
+  const larp = useLarpInfo();
 
   const go = (n: number) => setStep(Math.max(0, Math.min(STEPS.length - 1, n)));
 
@@ -96,7 +100,8 @@ export function Onboarding() {
     }
   }
 
-  const pct = (step + 1) * 20;
+  const pct = Math.round(((step + 1) / STEPS.length) * 100);
+  const vendor = gpuVendor(settings.systemInfo);
 
   return (
     <div className="wizard-shell" data-testid="wizard">
@@ -119,8 +124,7 @@ export function Onboarding() {
           {step === 0 && (
             <section className="wizard-page welcome" data-testid="step-welcome">
               <div className="hero-symbol">
-                <div className="hero-ring" />
-                <div className="hero-v">V</div>
+                <LogoMark size={44} />
               </div>
               <div className="welcome-brand">VICE STATION</div>
               <div className="eyebrow">{t('welcomeEyebrow')}</div>
@@ -252,6 +256,48 @@ export function Onboarding() {
           )}
 
           {step === 4 && (
+            <section className="wizard-page" data-testid="step-compat">
+              <div className="eyebrow">{t('compatEyebrow')}</div>
+              <h1>
+                <Lines text={t('compatTitle')} />
+              </h1>
+              <p className="lead">{t('compatText')}</p>
+              <div className="detected-note">
+                <span className="detected-icon">{vendor === 'AMD' ? 'A' : vendor === 'NVIDIA' ? 'N' : '?'}</span>
+                <div>
+                  <small>{t('recommendedBuild')}</small>
+                  <strong>{vendor ? t('buildForVendor', { vendor }) : t('vendorUnknown')}</strong>
+                </div>
+                {settings.systemInfo?.gpuDetails[0] && <span className="detected-badge">{settings.systemInfo.gpuDetails[0].name}</span>}
+              </div>
+              <label className="field-label">{t('larpFolder')}</label>
+              <LarpPicker info={larp.info} onInfo={larp.setInfo} />
+              <label className="field-label">{t('profileLabel')}</label>
+              <ProfilePicker />
+              <div className="info-box">
+                <span>ⓘ</span>
+                <p>{t('compatLater')}</p>
+              </div>
+              <div className="actions">
+                <button className="button secondary" onClick={() => go(3)}>
+                  ← {t('back')}
+                </button>
+                <button
+                  className="button primary"
+                  data-testid="next-compat"
+                  onClick={async () => {
+                    if (!settings.profile) await update({ profile: recommendedProfile(settings.systemInfo) ?? 'series-x' });
+                    go(5);
+                  }}
+                >
+                  <span>{t('continue')}</span>
+                  <span>→</span>
+                </button>
+              </div>
+            </section>
+          )}
+
+          {step === 5 && (
             <section className="wizard-page" data-testid="step-finish">
               <div className="complete-mark">✓</div>
               <div className="eyebrow">{t('finishEyebrow')}</div>
@@ -270,6 +316,14 @@ export function Onboarding() {
                   <small>{t('summaryGpu')}</small>
                   <strong>{settings.systemInfo?.gpu ?? t('notDetected')}</strong>
                 </div>
+                <div>
+                  <small>{t('summaryLarp')}</small>
+                  <strong>{larp.info?.build?.title ?? settings.larpDir ?? t('larpNotConfigured')}</strong>
+                </div>
+                <div>
+                  <small>{t('summaryProfile')}</small>
+                  <strong>{settings.profile === 'series-s' ? t('seriesS') : t('seriesX')}</strong>
+                </div>
               </div>
               <div className="info-box">
                 <span>ⓘ</span>
@@ -277,7 +331,7 @@ export function Onboarding() {
               </div>
               {finishError && <div className="inline-result error">{finishError}</div>}
               <div className="actions">
-                <button className="button secondary" onClick={() => go(3)}>
+                <button className="button secondary" onClick={() => go(4)}>
                   ← {t('back')}
                 </button>
                 <button className="button primary" onClick={() => void finish()} disabled={finishing} data-testid="finish-setup">

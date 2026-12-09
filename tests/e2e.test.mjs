@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -75,14 +76,34 @@ async function navigate(page, id, expected) {
   await page.waitForFunction(t => document.querySelector('[data-testid="page-title"]')?.textContent === t, expected, { timeout: 5000 });
 }
 
-describe('Vice Station 0.2.7', { timeout: 240000 }, () => {
+/**
+ * Pasta LARP falsa com a mesma estrutura de uma build FULL real. Os scripts imitam os oficiais:
+ * configure.ps1 grava game-dir.txt; launch.ps1 lê game-dir.txt/options.ini, grava logs\play.log e
+ * "roda" 8 s. O larp.exe é um arquivo qualquer cujo SHA-256 vai no BUILD.txt.
+ */
+function makeFakeLarp(root) {
+  const dir = path.join(root, 'Larp AMD 9.9.9');
+  fs.mkdirSync(path.join(dir, 'bin'), { recursive: true });
+  const exe = Buffer.from('fake larp.exe para testes do Vice Station');
+  fs.writeFileSync(path.join(dir, 'bin', 'larp.exe'), exe);
+  const sha = createHash('sha256').update(exe).digest('hex').toUpperCase();
+  fs.writeFileSync(path.join(dir, 'BUILD.txt'), `LarpCity v9.9.9-amd - Windows AMD (FULL)\nOfficial LarpCity builds come only from https://github.com/larpcity/larp/releases\nBranch: release/amd-v9.9.9\nCommit: 0123456789abcdef0123456789abcdef01234567\nShader Cache Impact: NONE\nlarp.exe SHA-256: ${sha}\n`);
+  fs.writeFileSync(path.join(dir, 'options.ini'), '; comentário preservado\nframe_rate = 60\n\n; outro comentário\nstream_budget = default\nfsr_fg_version = default\n');
+  fs.writeFileSync(path.join(dir, 'bin', 'configure.ps1'), `param([string]$GameDir)\n$ErrorActionPreference = 'Stop'\n$here = Split-Path -Parent $PSScriptRoot\nif (-not (Test-Path (Join-Path $GameDir 'game_scarlett_master.exe'))) { throw "no game_scarlett_master.exe in $GameDir" }\n$GameDir | Set-Content -Encoding utf8 (Join-Path $here 'game-dir.txt')\nWrite-Host "game folder: $GameDir"\n`);
+  fs.writeFileSync(path.join(dir, 'bin', 'launch.ps1'), `param([switch]$Intro, [switch]$SeriesS)\n$ErrorActionPreference = 'Stop'\n$here = Split-Path -Parent $PSScriptRoot\n$gameDir = (Get-Content (Join-Path $here 'game-dir.txt') -TotalCount 1).Trim()\nNew-Item -ItemType Directory -Force (Join-Path $here 'logs') | Out-Null\n"fake run $gameDir series-$(if ($SeriesS) {'s'} else {'x'})" | Set-Content (Join-Path $here 'logs\\play.log')\nWrite-Host "game: $gameDir"\nStart-Sleep -Seconds 8\nexit 0\n`);
+  for (const f of ['series-x.cmd', 'series-s.cmd', 'configure.cmd']) fs.writeFileSync(path.join(dir, f), '@echo off\r\n');
+  return dir;
+}
+
+describe('Vice Station 0.2.8', { timeout: 240000 }, () => {
   const userData = tempDir('ab');
   const fakeGameDir = tempDir('game');
   const fakeExe = path.join(fakeGameDir, 'Game_Scarlett_Master.exe');
   fs.writeFileSync(fakeExe, Buffer.alloc(4096, 1));
+  const larpDir = makeFakeLarp(tempDir('larp'));
 
   test('Cenário A: primeira execução → concluir onboarding → painel funcional', { timeout: 90000 }, async () => {
-    const { app, page, errors } = await launch(userData, { VICE_STATION_TEST_PICK_EXE: fakeExe });
+    const { app, page, errors } = await launch(userData, { VICE_STATION_TEST_PICK_EXE: fakeExe, VICE_STATION_TEST_PICK_LARP: path.dirname(larpDir) });
     try {
       assert.equal(await page.locator('[data-testid="wizard"]').count(), 1, 'o assistente deve aparecer na primeira execução');
       await page.click('[data-testid="next-welcome"]');
@@ -99,7 +120,15 @@ describe('Vice Station 0.2.7', { timeout: 240000 }, () => {
       // Detecção real do hardware (PowerShell); pode levar alguns segundos.
       await page.waitForSelector('[data-testid="next-system"]:not([disabled])', { timeout: 60000 });
       await page.click('[data-testid="next-system"]');
+
+      // Etapa de compatibilidade: a pasta-mãe é aceita e a build dentro dela é encontrada e validada.
+      await page.waitForSelector('[data-testid="step-compat"]');
+      await page.click('[data-testid="choose-larp"]');
+      await page.waitForSelector('[data-testid="larp-checks"] li.ok', { timeout: 10000 });
+      assert.match(await page.locator('[data-testid="larp-checks"]').innerText(), /SHA-256 confere/);
+      await page.click('[data-testid="next-compat"]');
       await page.waitForSelector('[data-testid="step-finish"]');
+      assert.match(await page.locator('.summary-card').innerText(), /LarpCity v9\.9\.9-amd/);
       await page.click('[data-testid="finish-setup"]');
 
       await page.waitForSelector('[data-testid="dashboard"]', { timeout: 10000 });
@@ -113,8 +142,10 @@ describe('Vice Station 0.2.7', { timeout: 240000 }, () => {
 
       const s = readSettings(userData);
       assert.equal(s.onboarding.completed, true);
-      assert.equal(s.onboarding.appVersion, '0.2.7');
+      assert.equal(s.onboarding.appVersion, '0.2.8');
       assert.equal(s.gameExePath, fs.realpathSync(fakeExe));
+      assert.equal(s.larpDir, larpDir);
+      assert.ok(s.profile === 'series-x' || s.profile === 'series-s', 'perfil salvo');
       assert.ok(s.systemInfo && s.systemInfo.os, 'informações do sistema persistidas');
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
     } finally {
@@ -139,8 +170,69 @@ describe('Vice Station 0.2.7', { timeout: 240000 }, () => {
 
       // Logs: a página de configurações mostra o log real.
       const logText = await page.locator('[data-testid="log-view"]').innerText();
-      assert.match(logText, /Vice Station 0\.2\.7 iniciado/);
+      assert.match(logText, /Vice Station 0\.2\.8 iniciado/);
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('Jogar: configure.ps1 + launch.ps1 reais, estado em execução e fim da sessão', { timeout: 90000 }, async () => {
+    const { app, page, errors } = await launch(userData);
+    page.on('dialog', d => d.accept()); // aceita aviso de build de outro fabricante, se a placa não for AMD
+    try {
+      await page.waitForSelector('[data-testid="dash-larp-version"]:has-text("v9.9.9-amd")', { timeout: 10000 });
+      await page.click('[data-testid="play"]');
+      await page.waitForSelector('[data-testid="launch-result"]', { timeout: 20000 });
+      assert.match(await page.locator('[data-testid="launch-result"]').innerText(), /Jogo iniciado/);
+      assert.equal(await page.getAttribute('[data-testid="game-indicator"]', 'aria-label'), 'Em execução');
+      assert.equal(await page.locator('[data-testid="play"]').isDisabled(), true, 'não deixa iniciar duas vezes');
+      // configure.ps1 gravou a pasta do jogo; launch.ps1 leu e gravou o play.log com o perfil.
+      assert.equal(fs.readFileSync(path.join(larpDir, 'game-dir.txt'), 'utf8').replace(/^﻿/, '').trim(), fs.realpathSync(fakeGameDir));
+      const profile = readSettings(userData).profile;
+      await page.waitForFunction(() => !document.querySelector('[data-testid="game-indicator"]')?.classList.contains('running'), null, { timeout: 20000 });
+      assert.match(fs.readFileSync(path.join(larpDir, 'logs', 'play.log'), 'utf8'), new RegExp(`series-${profile === 'series-s' ? 's' : 'x'}`));
+      await page.waitForSelector('text=/código de saída 0/');
+      await navigate(page, 'game', 'Meu jogo');
+      await page.waitForSelector('.log-view:has-text("fake run")');
+      assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('Opções do options.ini: salva preservando comentários e com cópia .bak', { timeout: 90000 }, async () => {
+    const { app, page } = await launch(userData);
+    try {
+      await navigate(page, 'game', 'Meu jogo');
+      await page.waitForSelector('[data-testid="options-card"]');
+      await page.selectOption('[data-option="frame_rate"]', '40');
+      await page.fill('[data-option="fsr_fg_version"]', 'abc');
+      await page.click('[data-testid="save-options"]');
+      await page.waitForSelector('[data-testid="options-card"] .inline-result.error');
+      await page.fill('[data-option="fsr_fg_version"]', '3.1');
+      await page.click('[data-testid="save-options"]');
+      await page.waitForSelector('[data-testid="options-card"] .inline-result.ok');
+      const ini = fs.readFileSync(path.join(larpDir, 'options.ini'), 'utf8');
+      assert.match(ini, /^frame_rate = 40$/m);
+      assert.match(ini, /^fsr_fg_version = 3\.1$/m);
+      assert.match(ini, /; comentário preservado/);
+      assert.ok(fs.existsSync(path.join(larpDir, 'options.ini.bak')));
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('larp.exe alterado: integridade falha e o jogo não é iniciado', { timeout: 90000 }, async () => {
+    fs.appendFileSync(path.join(larpDir, 'bin', 'larp.exe'), 'adulterado');
+    const { app, page } = await launch(userData);
+    try {
+      await navigate(page, 'game', 'Meu jogo');
+      await page.waitForSelector('[data-testid="larp-integrity"]:has-text("não confere")');
+      await page.click('[data-testid="play"]');
+      await page.waitForSelector('[data-testid="launch-result"]');
+      assert.match(await page.locator('[data-testid="launch-result"]').innerText(), /SHA-256/);
+      assert.equal(await page.getAttribute('[data-testid="game-indicator"]', 'data-running'), 'false');
     } finally {
       await safeClose(app);
     }

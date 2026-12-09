@@ -1,0 +1,118 @@
+/**
+ * Configuração e inicialização real do jogo através dos scripts oficiais do LARP City.
+ *
+ *   configure → powershell -File bin\configure.ps1 -GameDir "<pasta do jogo>"   (grava game-dir.txt)
+ *   iniciar   → powershell -File bin\launch.ps1 [-SeriesS]                       (larp.exe run "<exe>" --execute)
+ *
+ * O launch.ps1 lê game-dir.txt e options.ini a cada inicialização e grava logs\play.log na pasta do LARP.
+ */
+import { spawn, execFile } from 'node:child_process';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import type { GameStatus, LaunchResult, Profile } from '../shared/types';
+import { larpPaths } from './larp';
+import { log } from './logger';
+
+const execFileAsync = promisify(execFile);
+const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File'];
+const GAME_PROCESSES = ['larp.exe', 'game_scarlett_master.exe'];
+/** Tempo em que uma falha imediata do launch.ps1 (options.ini inválido, game-dir.txt ausente…) é reportada. */
+const EARLY_FAILURE_MS = 5000;
+
+let status: GameStatus = { running: false, source: null, pid: null, startedAt: null, lastExit: null };
+let listener: ((s: GameStatus) => void) | null = null;
+
+export function onStatusChange(cb: (s: GameStatus) => void): void {
+  listener = cb;
+}
+
+function setStatus(next: Partial<GameStatus>): void {
+  status = { ...status, ...next };
+  listener?.(status);
+}
+
+/** Procura o jogo aberto por fora do Vice Station (ou que continuou aberto após reiniciar o app). */
+async function findRunningGame(): Promise<number | null> {
+  try {
+    const { stdout } = await execFileAsync('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 10000, maxBuffer: 8 * 1024 * 1024 });
+    for (const line of stdout.split(/\r?\n/)) {
+      const cols = line.split('","').map(c => c.replace(/^"|"$/g, ''));
+      if (cols.length > 1 && GAME_PROCESSES.includes(cols[0].toLowerCase())) return Number(cols[1]) || null;
+    }
+  } catch (error) {
+    log('warn', 'Não foi possível listar processos (tasklist):', error);
+  }
+  return null;
+}
+
+export async function getStatus(): Promise<GameStatus> {
+  if (status.source === 'vice-station' && status.running) return status;
+  const pid = await findRunningGame();
+  if (pid && !status.running) setStatus({ running: true, source: 'external', pid, startedAt: null });
+  else if (!pid && status.running && status.source === 'external') setStatus({ running: false, source: null, pid: null });
+  return status;
+}
+
+export async function configureGameDir(larpDir: string, gameDir: string): Promise<LaunchResult> {
+  const script = larpPaths(larpDir).configurePs1;
+  log('info', 'Executando configure.ps1 -GameDir', gameDir);
+  try {
+    const { stdout } = await execFileAsync('powershell.exe', [...PS_ARGS, script, '-GameDir', gameDir], {
+      cwd: larpDir,
+      windowsHide: true,
+      timeout: 30000,
+    });
+    log('info', '[configure.ps1]', stdout.trim());
+    return { ok: true, message: `Pasta do jogo registrada no LARP: ${gameDir}` };
+  } catch (error) {
+    const e = error as { stderr?: string; message?: string };
+    const detail = (e.stderr || e.message || String(error)).trim();
+    log('error', 'configure.ps1 falhou:', detail);
+    return { ok: false, message: `O configure.ps1 do LARP falhou: ${detail.split(/\r?\n/)[0]}` };
+  }
+}
+
+export async function launch(larpDir: string, profile: Profile): Promise<LaunchResult> {
+  const current = await getStatus();
+  if (current.running) {
+    return { ok: false, message: current.source === 'external' ? 'O jogo já está aberto (iniciado fora do Vice Station).' : 'O jogo já está em execução.' };
+  }
+  const script = larpPaths(larpDir).launchPs1;
+  const args = [...PS_ARGS, script, ...(profile === 'series-s' ? ['-SeriesS'] : [])];
+  log('info', `Iniciando o jogo: ${path.basename(script)} ${profile === 'series-s' ? '-SeriesS' : ''} em ${larpDir}`);
+
+  const child = spawn('powershell.exe', args, { cwd: larpDir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const started = Date.now();
+  const output: string[] = [];
+  const collect = (prefix: string) => (chunk: Buffer) => {
+    for (const line of chunk.toString('utf8').split(/\r?\n/).filter(Boolean)) {
+      output.push(line);
+      log(prefix === 'err' ? 'warn' : 'info', `[launch.ps1] ${line}`);
+    }
+  };
+  child.stdout.on('data', collect('out'));
+  child.stderr.on('data', collect('err'));
+
+  setStatus({ running: true, source: 'vice-station', pid: child.pid ?? null, startedAt: new Date(started).toISOString() });
+
+  const exited = new Promise<number | null>(resolve => {
+    child.on('error', error => {
+      log('error', 'Falha ao iniciar o PowerShell:', error);
+      output.push(error.message);
+      resolve(-1);
+    });
+    child.on('exit', code => resolve(code));
+  });
+
+  void exited.then(code => {
+    const durationSec = Math.round((Date.now() - started) / 1000);
+    log(code === 0 ? 'info' : 'warn', `Jogo encerrado: código ${code} após ${durationSec} s`);
+    setStatus({ running: false, source: null, pid: null, startedAt: null, lastExit: { code, at: new Date().toISOString(), durationSec } });
+  });
+
+  const early = await Promise.race([exited, new Promise<'running'>(r => setTimeout(() => r('running'), EARLY_FAILURE_MS))]);
+  if (early === 'running') return { ok: true, message: 'Jogo iniciado. A primeira execução de uma versão nova monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.' };
+  if (early === 0) return { ok: true, message: 'O launch.ps1 terminou sem erro.' };
+  const reason = output.filter(l => !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)).slice(-3).join(' ') || `código ${early}`;
+  return { ok: false, message: `O LARP não iniciou: ${reason}` };
+}
