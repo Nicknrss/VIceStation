@@ -54,7 +54,8 @@ export function parseBuildTxt(text: string): LarpBuild {
     const line = lines.find(l => l.toLowerCase().startsWith(name.toLowerCase() + ':'));
     return line ? line.slice(line.indexOf(':') + 1).trim() : null;
   };
-  const vendor = /\bWindows\s+(AMD|NVIDIA)\b/i.exec(title)?.[1]?.toUpperCase() as LarpBuild['vendor'] | undefined;
+  const vendorText = /\bWindows\s+(AMD|NVIDIA|Intel(?:\s+Arc)?)\b/i.exec(title)?.[1]?.toUpperCase();
+  const vendor: LarpBuild['vendor'] | undefined = vendorText?.startsWith('INTEL') ? 'Intel' : (vendorText as LarpBuild['vendor'] | undefined);
   const kind = /\((FULL|UPDATE)\)/i.exec(title)?.[1]?.toUpperCase() as LarpBuild['kind'] | undefined;
   const sha = field('larp.exe SHA-256');
   return {
@@ -142,7 +143,7 @@ export async function inspectLarp(input: string, detectedVendor: string | null):
   const build = buildText ? parseBuildTxt(buildText) : null;
   if (!build) problems.push('BUILD.txt não encontrado: esta não parece ser uma pasta do LARP City.');
   else {
-    if (!build.vendor) problems.push('O BUILD.txt não informa se a build é AMD ou NVIDIA.');
+    if (!build.vendor) problems.push('O BUILD.txt não informa o fabricante da build (AMD, NVIDIA ou Intel Arc).');
     if (!build.version) warnings.push('Não foi possível ler a versão no BUILD.txt.');
     if (build.kind === 'UPDATE') warnings.push('Esta pasta veio de um pacote UPDATE. Para instalações limpas use sempre a build FULL.');
   }
@@ -165,7 +166,7 @@ export async function inspectLarp(input: string, detectedVendor: string | null):
     }
   }
 
-  if (build?.vendor && (detectedVendor === 'AMD' || detectedVendor === 'NVIDIA') && build.vendor !== detectedVendor) {
+  if (build?.vendor && (detectedVendor === 'AMD' || detectedVendor === 'NVIDIA' || detectedVendor === 'Intel') && build.vendor !== detectedVendor) {
     warnings.push(`Esta é uma build ${build.vendor}, mas a placa de vídeo detectada é ${detectedVendor}. Use a build FULL ${detectedVendor}.`);
   }
 

@@ -1,10 +1,9 @@
 import type { StringKey } from '../../i18n';
 import { useApp } from '../../state/AppContext';
 
-type Page = 'updates' | 'achievements' | 'backups' | 'saves';
+type Page = 'achievements' | 'backups' | 'saves';
 
 const CONTENT: Record<Page, [StringKey, StringKey, StringKey]> = {
-  updates: ['updatesTitle', 'updatesText', 'updatesNext'],
   achievements: ['achievementsTitle', 'achievementsText', 'achievementsNext'],
   backups: ['backupsTitle', 'backupsText', 'backupsNext'],
   saves: ['savesTitle', 'savesText', 'savesNext'],

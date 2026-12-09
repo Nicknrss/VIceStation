@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { _electron as electron } from 'playwright-core';
 
+const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ELECTRON = require('electron');
@@ -54,7 +56,7 @@ async function launch(userData, extraEnv = {}) {
   const app = await electron.launch({
     executablePath: ELECTRON,
     args: [ROOT, '--lang=pt-BR'],
-    env: { ...process.env, VICE_STATION_USER_DATA: userData, ...extraEnv },
+    env: { ...process.env, VICE_STATION_LARP_API: 'http://127.0.0.1:9', VICE_STATION_USER_DATA: userData, ...extraEnv },
     timeout: 30000,
   });
   running.add(app);
@@ -95,7 +97,7 @@ function makeFakeLarp(root) {
   return dir;
 }
 
-describe('Vice Station 0.2.8', { timeout: 240000 }, () => {
+describe(`Vice Station ${VERSION}`, { timeout: 240000 }, () => {
   const userData = tempDir('ab');
   const fakeGameDir = tempDir('game');
   const fakeExe = path.join(fakeGameDir, 'Game_Scarlett_Master.exe');
@@ -123,6 +125,9 @@ describe('Vice Station 0.2.8', { timeout: 240000 }, () => {
 
       // Etapa de compatibilidade: a pasta-mãe é aceita e a build dentro dela é encontrada e validada.
       await page.waitForSelector('[data-testid="step-compat"]');
+      // Sem instalação configurada, o padrão é "Baixar e instalar"; aqui usamos uma pasta já existente.
+      assert.equal(await page.locator('[data-testid="mode-download"]').getAttribute('aria-selected'), 'true');
+      await page.click('[data-testid="mode-existing"]');
       await page.click('[data-testid="choose-larp"]');
       await page.waitForSelector('[data-testid="larp-checks"] li.ok', { timeout: 10000 });
       assert.match(await page.locator('[data-testid="larp-checks"]').innerText(), /SHA-256 confere/);
@@ -142,7 +147,7 @@ describe('Vice Station 0.2.8', { timeout: 240000 }, () => {
 
       const s = readSettings(userData);
       assert.equal(s.onboarding.completed, true);
-      assert.equal(s.onboarding.appVersion, '0.2.8');
+      assert.equal(s.onboarding.appVersion, VERSION);
       assert.equal(s.gameExePath, fs.realpathSync(fakeExe));
       assert.equal(s.larpDir, larpDir);
       assert.ok(s.profile === 'series-x' || s.profile === 'series-s', 'perfil salvo');
@@ -170,7 +175,7 @@ describe('Vice Station 0.2.8', { timeout: 240000 }, () => {
 
       // Logs: a página de configurações mostra o log real.
       const logText = await page.locator('[data-testid="log-view"]').innerText();
-      assert.match(logText, /Vice Station 0\.2\.8 iniciado/);
+      assert.match(logText, new RegExp(`Vice Station ${VERSION.replace(/\./g, '\\.')} iniciado`));
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
     } finally {
       await safeClose(app);

@@ -5,7 +5,7 @@
  * aqui e os tipos de shared/ são importados apenas como tipo (apagados na compilação).
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { EffectiveTheme, GameStatus, ViceStationApi } from '../shared/types';
+import type { AppUpdateState, EffectiveTheme, GameStatus, InstallProgress, ViceStationApi } from '../shared/types';
 
 const api: ViceStationApi = {
   getAppInfo: () => ipcRenderer.invoke('app:info'),
@@ -36,6 +36,25 @@ const api: ViceStationApi = {
   },
   readPlayLog: lines => ipcRenderer.invoke('larp:play-log', lines),
   openPath: target => ipcRenderer.invoke('shell:open-path', target),
+  listLarpReleases: force => ipcRenderer.invoke('larp:releases', force),
+  chooseInstallDir: () => ipcRenderer.invoke('larp:choose-install-dir'),
+  installLarp: request => ipcRenderer.invoke('larp:install', request),
+  cancelInstall: () => ipcRenderer.invoke('larp:install-cancel'),
+  onInstallProgress: cb => {
+    const listener = (_e: IpcRendererEvent, p: InstallProgress) => cb(p);
+    ipcRenderer.on('larp:install-progress', listener);
+    return () => ipcRenderer.removeListener('larp:install-progress', listener);
+  },
+  getAppUpdateState: () => ipcRenderer.invoke('app-update:state'),
+  checkAppUpdate: () => ipcRenderer.invoke('app-update:check'),
+  downloadAppUpdate: () => ipcRenderer.invoke('app-update:download'),
+  installAppUpdate: () => ipcRenderer.invoke('app-update:install'),
+  onAppUpdate: cb => {
+    const listener = (_e: IpcRendererEvent, s: AppUpdateState) => cb(s);
+    ipcRenderer.on('app-update:state', listener);
+    return () => ipcRenderer.removeListener('app-update:state', listener);
+  },
+  openExternal: url => ipcRenderer.invoke('shell:open-external', url),
   readLogTail: lines => ipcRenderer.invoke('logs:tail', lines),
   openLogFolder: () => ipcRenderer.invoke('logs:open-folder'),
   showInFolder: file => ipcRenderer.invoke('shell:show-in-folder', file),

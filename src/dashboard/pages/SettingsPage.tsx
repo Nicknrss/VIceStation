@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ThemeMode } from '../../../shared/types';
+import { APP_REPO, type AppUpdateState, type ThemeMode } from '../../../shared/types';
+import { ReleaseNotes } from '../../components/ReleaseNotes';
 import { api, errorMessage } from '../../api';
 import { HardwareGrid } from '../../components/HardwareGrid';
 import { LanguageSelect } from '../../onboarding/Onboarding';
@@ -113,6 +114,8 @@ export function SettingsPage() {
         </div>
       </article>
 
+      <AppUpdateCard />
+
       <article className="settings-card">
         <h2>{t('aboutSection')}</h2>
         <p>
@@ -121,8 +124,80 @@ export function SettingsPage() {
         <p className="path">
           {t('dataFolder')}: {info.userDataPath}
         </p>
-        <div className="muted-note">{t('appUpdatesNote')}</div>
       </article>
     </div>
+  );
+}
+
+/** Atualização do próprio Vice Station (GitHub Releases), sempre com confirmação do usuário. */
+function AppUpdateCard() {
+  const { t, settings, update, locale } = useApp();
+  const [state, setState] = useState<AppUpdateState | null>(null);
+
+  useEffect(() => {
+    void api.getAppUpdateState().then(setState);
+    return api.onAppUpdate(setState);
+  }, []);
+
+  const s = state;
+  const repo = `${APP_REPO.owner}/${APP_REPO.repo}`;
+  let line = '';
+  if (s?.status === 'unsupported') line = t('appUnsupported');
+  else if (s?.status === 'checking') line = t('appChecking');
+  else if (s?.status === 'not-available') line = t('appUpToDate', { version: s.currentVersion });
+  else if (s?.status === 'available') line = t('appAvailable', { version: s.version ?? '' });
+  else if (s?.status === 'downloading') line = t('appDownloading', { percent: s.percent ?? 0 });
+  else if (s?.status === 'downloaded') line = t('appDownloaded', { version: s.version ?? '' });
+  else if (s?.status === 'error') line = s.error ?? '';
+
+  return (
+    <article className="settings-card" data-testid="app-update-card">
+      <h2>{t('appUpdateSection')}</h2>
+      <p>{t('appUpdateText', { repo })}</p>
+      <p>
+        {t('versionLabel')}: <b>{s?.currentVersion ?? '—'}</b>
+      </p>
+      {line && (
+        <div className={`inline-result ${s?.status === 'error' ? 'error' : s?.status === 'available' || s?.status === 'downloaded' ? 'ok' : ''}`} data-testid="app-update-status">
+          {line}
+        </div>
+      )}
+      {s?.status === 'downloading' && (
+        <div className="progress-track big">
+          <i style={{ width: `${s.percent ?? 0}%` }} />
+        </div>
+      )}
+      {s?.releaseNotes && (s.status === 'available' || s.status === 'downloaded') && <div className="release-notes"><ReleaseNotes text={s.releaseNotes} /></div>}
+      {s?.checkedAt && <div className="muted-note">{t('lastChecked', { date: new Date(s.checkedAt).toLocaleString(locale) })}</div>}
+      <div className="button-row">
+        {s?.status === 'available' && (
+          <button className="button primary" onClick={() => void api.downloadAppUpdate().then(setState)}>
+            {t('appDownload')}
+          </button>
+        )}
+        {s?.status === 'downloaded' && (
+          <button className="button primary" onClick={() => void api.installAppUpdate()}>
+            {t('appRestart')}
+          </button>
+        )}
+        <button
+          className="button secondary"
+          disabled={!s || s.status === 'unsupported' || s.status === 'checking' || s.status === 'downloading'}
+          onClick={() => void api.checkAppUpdate().then(setState)}
+          data-testid="check-app-update"
+        >
+          {s?.status === 'checking' ? t('appChecking') : t('checkNow')}
+        </button>
+        <button className="button text" onClick={() => void api.openExternal(`https://github.com/${repo}/releases`)}>
+          {t('openReleases')} ↗
+        </button>
+      </div>
+      <label className="check-row">
+        <input type="checkbox" checked={settings.autoCheckAppUpdates} onChange={e => void update({ autoCheckAppUpdates: e.target.checked })} />
+        <span>
+          <strong>{t('autoCheck')}</strong>
+        </span>
+      </label>
+    </article>
   );
 }

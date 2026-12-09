@@ -1,7 +1,17 @@
 {
   "name": "vice-station",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Vice Station: launcher e gerenciador do LARP City para Windows",
+  "license": "GPL-3.0-only",
+  "author": "Nicknrss",
+  "homepage": "https://github.com/Nicknrss/vice-station#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nicknrss/vice-station.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Nicknrss/vice-station/issues"
+  },
   "main": "build/electron/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.electron.json && vite build",
@@ -12,7 +22,8 @@
     "dist": "npm run build && electron-builder --win nsis",
     "audit": "npm audit",
     "audit:prod": "npm audit --omit=dev",
-    "icon": "electron scripts/render-icon.cjs"
+    "icon": "electron scripts/render-icon.cjs",
+    "release": "npm run build && electron-builder --win nsis --publish always"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -53,8 +64,17 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Vice Station",
-      "deleteAppDataOnUninstall": false
-    }
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Nicknrss",
+        "repo": "vice-station",
+        "releaseType": "release"
+      }
+    ]
   },
   "overrides": {
     "tar": "8.0.5",
@@ -62,5 +82,8 @@
   },
   "allowScripts": {
     "electron-winstaller@5.4.0": true
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

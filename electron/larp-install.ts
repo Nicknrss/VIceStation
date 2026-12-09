@@ -1,0 +1,241 @@
+/**
+ * Download e instalação de uma build FULL do LARP City.
+ *
+ * Etapas (nenhuma instalação existente é tocada antes da validação):
+ *   1. preparing   — confere a pasta de destino e o espaço livre
+ *   2. downloading — baixa o .zip para uma pasta temporária DENTRO da pasta escolhida (mesmo disco)
+ *   3. verifying   — SHA-256 do arquivo = digest publicado pelo GitHub
+ *   4. extracting  — tar.exe do Windows (bsdtar; recusa caminhos absolutos e "..")
+ *   5. validating  — BUILD.txt: FULL, fabricante esperado, SHA-256 do larp.exe, arquivos obrigatórios
+ *   6. migrating   — opcional: copia saves (data\), controls.ini, game-dir.txt e opções da instalação anterior
+ *   7. finishing   — move para "<pasta>\LarpCity <versão> <fabricante>" e remove os temporários
+ * Em qualquer falha ou cancelamento, os temporários são apagados e as configurações não mudam.
+ */
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { promisify } from 'node:util';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
+import type { InstallProgress, InstallResult, LarpReleaseAsset, LarpVariant } from '../shared/types';
+import { applyOptions, inspectLarp, larpPaths, parseOptions } from './larp';
+import { USER_AGENT } from './larp-releases';
+import { log } from './logger';
+
+const execFileAsync = promisify(execFile);
+const MB = 1024 * 1024;
+/** Margem além do tamanho extraído (logs, primeira execução). O cache de shaders cresce depois e é avisado na interface. */
+const SAFETY_BYTES = 512 * MB;
+
+let current: AbortController | null = null;
+
+export function isInstalling(): boolean {
+  return current !== null;
+}
+
+export function cancelInstall(): void {
+  current?.abort();
+}
+
+export async function freeBytes(dir: string): Promise<number | null> {
+  try {
+    const s = await fsp.statfs(dir);
+    return Number(s.bavail) * Number(s.bsize);
+  } catch {
+    return null;
+  }
+}
+
+function tarExe(): string {
+  return path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
+}
+
+/** Soma o tamanho descompactado listando o zip (tar -tvf). */
+async function uncompressedSize(zip: string): Promise<number | null> {
+  try {
+    const { stdout } = await execFileAsync(tarExe(), ['-tvf', zip], { windowsHide: true, maxBuffer: 32 * MB, timeout: 120000 });
+    let total = 0;
+    for (const line of stdout.split(/\r?\n/)) {
+      const cols = line.trim().split(/\s+/);
+      const size = Number(cols[4]);
+      if (Number.isFinite(size)) total += size;
+    }
+    return total || null;
+  } catch {
+    return null;
+  }
+}
+
+async function findBuildDir(root: string, depth = 3): Promise<string | null> {
+  if (fs.existsSync(path.join(root, 'BUILD.txt'))) return root;
+  if (depth === 0) return null;
+  for (const entry of await fsp.readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const found = await findBuildDir(path.join(root, entry.name), depth - 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Copia da instalação anterior o que é do usuário. A instalação anterior não é alterada. */
+async function migrate(from: string, to: string): Promise<string[]> {
+  const copied: string[] = [];
+  const src = larpPaths(from);
+  const dst = larpPaths(to);
+  const data = path.join(from, 'data');
+  if (fs.existsSync(data)) {
+    await fsp.cp(data, path.join(to, 'data'), { recursive: true, errorOnExist: false, force: false });
+    copied.push('data\\ (saves e configurações do jogo)');
+  }
+  for (const name of ['controls.ini', 'game-dir.txt']) {
+    const f = path.join(from, name);
+    if (fs.existsSync(f) && !fs.existsSync(path.join(to, name))) {
+      await fsp.copyFile(f, path.join(to, name));
+      copied.push(name);
+    }
+  }
+  // options.ini: mantém o arquivo novo (pode ter chaves novas) e aplica só os valores antigos de chaves que ele já tem.
+  if (fs.existsSync(src.options) && fs.existsSync(dst.options)) {
+    const oldValues = parseOptions(await fsp.readFile(src.options, 'utf8'));
+    const newText = await fsp.readFile(dst.options, 'utf8');
+    const known = parseOptions(newText);
+    const patch = Object.fromEntries(Object.entries(oldValues).filter(([k]) => k in known));
+    if (Object.keys(patch).length) {
+      await fsp.writeFile(dst.options, applyOptions(newText, patch), 'utf8');
+      copied.push('options.ini (valores)');
+    }
+  }
+  return copied;
+}
+
+export interface InstallJob {
+  asset: LarpReleaseAsset;
+  version: string;
+  parentDir: string;
+  migrateFrom: string | null;
+  detectedVendor: LarpVariant | null;
+  onProgress(p: InstallProgress): void;
+}
+
+export async function installLarp(job: InstallJob): Promise<InstallResult> {
+  if (current) return { ok: false, message: 'Já existe uma instalação em andamento.' };
+  const controller = new AbortController();
+  current = controller;
+  const { asset, parentDir, onProgress } = job;
+  const stamp = Date.now();
+  const staging = path.join(parentDir, `.vice-station-download-${stamp}`);
+  const finalDir = path.join(parentDir, `LarpCity ${job.version} ${asset.variant}`);
+  const zipFile = path.join(staging, asset.name);
+  const extractDir = path.join(staging, 'extract');
+  const fail = (message: string): InstallResult => {
+    onProgress({ phase: 'error', message });
+    return { ok: false, message };
+  };
+
+  try {
+    // 1. Pasta e espaço
+    onProgress({ phase: 'preparing' });
+    if (asset.kind !== 'FULL') return fail('Somente builds FULL podem ser instaladas.');
+    if (!path.isAbsolute(parentDir) || !fs.existsSync(parentDir)) return fail('A pasta de instalação não existe.');
+    if (fs.existsSync(finalDir) && (await fsp.readdir(finalDir)).length > 0) {
+      return fail(`Já existe uma pasta "${path.basename(finalDir)}" com arquivos em ${parentDir}. Escolha outra pasta ou remova-a manualmente.`);
+    }
+    const free = await freeBytes(parentDir);
+    const estimate = asset.size * 4 + SAFETY_BYTES;
+    if (free !== null && free < estimate) {
+      return fail(`Espaço insuficiente em ${parentDir}: livres ${(free / 1024 ** 3).toFixed(1)} GB, necessários cerca de ${(estimate / 1024 ** 3).toFixed(1)} GB.`);
+    }
+    await fsp.mkdir(extractDir, { recursive: true });
+
+    // 2. Download com SHA-256 calculado durante a transferência
+    log('info', `Baixando ${asset.name} (${(asset.size / MB).toFixed(0)} MB) para ${staging}`);
+    const res = await fetch(asset.url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow', signal: controller.signal });
+    if (!res.ok || !res.body) return fail(`Falha no download: o servidor respondeu ${res.status}.`);
+    const total = Number(res.headers.get('content-length')) || asset.size;
+    const hash = createHash('sha256');
+    let received = 0;
+    let lastEmit = 0;
+    const meter = new Transform({
+      transform(chunk: Buffer, _enc, cb) {
+        hash.update(chunk);
+        received += chunk.length;
+        const now = Date.now();
+        if (now - lastEmit > 200) {
+          lastEmit = now;
+          onProgress({ phase: 'downloading', received, total });
+        }
+        cb(null, chunk);
+      },
+    });
+    await pipeline(Readable.fromWeb(res.body as unknown as WebReadableStream<Uint8Array>), meter, fs.createWriteStream(zipFile), { signal: controller.signal });
+    onProgress({ phase: 'downloading', received, total });
+
+    // 3. Verificação
+    onProgress({ phase: 'verifying' });
+    const actual = hash.digest('hex');
+    if (asset.sha256) {
+      if (actual !== asset.sha256) return fail('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.');
+    } else {
+      log('warn', `Release sem digest SHA-256 para ${asset.name}; a integridade será verificada pelo BUILD.txt.`);
+    }
+
+    const needed = await uncompressedSize(zipFile);
+    const freeNow = await freeBytes(parentDir);
+    if (needed && freeNow !== null && freeNow < needed + SAFETY_BYTES) {
+      return fail(`Espaço insuficiente para extrair: são necessários ${((needed + SAFETY_BYTES) / 1024 ** 3).toFixed(1)} GB livres.`);
+    }
+
+    // 4. Extração
+    onProgress({ phase: 'extracting', total: needed ?? undefined });
+    try {
+      await execFileAsync(tarExe(), ['-xf', zipFile, '-C', extractDir], { windowsHide: true, timeout: 15 * 60000, maxBuffer: 16 * MB, signal: controller.signal });
+    } catch (error) {
+      if (controller.signal.aborted) throw error;
+      const e = error as { stderr?: string; message?: string };
+      return fail(`Falha ao extrair o pacote: ${(e.stderr || e.message || '').trim().split(/\r?\n/)[0]}`);
+    }
+
+    // 5. Validação pelo BUILD.txt
+    onProgress({ phase: 'validating' });
+    const buildDir = await findBuildDir(extractDir);
+    if (!buildDir) return fail('O pacote não contém BUILD.txt. Nada foi instalado.');
+    const info = await inspectLarp(buildDir, job.detectedVendor);
+    if (info.build?.kind !== 'FULL') return fail(`O BUILD.txt indica um pacote ${info.build?.kind ?? 'desconhecido'}, não FULL. Nada foi instalado.`);
+    if (info.build.vendor !== asset.variant) return fail(`O BUILD.txt indica uma build ${info.build.vendor ?? '?'}, mas era esperada ${asset.variant}. Nada foi instalado.`);
+    if (!info.ok) return fail(`Validação falhou: ${info.problems.join(' ')}`);
+    if (info.integrity !== 'ok') log('warn', 'Integridade do larp.exe não verificável pelo BUILD.txt:', info.integrity);
+
+    // 6. Migração opcional
+    let migrated: string[] = [];
+    if (job.migrateFrom && fs.existsSync(job.migrateFrom)) {
+      onProgress({ phase: 'migrating' });
+      migrated = await migrate(job.migrateFrom, buildDir);
+    }
+
+    // 7. Mover para o destino final e limpar
+    onProgress({ phase: 'finishing' });
+    if (fs.existsSync(finalDir)) await fsp.rm(finalDir, { recursive: true, force: true }); // só chega aqui se estiver vazia
+    await fsp.rename(buildDir, finalDir);
+    await fsp.rm(staging, { recursive: true, force: true });
+
+    const extra = migrated.length ? ` Copiado da instalação anterior: ${migrated.join(', ')}.` : '';
+    log('info', `LARP City instalado em ${finalDir}.${extra}`);
+    onProgress({ phase: 'done', message: finalDir });
+    return { ok: true, larpDir: finalDir, message: `${info.build.title} instalado em ${finalDir}.${extra}` };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      onProgress({ phase: 'cancelled' });
+      log('info', 'Instalação do LARP cancelada pelo usuário.');
+      return { ok: false, message: 'Instalação cancelada. Nenhum arquivo foi mantido.' };
+    }
+    log('error', 'Instalação do LARP falhou:', error);
+    const msg = error instanceof Error ? error.message : String(error);
+    return fail(/ENOSPC/.test(msg) ? 'Espaço em disco esgotado durante a instalação. Nada foi instalado.' : `Falha na instalação: ${msg}`);
+  } finally {
+    current = null;
+    await fsp.rm(staging, { recursive: true, force: true }).catch(() => {});
+  }
+}

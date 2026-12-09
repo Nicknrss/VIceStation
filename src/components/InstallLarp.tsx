@@ -1,0 +1,125 @@
+import { useEffect, useState } from 'react';
+import type { InstallDirChoice, InstallProgress, LarpRelease, LarpReleaseAsset } from '../../shared/types';
+import { api, errorMessage } from '../api';
+import { useApp } from '../state/AppContext';
+import { formatBytes } from '../state/useReleases';
+
+/**
+ * Fluxo de instalação de uma build FULL: escolher a pasta (com espaço livre), opcionalmente trazer saves
+ * da instalação atual, baixar com progresso e cancelar. Toda a validação acontece no main process.
+ */
+export function InstallLarp({ release, asset, onInstalled }: { release: LarpRelease; asset: LarpReleaseAsset; onInstalled?(dir: string, message: string): void }) {
+  const { t, settings, setSettings } = useApp();
+  const [dir, setDir] = useState<InstallDirChoice | null>(null);
+  const [migrate, setMigrate] = useState(true);
+  const [progress, setProgress] = useState<InstallProgress | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const running = !!progress && !['done', 'error', 'cancelled'].includes(progress.phase);
+  const need = asset.size * 4 + 512 * 1024 ** 2;
+  const enough = dir?.freeBytes == null || dir.freeBytes >= need;
+
+  useEffect(() => api.onInstallProgress(setProgress), []);
+
+  async function chooseDir() {
+    const r = await api.chooseInstallDir();
+    if (r) setDir(r);
+  }
+
+  async function install() {
+    if (!dir) return;
+    setResult(null);
+    setProgress({ phase: 'preparing' });
+    try {
+      const r = await api.installLarp({ tag: release.tag, assetName: asset.name, parentDir: dir.dir, migrateFrom: migrate ? settings.larpDir : null });
+      setResult({ ok: r.ok, text: r.message });
+      if (r.ok && r.larpDir) {
+        setSettings(await api.getSettings());
+        onInstalled?.(r.larpDir, r.message);
+      }
+    } catch (e) {
+      setResult({ ok: false, text: errorMessage(e) });
+      setProgress(null);
+    }
+  }
+
+  const pct = progress?.phase === 'downloading' && progress.total ? Math.min(100, Math.round(((progress.received ?? 0) / progress.total) * 100)) : null;
+  const phaseText = (p: InstallProgress) => {
+    switch (p.phase) {
+      case 'preparing':
+        return t('phasePreparing');
+      case 'downloading':
+        return t('phaseDownloading', { done: formatBytes(p.received), total: formatBytes(p.total) });
+      case 'verifying':
+        return t('phaseVerifying');
+      case 'extracting':
+        return t('phaseExtracting');
+      case 'validating':
+        return t('phaseValidating');
+      case 'migrating':
+        return t('phaseMigrating');
+      case 'finishing':
+        return t('phaseFinishing');
+      default:
+        return '';
+    }
+  };
+
+  return (
+    <div className="install-flow" data-testid="install-flow">
+      <div className="folder-picker">
+        <div className="folder-icon">⇩</div>
+        <div className="folder-copy">
+          <strong>{dir ? dir.dir : t('installFolder')}</strong>
+          <span>
+            {dir
+              ? `${dir.freeBytes != null ? t('freeSpace', { free: formatBytes(dir.freeBytes) }) : ''} · ${t('needSpace', { need: formatBytes(need) })}`
+              : `${asset.name} · ${formatBytes(asset.size)}`}
+          </span>
+        </div>
+        <button className="button secondary" onClick={() => void chooseDir()} disabled={running} data-testid="choose-install-dir">
+          {t('chooseInstallFolder')}
+        </button>
+      </div>
+      <div className="muted-note">{t('installFolderHint')}</div>
+      {dir && !enough && <div className="inline-result error">{t('notEnoughSpace')}</div>}
+      {settings.larpDir && (
+        <label className="check-row">
+          <input type="checkbox" checked={migrate} onChange={e => setMigrate(e.target.checked)} disabled={running} />
+          <span>
+            <strong>{t('migrateLabel')}</strong>
+            <small>{t('migrateHint', { dir: settings.larpDir })}</small>
+          </span>
+        </label>
+      )}
+
+      {progress && running && (
+        <div className="progress-block" data-testid="install-progress">
+          <div className="progress-head">
+            <span>{phaseText(progress)}</span>
+            {pct !== null && <b>{pct}%</b>}
+          </div>
+          <div className={`progress-track big${pct === null ? ' indeterminate' : ''}`}>
+            <i style={{ width: pct === null ? '35%' : `${pct}%` }} />
+          </div>
+        </div>
+      )}
+      {result && (
+        <div className={`inline-result ${result.ok ? 'ok' : 'error'}`} data-testid="install-result">
+          {result.text}
+        </div>
+      )}
+
+      <div className="button-row">
+        {!running ? (
+          <button className="button primary" disabled={!dir || !enough} onClick={() => void install()} data-testid="start-install">
+            {t('downloadInstall')} · {formatBytes(asset.size)}
+          </button>
+        ) : (
+          <button className="button secondary" onClick={() => void api.cancelInstall()} disabled={progress?.phase === 'finishing'} data-testid="cancel-install">
+            {t('cancel')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

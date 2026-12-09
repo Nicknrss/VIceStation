@@ -7,13 +7,14 @@ import { GamePage } from './pages/GamePage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { UpdatesPage } from './pages/UpdatesPage';
 
 export type PageId = 'overview' | 'game' | 'updates' | 'achievements' | 'backups' | 'saves' | 'settings';
 
 const NAV: { id: PageId; label: StringKey; icon: string; subtitle: StringKey }[] = [
   { id: 'overview', label: 'overview', icon: '▦', subtitle: 'dashboardSubtitle' },
   { id: 'game', label: 'myGame', icon: '▣', subtitle: 'gameSubtitle' },
-  { id: 'updates', label: 'updates', icon: '↻', subtitle: 'notAvailable' },
+  { id: 'updates', label: 'updates', icon: '↻', subtitle: 'updatesSubtitle' },
   { id: 'achievements', label: 'achievements', icon: '◇', subtitle: 'notAvailable' },
   { id: 'backups', label: 'backups', icon: '◫', subtitle: 'notAvailable' },
   { id: 'saves', label: 'saves', icon: '▤', subtitle: 'notAvailable' },
@@ -76,7 +77,7 @@ export function Dashboard() {
         </div>
       </header>
 
-      <section className="content">
+      <section className={page === 'overview' ? 'content' : 'content narrow'}>
         <div className="page-heading">
           <div>
             <div className="eyebrow">VICE STATION</div>
@@ -88,7 +89,8 @@ export function Dashboard() {
           {page === 'overview' && <OverviewPage onNavigate={setPage} />}
           {page === 'game' && <GamePage />}
           {page === 'settings' && <SettingsPage />}
-          {(page === 'updates' || page === 'achievements' || page === 'backups' || page === 'saves') && <PlaceholderPage page={page} />}
+          {page === 'updates' && <UpdatesPage />}
+          {(page === 'achievements' || page === 'backups' || page === 'saves') && <PlaceholderPage page={page} />}
         </div>
         <footer>
           VICE STATION <span>•</span> {info.version}

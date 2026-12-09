@@ -1,30 +1,98 @@
-# Vice Station 0.2.8
+<p align="center">
+  <img src="assets/icon-256.png" width="112" alt="Vice Station">
+</p>
 
-Aplicativo desktop para Windows (Electron + React + TypeScript) que prepara e gerencia o LARP City, a camada de compatibilidade de código aberto em [github.com/larpcity/larp](https://github.com/larpcity/larp). O LARP City não inclui arquivos do jogo: é preciso ter a própria cópia.
+<h1 align="center">Vice Station</h1>
 
-## Requisitos
-- Windows 10 ou 11, 64 bits. O efeito Mica exige o Windows 11 22H2 ou mais recente.
-- Node.js LTS e npm, para desenvolvimento e build.
+<p align="center">
+  Launcher para Windows do <a href="https://github.com/larpcity/larp">LARP City</a>: instala a build certa para a sua placa de vídeo,<br>
+  confere a integridade, configura e inicia o jogo.
+</p>
 
-## Comandos
+<p align="center">
+  <a href="https://github.com/Nicknrss/vice-station/releases/latest"><b>Baixar o Vice Station</b></a> ·
+  <a href="CHANGELOG.md">Novidades</a> ·
+  <a href="PROJECT_STATUS.md">Estado do projeto</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/visao-geral.png" width="860" alt="Visão geral do Vice Station">
+</p>
+
+> [!IMPORTANT]
+> **O Vice Station é um projeto independente e não oficial.** Não é feito, mantido nem endossado pela equipe do LARP City.
+> As builds do LARP City vêm exclusivamente das [releases oficiais](https://github.com/larpcity/larp/releases), sem modificações.
+> Nenhum dos dois projetos inclui arquivos do jogo: é preciso ter a sua própria cópia.
+
+## O que ele faz
+
+- **Instala o LARP City para você.** Detecta a placa de vídeo (NVIDIA, AMD ou Intel Arc) e baixa a build **FULL** correspondente das releases oficiais, na pasta que você escolher, mostrando antes o espaço livre e o necessário.
+- **Não instala nada sem conferir.** O download é verificado pelo SHA-256 publicado pelo GitHub; depois de extrair, o `BUILD.txt` precisa confirmar que é uma build FULL do fabricante certo e que o `larp.exe` não foi alterado. Se algo falha, nada fica na pasta.
+- **Atualiza sem perder nada.** Cada versão nova vai para uma pasta nova, como o LARP recomenda, e você pode trazer os saves (`data\`), `controls.ini` e as opções da instalação anterior, que continua lá para voltar se precisar.
+- **Já tem o LARP extraído?** Basta selecionar a pasta: a validação é a mesma.
+- **Joga com um clique** no perfil Series X ou Series S (recomendado pela VRAM da placa), com as opções do `options.ini` (taxa de quadros, orçamento de streaming, versão do FSR na AMD) editáveis sem abrir o arquivo.
+- **Mostra o que está acontecendo:** estado do jogo em execução, duração da sessão, `play.log` do LARP e log próprio de diagnóstico.
+- **Se mantém atualizado:** o próprio Vice Station avisa quando há versão nova; nada é baixado nem instalado sem a sua confirmação.
+
+<table>
+  <tr>
+    <td><img src="docs/images/onboarding-download.png" alt="Instalação guiada do LARP City"></td>
+    <td><img src="docs/images/atualizacoes.png" alt="Atualizações do LARP City"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Configuração inicial: build recomendada para a placa e escolha da pasta</sub></td>
+    <td align="center"><sub>Atualizações: versão instalada, mais recente e novidades da release</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/meu-jogo.png" alt="Meu jogo"></td>
+    <td><img src="docs/images/visao-geral-claro.png" alt="Tema claro"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Meu jogo: integridade, perfil e opções</sub></td>
+    <td align="center"><sub>Tema claro (também segue o do Windows)</sub></td>
+  </tr>
+</table>
+
+## Instalação
+
+1. Baixe `Vice-Station-Setup.exe` na [última release](https://github.com/Nicknrss/vice-station/releases/latest) e execute.
+   O instalador ainda não tem assinatura digital, então o Windows SmartScreen pode pedir confirmação ("Mais informações → Executar assim mesmo").
+2. Na primeira abertura, o assistente pede o idioma, o `Game_Scarlett_Master.exe` da sua cópia do jogo, verifica o sistema
+   e oferece **Baixar e instalar** o LARP City (ou selecionar uma pasta onde ele já está).
+3. Clique em **Jogar**. A primeira execução de cada versão do LARP monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.
+
+**Requisitos:** Windows 10 ou 11 (64 bits) e uma placa de vídeo compatível com o LARP City. Veja os requisitos do LARP no [repositório oficial](https://github.com/larpcity/larp).
+
+## Privacidade e segurança
+
+- Sem conta, sem telemetria. O app só acessa a internet para consultar a API pública do GitHub (releases do LARP City e do próprio Vice Station) e baixar arquivos de lá.
+- Não modifica arquivos do jogo nem executa comandos vindos de fora: só os scripts da própria build do LARP (`configure.ps1`, `launch.ps1`), depois de validada.
+- Saves e configurações nunca são apagados. Configurações ficam em `%APPDATA%\vice-station`, mantidas em atualizações e na desinstalação.
+
+## Desenvolvimento
+
+Electron + React + TypeScript, empacotado com electron-builder (NSIS).
+
 ```powershell
 npm install        # dependências
 npm run dev        # desenvolvimento com recarregamento (Vite + tsc --watch + Electron)
 npm start          # build de produção e abre o app
-npm run typecheck  # verificação de tipos
-npm test           # typecheck + build + testes de ponta a ponta no Electron real
+npm test           # typecheck + build + testes (unidade e ponta a ponta no Electron real)
 npm run dist       # gera dist/Vice-Station-Setup.exe
-npm run icon       # regenera assets/icon.png a partir do monograma VC
 ```
 
-## Como jogar (versão atual)
-1. Baixe a build **FULL** do seu fabricante (AMD ou NVIDIA) em github.com/larpcity/larp/releases e extraia-a numa pasta própria, fora da pasta do jogo.
-2. No Vice Station, selecione o `Game_Scarlett_Master.exe` e a pasta extraída do LARP (no onboarding ou em Meu jogo).
-3. Escolha o perfil Series X ou Series S e clique em **Jogar**.
+| Pasta | Conteúdo |
+| --- | --- |
+| `electron/` | Processo principal: configurações, detecção de hardware, LARP (validação, download, instalação), inicialização do jogo, atualização do app |
+| `src/` | Interface em React (onboarding e painel) |
+| `shared/` | Tipos e funções usadas pelos dois lados |
+| `tests/` | Testes com `node:test` e Playwright controlando o Electron, com um servidor local no lugar da API do GitHub |
 
-## Onde ficam os dados
-- `%APPDATA%\vice-station\settings.json`: configurações.
-- `%APPDATA%\vice-station\logs\vice-station.log`: log de diagnóstico. Também pode ser visto em Configurações → Logs de diagnóstico.
+Publicar uma versão: veja [docs/RELEASING.md](docs/RELEASING.md).
 
-## O que funciona hoje
-Veja [PROJECT_STATUS.md](PROJECT_STATUS.md) para a lista completa e o que ainda falta, e [CHANGELOG.md](CHANGELOG.md) para o histórico.
+## Créditos e licença
+
+- [LARP City](https://github.com/larpcity/larp), da equipe LarpCity: a camada de compatibilidade que faz tudo funcionar. O Vice Station apenas baixa, valida e inicia as builds oficiais.
+- Vice Station é distribuído sob a [GPL-3.0](LICENSE), a mesma licença do LARP City.
+
+Marcas e nomes de jogos citados pertencem aos seus respectivos donos. Este projeto não tem relação com eles.

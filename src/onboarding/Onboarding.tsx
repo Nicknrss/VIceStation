@@ -7,13 +7,14 @@ import { LOCALES, type Locale } from '../../shared/types';
 import { api, errorMessage } from '../api';
 import { HardwareGrid } from '../components/HardwareGrid';
 import { LarpPicker, ProfilePicker } from '../components/LarpPicker';
+import { InstallLarp } from '../components/InstallLarp';
 import { LogoMark } from '../components/Logo';
+import { useReleases } from '../state/useReleases';
 import { gpuVendor, recommendedProfile, useLarpInfo } from '../state/useGame';
 import { completeness, LANGUAGE_NAMES, type StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
 
 const STEPS: StringKey[] = ['stepWelcome', 'stepLanguage', 'stepGame', 'stepSystem', 'stepCompat', 'stepFinish'];
-const CAPTIONS = ['WELCOME', 'LANGUAGE', 'GAME EXECUTABLE', 'SYSTEM CHECK', 'COMPATIBILITY', 'COMPLETE'];
 
 type Msg = { ok: boolean; text: string } | null;
 
@@ -32,6 +33,8 @@ export function Onboarding() {
   const [finishError, setFinishError] = useState('');
   const detectStarted = useRef(false);
   const larp = useLarpInfo();
+  const releases = useReleases();
+  const [larpMode, setLarpMode] = useState<'download' | 'existing'>(settings.larpDir ? 'existing' : 'download');
 
   const go = (n: number) => setStep(Math.max(0, Math.min(STEPS.length - 1, n)));
 
@@ -108,7 +111,7 @@ export function Onboarding() {
       <main className="wizard-main">
         <header className="wizard-top">
           <span className="top-caption">
-            VICE STATION <b> / </b> <span>{CAPTIONS[step]}</span>
+            VICE STATION <b> / </b> <span>{t(STEPS[step]).toLocaleUpperCase(locale)}</span>
           </span>
           <button
             className="theme-button"
@@ -263,15 +266,42 @@ export function Onboarding() {
               </h1>
               <p className="lead">{t('compatText')}</p>
               <div className="detected-note">
-                <span className="detected-icon">{vendor === 'AMD' ? 'A' : vendor === 'NVIDIA' ? 'N' : '?'}</span>
+                <span className="detected-icon">{vendor === 'AMD' ? 'A' : vendor === 'NVIDIA' ? 'N' : vendor === 'Intel' ? 'I' : '?'}</span>
                 <div>
                   <small>{t('recommendedBuild')}</small>
-                  <strong>{vendor ? t('buildForVendor', { vendor }) : t('vendorUnknown')}</strong>
+                  <strong>
+                    {vendor ? t('buildForVendor', { vendor }) : t('vendorUnknown')}
+                    {releases.recommended ? ` · ${releases.recommended.release.tag}` : ''}
+                  </strong>
                 </div>
                 {settings.systemInfo?.gpuDetails[0] && <span className="detected-badge">{settings.systemInfo.gpuDetails[0].name}</span>}
               </div>
-              <label className="field-label">{t('larpFolder')}</label>
-              <LarpPicker info={larp.info} onInfo={larp.setInfo} />
+              <div className="segmented" role="tablist">
+                <button role="tab" aria-selected={larpMode === 'download'} className={larpMode === 'download' ? 'active' : ''} onClick={() => setLarpMode('download')} data-testid="mode-download">
+                  <strong>{t('installAuto')}</strong>
+                  <span>{t('installAutoText')}</span>
+                </button>
+                <button role="tab" aria-selected={larpMode === 'existing'} className={larpMode === 'existing' ? 'active' : ''} onClick={() => setLarpMode('existing')} data-testid="mode-existing">
+                  <strong>{t('installHave')}</strong>
+                  <span>{t('installHaveText')}</span>
+                </button>
+              </div>
+              {larpMode === 'existing' ? (
+                <LarpPicker info={larp.info} onInfo={larp.setInfo} />
+              ) : releases.recommended ? (
+                <InstallLarp release={releases.recommended.release} asset={releases.recommended.asset} onInstalled={() => void larp.refresh()} />
+              ) : (
+                <div className="inline-result error">
+                  {releases.loading || !releases.data
+                    ? t('checkingReleases')
+                    : !vendor
+                      ? t('vendorNoGpu')
+                      : releases.data.error
+                        ? t('releasesError', { error: releases.data.error })
+                        : t('noBuildForGpu', { vendor })}
+                </div>
+              )}
+              {larpMode === 'download' && larp.info?.ok && <div className="inline-result ok">{t('larpValid', { title: larp.info.build?.title ?? '' })}</div>}
               <label className="field-label">{t('profileLabel')}</label>
               <ProfilePicker />
               <div className="info-box">

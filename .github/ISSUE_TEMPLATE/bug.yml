@@ -1,0 +1,41 @@
+name: Problema no Vice Station
+description: Algo no launcher não funciona como deveria.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        O Vice Station é um launcher **não oficial**. Problemas do jogo rodando (gráficos, travamentos dentro do jogo, desempenho)
+        são do LARP City: reporte em https://github.com/larpcity/larp/issues.
+  - type: input
+    id: version
+    attributes:
+      label: Versão do Vice Station
+      description: Configurações → Sobre.
+      placeholder: 0.2.9
+    validations:
+      required: true
+  - type: input
+    id: larp
+    attributes:
+      label: Build do LARP City
+      description: Primeira linha do BUILD.txt (ou Meu jogo → LARP City).
+      placeholder: LarpCity v1.3.0-amd - Windows AMD (FULL)
+  - type: input
+    id: system
+    attributes:
+      label: Sistema e placa de vídeo
+      placeholder: Windows 11 24H2, AMD Radeon RX 7800 XT
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu
+      description: Passo a passo para reproduzir e o que você esperava.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Configurações → Logs → Abrir pasta. Cole o trecho relevante de vice-station.log (confira antes se não há dados pessoais).
+      render: text

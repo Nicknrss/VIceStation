@@ -678,6 +678,13 @@ body[data-material='none'] {
 .page-heading {
   margin-bottom: 22px;
 }
+/* Páginas internas: coluna de leitura centralizada, com título alinhado aos cartões (tela cheia incluída). */
+.content.narrow {
+  max-width: calc(920px + 2 * clamp(18px, 3vw, 42px));
+}
+.content.narrow .settings-card {
+  max-width: none;
+}
 .page-heading h1 {
   font-size: 25px;
   margin: 7px 0 5px;
@@ -1135,4 +1142,179 @@ input.select-control {
 .field-label + .folder-picker,
 .field-label + .profile-options {
   margin-top: 0;
+}
+
+/* ---------- 0.2.9: instalação do LARP, atualizações ---------- */
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 22px 0 14px;
+}
+.segmented button {
+  text-align: left;
+  padding: 13px 15px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.segmented button:hover {
+  background: var(--hover);
+}
+.segmented button.active {
+  border-color: var(--text-2);
+  background: var(--active);
+}
+.segmented strong {
+  display: block;
+  font-size: 13px;
+}
+.segmented span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-2);
+  line-height: 1.5;
+  margin-top: 5px;
+}
+.install-flow .folder-picker {
+  margin-top: 0;
+}
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  cursor: pointer;
+}
+.check-row input {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--text);
+}
+.check-row strong {
+  display: block;
+  font-size: 12px;
+}
+.check-row small {
+  display: block;
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.5;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.progress-block {
+  margin-top: 16px;
+}
+.progress-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-2);
+  margin-bottom: 8px;
+}
+.progress-track.big {
+  height: 6px;
+  margin: 0;
+  flex: none;
+}
+.progress-track.indeterminate i {
+  animation: indeterminate 1.3s ease-in-out infinite;
+}
+@keyframes indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.release-notes {
+  max-height: 320px;
+  overflow: auto;
+  margin: 10px 0 0;
+  padding: 14px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.14);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.release-notes h3,
+.release-notes h4 {
+  font-size: 13px;
+  color: var(--text);
+  margin: 14px 0 6px;
+}
+.release-notes h3:first-child,
+.release-notes h4:first-child {
+  margin-top: 0;
+}
+.release-notes p {
+  margin: 6px 0;
+}
+.release-notes ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.release-notes li {
+  margin: 3px 0;
+}
+.release-notes blockquote {
+  margin: 6px 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+}
+.release-notes code {
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--hover);
+}
+.release-notes strong {
+  color: var(--text);
+}
+body[data-theme='light'] .release-notes {
+  background: rgba(255, 255, 255, 0.5);
+}
+.release-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.release-list li {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 2fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.release-list li > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.release-list li > span {
+  color: var(--text-3);
+}
+.release-list .button.text {
+  height: 30px;
+}
+@media (max-width: 720px) {
+  .segmented {
+    grid-template-columns: 1fr;
+  }
+  .release-list li {
+    grid-template-columns: 1fr;
+  }
 }

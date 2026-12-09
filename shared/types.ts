@@ -3,7 +3,12 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '0.2.8';
+export const APP_VERSION = '0.2.9';
+
+/** Repositório do Vice Station (atualizações do app). Manter igual a build.publish em package.json. */
+export const APP_REPO = { owner: 'Nicknrss', repo: 'vice-station' } as const;
+/** Repositório oficial do LARP City (builds do port). */
+export const LARP_REPO = { owner: 'larpcity', repo: 'larp' } as const;
 export const GAME_EXE = 'Game_Scarlett_Master.exe';
 
 export const LOCALES = ['pt-BR', 'en', 'es', 'fr', 'de', 'it', 'ja', 'zh-CN', 'ko', 'ru', 'pl', 'tr', 'nl', 'ar'] as const;
@@ -52,6 +57,12 @@ export interface Settings {
   larpDir: string | null;
   /** Perfil de console emulado: Series X (series-x.cmd) ou Series S (series-s.cmd, -SeriesS). */
   profile: Profile | null;
+  /** Oferecer builds de teste (pré-lançamento) do LARP City. */
+  includePrereleases: boolean;
+  /** Procurar atualizações do Vice Station ao abrir o app. */
+  autoCheckAppUpdates: boolean;
+  /** Última pasta escolhida para instalar o LARP City. */
+  installParentDir: string | null;
   systemInfo: SystemInfo | null;
   onboarding: {
     completed: boolean;
@@ -105,12 +116,82 @@ export interface LarpBuild {
   /** Primeira linha completa, ex.: "LarpCity v1.3.0-amd - Windows AMD (FULL)". */
   title: string;
   version: string | null;
-  vendor: 'AMD' | 'NVIDIA' | null;
+  vendor: LarpVariant | null;
   kind: 'FULL' | 'UPDATE' | null;
   branch: string | null;
   commit: string | null;
   /** SHA-256 do larp.exe declarado no BUILD.txt (maiúsculas). */
   larpExeSha256: string | null;
+}
+
+/** Variante de build do LARP para Windows: NVIDIA (sem sufixo), AMD (-amd) e Intel Arc (-arc). */
+export type LarpVariant = 'NVIDIA' | 'AMD' | 'Intel';
+
+export interface LarpReleaseAsset {
+  name: string;
+  size: number;
+  url: string;
+  /** SHA-256 publicado pelo GitHub (campo digest), em minúsculas. */
+  sha256: string | null;
+  variant: LarpVariant;
+  kind: 'FULL' | 'UPDATE';
+}
+
+export interface LarpRelease {
+  tag: string;
+  name: string;
+  prerelease: boolean;
+  publishedAt: string;
+  body: string;
+  htmlUrl: string;
+  assets: LarpReleaseAsset[];
+}
+
+export interface LarpReleasesResult {
+  releases: LarpRelease[];
+  fetchedAt: string | null;
+  /** true quando a consulta falhou e os dados vieram do cache local. */
+  fromCache: boolean;
+  error?: string;
+}
+
+export interface InstallDirChoice {
+  dir: string;
+  freeBytes: number | null;
+}
+
+export interface InstallRequest {
+  tag: string;
+  assetName: string;
+  parentDir: string;
+  /** Instalação anterior de onde copiar saves (data\), controls.ini, game-dir.txt e as opções. */
+  migrateFrom: string | null;
+}
+
+export type InstallPhase = 'preparing' | 'downloading' | 'verifying' | 'extracting' | 'validating' | 'migrating' | 'finishing' | 'done' | 'error' | 'cancelled';
+
+export interface InstallProgress {
+  phase: InstallPhase;
+  received?: number;
+  total?: number;
+  message?: string;
+}
+
+export interface InstallResult {
+  ok: boolean;
+  message: string;
+  larpDir?: string;
+}
+
+export interface AppUpdateState {
+  status: 'idle' | 'unsupported' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
+  currentVersion: string;
+  version?: string;
+  releaseNotes?: string;
+  releaseDate?: string;
+  percent?: number;
+  error?: string;
+  checkedAt?: string;
 }
 
 export type LarpOptionKey = 'frame_rate' | 'stream_budget' | 'fsr_fg_version';
@@ -172,6 +253,17 @@ export interface ViceStationApi {
   onGameStatus(cb: (status: GameStatus) => void): () => void;
   readPlayLog(lines: number): Promise<string>;
   openPath(target: 'larp' | 'game' | 'logs-larp'): Promise<void>;
+  listLarpReleases(force?: boolean): Promise<LarpReleasesResult>;
+  chooseInstallDir(): Promise<InstallDirChoice | null>;
+  installLarp(request: InstallRequest): Promise<InstallResult>;
+  cancelInstall(): Promise<void>;
+  onInstallProgress(cb: (p: InstallProgress) => void): () => void;
+  getAppUpdateState(): Promise<AppUpdateState>;
+  checkAppUpdate(): Promise<AppUpdateState>;
+  downloadAppUpdate(): Promise<AppUpdateState>;
+  installAppUpdate(): Promise<void>;
+  onAppUpdate(cb: (s: AppUpdateState) => void): () => void;
+  openExternal(url: string): Promise<void>;
   readLogTail(lines: number): Promise<string>;
   openLogFolder(): Promise<void>;
   showInFolder(file: string): Promise<void>;

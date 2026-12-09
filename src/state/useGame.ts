@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { GameStatus, LarpInfo, Profile, SystemInfo } from '../../shared/types';
+import type { GameStatus, LarpInfo, LarpVariant, Profile, SystemInfo } from '../../shared/types';
 import { api } from '../api';
 import { useApp } from './AppContext';
 
@@ -48,9 +48,10 @@ export function useGameStatus(): GameStatus | null {
   return status;
 }
 
-export function gpuVendor(sys: SystemInfo | null): 'AMD' | 'NVIDIA' | null {
-  const v = sys?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA')?.vendor;
-  return v === 'AMD' || v === 'NVIDIA' ? v : null;
+/** Fabricante usado para escolher a build: placa dedicada AMD/NVIDIA primeiro; Intel (Arc) se for a única. */
+export function gpuVendor(sys: SystemInfo | null): LarpVariant | null {
+  const v = sys?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA')?.vendor ?? sys?.gpuDetails.find(g => g.vendor === 'Intel')?.vendor;
+  return v === 'AMD' || v === 'NVIDIA' || v === 'Intel' ? v : null;
 }
 
 /**

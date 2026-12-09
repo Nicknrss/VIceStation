@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.9
+### Adicionado
+- **Baixar e instalar o LARP City.** O Vice Station consulta as releases oficiais de `github.com/larpcity/larp`, identifica a placa de vídeo (NVIDIA, AMD ou Intel Arc) e oferece a build **FULL** certa. O usuário escolhe a pasta de instalação, com espaço livre e espaço necessário mostrados antes. A instalação:
+  - baixa para uma pasta temporária no mesmo disco, com progresso e botão Cancelar;
+  - confere o SHA-256 do arquivo com o publicado pelo GitHub;
+  - extrai com o `tar.exe` do Windows e valida o `BUILD.txt` (FULL, fabricante esperado, SHA-256 do `larp.exe`, arquivos obrigatórios);
+  - só então move para `<pasta>\LarpCity <versão> <fabricante>` e passa a usar essa instalação;
+  - em qualquer falha ou cancelamento, apaga os temporários e não altera nada.
+- **Migração de saves e configurações:** ao instalar uma versão nova, copia `data\`, `controls.ini`, `game-dir.txt` e os valores do `options.ini` da instalação atual. A instalação anterior não é alterada.
+- **Página Atualizações funcional:** versão instalada × mais recente para a sua placa, novidades da release, histórico com links para o GitHub, opção de mostrar builds de teste e dados guardados para uso sem internet.
+- Onboarding: na etapa Compatibilidade, escolha entre **Baixar e instalar** e **Já tenho instalado**.
+- **Atualização do próprio Vice Station** (electron-updater + GitHub Releases de `Nicknrss/vice-station`). Em Configurações: versão atual, Verificar agora, novidades, progresso do download e Reiniciar e atualizar. A verificação ao abrir pode ser desligada, e nada é baixado nem instalado sem confirmação.
+- Arquivos do repositório no GitHub: README com capturas de tela, LICENSE (GPL-3.0), workflows de CI e de release (gera `Vice-Station-Setup.exe` e `latest.yml` a partir de uma tag `vX.Y.Z`), modelos de issue e `docs/RELEASING.md`.
+- Suporte a builds Intel Arc no `BUILD.txt` e na recomendação de build.
+
+### Corrigido
+- Páginas internas (Meu jogo, Atualizações, Conquistas, Backups, Saves e Configurações) ficavam presas à esquerda em tela cheia; agora ficam centralizadas, com o título alinhado aos cartões.
+- O cabeçalho do onboarding mostrava o nome da etapa sempre em inglês.
+
 ## 0.2.8
 ### Adicionado
 - **Iniciar o jogo de verdade.** O botão Jogar (Visão geral e Meu jogo) executa o `bin\launch.ps1` oficial do LARP City com o perfil escolhido (`-SeriesS` para Series S). Antes de iniciar, o app:

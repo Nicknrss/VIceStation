@@ -9,9 +9,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_VERSION, type AppInfo, type LarpInfo, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, type AppInfo, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
+import { checkForUpdate, downloadUpdate, getUpdateState, installUpdate, onUpdateState } from './app-updater';
 import { inspectLarp, larpPaths, readPlayLog, writeOptions } from './larp';
+import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
+import { fetchReleases } from './larp-releases';
 import { configureGameDir, getStatus, launch, onStatusChange } from './launcher';
 import { getLogFile, initLogger, log, readTail } from './logger';
 import { importLegacy, loadSettings, updateSettings } from './settings';
@@ -106,7 +109,62 @@ function registerIpc(): void {
     }
   });
 
-  const gpuVendor = () => loadSettings().systemInfo?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA')?.vendor ?? null;
+  const gpuVendor = (): LarpVariant | null => {
+    const v = loadSettings().systemInfo?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA')?.vendor ?? loadSettings().systemInfo?.gpuDetails.find(g => g.vendor === 'Intel')?.vendor;
+    return v === 'AMD' || v === 'NVIDIA' || v === 'Intel' ? v : null;
+  };
+  const releasesCache = () => path.join(app.getPath('userData'), 'larp-releases.json');
+
+  handle('larp:releases', (_e, force: unknown) => {
+    void force;
+    return fetchReleases(releasesCache());
+  });
+  handle('larp:choose-install-dir', async (event): Promise<InstallDirChoice | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const s = loadSettings();
+    const options: Electron.OpenDialogOptions = {
+      title: 'Escolha onde instalar o LARP City',
+      properties: ['openDirectory', 'createDirectory'],
+      defaultPath: s.installParentDir ?? (s.larpDir ? path.dirname(s.larpDir) : undefined),
+    };
+    const picked = process.env.VICE_STATION_TEST_PICK_INSTALL_DIR
+      ? process.env.VICE_STATION_TEST_PICK_INSTALL_DIR
+      : (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths[0];
+    if (!picked) return null;
+    updateSettings({ installParentDir: picked });
+    return { dir: picked, freeBytes: await freeBytes(picked) };
+  });
+  handle('larp:install', async (event, req: InstallRequest): Promise<InstallResult> => {
+    if (isInstalling()) return { ok: false, message: 'Já existe uma instalação em andamento.' };
+    if (!req || typeof req.parentDir !== 'string' || !path.isAbsolute(req.parentDir)) return { ok: false, message: 'Pasta de instalação inválida.' };
+    // A release e o pacote são buscados de novo aqui: o renderer só informa qual escolheu.
+    const releases = await fetchReleases(releasesCache());
+    const release = releases.releases.find(r => r.tag === req.tag);
+    const asset = release?.assets.find(a => a.name === req.assetName && a.kind === 'FULL');
+    if (!release || !asset) return { ok: false, message: releases.error ? `Não foi possível consultar o GitHub: ${releases.error}` : 'Build FULL não encontrada na release escolhida.' };
+    const migrateFrom = typeof req.migrateFrom === 'string' && path.isAbsolute(req.migrateFrom) ? req.migrateFrom : null;
+    const result = await installLarp({
+      asset,
+      version: release.tag,
+      parentDir: req.parentDir,
+      migrateFrom,
+      detectedVendor: gpuVendor(),
+      onProgress: p => event.sender.send('larp:install-progress', p),
+    });
+    if (result.ok && result.larpDir) updateSettings({ larpDir: result.larpDir });
+    return result;
+  });
+  handle('larp:install-cancel', () => cancelInstall());
+
+  handle('app-update:state', () => getUpdateState());
+  handle('app-update:check', () => checkForUpdate());
+  handle('app-update:download', () => downloadUpdate());
+  handle('app-update:install', () => installUpdate());
+  handle('shell:open-external', async (_e, url: unknown) => {
+    // Só links do GitHub dos dois projetos.
+    const allowed = [`https://github.com/${APP_REPO.owner}/${APP_REPO.repo}`, `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`];
+    if (typeof url === 'string' && allowed.some(a => url === a || url.startsWith(a + '/'))) await shell.openExternal(url);
+  });
 
   handle('larp:choose-dir', async (event): Promise<LarpInfo | null> => {
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -248,8 +306,11 @@ if (!app.requestSingleInstanceLock()) {
     applyThemeMode(loadSettings().themeMode);
     nativeTheme.on('updated', () => mainWindow?.webContents.send('theme:changed', effectiveTheme()));
     onStatusChange(status => mainWindow?.webContents.send('game:status', status));
+    onUpdateState(state => mainWindow?.webContents.send('app-update:state', state));
     registerIpc();
     createWindow();
+    // Procura atualização do Vice Station alguns segundos depois de abrir (só no app instalado e se permitido).
+    if (loadSettings().autoCheckAppUpdates) setTimeout(() => void checkForUpdate(), 6000);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
