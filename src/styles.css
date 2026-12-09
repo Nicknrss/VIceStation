@@ -1487,6 +1487,10 @@ details > summary h3 { display: inline; margin: 0; font-size: 14px; }
 .ach-desc { color: var(--text-2); font-size: 13px; margin-top: 2px; }
 .ach-date { color: var(--text-3); font-size: 11px; margin-top: 4px; }
 .ach-tag { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 1px 6px; }
+.ach-tag.auto { color: var(--ok); border-color: var(--ok); margin-left: 8px; }
+.ach-pending { border-color: var(--warn); }
+.ach-pending-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(200px, 2fr) auto auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.ach-pending-row .select-control { width: 100%; }
 .ach-side { display: flex; align-items: center; gap: 10px; }
 .ach-side .button.small { margin-left: 0; }
 .ach-g { font-weight: 700; font-size: 13px; white-space: nowrap; }

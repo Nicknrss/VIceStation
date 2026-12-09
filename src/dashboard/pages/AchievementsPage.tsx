@@ -23,7 +23,9 @@ export function AchievementsPage() {
   const [sound, setSound] = useState(() => localStorage.getItem(ACH_SOUND_KEY) !== 'off');
 
   useEffect(() => {
-    api.getAchievements().then(setState, e => setError(errorMessage(e)));
+    // Lê o play.log ao abrir a página (pega o que o jogo reportou desde a última leitura).
+    api.scanAchievements().then(setState, e => setError(errorMessage(e)));
+    return api.onAchievementsDetected(r => setState(r.state));
   }, []);
 
   const unlocked = state?.unlocked ?? {};
@@ -83,6 +85,35 @@ export function AchievementsPage() {
     }
   }
 
+  async function assign(xboxId: string, id: string) {
+    setBusy(xboxId);
+    setError(null);
+    try {
+      const r = await api.assignAchievement(xboxId, id);
+      if (!r.ok || !r.data) throw new Error(r.error);
+      setState(r.data.state);
+      if (r.data.newly.length) setToasts(r.data.newly);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function dismiss(xboxId: string) {
+    setBusy(xboxId);
+    setError(null);
+    try {
+      const r = await api.dismissAchievement(xboxId);
+      if (!r.ok || !r.data) throw new Error(r.error);
+      setState(r.data);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   function toggleSound() {
     const next = !sound;
     localStorage.setItem(ACH_SOUND_KEY, next ? 'on' : 'off');
@@ -111,9 +142,22 @@ export function AchievementsPage() {
           <span style={{ width: `${pct}%` }} />
         </div>
         <p className="muted-note">{t('achHowText')}</p>
+        <p className="muted-note" data-testid="ach-auto-status">
+          {t('achAutoStatus', { n: Object.keys(state?.xboxIds ?? {}).length })}
+        </p>
         {state?.corrupt && <div className="error-text">{t('achCorrupt')}</div>}
         {error && <div className="error-text" data-testid="ach-error">{error}</div>}
       </article>
+
+      {state && state.pending.length > 0 && (
+        <article className="settings-card ach-pending" data-testid="ach-pending">
+          <h2>{t('achPendingTitle')}</h2>
+          <p>{t('achPendingText')}</p>
+          {state.pending.map(p => (
+            <PendingRow key={p.xboxId} xboxId={p.xboxId} at={p.at} state={state} busy={busy === p.xboxId} onAssign={id => void assign(p.xboxId, id)} onDismiss={() => void dismiss(p.xboxId)} />
+          ))}
+        </article>
+      )}
 
       <div className="ach-toolbar">
         <div className="segmented" role="tablist">
@@ -145,7 +189,16 @@ export function AchievementsPage() {
                   {a.mythic && <span className="ach-tag">{t('achMythic')}</span>}
                 </div>
                 <div className="ach-desc">{secret ? t('achSecretHint') : a.description}</div>
-                {u && <div className="ach-date">{t('achUnlockedOn', { date: new Date(u.at).toLocaleString(locale) })}</div>}
+                {u && (
+                  <div className="ach-date">
+                    {t('achUnlockedOn', { date: new Date(u.at).toLocaleString(locale) })}
+                    {u.source === 'auto' && (
+                      <span className="ach-tag auto" data-testid={`ach-auto-${a.id}`}>
+                        {t('achAutoTag')}
+                      </span>
+                    )}
+                  </div>
+                )}
                 {a.mythic && !u && <div className="ach-date">{t('achMythicHint')}</div>}
               </div>
               <div className="ach-side">
@@ -174,5 +227,36 @@ export function AchievementsPage() {
 
       {toasts.length > 0 && <AchievementToast queue={toasts} onDone={clearToasts} />}
     </>
+  );
+}
+
+/** Uma conquista que o jogo reportou por número: o jogador escolhe qual é, uma vez só. */
+function PendingRow(props: { xboxId: string; at: string; state: AchievementsState; busy: boolean; onAssign(id: string): void; onDismiss(): void }) {
+  const { t, locale } = useApp();
+  const [choice, setChoice] = useState('');
+  const taken = new Set(Object.values(props.state.xboxIds));
+  // Só as que ainda não têm número; desbloqueadas à mão também podem ganhar o número.
+  const options = ACHIEVEMENTS.filter(a => !a.mythic && !taken.has(a.id));
+  return (
+    <div className="ach-pending-row" data-testid={`ach-pending-${props.xboxId}`}>
+      <div>
+        <strong>{t('achPendingItem', { n: props.xboxId })}</strong>
+        <div className="muted-note">{new Date(props.at).toLocaleString(locale)}</div>
+      </div>
+      <select className="select-control" value={choice} onChange={e => setChoice(e.target.value)} data-testid={`ach-pending-select-${props.xboxId}`}>
+        <option value="">{t('achPendingChoose')}</option>
+        {options.map(a => (
+          <option key={a.id} value={a.id}>
+            {a.name} ({a.gamerscore} G){props.state.unlocked[a.id] ? ' ✓' : ''}
+          </option>
+        ))}
+      </select>
+      <button className="button primary small" disabled={!choice || props.busy} onClick={() => props.onAssign(choice)} data-testid={`ach-pending-assign-${props.xboxId}`}>
+        {t('achPendingConfirm')}
+      </button>
+      <button className="button text small" disabled={props.busy} onClick={props.onDismiss} data-testid={`ach-pending-dismiss-${props.xboxId}`}>
+        {t('achPendingDismiss')}
+      </button>
+    </div>
   );
 }

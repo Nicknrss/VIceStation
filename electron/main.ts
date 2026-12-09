@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import { APP_REPO, APP_VERSION, LARP_REPO, type AppInfo, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
-import { checkForUpdate, downloadUpdate, getUpdateState, installUpdate, onUpdateState } from './app-updater';
+import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
 import { inspectLarp, larpPaths, readPlayLog, writeOptions } from './larp';
 import { listSaves, titleDir } from './saves';
@@ -19,7 +19,8 @@ import { readControls, validateControlsPatch, writeControls } from './controls';
 import { readGameSettings, validatePatch, writeGameSettings } from './game-settings';
 import { ensureSavesFolder, exportSaves, exportSettingsTo, importSaves, importSettingsFrom, SETTINGS_EXPORT_NAME } from './transfer';
 import { recommend } from './recommend';
-import { lockAchievement, readAchievements, unlockAchievement } from './achievements';
+import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlockAchievement } from './achievements';
+import { startAchievementWatch } from './achievement-watch';
 import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
@@ -61,6 +62,8 @@ function effectiveTheme(): 'light' | 'dark' {
 function applyThemeMode(mode: ThemeMode): void {
   nativeTheme.themeSource = mode;
 }
+
+let achievementWatch: { scanNow: () => void; stop: () => void } | null = null;
 
 function isTrustedSender(event: IpcMainInvokeEvent | Electron.IpcMainEvent): boolean {
   const url = event.senderFrame?.url ?? '';
@@ -192,6 +195,7 @@ function registerIpc(): void {
   handle('app-update:check', () => checkForUpdate());
   handle('app-update:download', () => downloadUpdate());
   handle('app-update:install', () => installUpdate());
+  handle('app-update:update-and-restart', () => updateAndRestart(async () => (await getStatus()).running));
   handle('shell:open-external', async (_e, url: unknown) => {
     // Só links do GitHub dos dois projetos.
     const allowed = [`https://github.com/${APP_REPO.owner}/${APP_REPO.repo}`, `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`];
@@ -504,6 +508,12 @@ function registerIpc(): void {
   handle('achievements:get', () => readAchievements(app.getPath('userData')));
   handle('achievements:unlock', (_e, id: unknown) => result(async () => unlockAchievement(app.getPath('userData'), String(id), 'manual')));
   handle('achievements:lock', (_e, id: unknown) => result(async () => lockAchievement(app.getPath('userData'), String(id))));
+  handle('achievements:assign', (_e, xboxId: unknown, id: unknown) => result(async () => assignXboxId(app.getPath('userData'), String(xboxId), String(id))));
+  handle('achievements:dismiss', (_e, xboxId: unknown) => result(async () => dismissPending(app.getPath('userData'), String(xboxId))));
+  handle('achievements:scan', () => {
+    achievementWatch?.scanNow();
+    return readAchievements(app.getPath('userData'));
+  });
   handle('recommend:apply', (_e, keys: unknown) =>
     result(async () => {
       await ensureGameClosed();
@@ -748,13 +758,29 @@ if (!app.requestSingleInstanceLock()) {
       }
       // Fim da sessão: volta a mostrar o VIceStation com o resultado (e o diagnóstico, se houve erro).
       if (!status.running && status.lastExit) restoreAfterGame();
+      if (!status.running) gameClosed();
     });
     onUpdateState(state => mainWindow?.webContents.send('app-update:state', state));
+    // Conquistas automáticas: lê o play.log enquanto o jogo roda, ao fechar e ao abrir o app.
+    let gameIsRunning = false;
+    achievementWatch = startAchievementWatch({
+      larpDir: () => loadSettings().larpDir,
+      userData: app.getPath('userData'),
+      gameRunning: () => gameIsRunning,
+      emit: r => mainWindow?.webContents.send('achievements:detected', r),
+      intervalMs: Number(process.env.VICE_STATION_ACH_SCAN_MS) || 4000,
+    });
+    onStatusChange(status => {
+      gameIsRunning = status.running;
+      if (!status.running) setTimeout(() => achievementWatch?.scanNow(), 1500);
+    });
     registerIpc();
     createWindow();
     // Procura atualização do VIceStation alguns segundos depois de abrir (só no app instalado e se permitido).
     if (loadSettings().autoCheckAppUpdates) setTimeout(() => void checkForUpdate(), 6000);
     startLarpAutoUpdate();
+    // O que o jogo reportou desde a última vez que o VIceStation esteve aberto.
+    setTimeout(() => achievementWatch?.scanNow(), 3000);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });

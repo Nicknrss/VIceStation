@@ -50,6 +50,7 @@ const api: ViceStationApi = {
   checkAppUpdate: () => ipcRenderer.invoke('app-update:check'),
   downloadAppUpdate: () => ipcRenderer.invoke('app-update:download'),
   installAppUpdate: () => ipcRenderer.invoke('app-update:install'),
+  updateAndRestart: () => ipcRenderer.invoke('app-update:update-and-restart'),
   onAppUpdate: cb => {
     const listener = (_e: IpcRendererEvent, s: AppUpdateState) => cb(s);
     ipcRenderer.on('app-update:state', listener);
@@ -82,6 +83,14 @@ const api: ViceStationApi = {
   getAchievements: () => ipcRenderer.invoke('achievements:get'),
   unlockAchievement: id => ipcRenderer.invoke('achievements:unlock', id),
   lockAchievement: id => ipcRenderer.invoke('achievements:lock', id),
+  assignAchievement: (xboxId, id) => ipcRenderer.invoke('achievements:assign', xboxId, id),
+  dismissAchievement: xboxId => ipcRenderer.invoke('achievements:dismiss', xboxId),
+  scanAchievements: () => ipcRenderer.invoke('achievements:scan'),
+  onAchievementsDetected: cb => {
+    const fn = (_e: IpcRendererEvent, r: Parameters<typeof cb>[0]) => cb(r);
+    ipcRenderer.on('achievements:detected', fn);
+    return () => ipcRenderer.removeListener('achievements:detected', fn);
+  },
   onLarpFilesChanged: cb => {
     const listener = (_e: unknown, files: string[]) => cb(files);
     ipcRenderer.on('larp:files-changed', listener);

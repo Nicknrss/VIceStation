@@ -225,14 +225,23 @@ describe('ao jogar', () => {
       }),
     );
     const { app, page } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
-    const minimized = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMinimized());
+    // Minimizar/restaurar no Windows é assíncrono: espera até 5 s pelo estado esperado.
+    const minimized = async (expected = true) => {
+      let v;
+      for (let i = 0; i < 25; i++) {
+        v = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMinimized());
+        if (v === expected) break;
+        await new Promise(r => setTimeout(r, 200));
+      }
+      return v;
+    };
     try {
       await page.waitForSelector('[data-testid="dashboard"]');
       const r = await page.evaluate(() => window.viceStation.launchGame({ ignoreVendorMismatch: true }));
       assert.equal(r.ok, true, r.message);
       assert.equal(await minimized(), true, 'minimizado durante o jogo');
       await page.waitForSelector('[data-diagnosis="water-target"]', { timeout: 30000 });
-      assert.equal(await minimized(), false, 'restaurado quando o jogo fechou');
+      assert.equal(await minimized(false), false, 'restaurado quando o jogo fechou');
       const session = JSON.parse(fs.readFileSync(path.join(userData, 'last-session.json'), 'utf8'));
       assert.equal(session.code, -1073740791);
     } finally {

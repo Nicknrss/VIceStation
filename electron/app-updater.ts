@@ -2,7 +2,8 @@
  * Atualização do próprio VIceStation via GitHub Releases (electron-updater).
  *
  * - Nada é baixado nem instalado sem o usuário pedir: autoDownload desligado.
- * - Depois de baixada, a atualização é instalada ao clicar "Reiniciar e atualizar" ou ao fechar o app.
+ * - "Atualizar e reiniciar" baixa e, ao terminar, reinicia o app para instalar; com o jogo aberto,
+ *   espera ele fechar. Uma atualização já baixada também é instalada ao fechar o app.
  * - O instalador NSIS preserva %APPDATA%\vice-station (configurações e logs).
  * - Só funciona no app instalado; em desenvolvimento o estado é "unsupported".
  */
@@ -11,7 +12,11 @@ import { autoUpdater, type UpdateInfo } from 'electron-updater';
 import { APP_REPO, APP_VERSION, type AppUpdateState } from '../shared/types';
 import { log } from './logger';
 
-let state: AppUpdateState = { status: 'idle', currentVersion: APP_VERSION };
+// Gancho exclusivo dos testes automatizados: simula uma versão nova publicada e o download dela;
+// no lugar de reiniciar, só registra no log.
+const FAKE = process.env.VICE_STATION_TEST_APP_UPDATE_VERSION || null;
+
+let state: AppUpdateState = FAKE ? { status: 'available', currentVersion: APP_VERSION, version: FAKE } : { status: 'idle', currentVersion: APP_VERSION };
 let listener: ((s: AppUpdateState) => void) | null = null;
 let wired = false;
 
@@ -67,14 +72,12 @@ export function onUpdateState(cb: (s: AppUpdateState) => void): void {
 }
 
 export function getUpdateState(): AppUpdateState {
-  // Gancho exclusivo dos testes automatizados: simula uma versão nova publicada.
-  const fake = process.env.VICE_STATION_TEST_APP_UPDATE_VERSION;
-  if (fake) return { ...state, status: 'available', version: fake };
+  if (FAKE) return state;
   return supported() ? state : { ...state, status: 'unsupported' };
 }
 
 export async function checkForUpdate(): Promise<AppUpdateState> {
-  if (!supported()) return getUpdateState();
+  if (FAKE || !supported()) return getUpdateState();
   wire();
   if (state.status === 'downloading' || state.status === 'downloaded') return state;
   try {
@@ -97,8 +100,45 @@ export async function downloadUpdate(): Promise<AppUpdateState> {
 }
 
 export function installUpdate(): void {
-  if (state.status !== 'downloaded') return;
+  if (state.status !== 'downloaded' && state.status !== 'restarting') return;
+  set({ status: 'restarting', waitingGame: false });
   log('info', `Reiniciando para instalar o VIceStation ${state.version}.`);
-  // isSilent=false: mostra o instalador; isForceRunAfter=true: reabre o app ao terminar.
-  autoUpdater.quitAndInstall(false, true);
+  if (FAKE) return;
+  // isSilent=true: instala sem o assistente, na mesma pasta; isForceRunAfter=true: reabre o app ao terminar.
+  autoUpdater.quitAndInstall(true, true);
+}
+
+let restartQueued = false;
+
+/**
+ * Baixa a versão nova e reinicia o app para instalar assim que o download termina. Com o jogo aberto,
+ * a instalação espera ele fechar (fechar o VIceStation no meio do jogo não fecha o jogo, mas o
+ * instalador não deve rodar enquanto o jogador está na partida).
+ */
+export async function updateAndRestart(gameRunning: () => Promise<boolean>): Promise<AppUpdateState> {
+  if (!FAKE && !supported()) return getUpdateState();
+  if (state.status === 'available') {
+    if (FAKE) {
+      set({ status: 'downloading', percent: 0 });
+      await new Promise(r => setTimeout(r, 300));
+      set({ status: 'downloaded', percent: 100 });
+    } else {
+      await downloadUpdate();
+    }
+  }
+  if (state.status !== 'downloaded') return state;
+  if (await gameRunning()) {
+    restartQueued = true;
+    return set({ waitingGame: true });
+  }
+  // Um instante para a tela mostrar "Reiniciando…".
+  setTimeout(installUpdate, 1200);
+  return set({ status: 'restarting' });
+}
+
+/** Chamado quando o jogo fecha: conclui um "Atualizar e reiniciar" que estava esperando. */
+export function gameClosed(): void {
+  if (!restartQueued || state.status !== 'downloaded') return;
+  restartQueued = false;
+  setTimeout(installUpdate, 1200);
 }

@@ -158,7 +158,8 @@ function AppUpdateCard() {
   else if (s?.status === 'not-available') line = t('appUpToDate', { version: s.currentVersion });
   else if (s?.status === 'available') line = t('appAvailable', { version: s.version ?? '' });
   else if (s?.status === 'downloading') line = t('appDownloading', { percent: s.percent ?? 0 });
-  else if (s?.status === 'downloaded') line = t('appDownloaded', { version: s.version ?? '' });
+  else if (s?.status === 'downloaded') line = s.waitingGame ? t('appWaitingGame', { version: s.version ?? '' }) : t('appDownloaded', { version: s.version ?? '' });
+  else if (s?.status === 'restarting') line = t('appRestarting', { version: s.version ?? '' });
   else if (s?.status === 'error') line = s.error ?? '';
 
   return (
@@ -181,19 +182,14 @@ function AppUpdateCard() {
       {s?.releaseNotes && (s.status === 'available' || s.status === 'downloaded') && <div className="release-notes"><ReleaseNotes text={s.releaseNotes} /></div>}
       {s?.checkedAt && <div className="muted-note">{t('lastChecked', { date: new Date(s.checkedAt).toLocaleString(locale) })}</div>}
       <div className="button-row">
-        {s?.status === 'available' && (
-          <button className="button primary" onClick={() => void api.downloadAppUpdate().then(setState)}>
-            {t('appDownload')}
-          </button>
-        )}
-        {s?.status === 'downloaded' && (
-          <button className="button primary" onClick={() => void api.installAppUpdate()}>
+        {(s?.status === 'available' || (s?.status === 'downloaded' && !s.waitingGame)) && (
+          <button className="button primary" onClick={() => void api.updateAndRestart().then(setState)} data-testid="app-update-restart">
             {t('appRestart')}
           </button>
         )}
         <button
           className="button secondary"
-          disabled={!s || s.status === 'unsupported' || s.status === 'checking' || s.status === 'downloading'}
+          disabled={!s || s.status === 'unsupported' || s.status === 'checking' || s.status === 'downloading' || s.status === 'restarting'}
           onClick={() => void api.checkAppUpdate().then(setState)}
           data-testid="check-app-update"
         >

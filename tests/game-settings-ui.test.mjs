@@ -139,4 +139,42 @@ describe('avisos de atualização', () => {
       await safeClose(app);
     }
   });
+  const appLog = userData => fs.readFileSync(path.join(userData, 'logs', 'vice-station.log'), 'utf8');
+
+  test('Atualizar e reiniciar: um clique baixa e reinicia sozinho', { timeout: 90000 }, async () => {
+    const { userData } = seed();
+    const { app, page, errors } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
+    try {
+      await navigate(page, 'settings', 'Configurações');
+      await page.click('[data-testid="app-update-restart"]');
+      await page.waitForSelector('[data-testid="app-update-status"]:has-text("Reiniciando para instalar a versão 9.9.9")', { timeout: 10000 });
+      assert.equal(await page.locator('[data-testid="app-update-restart"]').count(), 0);
+      await new Promise(r => setTimeout(r, 2000));
+      assert.match(appLog(userData), /Reiniciando para instalar o VIceStation 9\.9\.9/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('Atualizar e reiniciar com o jogo aberto: espera o jogo fechar e então reinicia', { timeout: 90000 }, async () => {
+    const { userData } = seed();
+    const { app, page, errors } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
+    page.on('dialog', d => void d.accept());
+    try {
+      await page.click('[data-testid="play"]');
+      await page.waitForSelector('[data-testid="game-indicator"].running', { timeout: 20000 });
+      await navigate(page, 'settings', 'Configurações');
+      await page.click('[data-testid="app-update-restart"]');
+      await page.waitForSelector('[data-testid="app-update-status"]:has-text("assim que o jogo fechar")', { timeout: 10000 });
+      assert.doesNotMatch(appLog(userData), /Reiniciando para instalar/);
+      // O launch.ps1 falso "roda" 8 s.
+      await page.waitForSelector('[data-testid="app-update-status"]:has-text("Reiniciando para instalar a versão 9.9.9")', { timeout: 30000 });
+      await new Promise(r => setTimeout(r, 2000));
+      assert.match(appLog(userData), /Reiniciando para instalar o VIceStation 9\.9\.9/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
 });

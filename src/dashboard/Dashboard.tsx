@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppUpdateState } from '../../shared/types';
 import { api } from '../api';
 import { pendingGuards, UnsavedContext, type UnsavedGuard } from '../state/unsaved';
 import { Brand } from '../components/Logo';
+import { AchievementToast } from '../components/AchievementToast';
 import type { StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { useGameStatus, useLarpAutoUpdate } from '../state/useGame';
@@ -60,6 +61,21 @@ export function Dashboard() {
   const appUpdate = useAppUpdateState();
   const larpDot = larpUpdate?.status === 'available' || larpUpdate?.status === 'waiting-game' || larpUpdate?.status === 'installing';
   const appDot = appUpdate?.status === 'available' || appUpdate?.status === 'downloaded';
+  // Conquistas detectadas no play.log: aviso em qualquer página e ponto quando há nº a identificar.
+  const [achToasts, setAchToasts] = useState<string[]>([]);
+  const [achPending, setAchPending] = useState(0);
+  const clearAchToasts = useCallback(() => setAchToasts([]), []);
+  useEffect(() => {
+    void api.getAchievements().then(s => setAchPending(s.pending.length));
+  }, [page]);
+  useEffect(
+    () =>
+      api.onAchievementsDetected(r => {
+        setAchPending(r.state.pending.length);
+        if (r.newly.length) setAchToasts(r.newly);
+      }),
+    [],
+  );
 
   /** Troca de página; com alterações não salvas, pergunta antes. */
   function go(to: PageId) {
@@ -115,7 +131,7 @@ export function Dashboard() {
             >
               <span className="ico">{n.icon}</span>
               <span>{t(n.label)}</span>
-              {((n.id === 'updates' && larpDot) || (n.id === 'settings' && appDot)) && <span className="nav-dot" data-testid={`nav-dot-${n.id}`} aria-hidden="true" />}
+              {((n.id === 'updates' && larpDot) || (n.id === 'settings' && appDot) || (n.id === 'achievements' && achPending > 0)) && <span className="nav-dot" data-testid={`nav-dot-${n.id}`} aria-hidden="true" />}
             </button>
           ))}
         </nav>
@@ -155,6 +171,7 @@ export function Dashboard() {
           {page === 'saves' && <SavesPage onBackups={() => setPage('backups')} />}
           {page === 'achievements' && <AchievementsPage />}
         </div>
+        {achToasts.length > 0 && <AchievementToast queue={achToasts} onDone={clearAchToasts} />}
         <footer>
           VIceStation <span>•</span> {info.version}
         </footer>

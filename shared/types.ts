@@ -263,8 +263,10 @@ export interface InstallResult {
 }
 
 export interface AppUpdateState {
-  status: 'idle' | 'unsupported' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
+  status: 'idle' | 'unsupported' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'restarting' | 'error';
   currentVersion: string;
+  /** Baixada e esperando o jogo fechar para reiniciar e instalar. */
+  waitingGame?: boolean;
   version?: string;
   releaseNotes?: string;
   releaseDate?: string;
@@ -483,6 +485,8 @@ export interface ViceStationApi {
   checkAppUpdate(): Promise<AppUpdateState>;
   downloadAppUpdate(): Promise<AppUpdateState>;
   installAppUpdate(): Promise<void>;
+  /** Baixa e, ao terminar, reinicia o app para instalar (com o jogo aberto, espera ele fechar). */
+  updateAndRestart(): Promise<AppUpdateState>;
   onAppUpdate(cb: (s: AppUpdateState) => void): () => void;
   openExternal(url: string): Promise<void>;
   listSaves(): Promise<SavesInfo | null>;
@@ -512,6 +516,12 @@ export interface ViceStationApi {
   /** newly: ids desbloqueados agora (a Mítica pode vir junto, por último). */
   unlockAchievement(id: string): Promise<IpcResult<{ state: AchievementsState; newly: string[] }>>;
   lockAchievement(id: string): Promise<IpcResult<AchievementsState>>;
+  /** Diz qual conquista é um nº do jogo pendente; dali em diante ela desbloqueia sozinha. */
+  assignAchievement(xboxId: string, id: string): Promise<IpcResult<{ state: AchievementsState; newly: string[] }>>;
+  dismissAchievement(xboxId: string): Promise<IpcResult<AchievementsState>>;
+  /** Lê o play.log agora (o resultado com novidade chega por onAchievementsDetected). */
+  scanAchievements(): Promise<AchievementsState>;
+  onAchievementsDetected(cb: (r: { state: AchievementsState; newly: string[]; pendingAdded: string[] }) => void): () => void;
   setControls(patch: ControlsPatch): Promise<IpcResult<ControlsInfo>>;
   getGameSettings(): Promise<GameSettingsInfo | null>;
   setGameSettings(patch: Record<string, string>): Promise<IpcResult<GameSettingsInfo>>;
@@ -535,4 +545,12 @@ export interface AchievementsState {
   unlocked: Record<string, AchievementUnlock>;
   /** O arquivo estava ilegível; uma cópia foi guardada ao lado como achievements.json.corrupt-<data>. */
   corrupt: boolean;
+  /** Conquistas que o jogo reportou com um nº ainda sem correspondência na lista. */
+  pending: AchievementPending[];
+  /** nº do jogo (Xbox) → id da conquista na lista. */
+  xboxIds: Record<string, string>;
+}
+export interface AchievementPending {
+  xboxId: string;
+  at: string;
 }

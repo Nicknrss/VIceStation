@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.0.0 (em preparação, não publicada)
+
+- Atualização do VIceStation: "Reiniciar e atualizar" baixa, instala sem o assistente e reabre o app; com o jogo aberto, espera ele fechar.
+- Conquistas automáticas: o VIceStation lê o play.log do LARP (linhas "achievement: progress reported"). Um número novo do jogo é identificado uma vez pelo jogador; depois desbloqueia sozinho (origem "Automática"). Exige uma versão do LARP que registre as conquistas (patch proposto ao LARP; a v1.3.0 ainda não registra).
 ### Adicionado
 - **Conquistas** (a aba deixa de ser só um aviso): as 55 conquistas do Grand Theft Auto VI no Xbox Series X|S, que somam 1.000 G, com estas regras:
   - **tudo local:** o progresso fica em `achievements.json`, na pasta de dados do VIceStation, e nada vai para a internet nem para a conta Xbox;

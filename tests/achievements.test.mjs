@@ -9,6 +9,7 @@ import { ROOT } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const store = require(path.join(ROOT, 'build/electron/achievements.js'));
+const watch = require(path.join(ROOT, 'build/electron/achievement-watch.js'));
 const { ACHIEVEMENTS } = await import('../shared/achievements.ts');
 
 after(cleanup);
@@ -30,7 +31,7 @@ describe('base de conquistas', () => {
 describe('armazenamento local', () => {
   test('sem arquivo: nada desbloqueado; desbloquear grava com data e origem', () => {
     const dir = tempDir('ach');
-    assert.deepEqual(store.readAchievements(dir), { unlocked: {}, corrupt: false });
+    assert.deepEqual(store.readAchievements(dir), { unlocked: {}, corrupt: false, pending: [], xboxIds: {} });
     const r = store.unlockAchievement(dir, 'baited-my-tackle', 'manual', new Date('2026-12-09T12:00:00Z'));
     assert.deepEqual(r.newly, ['baited-my-tackle']);
     const saved = JSON.parse(fs.readFileSync(path.join(dir, 'achievements.json'), 'utf8'));
@@ -55,7 +56,7 @@ describe('armazenamento local', () => {
     const dir = tempDir('ach');
     assert.throws(() => store.unlockAchievement(dir, 'nao-existe', 'manual'), /desconhecida/);
     fs.writeFileSync(path.join(dir, 'achievements.json'), '{ quebrado');
-    assert.deepEqual(store.readAchievements(dir), { unlocked: {}, corrupt: true });
+    assert.deepEqual(store.readAchievements(dir), { unlocked: {}, corrupt: true, pending: [], xboxIds: {} });
     assert.ok(fs.readdirSync(dir).some(f => f.startsWith('achievements.json.corrupt-')));
     // Entradas inválidas são descartadas na leitura.
     fs.writeFileSync(path.join(dir, 'achievements.json'), JSON.stringify({ unlocked: { 'stick-fiddler': { at: '2026-12-01T00:00:00Z', source: 'x' }, falso: { at: '2026-12-01T00:00:00Z' }, trust: { at: 'ontem' } } }));
@@ -131,6 +132,98 @@ describe('interface', () => {
       await page.waitForSelector(`[data-testid="ach-toast"][data-id="${last.id}"]`);
       await page.waitForSelector(`[data-testid="ach-toast"][data-id="${MYTHIC.id}"]:has-text("Conquista Mítica desbloqueada")`, { timeout: 10000 });
       await page.waitForSelector('[data-testid="ach-score"]:has-text("1000 / 1000 G")');
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+});
+
+// Linha como o LARP (tracing com cores) grava no play.log; o formato vem de um play.log real.
+const E = '\x1b';
+const logLine = (at, id, percent) =>
+  `${E}[2m${at}${E}[0m ${E}[32m INFO${E}[0m ${E}[2mlarp_hle::modules::xuser${E}[0m${E}[2m:${E}[0m achievement: progress reported ${E}[3mid${E}[0m${E}[2m=${E}[0m${id} ${E}[3mpercent${E}[0m${E}[2m=${E}[0m${percent}`;
+
+describe('detecção automática (play.log)', () => {
+  test('lê as linhas do LARP com cores, CRLF e ignora o resto', () => {
+    const text = ['larp 1.3.0', logLine('2026-12-09T18:10:56.784596Z', '12', 100), 'achievement: progress reported id=bad', logLine('2026-12-09T18:11:00Z', '3', 40)].join('\r\n');
+    assert.deepEqual(watch.parseAchievementLines(text), [
+      { xboxId: '12', percent: 100, at: '2026-12-09T18:10:56.784Z' },
+      { xboxId: '3', percent: 40, at: '2026-12-09T18:11:00.000Z' },
+    ]);
+  });
+
+  test('nº novo fica pendente; identificado uma vez, o mesmo nº desbloqueia sozinho; cada evento conta uma vez', () => {
+    const dir = tempDir('ach-auto');
+    const ev = (at, xboxId, percent = 100) => ({ at, xboxId, percent });
+    let r = store.applyDetected(dir, [ev('2026-12-09T10:00:00.000Z', '12'), ev('2026-12-09T10:01:00.000Z', '3', 40)]);
+    assert.deepEqual(r.newly, []);
+    assert.deepEqual(r.pendingAdded, ['12']); // 40% não conta
+    assert.deepEqual(r.state.pending, [{ xboxId: '12', at: '2026-12-09T10:00:00.000Z' }]);
+
+    r = store.assignXboxId(dir, '12', 'baited-my-tackle');
+    assert.deepEqual(r.newly, ['baited-my-tackle']);
+    assert.deepEqual(r.state.unlocked['baited-my-tackle'], { at: '2026-12-09T10:00:00.000Z', source: 'auto' });
+    assert.deepEqual(r.state.xboxIds, { 12: 'baited-my-tackle' });
+    assert.deepEqual(r.state.pending, []);
+    assert.throws(() => store.assignXboxId(dir, '12', 'trust'), /pendente/);
+
+    // Desmarcar e reler o mesmo log não desbloqueia de novo; um evento novo do mesmo nº, sim.
+    store.lockAchievement(dir, 'baited-my-tackle');
+    assert.deepEqual(store.applyDetected(dir, [ev('2026-12-09T10:00:00.000Z', '12')]).newly, []);
+    r = store.applyDetected(dir, [ev('2026-12-10T09:00:00.000Z', '12')]);
+    assert.deepEqual(r.newly, ['baited-my-tackle']);
+    assert.equal(r.state.unlocked['baited-my-tackle'].source, 'auto');
+
+    // Uma conquista não recebe dois números; descartar remove o pendente.
+    store.applyDetected(dir, [ev('2026-12-10T09:05:00.000Z', '99')]);
+    assert.throws(() => store.assignXboxId(dir, '99', 'baited-my-tackle'), /nº 12/);
+    assert.throws(() => store.assignXboxId(dir, '99', MYTHIC.id), /Mítica/);
+    assert.deepEqual(store.dismissPending(dir, '99').pending, []);
+  });
+
+  test('a última conquista detectada desbloqueia também a Mítica, com origem automática', () => {
+    const dir = tempDir('ach-auto-m');
+    const last = others.at(-1);
+    fs.writeFileSync(
+      path.join(dir, 'achievements.json'),
+      JSON.stringify({ unlocked: Object.fromEntries(others.slice(0, -1).map(a => [a.id, { at: '2026-12-01T00:00:00Z', source: 'manual' }])), xboxIds: { 7: last.id } }),
+    );
+    const r = store.applyDetected(dir, [{ xboxId: '7', percent: 100, at: '2026-12-09T10:00:00.000Z' }]);
+    assert.deepEqual(r.newly, [last.id, MYTHIC.id]);
+    assert.equal(r.state.unlocked[MYTHIC.id].source, 'auto');
+  });
+
+  test('na tela: o nº detectado aparece para identificar, depois o próximo evento desbloqueia sozinho', { timeout: 120000 }, async () => {
+    const userData = seed();
+    const larpDir = JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).larpDir;
+    const playLog = path.join(larpDir, 'logs', 'play.log');
+    fs.mkdirSync(path.dirname(playLog), { recursive: true });
+    fs.writeFileSync(playLog, ['larp 1.3.0', logLine('2026-12-09T18:10:56.784596Z', '12', 100)].join('\n'));
+    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
+    try {
+      await page.waitForSelector('[data-testid="nav-dot-achievements"]', { timeout: 15000 });
+      await navigate(page, 'achievements', 'Conquistas');
+      await page.click('[data-testid="ach-sound"]');
+      await page.waitForSelector('[data-testid="ach-pending-12"]:has-text("Conquista nº 12 do jogo")');
+      await page.selectOption('[data-testid="ach-pending-select-12"]', 'baited-my-tackle');
+      await page.click('[data-testid="ach-pending-assign-12"]');
+      await page.waitForSelector('[data-testid="ach-toast"]:has-text("10 G – Baited My Tackle")');
+      await page.waitForSelector('[data-testid="ach-auto-baited-my-tackle"]:has-text("Automática")');
+      await page.waitForSelector('[data-testid="ach-pending"]', { state: 'detached' });
+      await page.waitForSelector('[data-testid="ach-auto-status"]:has-text("1 conquista")');
+      await page.waitForSelector('[data-testid="ach-toast"]', { state: 'detached', timeout: 10000 });
+
+      // Desmarca; o jogo reporta de novo numa sessão nova: volta sozinho, sem perguntar.
+      page.on('dialog', d => void d.accept());
+      await page.click('[data-testid="ach-relock-baited-my-tackle"]');
+      await page.waitForSelector('[data-testid="ach-score"]:has-text("0 / 1000 G")');
+      fs.appendFileSync(playLog, '\n' + logLine('2026-12-09T19:00:00Z', '12', 100));
+      await navigate(page, 'overview', 'Visão geral');
+      await navigate(page, 'achievements', 'Conquistas');
+      await page.waitForSelector('[data-testid="ach-toast"]:has-text("Baited My Tackle")');
+      await page.waitForSelector('[data-testid="ach-score"]:has-text("10 / 1000 G")');
+      assert.equal(await page.locator('[data-testid="ach-pending"]').count(), 0);
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);
