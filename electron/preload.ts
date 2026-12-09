@@ -28,6 +28,7 @@ const api: ViceStationApi = {
   writeLarpOptions: options => ipcRenderer.invoke('larp:write-options', options),
   configureGameDir: () => ipcRenderer.invoke('game:configure'),
   launchGame: opts => ipcRenderer.invoke('game:launch', opts),
+  stopGame: () => ipcRenderer.invoke('game:stop'),
   getGameStatus: () => ipcRenderer.invoke('game:status'),
   onGameStatus: cb => {
     const listener = (_e: IpcRendererEvent, s: GameStatus) => cb(s);
@@ -63,6 +64,13 @@ const api: ViceStationApi = {
   chooseBackupDir: () => ipcRenderer.invoke('backups:choose-dir'),
   openBackupDir: () => ipcRenderer.invoke('backups:open-dir'),
   openSavesDir: () => ipcRenderer.invoke('saves:open-dir'),
+  getControls: () => ipcRenderer.invoke('controls:get'),
+  onLarpFilesChanged: cb => {
+    const listener = (_e: unknown, files: string[]) => cb(files);
+    ipcRenderer.on('larp:files-changed', listener);
+    return () => ipcRenderer.removeListener('larp:files-changed', listener);
+  },
+  setControls: patch => ipcRenderer.invoke('controls:set', patch),
   getGameSettings: () => ipcRenderer.invoke('game-settings:get'),
   setGameSettings: patch => ipcRenderer.invoke('game-settings:set', patch),
   resetGameSettings: () => ipcRenderer.invoke('game-settings:reset'),

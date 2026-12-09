@@ -1,0 +1,270 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { ControlsInfo, ControlsPatch } from '../../../shared/types';
+import type { StringKey } from '../../i18n';
+import { api, errorMessage } from '../../api';
+import { GamepadTester } from '../../components/GamepadTester';
+import { ACTION_GROUPS, actionAbout, actionLabel, keyFromEvent, keyFromMouse, prettyKeys } from '../../i18n/larpControls';
+import { useApp } from '../../state/AppContext';
+import { useGameStatus } from '../../state/useGame';
+
+type Choice = [value: string, label: StringKey];
+
+const MODE: Choice[] = [
+  ['auto', 'ctlAuto'],
+  ['mnk', 'ctlModeMnk'],
+  ['pad', 'ctlModePad'],
+];
+const PROMPTS: Choice[] = [
+  ['auto', 'ctlAuto'],
+  ['xbox', 'ctlPromptsXbox'],
+  ['playstation', 'ctlPromptsPs'],
+  ['keys', 'ctlPromptsKeys'],
+];
+const ON_OFF_AUTO: Choice[] = [
+  ['auto', 'ctlAuto'],
+  ['1', 'ctlOn'],
+  ['0', 'ctlOff'],
+];
+
+/**
+ * Controles do LARP City (os mesmos do F10 → Controles): modo teclado/controle, ícones dos botões,
+ * mouse, teclas do teclado e mouse, DualSense e um teste do controle.
+ */
+export function ControlsPage() {
+  const { t, settings, locale } = useApp();
+  const status = useGameStatus();
+  const running = !!status?.running;
+  const [info, setInfo] = useState<ControlsInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [capture, setCapture] = useState<{ key: string; append: boolean } | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setInfo(await api.getControls());
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh, settings.larpDir, running]);
+
+  useEffect(
+    () =>
+      api.onLarpFilesChanged(files => {
+        if (files.includes('controls.ini') || files.includes('menu_style.ini')) void refresh();
+      }),
+    [refresh],
+  );
+
+  const save = useCallback(async (patch: ControlsPatch, okText?: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.setControls(patch);
+      if (r.ok && r.data) {
+        setInfo(r.data);
+        setMsg({ ok: true, text: okText ?? t('ctlSaved') });
+      } else setMsg({ ok: false, text: r.error ?? '' });
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  }, [t]);
+
+  // Captura da próxima tecla ou botão do mouse para a ação escolhida.
+  useEffect(() => {
+    if (!capture || !info) return;
+    const apply = (name: string) => {
+      const current = info.bindings[capture.key] ?? 'none';
+      const list = capture.append && !/^(none|unbound)$/i.test(current) ? [...new Set([...current.split(',').map(s => s.trim().toUpperCase()), name])].slice(0, 3) : [name];
+      setCapture(null);
+      void save({ bindings: { [capture.key]: list.join(', ') } });
+    };
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const name = keyFromEvent(e.code);
+      if (name) apply(name);
+      else setMsg({ ok: false, text: t('ctlKeyUnsupported', { key: e.code || e.key }) });
+    };
+    const onMouse = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest('[data-capture-cancel]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const name = keyFromMouse(e.button);
+      if (name) apply(name);
+    };
+    const noMenu = (e: Event) => e.preventDefault();
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('mousedown', onMouse, true);
+    window.addEventListener('contextmenu', noMenu, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('mousedown', onMouse, true);
+      window.removeEventListener('contextmenu', noMenu, true);
+    };
+  }, [capture, info, save, t]);
+
+  if (!settings.larpDir) {
+    return (
+      <div data-testid="controls-page">
+        <article className="settings-card">
+          <p>{t('gsNoLarp')}</p>
+        </article>
+        <article className="settings-card">
+          <h2>{t('ctlTester')}</h2>
+          <GamepadTester />
+        </article>
+      </div>
+    );
+  }
+
+  const disabled = busy || running || !info;
+  const select = (field: 'menu' | 'options', key: string, choices: Choice[] | string[], testId?: string) => (
+    <select
+      value={info?.[field][key] ?? ''}
+      disabled={disabled}
+      data-testid={testId}
+      onChange={e => void save({ [field]: { [key]: e.target.value } })}
+    >
+      {choices.map(c => {
+        const [value, label] = Array.isArray(c) ? c : [c, null];
+        return (
+          <option key={value} value={value}>
+            {label ? t(label) : value}
+          </option>
+        );
+      })}
+    </select>
+  );
+  const row = (title: string, hint: string, control: React.ReactNode) => (
+    <div className="gs-row">
+      <div className="gs-text">
+        <strong>{title}</strong>
+        <small>{hint}</small>
+      </div>
+      {control}
+    </div>
+  );
+  const profileLabel = info ? t(info.profile === 'classic' ? 'ctlProfileClassic' : info.profile === 'modern' ? 'ctlProfileModern' : 'ctlProfileCustom') : '…';
+
+  return (
+    <div data-testid="controls-page">
+      <article className="settings-card">
+        <p className="path-line">{info ? `${info.controlsFile} · ${info.menuFile}` : '…'}</p>
+        {running && <div className="inline-result error">{t('ctlRunning')}</div>}
+        {msg && (
+          <div className={`inline-result ${msg.ok ? 'ok' : 'error'}`} data-testid="ctl-result">
+            {msg.text}
+          </div>
+        )}
+      </article>
+
+      <article className="settings-card">
+        <h2>{t('ctlModeTitle')}</h2>
+        <div className="gs-list">
+          {row(t('ctlMode'), t('ctlModeHint'), select('menu', 'controls', MODE, 'ctl-mode'))}
+          {row(t('ctlPrompts'), t('ctlPromptsHint'), select('menu', 'prompts', PROMPTS, 'ctl-prompts'))}
+        </div>
+        {info?.launchOverride && <div className="muted-note" data-testid="ctl-launch-note">{t('ctlLaunchOverride')}</div>}
+        <div className="muted-note">{t('ctlNextStart')}</div>
+      </article>
+
+      <article className="settings-card">
+        <h2>{t('ctlMouseTitle')}</h2>
+        <div className="gs-list">
+          {row(t('ctlSensitivity'), t('ctlSensitivityHint'), select('options', 'sensitivity', ['1', '0.25', '0.5', '0.75', '1.25', '1.5', '2', '3'], 'ctl-sensitivity'))}
+          {row(t('ctlInvertY'), t('ctlInvertYHint'), select('options', 'invert_y', [['0', 'ctlOff'], ['1', 'ctlOn']]))}
+          {row(t('ctlWheelInvert'), t('ctlWheelInvertHint'), select('options', 'wheel_invert', [['0', 'ctlOff'], ['1', 'ctlOn']]))}
+          {row(t('ctlKeyboardDriving'), t('ctlKeyboardDrivingHint'), select('options', 'keyboard_driving', [['1', 'ctlOn'], ['0', 'ctlOff']]))}
+          {row(t('ctlAutoCenter'), t('ctlAutoCenterHint'), select('options', 'vehicle_auto_center', [['1', 'ctlOn'], ['auto', 'ctlAuto'], ['0', 'ctlOff']]))}
+        </div>
+      </article>
+
+      <article className="settings-card">
+        <div className="ts-head">
+          <div>
+            <h2>{t('ctlKeysTitle')}</h2>
+            <div className="muted-note">{t('ctlKeysHint', { profile: profileLabel })}</div>
+          </div>
+          <div className="button-row">
+            <button className="button secondary" disabled={disabled || info?.profile === 'classic'} onClick={() => window.confirm(t('ctlPresetConfirm', { name: t('ctlProfileClassic') })) && void save({ profile: 'classic' })} data-testid="ctl-classic">
+              {t('ctlProfileClassic')}
+            </button>
+            <button className="button text" disabled={disabled || info?.profile === 'modern'} onClick={() => window.confirm(t('ctlPresetConfirm', { name: t('ctlProfileModern') })) && void save({ profile: 'modern' })}>
+              {t('ctlProfileModern')}
+            </button>
+          </div>
+        </div>
+        {capture && (
+          <div className="inline-result ok capture-banner" data-testid="ctl-capturing">
+            {t('ctlPressKey', { action: actionLabel(capture.key, locale) })}
+            <button className="button text" data-capture-cancel onClick={() => setCapture(null)}>
+              {t('ctlCancel')}
+            </button>
+          </div>
+        )}
+        {ACTION_GROUPS.map(g => (
+          <details key={g.pt} open={g.pt === 'Movimento' || g.pt === 'Ações'}>
+            <summary>
+              <h3>{locale.startsWith('pt') ? g.pt : g.en}</h3>
+            </summary>
+            <div className="gs-list">
+              {g.keys.map(k => (
+                <div key={k} className={`gs-row bind-row${capture?.key === k ? ' dirty' : ''}`} data-testid={`bind-${k}`}>
+                  <div className="gs-text" title={actionAbout(k)}>
+                    <strong>{actionLabel(k, locale)}</strong>
+                    <span className="gs-meta">
+                      <code>{k}</code>
+                    </span>
+                  </div>
+                  <div className="bind-controls">
+                    <span className="keycap" data-testid={`bind-value-${k}`}>
+                      {info ? prettyKeys(info.bindings[k] ?? 'none', locale) : '…'}
+                    </span>
+                    <button className="button secondary" disabled={disabled || !!capture} onClick={() => setCapture({ key: k, append: false })} data-testid={`bind-change-${k}`}>
+                      {t('ctlChange')}
+                    </button>
+                    <button className="button text" disabled={disabled || !!capture} title={t('ctlAddKeyHint')} onClick={() => setCapture({ key: k, append: true })}>
+                      +
+                    </button>
+                    <button className="button text" disabled={disabled || !!capture} title={t('ctlClearHint')} onClick={() => void save({ bindings: { [k]: 'none' } })}>
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
+        ))}
+        <div className="muted-note">{t('ctlKeysLive')}</div>
+      </article>
+
+      <article className="settings-card">
+        <details>
+          <summary>
+            <h2>DualSense / DualShock 4</h2>
+          </summary>
+          <div className="gs-list">
+            {row(t('ctlDsTriggers'), t('ctlDsTriggersHint'), select('menu', 'ds_triggers', ON_OFF_AUTO))}
+            {row(t('ctlDsStrength'), '', select('menu', 'ds_trigger_strength', [['strong', 'ctlStrong'], ['medium', 'ctlMedium'], ['weak', 'ctlWeak'], ['off', 'ctlOff']]))}
+            {row(t('ctlDsLightbar'), '', select('menu', 'ds_lightbar', [['dynamic', 'ctlDynamic'], ['off', 'ctlOff'], ['blue', 'ctlBlue'], ['red', 'ctlRed'], ['amber', 'ctlAmber'], ['magenta', 'ctlMagenta'], ['white', 'ctlWhite']]))}
+            {row(t('ctlDsHaptics'), '', select('menu', 'ds_haptics', ON_OFF_AUTO))}
+            {row(t('ctlDsGain'), '', select('menu', 'haptics_gain', ['0', '4', '6', '8', '10', '12', '14']))}
+          </div>
+        </details>
+      </article>
+
+      <article className="settings-card">
+        <h2>{t('ctlTester')}</h2>
+        <div className="muted-note">{t('ctlTesterHint')}</div>
+        <GamepadTester />
+        <div className="muted-note">{t('ctlNoPadRemap')}</div>
+      </article>
+    </div>
+  );
+}

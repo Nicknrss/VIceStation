@@ -34,7 +34,9 @@
 - **Joga com um clique** no perfil Series X ou Series S (recomendado pela VRAM da placa), com as opções do `options.ini` (taxa de quadros, orçamento de streaming, versão do FSR na AMD) editáveis sem abrir o arquivo.
 - **Ajustes do jogo sem abrir o jogo.** As configurações do menu F10 (upscaler DLSS/FSR, geração de quadros, Reflex, detalhe das texturas, resolução, desfoque, HUD e mais) ficam numa página própria, em português, gravadas no `settings.ini` do LARP do mesmo jeito que o F10 grava.
 - **Solucionador.** Se o jogo fecha com erro, o VIceStation lê o código de saída e os logs do LARP, diz o que aconteceu e oferece a correção do guia oficial com um clique. Exemplo: numa placa NVIDIA, configura o shader heap do driver (`larp.exe nv-profile --mb 1024` até 10 GB de VRAM, `2048` acima disso) num PowerShell de administrador. Ele também confere esses problemas antes de você jogar.
-- **Sai da frente.** Ao iniciar o jogo o VIceStation minimiza, e volta quando o jogo fecha.
+- **Sai da frente.** Ao iniciar o jogo o VIceStation minimiza e volta quando o jogo fecha. Com o jogo aberto, aparece o botão **Parar**.
+- **Controles.** Modo teclado/controle, ícones dos botões no jogo (Xbox, PlayStation ou teclado), sensibilidade do mouse, teclas de cada ação (clique e aperte a tecla), DualSense e um **teste de controle** que mostra se todos os botões funcionam.
+- **Sincronizado com o F10.** O que você muda no menu F10 dentro do jogo aparece no VIceStation na hora, e o que você muda no VIceStation vale na próxima abertura.
 - **Cuida dos seus saves.** A página Saves mostra os saves reais da instalação (nome, data, tamanho), lidos direto da pasta do LARP. Em Backups você cria cópias com observação, restaura com um clique e escolhe onde guardá-las. Antes de cada partida, o VIceStation faz um backup automático se os saves mudaram desde o último.
 - **Restaurar é seguro.** O backup é conferido pelo SHA-256, os saves atuais viram um backup de segurança antes de serem substituídos, e `saves\` e `storage\` sempre vão juntos (copiar só um deles faz o jogo começar do zero).
 - **Mostra o que está acontecendo:** estado do jogo em execução, duração da sessão, `play.log` do LARP e log próprio de diagnóstico.
@@ -58,20 +60,20 @@
     <td align="center"><sub>Solucionador: diagnóstico pelos logs e correções (dados de exemplo)</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/images/saves.png" alt="Saves"></td>
+    <td><img src="docs/images/controles.png" alt="Controles"></td>
     <td><img src="docs/images/backups.png" alt="Backups"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Saves lidos da pasta do LARP (dados de exemplo)</sub></td>
+    <td align="center"><sub>Controles: modo, ícones dos botões, teclas e teste de controle</sub></td>
     <td align="center"><sub>Backups: criar, restaurar, pasta e backup automático</sub></td>
   </tr>
   <tr>
+    <td><img src="docs/images/saves.png" alt="Saves"></td>
     <td><img src="docs/images/meu-jogo.png" alt="Meu jogo"></td>
-    <td><img src="docs/images/visao-geral-claro.png" alt="Tema claro"></td>
   </tr>
   <tr>
+    <td align="center"><sub>Saves lidos da pasta do LARP (dados de exemplo)</sub></td>
     <td align="center"><sub>Meu jogo: integridade, perfil e opções</sub></td>
-    <td align="center"><sub>Tema claro (também segue o do Windows)</sub></td>
   </tr>
 </table>
 
@@ -88,7 +90,7 @@
 ## Privacidade e segurança
 
 - Sem conta, sem telemetria. O app só acessa a internet para consultar a API pública do GitHub (releases do LARP City e do próprio VIceStation) e baixar arquivos de lá.
-- Não modifica arquivos do jogo nem executa comandos vindos de fora: só os scripts e ferramentas da própria build do LARP (`configure.ps1`, `launch.ps1`, `larp.exe nv-profile` e `zip-logs`), depois de validada. O que precisa de administrador passa pelo aviso do Windows, e só quando você clica.
+- Não modifica arquivos do jogo nem executa comandos vindos de fora: só os scripts e ferramentas da própria build do LARP (`configure.ps1`, `launch.ps1`, `larp.exe nv-profile` e `zip-logs`). A única exceção é `bin\launch-vicestation.ps1`, uma cópia do `launch.ps1` sem a linha que impede a escolha de ícones de valer, usada só quando você escolhe um estilo de ícone, depois de validada. O que precisa de administrador passa pelo aviso do Windows, e só quando você clica.
 - Saves nunca são apagados sem você pedir: restaurar um backup sempre guarda antes os saves atuais. Configurações e backups ficam em `%APPDATA%\vice-station` (a pasta dos backups pode ser trocada), mantidos em atualizações e na desinstalação.
 
 ## Desenvolvimento

@@ -11,6 +11,7 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
   const { t, settings, update } = useApp();
   const status = useGameStatus();
   const [busy, setBusy] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const ready = !!settings.gameExePath && !!settings.larpDir;
   const lastExitAt = status?.lastExit?.at;
@@ -64,16 +65,39 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
   }
 
   const running = !!status?.running;
+
+  async function stop() {
+    if (!window.confirm(t('stopConfirm'))) return;
+    setStopping(true);
+    setResult(null);
+    try {
+      const r = await api.stopGame();
+      setResult({ ok: r.ok, text: r.message });
+    } catch (e) {
+      setResult({ ok: false, text: errorMessage(e) });
+    } finally {
+      setStopping(false);
+    }
+  }
+
   const label = busy ? t('launching') : running ? (status?.source === 'external' ? t('gameRunningExternal') : t('gameRunning')) : t('play');
 
   return (
     <div className={`launch${large ? ' large' : ''}`}>
+      <div className="launch-row">
       <button className="button primary play-button" disabled={!ready || busy || running} onClick={() => void play()} data-testid="play">
         <span className={`play-icon${running ? ' running' : ''}`} aria-hidden="true">
           {running ? '' : '▶'}
         </span>
         <span>{label}</span>
       </button>
+      {running && (
+        <button className="button secondary stop-button" disabled={stopping} onClick={() => void stop()} data-testid="stop">
+          <span className="stop-icon" aria-hidden="true" />
+          <span>{stopping ? t('stopping') : t('stop')}</span>
+        </button>
+      )}
+      </div>
       {!ready && <div className="launch-note">{t('playNeedsSetup')}</div>}
       {result && (
         <div className={`inline-result ${result.ok ? 'ok' : 'error'}`} data-testid="launch-result">
@@ -82,7 +106,9 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
       )}
       {!result && !running && status?.lastExit && (
         <div className="launch-note">
-          {t('lastSession', { duration: formatDuration(status.lastExit.durationSec), code: status.lastExit.code ?? '?' })}
+          {status.lastExit.stoppedByUser
+            ? t('lastSessionStopped', { duration: formatDuration(status.lastExit.durationSec) })
+            : t('lastSession', { duration: formatDuration(status.lastExit.durationSec), code: status.lastExit.code ?? '?' })}
         </div>
       )}
     </div>

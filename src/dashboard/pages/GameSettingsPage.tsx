@@ -20,6 +20,7 @@ export function GameSettingsPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [query, setQuery] = useState('');
+  const [live, setLive] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -32,6 +33,17 @@ export function GameSettingsPage() {
   useEffect(() => {
     void refresh();
   }, [refresh, settings.larpDir, running]);
+
+  // O F10 grava o settings.ini na hora: a página acompanha, mesmo com o jogo aberto.
+  useEffect(
+    () =>
+      api.onLarpFilesChanged(files => {
+        if (!files.includes('settings.ini')) return;
+        void refresh();
+        setLive(true);
+      }),
+    [refresh],
+  );
 
   const current = (key: string) => info?.values[key] ?? 'default';
   const value = (key: string) => draft[key] ?? current(key);
@@ -132,7 +144,8 @@ export function GameSettingsPage() {
             </div>
           )}
           {info && info.unknownKeys.length > 0 && <div className="muted-note">{t('gsUnknown', { keys: info.unknownKeys.join(', ') })}</div>}
-          {running && <div className="inline-result error">{t('gameRunningBlock')}</div>}
+          {running && <div className="inline-result error">{t('gsRunningLive')}</div>}
+          {live && <div className="muted-note" data-testid="gs-live">{t('gsLiveUpdated')}</div>}
           {msg && (
             <div className={`inline-result ${msg.ok ? 'ok' : 'error'}`} data-testid="gs-result">
               {msg.text}

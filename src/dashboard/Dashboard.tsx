@@ -4,6 +4,7 @@ import type { StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { useGameStatus } from '../state/useGame';
 import { GamePage } from './pages/GamePage';
+import { ControlsPage } from './pages/ControlsPage';
 import { GameSettingsPage } from './pages/GameSettingsPage';
 import { TroubleshootPage } from './pages/TroubleshootPage';
 import { OverviewPage } from './pages/OverviewPage';
@@ -13,12 +14,13 @@ import { SavesPage } from './pages/SavesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { UpdatesPage } from './pages/UpdatesPage';
 
-export type PageId = 'overview' | 'game' | 'gameSettings' | 'troubleshoot' | 'updates' | 'achievements' | 'backups' | 'saves' | 'settings';
+export type PageId = 'overview' | 'game' | 'gameSettings' | 'controls' | 'troubleshoot' | 'updates' | 'achievements' | 'backups' | 'saves' | 'settings';
 
 const NAV: { id: PageId; label: StringKey; icon: string; subtitle: StringKey }[] = [
   { id: 'overview', label: 'overview', icon: '▦', subtitle: 'dashboardSubtitle' },
   { id: 'game', label: 'myGame', icon: '▣', subtitle: 'gameSubtitle' },
   { id: 'gameSettings', label: 'gameSettings', icon: '☷', subtitle: 'gameSettingsSubtitle' },
+  { id: 'controls', label: 'controls', icon: '◎', subtitle: 'controlsSubtitle' },
   { id: 'troubleshoot', label: 'troubleshoot', icon: '✚', subtitle: 'troubleshootSubtitle' },
   { id: 'updates', label: 'updates', icon: '↻', subtitle: 'updatesSubtitle' },
   { id: 'achievements', label: 'achievements', icon: '◇', subtitle: 'notAvailable' },
@@ -62,7 +64,7 @@ export function Dashboard() {
     }
     if (exitAt && exitAt !== seenExit.current) {
       seenExit.current = exitAt;
-      if (status.lastExit && status.lastExit.code !== 0) setPage('troubleshoot');
+      if (status.lastExit && status.lastExit.code !== 0 && !status.lastExit.stoppedByUser) setPage('troubleshoot');
     }
   }, [exitAt, status]);
 
@@ -110,6 +112,7 @@ export function Dashboard() {
           {page === 'overview' && <OverviewPage onNavigate={setPage} />}
           {page === 'game' && <GamePage />}
           {page === 'gameSettings' && <GameSettingsPage />}
+          {page === 'controls' && <ControlsPage />}
           {page === 'troubleshoot' && <TroubleshootPage onNavigate={setPage} />}
           {page === 'settings' && <SettingsPage />}
           {page === 'updates' && <UpdatesPage />}

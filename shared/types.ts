@@ -3,7 +3,7 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.7.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -296,6 +296,30 @@ export interface DiagnosisAction {
   done?: boolean;
 }
 
+export type ControlsProfile = 'classic' | 'modern' | 'custom';
+
+export interface ControlsInfo {
+  controlsFile: string;
+  controlsExists: boolean;
+  menuFile: string;
+  profile: ControlsProfile;
+  /** Tecla(s) efetiva(s) de cada ação do controls.ini (ex.: "F, E" ou "none"). */
+  bindings: Record<string, string>;
+  /** sensitivity, invert_y, wheel_invert, vehicle_auto_center, keyboard_driving. */
+  options: Record<string, string>;
+  /** controls, prompts e opções do DualSense do menu_style.ini (com o padrão quando ausentes). */
+  menu: Record<string, string>;
+  /** O jogo vai abrir pela cópia launch-vicestation.ps1 para a escolha de ícones valer. */
+  launchOverride: boolean;
+}
+
+export interface ControlsPatch {
+  profile?: 'classic' | 'modern';
+  menu?: Record<string, string>;
+  options?: Record<string, string>;
+  bindings?: Record<string, string>;
+}
+
 export interface TroubleshootCheck {
   id: 'nv-heap' | 'vram' | 'hybrid-gpu' | 'ttdb';
   status: 'ok' | 'warn' | 'problem' | 'info';
@@ -349,7 +373,7 @@ export interface GameStatus {
   pid: number | null;
   startedAt: string | null;
   /** Última execução encerrada (iniciada pelo VIceStation). */
-  lastExit: { code: number | null; at: string; durationSec: number } | null;
+  lastExit: { code: number | null; at: string; durationSec: number; stoppedByUser?: boolean } | null;
 }
 
 export interface LaunchResult {
@@ -373,6 +397,7 @@ export interface ViceStationApi {
   inspectLarp(dir: string): Promise<LarpInfo>;
   writeLarpOptions(options: Partial<Record<LarpOptionKey, string>>): Promise<LarpInfo>;
   configureGameDir(): Promise<LaunchResult>;
+  stopGame(): Promise<LaunchResult>;
   launchGame(opts?: { ignoreVendorMismatch?: boolean }): Promise<LaunchResult>;
   getGameStatus(): Promise<GameStatus>;
   onGameStatus(cb: (status: GameStatus) => void): () => void;
@@ -397,6 +422,10 @@ export interface ViceStationApi {
   chooseBackupDir(): Promise<IpcResult<BackupsInfo> | null>;
   openBackupDir(): Promise<void>;
   openSavesDir(): Promise<void>;
+  getControls(): Promise<ControlsInfo | null>;
+  /** settings.ini, controls.ini ou menu_style.ini mudou (o F10 grava na hora). */
+  onLarpFilesChanged(cb: (files: string[]) => void): () => void;
+  setControls(patch: ControlsPatch): Promise<IpcResult<ControlsInfo>>;
   getGameSettings(): Promise<GameSettingsInfo | null>;
   setGameSettings(patch: Record<string, string>): Promise<IpcResult<GameSettingsInfo>>;
   resetGameSettings(): Promise<IpcResult<GameSettingsInfo>>;

@@ -102,6 +102,16 @@ describe('diagnóstico (crashes.txt)', () => {
     assert.equal(dg.diagnose(ctx(-2005270523, { nvHeapMb: 1024 })).actions[0].done, true);
   });
 
+  test('device removed como no crashes.log real (0x887A0006, com espaço) também é reconhecido', () => {
+    log('ok\n');
+    const title = path.join(larp, 'data', '7952987A');
+    fs.mkdirSync(title, { recursive: true });
+    fs.writeFileSync(path.join(title, 'crashes.log'), 'larp: host GPU failure: host GPU device removed after 1 submissions; device removed: (0x887A0006)\n');
+    const d = dg.diagnose(ctx(1, { gpuVendor: 'AMD', vramGB: 16, buildVendor: 'AMD' }));
+    assert.equal(d.id, 'device-removed');
+    fs.rmSync(path.join(title, 'crashes.log'));
+  });
+
   test('WaterTarget: GPU de alto desempenho + stream_budget 2000', () => {
     log('frame 10\nWaterTarget: no host copy\n');
     const d = dg.diagnose(ctx(-1073740791, { gpuVendor: 'AMD' }));

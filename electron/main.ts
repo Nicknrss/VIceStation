@@ -15,11 +15,12 @@ import { checkForUpdate, downloadUpdate, getUpdateState, installUpdate, onUpdate
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
 import { inspectLarp, larpPaths, readPlayLog, writeOptions } from './larp';
 import { listSaves, titleDir } from './saves';
+import { readControls, validateControlsPatch, writeControls } from './controls';
 import { readGameSettings, validatePatch, writeGameSettings } from './game-settings';
 import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
-import { configureGameDir, getStatus, launch, onStatusChange } from './launcher';
+import { configureGameDir, getStatus, launch, onStatusChange, stopGame } from './launcher';
 import { getLogFile, initLogger, log, readTail } from './logger';
 import { importLegacy, loadSettings, updateSettings } from './settings';
 import { detectSystem } from './system';
@@ -222,6 +223,10 @@ function registerIpc(): void {
   }
 
   handle('game:configure', () => ensureGameDir(true));
+  handle('game:stop', async () => {
+    restoreAfterGame();
+    return stopGame();
+  });
   handle('game:launch', async (_e, opts: { ignoreVendorMismatch?: boolean } | undefined): Promise<LaunchResult> => {
     const s = loadSettings();
     if (!s.larpDir) return { ok: false, message: 'Selecione a pasta do LARP City em Meu jogo.' };
@@ -316,6 +321,7 @@ function registerIpc(): void {
     const s = loadSettings();
     if (!s.larpDir) return null;
     const ctx = await larpContext();
+    watchLarpFiles(ctx.dir);
     return readGameSettings(ctx.dir, ctx.version);
   });
   handle('game-settings:set', (_e, patch: unknown) =>
@@ -334,6 +340,55 @@ function registerIpc(): void {
       const patch = Object.fromEntries(Object.keys(current.values).filter(k => !current.unknownKeys.includes(k) && current.values[k] !== 'default').map(k => [k, 'default']));
       if (Object.keys(patch).length) await writeGameSettings(ctx.dir, patch);
       return readGameSettings(ctx.dir, ctx.version);
+    }),
+  );
+
+  // ---------- Arquivos que o F10 grava: avisa a interface quando mudam (inclusive com o jogo aberto) ----------
+  const WATCHED = new Set(['settings.ini', 'controls.ini', 'menu_style.ini']);
+  let watchedDir: string | null = null;
+  let watchers: fs.FSWatcher[] = [];
+  let changeTimer: NodeJS.Timeout | null = null;
+  const changed = new Set<string>();
+  const watchLarpFiles = (larpDir: string) => {
+    if (watchedDir === larpDir) return;
+    for (const w of watchers) w.close();
+    watchers = [];
+    watchedDir = larpDir;
+    for (const dir of [larpDir, titleDir(larpDir)]) {
+      try {
+        const w = fs.watch(dir, (_event, name) => {
+          const file = String(name ?? '').toLowerCase();
+          if (!WATCHED.has(file)) return;
+          changed.add(file);
+          if (changeTimer) clearTimeout(changeTimer);
+          changeTimer = setTimeout(() => {
+            const files = [...changed];
+            changed.clear();
+            mainWindow?.webContents.send('larp:files-changed', files);
+          }, 400);
+        });
+        w.on('error', () => w.close());
+        watchers.push(w);
+      } catch {
+        /* pasta ainda não existe (o LARP cria data\7952987A na primeira execução) */
+      }
+    }
+  };
+  app.on('before-quit', () => watchers.forEach(w => w.close()));
+
+  // ---------- Controles (controls.ini e menu_style.ini do LARP) ----------
+  handle('controls:get', async () => {
+    if (!loadSettings().larpDir) return null;
+    const ctx = await larpContext();
+    watchLarpFiles(ctx.dir);
+    return readControls(ctx.dir);
+  });
+  handle('controls:set', (_e, patch: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      await writeControls(ctx.dir, validateControlsPatch(patch));
+      return readControls(ctx.dir);
     }),
   );
 
@@ -528,7 +583,7 @@ if (!app.requestSingleInstanceLock()) {
       mainWindow?.webContents.send('game:status', status);
       // Guarda a última sessão iniciada pelo VIceStation para o diagnóstico (sobrevive a reiniciar o app).
       const larpDir = loadSettings().larpDir;
-      if (!status.running && status.lastExit && larpDir) {
+      if (!status.running && status.lastExit && !status.lastExit.stoppedByUser && larpDir) {
         const session: LastSession = { code: signedCode(status.lastExit.code), at: status.lastExit.at, durationSec: status.lastExit.durationSec, larpDir };
         try {
           fs.writeFileSync(path.join(app.getPath('userData'), 'last-session.json'), JSON.stringify(session), 'utf8');

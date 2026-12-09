@@ -14,6 +14,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { LARP_RENAMED_KEYS, LARP_SETTINGS_BY_KEY, LARP_SETTINGS_VERSION } from '../shared/larp/catalog';
 import type { GameSettingsInfo } from '../shared/types';
+import { decodeText } from './controls';
 import { log } from './logger';
 import { titleDir } from './saves';
 
@@ -112,7 +113,7 @@ export function readGameSettings(larpDir: string, larpVersion: string | null): G
   let text = '';
   let exists = false;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = decodeText(fs.readFileSync(file));
     exists = true;
   } catch {
     /* o LARP cria o arquivo na primeira execução */
@@ -134,7 +135,7 @@ export async function writeGameSettings(larpDir: string, patch: Record<string, s
   await fsp.mkdir(path.dirname(file), { recursive: true });
   let text = '';
   try {
-    text = await fsp.readFile(file, 'utf8');
+    text = decodeText(await fsp.readFile(file));
     await fsp.copyFile(file, `${file}.bak`);
   } catch {
     text = '; Ajustes do LARP City para este jogo (os mesmos do menu F10). Criado pelo VIceStation.\n; "default" mantém o valor do próprio jogo.\n';

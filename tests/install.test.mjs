@@ -108,6 +108,12 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       assert.match(await page.locator('[data-testid="install-result"]').innerText(), /instalado em/);
       await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.9-amd")');
       assert.match(await page.locator('[data-testid="update-status"]').innerText(), /versão mais recente/);
+      // Em dia: o botão principal procura atualizações; reinstalar fica como opção secundária.
+      assert.equal(await page.locator('[data-testid="start-install"]').count(), 0);
+      await page.click('[data-testid="check-larp-update"]');
+      await page.waitForSelector('[data-testid="check-result"]:has-text("Nenhuma versão nova")');
+      await page.waitForSelector('[data-testid="last-check"]');
+      await page.waitForSelector('[data-testid="reinstall"]');
 
       const installed = path.join(parent, 'Larp AMD');
       assert.equal(readSettings(userData).larpDir, installed);

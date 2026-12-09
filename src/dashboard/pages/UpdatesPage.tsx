@@ -14,6 +14,13 @@ export function UpdatesPage() {
   const { data, loading, refresh, vendor, recommended } = useReleases();
   const [showInstall, setShowInstall] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+
+  async function checkNow() {
+    setChecked(false);
+    await refresh(true);
+    setChecked(true);
+  }
 
   const installed = larp.info?.build?.version ?? null;
   const latest = recommended?.release.tag ?? null;
@@ -77,11 +84,26 @@ export function UpdatesPage() {
               </>
             )}
             {installed && !newer && !showInstall && (
-              <div className="button-row">
-                <button className="button secondary" onClick={() => setShowInstall(true)}>
-                  {t('installVersion', { version: recommended.release.tag })}
-                </button>
-              </div>
+              <>
+                {data?.fetchedAt && (
+                  <div className="muted-note" data-testid="last-check">
+                    {t('lastChecked', { date: date(data.fetchedAt) })}.
+                  </div>
+                )}
+                {checked && !loading && !data?.error && (
+                  <div className="inline-result ok" data-testid="check-result">
+                    {t('noNewVersion')}
+                  </div>
+                )}
+                <div className="button-row">
+                  <button className="button primary" onClick={() => void checkNow()} disabled={loading} data-testid="check-larp-update">
+                    {loading ? t('checkingReleases') : t('checkForUpdates')}
+                  </button>
+                  <button className="button text" onClick={() => setShowInstall(true)} data-testid="reinstall">
+                    {t('reinstallVersion', { version: recommended.release.tag })}
+                  </button>
+                </div>
+              </>
             )}
           </>
         )}

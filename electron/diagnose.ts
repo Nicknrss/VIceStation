@@ -162,7 +162,9 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     };
   }
 
-  if (code === CODES.deviceRemoved || find(/887A0005|DEVICE_REMOVED/i, 'log')) {
+  // 0x887A0005 é o do guia; o crashes.log real também traz 0x887A0006 (hung) e 0x887A0001 (chamada inválida).
+  const dxgiCode = code !== null && code >= -2005270527 && code <= -2005270518;
+  if (code === CODES.deviceRemoved || dxgiCode || find(/887A000[0-9A-F]|device[ _]removed|host GPU failure/i, 'log')) {
     const actions: DiagnosisAction[] = [];
     const steps: string[] = [];
     if (ctx.gpuVendor === 'NVIDIA' || ctx.buildVendor === 'NVIDIA') {

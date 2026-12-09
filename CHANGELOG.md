@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.7.0
+### Adicionado
+- **Botão Parar** na Visão geral e em Meu jogo, quando o jogo está aberto, inclusive se ele foi aberto por fora do VIceStation. Pede confirmação, primeiro pede para o jogo fechar (como o X da janela) e só força o encerramento se ele não fechar em 8 segundos. Um jogo fechado pelo Parar não conta como erro: o Solucionador não abre.
+- **Controles** (página nova), com as mesmas opções do F10 → Controles:
+  - **modo de controle** (automático, só teclado e mouse, só controle) e **ícones dos botões no jogo** (automático, Xbox, PlayStation ou teclas do teclado);
+  - mouse e direção: sensibilidade, inverter o eixo vertical e a roda, dirigir pelo teclado, câmera do veículo;
+  - **teclas do teclado e mouse**: clique em Alterar e aperte a tecla ou o botão do mouse; também dá para pôr mais de uma tecla por ação ou deixar a ação sem tecla. Perfis Classic PC e Modern PC. Editar uma tecla torna o perfil "Personalizado", como no F10;
+  - DualSense e DualShock 4: gatilhos adaptáveis, força, barra de luz, vibração háptica e ganho;
+  - **teste de controle**: botões, gatilhos e analógicos ao vivo. Cada botão fica verde depois de apertado, para conferir se todos funcionam, e há um teste de vibração.
+
+  Os arquivos são gravados como o LARP grava: `controls.ini` linha a linha, com comentários e apelidos de tecla, e `menu_style.ini` em ordem alfabética. A cópia anterior fica em `.bak`. A lista de ações e de teclas vem do código-fonte do LARP City v1.3.0.
+- **Mudanças feitas no F10 aparecem no VIceStation.** O VIceStation acompanha `settings.ini`, `controls.ini` e `menu_style.ini`, e as páginas Ajustes do jogo e Controles se atualizam sozinhas, inclusive com o jogo aberto (aí só mostram; para editar pelo VIceStation, feche o jogo).
+- **Atualizações:** com o LARP em dia, o botão principal passa a ser **Procurar atualizações**, com a data da última verificação e o resultado ("Nenhuma versão nova"). Reinstalar fica como opção secundária.
+
+### Corrigido
+- **Ícones dos botões escolhidos no F10 não valiam.** O `launch.ps1` oficial fixa `LARP_PROMPTS=auto` no ambiente, e o ambiente vence a escolha do menu. Quando um estilo é escolhido, o VIceStation abre o jogo por `bin\launch-vicestation.ps1`, uma cópia do `launch.ps1` sem essa única linha, refeita a cada abertura e apagada ao voltar para "Automático". Vale o mesmo para os gatilhos adaptáveis desligados (`LARP_DS_TRIGGERS`). O `launch.ps1` original não é alterado.
+- O Solucionador reconhece "device removed" também com os códigos `0x887A0006` e `0x887A0001` e escrito com espaço, como aparece no `crashes.log` real.
+- `settings.ini` gravado em UTF-16 passa a ser lido, como o LARP lê.
+
+### Conquistas
+Continuam fora, agora com o motivo verificado e mostrado na aba:
+- o LARP City v1.3.0 não implementa a Xbox Network, então os eventos de conquista que o jogo envia não chegam a lugar nenhum que o VIceStation consiga ler;
+- os saves do jogo são criptografados, com entropia de 8 bits por byte, então também não dá para tirar estatísticas deles;
+- desbloquear conquistas na conta Xbox a partir do LARP não é feito.
+
 ## 0.6.0
 ### Adicionado
 - **Ajustes do jogo** (página nova): as configurações do menu F10 do LARP City, gravadas no `data\7952987A\settings.ini` da instalação. São 22 ajustes de imagem organizados em grupos e em português, com descrição e quando cada um vale ("na hora", "recria a imagem" ou "na próxima abertura"):

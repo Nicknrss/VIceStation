@@ -1,0 +1,340 @@
+/**
+ * Controles do LARP City, como o F10 → Controles os grava:
+ *
+ *  - <larp>\controls.ini: perfil (classic / modern / custom), opções do mouse e as teclas de cada ação.
+ *    Mesmas regras do LARP v1.3.0 (gameinput/mouse.rs): chaves sem diferenciar maiúsculas, apelidos
+ *    (`a` = `sprint`), comentários com ";" ou "#", a última linha vale; editar uma tecla torna o
+ *    perfil "custom"; escolher Classic PC grava o preset, Modern PC tira as teclas do arquivo.
+ *  - <larp>\data\7952987A\menu_style.ini: opções lidas na abertura (modo teclado/controle, ícones
+ *    dos botões, DualSense). O LARP regrava esse arquivo inteiro, em ordem alfabética, e tira a chave
+ *    quando o valor volta ao padrão; fazemos igual.
+ *
+ * O launch.ps1 oficial fixa LARP_PROMPTS=auto e LARP_DS_TRIGGERS=1 no ambiente, e o ambiente vence o
+ * menu_style.ini: por isso a escolha de ícones do F10 não vale quando o jogo abre pelo launch.ps1.
+ * Quando o usuário escolhe outro estilo, o VIceStation inicia por uma cópia do launch.ps1 sem só
+ * essas linhas (bin\launch-vicestation.ps1), refeita a cada abertura.
+ */
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { LARP_CLASSIC_PRESET, LARP_CONTROLS, LARP_EXTRA_BINDINGS, LARP_KEY_NAMES } from '../shared/larp/controls';
+import type { ControlsInfo, ControlsPatch, ControlsProfile } from '../shared/types';
+import { larpPaths } from './larp';
+import { log } from './logger';
+import { titleDir } from './saves';
+
+/** Opções do menu_style.ini que o VIceStation edita. O primeiro valor é o padrão. */
+export const MENU_OPTIONS: Record<string, string[]> = {
+  controls: ['auto', 'mnk', 'pad'],
+  prompts: ['auto', 'xbox', 'playstation', 'keys'],
+  ds_triggers: ['auto', '1', '0'],
+  ds_trigger_strength: ['strong', 'medium', 'weak', 'off'],
+  ds_lightbar: ['dynamic', 'off', 'blue', 'red', 'amber', 'magenta', 'white'],
+  ds_haptics: ['auto', '1', '0'],
+  haptics_gain: ['8', '0', '4', '6', '10', '12', '14'],
+};
+
+/** Opções do controls.ini (mouse e direção). O primeiro valor é o padrão. */
+export const CONTROL_OPTIONS: Record<string, string[]> = {
+  sensitivity: ['1', '0.25', '0.5', '0.75', '1.25', '1.5', '2', '3'],
+  invert_y: ['0', '1'],
+  wheel_invert: ['0', '1'],
+  vehicle_auto_center: ['1', 'auto', '0'],
+  keyboard_driving: ['1', '0'],
+};
+
+const BINDING_KEYS = [...LARP_CONTROLS.map(c => c.key), ...LARP_EXTRA_BINDINGS];
+const ALIASES = new Map<string, string>(LARP_CONTROLS.flatMap(c => c.aliases.map(a => [a, c.key] as [string, string])));
+const ALL_BINDING_NAMES = [...BINDING_KEYS, ...ALIASES.keys()];
+const CLASSIC = new Map(LARP_CLASSIC_PRESET);
+const KEY_NAMES = new Set(LARP_KEY_NAMES);
+const DEFAULTS = new Map(LARP_CONTROLS.map(c => [c.key, c.default]));
+
+export function controlsFile(larpDir: string): string {
+  return path.join(larpDir, 'controls.ini');
+}
+
+export function menuFile(larpDir: string): string {
+  return path.join(titleDir(larpDir), 'menu_style.ini');
+}
+
+/** Como o LARP lê: UTF-16 pela marca (LE ou BE), senão UTF-8; sem BOM. */
+export function decodeText(buf: Buffer): string {
+  let text: string;
+  if (buf[0] === 0xff && buf[1] === 0xfe) text = buf.subarray(2).toString('utf16le');
+  else if (buf[0] === 0xfe && buf[1] === 0xff) {
+    const swapped = Buffer.from(buf.subarray(2));
+    swapped.swap16();
+    text = swapped.toString('utf16le');
+  } else text = buf.toString('utf8');
+  return text.replace(/^﻿/, '');
+}
+
+function readText(file: string): string | null {
+  try {
+    return decodeText(fs.readFileSync(file));
+  } catch {
+    return null;
+  }
+}
+
+const code = (line: string) => line.split(/[;#]/)[0].trim();
+
+/** parse_ini_text do LARP: chave em minúsculas, a última vale, valores vazios ignorados. */
+export function parseIni(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
+    const c = code(line);
+    if (!c || c.startsWith('[')) continue;
+    const eq = c.indexOf('=');
+    if (eq < 0) continue;
+    const key = c.slice(0, eq).trim().toLowerCase();
+    const value = c.slice(eq + 1).trim();
+    if (key && value) out.set(key, value);
+  }
+  return out;
+}
+
+/** upsert_ini_key do LARP: troca a primeira linha da chave (ou de um apelido), tira as outras, acrescenta no fim se faltar. */
+export function upsertIniKey(text: string, key: string, aliases: string[], value: string): string {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const names = new Set([key, ...aliases].map(k => k.toLowerCase()));
+  const out: string[] = [];
+  let replaced = false;
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/);
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  for (const line of lines) {
+    const c = code(line);
+    const eq = c.indexOf('=');
+    if (c && !c.startsWith('[') && eq >= 0 && names.has(c.slice(0, eq).trim().toLowerCase())) {
+      if (!replaced) {
+        out.push(`${key} = ${value}`);
+        replaced = true;
+      }
+      continue;
+    }
+    out.push(line);
+  }
+  if (!replaced) out.push(`${key} = ${value}`);
+  return out.join(eol) + eol;
+}
+
+export function removeIniKeys(text: string, keys: string[]): string {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const names = new Set(keys.map(k => k.toLowerCase()));
+  const lines = text
+    .replace(/^﻿/, '')
+    .split(/\r?\n/)
+    .filter(line => {
+      const c = code(line);
+      const eq = c.indexOf('=');
+      return !(c && !c.startsWith('[') && eq >= 0 && names.has(c.slice(0, eq).trim().toLowerCase()));
+    });
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  return lines.join(eol) + eol;
+}
+
+/** Valor do arquivo para uma ação, pela chave ou por um apelido. */
+function fileBinding(entries: Map<string, string>, key: string): string | undefined {
+  if (entries.has(key)) return entries.get(key);
+  for (const [alias, target] of ALIASES) if (target === key && entries.has(alias)) return entries.get(alias);
+  return undefined;
+}
+
+const norm = (v: string) =>
+  v
+    .split(',')
+    .map(p => p.trim().toUpperCase())
+    .filter(Boolean)
+    .join(',');
+
+/** infer_profile do LARP. */
+export function inferProfile(entries: Map<string, string>): ControlsProfile {
+  const hasBindings = ALL_BINDING_NAMES.some(k => entries.has(k));
+  const matchesClassic = LARP_CLASSIC_PRESET.every(([k, v]) => {
+    const f = fileBinding(entries, k);
+    return f === undefined || norm(f) === norm(v);
+  });
+  const named = entries.get('profile');
+  const p = named === 'default' ? 'modern' : named;
+  if ((p === 'classic' || p === undefined) && (!hasBindings || matchesClassic)) return 'classic';
+  if ((p === 'modern' || p === undefined) && !hasBindings) return 'modern';
+  return 'custom';
+}
+
+/** Tecla efetiva de cada ação, como o LARP monta. */
+export function effectiveBindings(entries: Map<string, string>, profile: ControlsProfile): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of BINDING_KEYS) {
+    const fromFile = profile === 'classic' ? undefined : fileBinding(entries, key);
+    out[key] = fromFile ?? (profile === 'classic' ? (CLASSIC.get(key) ?? DEFAULTS.get(key) ?? 'none') : (DEFAULTS.get(key) ?? 'none'));
+  }
+  return out;
+}
+
+/** "none" ou uma lista de teclas que o parse_vk do LARP aceita. */
+export function validBinding(value: string): boolean {
+  const v = value.trim();
+  if (/^(none|unbound)$/i.test(v)) return true;
+  const parts = v.split(',').map(p => p.trim());
+  return (
+    parts.length > 0 &&
+    parts.length <= 3 &&
+    parts.every(p => {
+      const u = p.toUpperCase();
+      return /^[A-Z0-9]$/.test(u) || /^0X[0-9A-F]{1,2}$/.test(u) || KEY_NAMES.has(u);
+    })
+  );
+}
+
+export function readMenu(larpDir: string): Map<string, string> {
+  const text = readText(menuFile(larpDir)) ?? '';
+  const out = new Map<string, string>();
+  for (const line of text.split(/\r?\n/)) {
+    const eq = line.indexOf('=');
+    if (eq < 0) continue;
+    const k = line.slice(0, eq).trim();
+    const v = line.slice(eq + 1).trim();
+    if (k && v) out.set(k, v);
+  }
+  return out;
+}
+
+export function readControls(larpDir: string): ControlsInfo {
+  const text = readText(controlsFile(larpDir));
+  const entries = parseIni(text ?? '');
+  const profile = inferProfile(entries);
+  const menu = readMenu(larpDir);
+  const menuValues: Record<string, string> = {};
+  for (const [k, choices] of Object.entries(MENU_OPTIONS)) menuValues[k] = menu.get(k) ?? choices[0];
+  const options: Record<string, string> = {};
+  for (const [k, choices] of Object.entries(CONTROL_OPTIONS)) {
+    const raw = entries.get(k) ?? (k === 'sensitivity' ? entries.get('mouse_sensitivity') : undefined);
+    options[k] = raw ?? choices[0];
+  }
+  return {
+    controlsFile: controlsFile(larpDir),
+    controlsExists: text !== null,
+    menuFile: menuFile(larpDir),
+    profile,
+    bindings: effectiveBindings(entries, profile),
+    options,
+    menu: menuValues,
+    launchOverride: launchOverrides(menuValues).length > 0,
+  };
+}
+
+async function writeAtomic(file: string, text: string): Promise<void> {
+  await fsp.mkdir(path.dirname(file), { recursive: true });
+  if (fs.existsSync(file)) await fsp.copyFile(file, `${file}.bak`);
+  const tmp = `${file}.vicestation-tmp`;
+  await fsp.writeFile(tmp, text, 'utf8');
+  await fsp.rename(tmp, file);
+}
+
+export function validateControlsPatch(raw: unknown): ControlsPatch {
+  if (!raw || typeof raw !== 'object') throw new Error('Alteração inválida.');
+  const p = raw as ControlsPatch;
+  const out: ControlsPatch = {};
+  if (p.profile !== undefined) {
+    if (!['classic', 'modern'].includes(p.profile)) throw new Error(`Perfil inválido: ${String(p.profile)}.`);
+    out.profile = p.profile;
+  }
+  for (const [field, table] of [
+    ['menu', MENU_OPTIONS],
+    ['options', CONTROL_OPTIONS],
+  ] as const) {
+    const values = p[field];
+    if (values === undefined) continue;
+    if (typeof values !== 'object' || values === null) throw new Error('Alteração inválida.');
+    for (const [k, v] of Object.entries(values)) {
+      if (!table[k] || typeof v !== 'string' || !table[k].includes(v)) throw new Error(`Valor inválido para ${k}: ${String(v)}.`);
+    }
+    out[field] = values;
+  }
+  if (p.bindings !== undefined) {
+    for (const [k, v] of Object.entries(p.bindings)) {
+      if (!BINDING_KEYS.includes(k)) throw new Error(`Ação desconhecida: ${k}.`);
+      if (typeof v !== 'string' || !validBinding(v)) throw new Error(`Tecla inválida para ${k}: ${String(v)}.`);
+    }
+    out.bindings = p.bindings;
+  }
+  return out;
+}
+
+export async function writeControls(larpDir: string, patch: ControlsPatch): Promise<void> {
+  if (patch.menu && Object.keys(patch.menu).length) {
+    const menu = readMenu(larpDir);
+    for (const [k, v] of Object.entries(patch.menu)) {
+      if (v === MENU_OPTIONS[k][0]) menu.delete(k);
+      else menu.set(k, v);
+    }
+    const text = [...menu.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => `${k} = ${v}\n`)
+      .join('');
+    await writeAtomic(menuFile(larpDir), text);
+    log('info', `menu_style.ini: ${Object.entries(patch.menu).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  }
+  const touchesControls = patch.profile || (patch.options && Object.keys(patch.options).length) || (patch.bindings && Object.keys(patch.bindings).length);
+  if (!touchesControls) return;
+  const file = controlsFile(larpDir);
+  let text = readText(file) ?? '# Mouse & Keyboard controls for larp (editable live via F10 -> Controls)\n';
+  if (patch.profile) {
+    // apply_profile_to: um preset troca todas as teclas; as opções do mouse ficam.
+    text = removeIniKeys(text, ALL_BINDING_NAMES);
+    if (patch.profile === 'classic') for (const [k, v] of LARP_CLASSIC_PRESET) text = upsertIniKey(text, k, [], v);
+    text = upsertIniKey(text, 'profile', [], patch.profile);
+  }
+  for (const [k, v] of Object.entries(patch.options ?? {})) text = upsertIniKey(text, k, k === 'sensitivity' ? ['mouse_sensitivity'] : [], v);
+  if (patch.bindings && Object.keys(patch.bindings).length) {
+    // Editar uma tecla deixa o perfil "custom" (mark_custom). Com Classic, as outras teclas do preset
+    // são gravadas antes, para nada mudar além da tecla editada.
+    const entries = parseIni(text);
+    const before = inferProfile(entries);
+    if (before === 'classic') for (const [k, v] of LARP_CLASSIC_PRESET) if (fileBinding(entries, k) === undefined) text = upsertIniKey(text, k, [], v);
+    for (const [k, v] of Object.entries(patch.bindings)) {
+      const aliases = [...ALIASES.entries()].filter(([, t]) => t === k).map(([a]) => a);
+      text = upsertIniKey(text, k, aliases, v.trim());
+    }
+    text = upsertIniKey(text, 'profile', [], 'custom');
+  }
+  await writeAtomic(file, text);
+  log('info', `controls.ini atualizado (${[patch.profile && `perfil ${patch.profile}`, ...Object.keys(patch.options ?? {}), ...Object.keys(patch.bindings ?? {})].filter(Boolean).join(', ')}).`);
+}
+
+/** Linhas do launch.ps1 que impedem uma escolha do menu_style.ini de valer. */
+function launchOverrides(menu: Record<string, string>): RegExp[] {
+  const out: RegExp[] = [];
+  if (menu.prompts && menu.prompts !== 'auto') out.push(/^\s*\$env:LARP_PROMPTS\s*=\s*'auto'\s*$/m);
+  if (menu.ds_triggers === '0') out.push(/^\s*\$env:LARP_DS_TRIGGERS\s*=\s*'1'\s*$/m);
+  return out;
+}
+
+/**
+ * O script de abertura: o launch.ps1 oficial, ou uma cópia dele sem as linhas que anulariam as
+ * escolhas do menu_style.ini. Se alguma linha esperada não existir (outra versão do LARP), usa o
+ * original e avisa no log.
+ */
+export async function launchScriptFor(larpDir: string): Promise<{ script: string; note: string | null }> {
+  const original = larpPaths(larpDir).launchPs1;
+  const menu: Record<string, string> = Object.fromEntries(readMenu(larpDir));
+  const overrides = launchOverrides(menu);
+  const derived = path.join(path.dirname(original), 'launch-vicestation.ps1');
+  if (!overrides.length) {
+    await fsp.rm(derived, { force: true });
+    return { script: original, note: null };
+  }
+  // latin1 ida e volta preserva os bytes do script (BOM e acentos incluídos).
+  let text = await fsp.readFile(original, 'latin1');
+  for (const re of overrides) {
+    if (!re.test(text)) {
+      log('warn', `launch.ps1 sem a linha esperada (${re.source}); usando o original.`);
+      return { script: original, note: 'Esta versão do launch.ps1 é diferente da esperada: a escolha de ícones pode não valer.' };
+    }
+    text = text.replace(re, '# (VIceStation: linha removida para valer a escolha do menu_style.ini)');
+  }
+  await fsp.writeFile(derived, text, 'latin1');
+  log('info', `Abrindo por launch-vicestation.ps1 (cópia do launch.ps1 sem ${overrides.length} linha(s) de ambiente).`);
+  return { script: derived, note: null };
+}
