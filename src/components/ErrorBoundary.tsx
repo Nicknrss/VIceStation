@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { LOCALES, type Locale } from '../../shared/types';
 import { api } from '../api';
+import { createT } from '../i18n';
 
 interface State {
   error: Error | null;
@@ -23,14 +25,17 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   render() {
     if (!this.state.error) return this.props.children;
+    // Sem o contexto do app aqui: usa o idioma que o AppContext pôs no <html lang>.
+    const lang = document.documentElement.lang as Locale;
+    const t = createT(LOCALES.includes(lang) ? lang : 'pt-BR');
     return (
       <div className="boot-screen">
         <div className="settings-card" role="alert">
-          <h2>Algo deu errado</h2>
+          <h2>{t('errorTitle')}</h2>
           <p>{this.state.error.message}</p>
-          <div className="muted-note">O erro foi registrado no log de diagnóstico.</div>
+          <div className="muted-note">{t('errorText')}</div>
           <button className="button primary" onClick={() => location.reload()}>
-            Recarregar
+            {t('reload')}
           </button>
         </div>
       </div>

@@ -114,6 +114,12 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await page.waitForSelector('[data-testid="check-result"]:has-text("Nenhuma versão nova")');
       await page.waitForSelector('[data-testid="last-check"]');
       await page.waitForSelector('[data-testid="reinstall"]');
+      // A pasta das próximas atualizações aparece e já é a da instalação atual.
+      assert.equal(await page.locator('[data-testid="install-dir-line"] strong').innerText(), parent);
+      await page.click('[data-testid="reinstall"]');
+      await page.waitForSelector('[data-testid="install-dir-hint"]:has-text("sem perguntar de novo")');
+      assert.equal(await page.locator('[data-testid="start-install"]').isDisabled(), false, 'instalar sem escolher pasta');
+      assert.match(await page.locator('[data-testid="choose-install-dir"]').innerText(), /Mudar local/);
 
       const installed = path.join(parent, 'Larp AMD');
       assert.equal(readSettings(userData).larpDir, installed);
@@ -125,7 +131,7 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     }
   });
 
-  test('builds de teste: atualiza para a rc em "Larp AMD", trazendo os saves e guardando a anterior', { timeout: 90000 }, async () => {
+  test('builds de teste: atualiza para a rc em "Larp AMD" sem perguntar a pasta, trazendo os saves e guardando a anterior', { timeout: 90000 }, async () => {
     const old = path.join(parent, 'Larp AMD');
     fs.mkdirSync(path.join(old, 'data'), { recursive: true });
     fs.writeFileSync(path.join(old, 'data', 'save.sav'), 'meu save');
@@ -138,7 +144,9 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await page.click('[data-testid="include-prereleases"]');
       await page.waitForSelector('[data-testid="latest-version"]:has-text("v10.0.0-amd-rc.1")');
       assert.match(await page.locator('[data-testid="update-status"]').innerText(), /Nova versão disponível/);
-      await page.click('[data-testid="choose-install-dir"]');
+      // Atualizar não pergunta a pasta: já vem a da instalação atual.
+      await page.waitForSelector('[data-testid="start-install"]:not([disabled])');
+      assert.match(await page.locator('[data-testid="install-dir-hint"]').innerText(), new RegExp(parent.replace(/\\/g, '\\\\')));
       await page.click('[data-testid="start-install"]');
       await page.waitForSelector('[data-testid="install-result"]', { timeout: 60000 });
 

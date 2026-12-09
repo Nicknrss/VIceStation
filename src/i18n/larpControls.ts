@@ -1,79 +1,34 @@
 /**
- * Nomes em português das ações e opções de controle do LARP City (shared/larp/controls.ts).
- * Em outros idiomas vale o texto original em inglês do LARP.
+ * Nomes traduzidos das ações de controle do LARP City (shared/larp/controls.ts).
+ * Em inglês vale o texto original do LARP; as descrições (dica ao passar o mouse) ficam no original.
  */
 import type { Locale } from '../../shared/types';
+import { larpDict, LARP_EN } from './larpDicts.ts';
+import type { ActionGroupId, ActionKey, KeyName } from './larpTypes.ts';
 import { LARP_CONTROLS } from '../../shared/larp/controls';
 
 const BY_KEY = Object.fromEntries(LARP_CONTROLS.map(c => [c.key, c]));
 
-const ACTION_PT: Record<string, string> = {
-  move_up: 'Andar para frente / Acelerar',
-  move_down: 'Andar para trás / Frear',
-  move_left: 'Andar para a esquerda / Virar à esquerda',
-  move_right: 'Andar para a direita / Virar à direita',
-  sprint: 'Pular / Confirmar (A)',
-  jump: 'Corpo a corpo (X)',
-  reload: 'Agachar / Voltar (B)',
-  enter_vehicle: 'Entrar no veículo / Roubar (Y)',
-  interact: 'Interagir (direcional direita)',
-  weapon_wheel: 'Roda de armas (LB)',
-  cover: 'Cobertura / Próximo inventário (RB)',
-  crouch: 'Correr / Buzina (LS)',
-  look_behind: 'Olhar para trás (RS)',
-  focus: 'Foco / Especial (LS+RS)',
-  menu: 'Pausa / Menu (Start)',
-  view: 'Câmera / Mapa (Back)',
-  dpad_up: 'Direcional cima (celular)',
-  dpad_down: 'Direcional baixo',
-  dpad_left: 'Direcional esquerda',
-  dpad_right: 'Direcional direita',
-  shoot_key: 'Atirar, tecla extra (RT)',
-  aim_key: 'Mirar, tecla extra (LT)',
-  handbrake: 'Freio de mão (A)',
-  right_stick_mouse: 'Mouse → analógico direito',
-  walk: 'Andar devagar (segurar)',
-  horn: 'Buzina (no veículo)',
-  radio_wheel: 'Rádio / menu do veículo (no veículo)',
-  headlights: 'Faróis (no veículo)',
-  left_stick_drag: 'Quebra-cabeça: analógico esquerdo (segurar)',
-  right_stick_drag: 'Quebra-cabeça: analógico direito (ícone R)',
-  flight_throttle_up: 'Aeronave: acelerar / subir',
-  flight_throttle_down: 'Aeronave: desacelerar / descer',
-  flight_yaw_left: 'Aeronave: leme à esquerda (X)',
-  flight_yaw_right: 'Aeronave: leme à direita (B)',
-  flight_pitch_down: 'Aeronave: bico para baixo',
-  flight_pitch_up: 'Aeronave: bico para cima',
-  flight_roll_left: 'Aeronave: girar à esquerda',
-  flight_roll_right: 'Aeronave: girar à direita',
-  flight_fire: 'Aeronave: disparar (RB)',
-  flight_gear: 'Aeronave: trem de pouso (L3)',
-  melee: 'Corpo a corpo, tecla extra',
-  confirm: 'Confirmar (A)',
-  cancel: 'Cancelar (B)',
-  pause: 'Pausa, tecla extra',
-  map: 'Mapa, tecla extra',
-};
-
-export const ACTION_GROUPS: { pt: string; en: string; keys: string[] }[] = [
-  { pt: 'Movimento', en: 'Movement', keys: ['move_up', 'move_down', 'move_left', 'move_right', 'walk'] },
+export const ACTION_GROUPS: { id: ActionGroupId; keys: string[] }[] = [
+  { id: 'movement', keys: ['move_up', 'move_down', 'move_left', 'move_right', 'walk'] },
   {
-    pt: 'Ações',
-    en: 'Actions',
+    id: 'actions',
     keys: ['sprint', 'jump', 'reload', 'crouch', 'enter_vehicle', 'interact', 'weapon_wheel', 'cover', 'look_behind', 'focus', 'shoot_key', 'aim_key', 'right_stick_mouse', 'left_stick_drag', 'right_stick_drag'],
   },
-  { pt: 'Menus e direcional', en: 'Menus and D-pad', keys: ['menu', 'view', 'confirm', 'cancel', 'pause', 'map', 'dpad_up', 'dpad_down', 'dpad_left', 'dpad_right'] },
-  { pt: 'Veículos', en: 'Vehicles', keys: ['handbrake', 'horn', 'radio_wheel', 'headlights'] },
+  { id: 'menus', keys: ['menu', 'view', 'confirm', 'cancel', 'pause', 'map', 'dpad_up', 'dpad_down', 'dpad_left', 'dpad_right'] },
+  { id: 'vehicles', keys: ['handbrake', 'horn', 'radio_wheel', 'headlights'] },
   {
-    pt: 'Aeronaves',
-    en: 'Aircraft',
+    id: 'aircraft',
     keys: ['flight_throttle_up', 'flight_throttle_down', 'flight_yaw_left', 'flight_yaw_right', 'flight_pitch_down', 'flight_pitch_up', 'flight_roll_left', 'flight_roll_right', 'flight_fire', 'flight_gear'],
   },
 ];
 
+export function actionGroupTitle(id: ActionGroupId, locale: Locale): string {
+  return (larpDict(locale) ?? LARP_EN).actionGroups[id];
+}
+
 export function actionLabel(key: string, locale: Locale): string {
-  if (locale.startsWith('pt') && ACTION_PT[key]) return ACTION_PT[key];
-  return BY_KEY[key]?.label ?? key;
+  return larpDict(locale)?.actions[key as ActionKey] ?? BY_KEY[key]?.label ?? key;
 }
 
 export function actionAbout(key: string): string {
@@ -140,35 +95,20 @@ export function keyFromMouse(button: number): string | null {
   return ['MOUSE1', 'MOUSE3', 'MOUSE2', 'MOUSE4', 'MOUSE5'][button] ?? null;
 }
 
-const PRETTY: Record<string, string> = {
-  MOUSE1: 'Botão esquerdo',
-  MOUSE2: 'Botão direito',
-  MOUSE3: 'Botão do meio',
-  MOUSE4: 'Mouse 4 (lateral)',
-  MOUSE5: 'Mouse 5 (lateral)',
-  LMB: 'Botão esquerdo',
-  RMB: 'Botão direito',
-  MMB: 'Botão do meio',
-  SPACE: 'Espaço',
-  ESC: 'Esc',
-  UP: '↑',
-  DOWN: '↓',
-  LEFT: '←',
-  RIGHT: '→',
-  NONE: '—',
-};
+const MOUSE_NAMES: Record<string, KeyName> = { MOUSE1: 'left', LMB: 'left', MOUSE2: 'right', RMB: 'right', MOUSE3: 'middle', MMB: 'middle', MOUSE4: 'mouse4', MOUSE5: 'mouse5', SPACE: 'space' };
+const SYMBOLS: Record<string, string> = { ESC: 'Esc', UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
 
 export function prettyKeys(value: string, locale: Locale): string {
-  const pt = locale.startsWith('pt');
+  const names = (larpDict(locale) ?? LARP_EN).keys;
   return value
     .split(',')
     .map(p => p.trim())
     .filter(Boolean)
     .map(p => {
       const u = p.toUpperCase();
-      if (u === 'NONE' || u === 'UNBOUND') return pt ? 'Nenhuma' : 'None';
-      if (pt && PRETTY[u]) return PRETTY[u];
-      if (!pt && /^MOUSE\d$/.test(u)) return `Mouse ${u.slice(5)}`;
+      if (u === 'NONE' || u === 'UNBOUND') return names.none;
+      if (MOUSE_NAMES[u]) return names[MOUSE_NAMES[u]];
+      if (SYMBOLS[u]) return SYMBOLS[u];
       return u.length === 1 ? u : u.charAt(0) + u.slice(1).toLowerCase();
     })
     .join(' / ');

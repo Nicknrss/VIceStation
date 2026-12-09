@@ -1453,3 +1453,53 @@ details > summary h3 { display: inline; margin: 0; font-size: 14px; }
 .pad-btn { min-width: 44px; padding: 7px 10px; text-align: center; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface-strong); font-weight: 650; font-size: 12px; }
 .pad-btn.ok { border-color: var(--ok); color: var(--ok); }
 .pad-btn.on { background: var(--ok); color: var(--solid-bg); }
+
+/* 1.0.0: configuração recomendada, importar/exportar */
+.rec-row { cursor: pointer; }
+.rec-row input[type='checkbox'] { width: 20px; height: 20px; justify-self: end; }
+.rec-row.done { opacity: 0.7; cursor: default; }
+.ok-text { color: var(--ok); }
+.inline-result details { margin-top: 8px; }
+.inline-result details pre { max-height: 200px; }
+
+/* ---- Conquistas ---- */
+.ach-summary-top { display: flex; align-items: center; gap: 18px; }
+.ach-summary-badge { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-strong); border: 1px solid var(--border-strong); }
+.ach-score { font-size: 26px; font-weight: 300; }
+.ach-score strong { font-weight: 700; }
+.ach-count { color: var(--text-2); font-size: 13px; }
+.ach-pct { margin-inline-start: auto; font-size: 30px; font-weight: 600; }
+.ach-bar { height: 6px; border-radius: 3px; background: var(--surface-strong); overflow: hidden; margin: 16px 0 8px; }
+.ach-bar span { display: block; height: 100%; background: var(--ok); transition: width 0.6s ease; }
+.ach-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 18px 0 12px; }
+.ach-toolbar .text-input { flex: 1; min-width: 180px; }
+.segmented { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 7px; overflow: hidden; }
+.segmented button { background: transparent; color: var(--text-2); border: 0; padding: 8px 14px; font: inherit; font-size: 12px; cursor: pointer; }
+.segmented button.active { background: var(--active); color: var(--text); }
+.check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
+.ach-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.ach-item { display: grid; grid-template-columns: 48px 1fr auto; gap: 14px; align-items: center; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.ach-item:not(.unlocked) .ach-icon { opacity: 0.45; }
+.ach-item.unlocked { border-color: var(--border-strong); background: var(--surface-strong); }
+.ach-icon { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-strong); border: 1px solid var(--border); font-size: 20px; font-weight: 700; color: var(--text-2); }
+.ach-item.unlocked .ach-icon { color: var(--text); border-color: var(--ok); }
+.ach-item.mythic.unlocked .ach-icon { border-color: var(--warn); color: var(--warn); }
+.ach-name { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.ach-desc { color: var(--text-2); font-size: 13px; margin-top: 2px; }
+.ach-date { color: var(--text-3); font-size: 11px; margin-top: 4px; }
+.ach-tag { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 1px 6px; }
+.ach-side { display: flex; align-items: center; gap: 10px; }
+.ach-side .button.small { margin-left: 0; }
+.ach-g { font-weight: 700; font-size: 13px; white-space: nowrap; }
+
+/* Notificação: o círculo surge, a pílula se abre e o texto entra; depois tudo se recolhe. */
+.ach-toast { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; height: 64px; border-radius: 32px; background: #1d1d1d; color: #f4f4f4; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); overflow: hidden; animation: ach-pill 5.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ach-toast-badge { flex: 0 0 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #f4f4f4; color: #1d1d1d; animation: ach-pop 5.2s ease both; }
+.ach-toast.mythic .ach-toast-badge { background: linear-gradient(135deg, #f6d98a, #c99a3b); }
+.ach-toast-text { display: flex; flex-direction: column; padding: 0 26px 0 16px; white-space: nowrap; animation: ach-text 5.2s ease both; }
+.ach-toast-title { font-size: 12px; opacity: 0.8; }
+.ach-toast-name { font-size: 15px; }
+@keyframes ach-pop { 0% { transform: scale(0); } 6% { transform: scale(1.15); } 9%, 100% { transform: scale(1); } }
+@keyframes ach-pill { 0% { max-width: 64px; opacity: 0; } 5% { max-width: 64px; opacity: 1; } 14% { max-width: 640px; } 88% { max-width: 640px; opacity: 1; } 96% { max-width: 64px; opacity: 1; } 100% { max-width: 64px; opacity: 0; } }
+@keyframes ach-text { 0%, 12% { opacity: 0; transform: translateY(8px); } 18%, 84% { opacity: 1; transform: none; } 90%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ach-toast, .ach-toast-badge, .ach-toast-text { animation: none; } }

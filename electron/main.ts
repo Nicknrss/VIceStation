@@ -4,12 +4,12 @@
  * Segurança do renderer: contextIsolation, sandbox, sem nodeIntegration, navegação externa bloqueada
  * e cada handler IPC valida a origem da chamada.
  */
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell, type IpcMainInvokeEvent } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, type AppInfo, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, type AppInfo, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, getUpdateState, installUpdate, onUpdateState } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
@@ -17,6 +17,9 @@ import { inspectLarp, larpPaths, readPlayLog, writeOptions } from './larp';
 import { listSaves, titleDir } from './saves';
 import { readControls, validateControlsPatch, writeControls } from './controls';
 import { readGameSettings, validatePatch, writeGameSettings } from './game-settings';
+import { ensureSavesFolder, exportSaves, exportSettingsTo, importSaves, importSettingsFrom, SETTINGS_EXPORT_NAME } from './transfer';
+import { recommend } from './recommend';
+import { lockAchievement, readAchievements, unlockAchievement } from './achievements';
 import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
@@ -148,6 +151,13 @@ function registerIpc(): void {
     if (!picked) return null;
     updateSettings({ installParentDir: picked });
     return { dir: picked, freeBytes: await freeBytes(picked) };
+  });
+  // Atualizações vão para a pasta já escolhida (ou a da instalação atual), sem perguntar de novo.
+  handle('larp:install-dir', async (): Promise<InstallDirChoice | null> => {
+    const s = loadSettings();
+    const dir = s.installParentDir ?? (s.larpDir ? path.dirname(s.larpDir) : null);
+    if (!dir || !fs.existsSync(dir)) return null;
+    return { dir, freeBytes: await freeBytes(dir) };
   });
   handle('larp:install', async (event, req: InstallRequest): Promise<InstallResult> => {
     if (isInstalling()) return { ok: false, message: 'Já existe uma instalação em andamento.' };
@@ -389,6 +399,120 @@ function registerIpc(): void {
       const ctx = await larpContext();
       await writeControls(ctx.dir, validateControlsPatch(patch));
       return readControls(ctx.dir);
+    }),
+  );
+
+  // ---------- Importar e exportar (configurações e saves) ----------
+  const pickSave = async (event: IpcMainInvokeEvent, title: string, defaultName: string, ext: { name: string; extensions: string[] }) => {
+    if (process.env.VICE_STATION_TEST_SAVE_PATH) return process.env.VICE_STATION_TEST_SAVE_PATH;
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const options: Electron.SaveDialogOptions = { title, defaultPath: path.join(app.getPath('documents'), defaultName), filters: [ext] };
+    const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+    return r.canceled ? null : r.filePath ?? null;
+  };
+  const pickOpen = async (event: IpcMainInvokeEvent, title: string, props: ('openFile' | 'openDirectory')[], filters?: Electron.FileFilter[]) => {
+    if (process.env.VICE_STATION_TEST_OPEN_PATH) return process.env.VICE_STATION_TEST_OPEN_PATH;
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const options: Electron.OpenDialogOptions = { title, properties: props, filters, defaultPath: app.getPath('documents') };
+    const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    return r.filePaths[0] ?? null;
+  };
+  const stamp = () => new Date().toISOString().slice(0, 10);
+
+  handle('transfer:export-settings', event =>
+    result(async () => {
+      const ctx = await larpContext();
+      const dest = await pickSave(event, 'Exportar configurações do LARP City', SETTINGS_EXPORT_NAME, { name: 'Configurações do LARP (.ini)', extensions: ['ini'] });
+      if (!dest) return null;
+      await exportSettingsTo(ctx.dir, dest);
+      return dest;
+    }),
+  );
+  handle('transfer:import-settings', event =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      const file = await pickOpen(event, 'Importar configurações do LARP City', ['openFile'], [{ name: 'Configurações do LARP (.ini)', extensions: ['ini', 'txt'] }]);
+      if (!file) return null;
+      return importSettingsFrom(ctx.dir, file);
+    }),
+  );
+  handle('transfer:export-saves', event =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      const dest = await pickSave(event, 'Exportar saves do LARP City', `LARP-saves-${stamp()}.zip`, { name: 'Saves (.zip)', extensions: ['zip'] });
+      if (!dest) return null;
+      await exportSaves(ctx.dir, dest);
+      return dest;
+    }),
+  );
+  handle('transfer:import-saves', (event, kind: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      const source =
+        kind === 'folder'
+          ? await pickOpen(event, 'Importar saves: escolha a pasta (7952987A, saves ou a que contém as duas)', ['openDirectory'])
+          : await pickOpen(event, 'Importar saves (.zip)', ['openFile'], [{ name: 'Saves (.zip)', extensions: ['zip'] }]);
+      if (!source) return null;
+      const r = await importSaves({ larpDir: ctx.dir, source, backupsDir: backupDir(), larpVersion: ctx.version, containers: listSaves(ctx.dir).containers.length });
+      return { parts: r.parts, safetyBackup: r.safetyBackup?.id ?? null, warning: r.warning };
+    }),
+  );
+  handle('transfer:create-saves-folder', () =>
+    result(async () => {
+      const ctx = await larpContext();
+      return ensureSavesFolder(ctx.dir);
+    }),
+  );
+
+  // ---------- Configuração recomendada para esta máquina ----------
+  const recommendations = async (): Promise<RecommendationsInfo> => {
+    const s = loadSettings();
+    const ctx = await larpContext();
+    const info = await inspectLarp(ctx.dir, gpuVendor());
+    // A placa principal: a dedicada (NVIDIA/AMD) com mais VRAM; senão a Intel.
+    const gpus = s.systemInfo?.gpuDetails ?? [];
+    const gpu =
+      [...gpus].filter(g => g.vendor === 'NVIDIA' || g.vendor === 'AMD').sort((a, b) => (b.vramGB ?? 0) - (a.vramGB ?? 0))[0] ?? gpus.find(g => g.vendor === 'Intel') ?? null;
+    const d = screen.getPrimaryDisplay();
+    const width = Math.round(d.size.width * d.scaleFactor);
+    const height = Math.round(d.size.height * d.scaleFactor);
+    const forced = process.env.VICE_STATION_TEST_DISPLAY?.split('x').map(Number);
+    const input = {
+      gpuName: gpu?.name ?? null,
+      gpuVendor: gpu && (gpu.vendor === 'NVIDIA' || gpu.vendor === 'AMD' || gpu.vendor === 'Intel') ? gpu.vendor : null,
+      vramGB: gpu?.vramGB ?? null,
+      ramGB: s.systemInfo?.ramGB ?? null,
+      display: forced?.length === 2 ? { width: forced[0], height: forced[1] } : width && height ? { width, height } : null,
+      settings: readGameSettings(ctx.dir, ctx.version).values,
+      options: info.options ?? {},
+      profile: s.profile,
+    };
+    return { input, items: recommend(input) };
+  };
+  handle('recommend:get', () => result(recommendations));
+  handle('achievements:get', () => readAchievements(app.getPath('userData')));
+  handle('achievements:unlock', (_e, id: unknown) => result(async () => unlockAchievement(app.getPath('userData'), String(id), 'manual')));
+  handle('achievements:lock', (_e, id: unknown) => result(async () => lockAchievement(app.getPath('userData'), String(id))));
+  handle('recommend:apply', (_e, keys: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      if (!Array.isArray(keys) || !keys.every(k => typeof k === 'string')) throw new Error('Seleção inválida.');
+      const ctx = await larpContext();
+      // Recalcula aqui: o renderer só diz quais itens quer.
+      const { items } = await recommendations();
+      const chosen = items.filter(i => keys.includes(`${i.target}:${i.key}`) && !i.done);
+      const settingsPatch: Record<string, string> = {};
+      for (const i of chosen) {
+        if (i.target === 'settings') settingsPatch[i.key] = i.value;
+        else if (i.target === 'options') await writeOptions(ctx.dir, { [i.key]: i.value });
+        else if (i.target === 'profile') updateSettings({ profile: i.value as 'series-x' | 'series-s' });
+      }
+      if (Object.keys(settingsPatch).length) await writeGameSettings(ctx.dir, validatePatch(settingsPatch));
+      log('info', `Configuração recomendada aplicada: ${chosen.map(i => `${i.key}=${i.value}`).join(', ') || 'nada'}.`);
+      return recommendations();
     }),
   );
 

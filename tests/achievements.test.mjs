@@ -1,0 +1,139 @@
+// Conquistas locais: base de dados, armazenamento (achievements.json) e a página com a notificação.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, describe, test } from 'node:test';
+import { createRequire } from 'node:module';
+import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
+import { ROOT } from './_helpers.mjs';
+
+const require = createRequire(import.meta.url);
+const store = require(path.join(ROOT, 'build/electron/achievements.js'));
+const { ACHIEVEMENTS } = await import('../shared/achievements.ts');
+
+after(cleanup);
+
+const MYTHIC = ACHIEVEMENTS.find(a => a.mythic);
+const others = ACHIEVEMENTS.filter(a => !a.mythic);
+
+describe('base de conquistas', () => {
+  test('55 conquistas, 1.000 G, 28 secretas, ids únicos, uma Mítica', () => {
+    assert.equal(ACHIEVEMENTS.length, 55);
+    assert.equal(ACHIEVEMENTS.reduce((s, a) => s + a.gamerscore, 0), 1000);
+    assert.equal(ACHIEVEMENTS.filter(a => a.hidden).length, 28);
+    assert.equal(new Set(ACHIEVEMENTS.map(a => a.id)).size, 55);
+    assert.equal(ACHIEVEMENTS.filter(a => a.mythic).length, 1);
+    assert.equal(MYTHIC.name, 'Vice Got a Price!');
+  });
+});
+
+describe('armazenamento local', () => {
+  test('sem arquivo: nada desbloqueado; desbloquear grava com data e origem', () => {
+    const dir = tempDir('ach');
+    assert.deepEqual(store.readAchievements(dir), { unlocked: {}, corrupt: false });
+    const r = store.unlockAchievement(dir, 'baited-my-tackle', 'manual', new Date('2026-12-09T12:00:00Z'));
+    assert.deepEqual(r.newly, ['baited-my-tackle']);
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, 'achievements.json'), 'utf8'));
+    assert.deepEqual(saved.unlocked['baited-my-tackle'], { at: '2026-12-09T12:00:00.000Z', source: 'manual' });
+    // De novo: nada muda, data original mantida.
+    assert.deepEqual(store.unlockAchievement(dir, 'baited-my-tackle', 'manual').newly, []);
+    assert.equal(store.readAchievements(dir).unlocked['baited-my-tackle'].at, '2026-12-09T12:00:00.000Z');
+  });
+
+  test('a Mítica não se marca à mão e desbloqueia sozinha com a última; desmarcar uma volta a travá-la', () => {
+    const dir = tempDir('ach');
+    assert.throws(() => store.unlockAchievement(dir, MYTHIC.id, 'manual'), /Mítica/);
+    for (const a of others.slice(0, -1)) assert.deepEqual(store.unlockAchievement(dir, a.id, 'manual').newly, [a.id]);
+    const last = others.at(-1);
+    assert.deepEqual(store.unlockAchievement(dir, last.id, 'manual').newly, [last.id, MYTHIC.id]);
+    const after = store.lockAchievement(dir, others[0].id);
+    assert.equal(after.unlocked[others[0].id], undefined);
+    assert.equal(after.unlocked[MYTHIC.id], undefined);
+  });
+
+  test('id desconhecido é recusado; arquivo corrompido é guardado e não quebra', () => {
+    const dir = tempDir('ach');
+    assert.throws(() => store.unlockAchievement(dir, 'nao-existe', 'manual'), /desconhecida/);
+    fs.writeFileSync(path.join(dir, 'achievements.json'), '{ quebrado');
+    assert.deepEqual(store.readAchievements(dir), { unlocked: {}, corrupt: true });
+    assert.ok(fs.readdirSync(dir).some(f => f.startsWith('achievements.json.corrupt-')));
+    // Entradas inválidas são descartadas na leitura.
+    fs.writeFileSync(path.join(dir, 'achievements.json'), JSON.stringify({ unlocked: { 'stick-fiddler': { at: '2026-12-01T00:00:00Z', source: 'x' }, falso: { at: '2026-12-01T00:00:00Z' }, trust: { at: 'ontem' } } }));
+    assert.deepEqual(store.readAchievements(dir).unlocked, { 'stick-fiddler': { at: '2026-12-01T00:00:00Z', source: 'manual' } });
+  });
+});
+
+function seed(achievements) {
+  const userData = tempDir('ud-ach');
+  const game = tempDir('jogo-ach');
+  fs.writeFileSync(path.join(game, 'Game_Scarlett_Master.exe'), 'x');
+  fs.writeFileSync(
+    path.join(userData, 'settings.json'),
+    JSON.stringify({
+      schemaVersion: 1, language: 'pt-BR', languageChosen: true, themeMode: 'dark', legacyImported: true,
+      gameExePath: path.join(game, 'Game_Scarlett_Master.exe'), larpDir: makeFakeLarp(tempDir('larp-ach')), profile: 'series-x',
+      onboarding: { completed: true, completedAt: '2026-12-09T00:00:00Z', appVersion: '1.0.0' },
+    }),
+  );
+  if (achievements) fs.writeFileSync(path.join(userData, 'achievements.json'), JSON.stringify({ version: 1, unlocked: achievements }));
+  return userData;
+}
+
+describe('interface', () => {
+  test('desbloquear mostra a notificação, soma o gamerscore e persiste; secreta se revela; desmarcar', { timeout: 90000 }, async () => {
+    const userData = seed();
+    const env = { VICE_STATION_LARP_API: 'http://127.0.0.1:9' };
+    const { app, page, errors } = await launch(userData, env);
+    try {
+      await navigate(page, 'achievements', 'Conquistas');
+      await page.waitForSelector('[data-testid="ach-score"]:has-text("0 / 1000 G")');
+      // Secreta: nome escondido até revelar.
+      await page.waitForSelector('[data-testid="ach-trust"]:has-text("Conquista secreta")');
+      await page.click('[data-testid="ach-reveal-trust"]');
+      await page.waitForSelector('[data-testid="ach-trust"]:has-text("Complete Breakfast Run.")');
+
+      await page.click('[data-testid="ach-sound"]'); // sem som no teste
+      await page.click('[data-testid="ach-unlock-baited-my-tackle"]');
+      await page.waitForSelector('[data-testid="ach-toast"]:has-text("Conquista desbloqueada")');
+      await page.waitForSelector('[data-testid="ach-toast"]:has-text("10 G – Baited My Tackle")');
+      await page.waitForSelector('[data-testid="ach-score"]:has-text("10 / 1000 G")');
+      await page.waitForSelector('[data-testid="ach-count"]:has-text("1 de 55 conquistas")');
+      assert.equal(JSON.parse(fs.readFileSync(path.join(userData, 'achievements.json'), 'utf8')).unlocked['baited-my-tackle'].source, 'manual');
+      await page.waitForSelector('[data-testid="ach-toast"]', { state: 'detached', timeout: 10000 });
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+
+    const second = await launch(userData, env);
+    try {
+      second.page.on('dialog', d => void d.accept());
+      await navigate(second.page, 'achievements', 'Conquistas');
+      await second.page.waitForSelector('[data-testid="ach-baited-my-tackle"][data-unlocked="true"]');
+      await second.page.click('[data-testid="ach-filter-unlocked"]');
+      assert.equal(await second.page.locator('[data-testid="ach-list"] > li').count(), 1);
+      await second.page.click('[data-testid="ach-relock-baited-my-tackle"]');
+      await second.page.waitForSelector('[data-testid="ach-score"]:has-text("0 / 1000 G")');
+    } finally {
+      await safeClose(second.app);
+    }
+  });
+
+  test('a última conquista dispara também a Mítica, uma notificação depois da outra', { timeout: 90000 }, async () => {
+    const pre = Object.fromEntries(others.slice(0, -1).map(a => [a.id, { at: '2026-12-01T00:00:00Z', source: 'manual' }]));
+    const last = others.at(-1);
+    const { app, page, errors } = await launch(seed(pre), { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
+    try {
+      await navigate(page, 'achievements', 'Conquistas');
+      await page.click('[data-testid="ach-sound"]');
+      await page.click('[data-testid="ach-filter-locked"]');
+      await page.click(`[data-testid="ach-unlock-${last.id}"]`);
+      await page.waitForSelector(`[data-testid="ach-toast"][data-id="${last.id}"]`);
+      await page.waitForSelector(`[data-testid="ach-toast"][data-id="${MYTHIC.id}"]:has-text("Conquista Mítica desbloqueada")`, { timeout: 10000 });
+      await page.waitForSelector('[data-testid="ach-score"]:has-text("1000 / 1000 G")');
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+});

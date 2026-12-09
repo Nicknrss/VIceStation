@@ -3,9 +3,11 @@ import type { GameSettingsInfo } from '../../../shared/types';
 import { LARP_SETTINGS, LARP_SETTINGS_BY_KEY, type LarpSettingDef } from '../../../shared/larp/catalog';
 import { coreVersion } from '../../../shared/versions';
 import { api, errorMessage } from '../../api';
-import { choiceLabel, settingAbout, settingLabel, SETTING_GROUPS } from '../../i18n/larpSettings';
+import { choiceLabel, settingAbout, settingGroupTitle, settingLabel, SETTING_GROUPS } from '../../i18n/larpSettings';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
+import { RecommendedSetup } from '../../components/RecommendedSetup';
+import { SettingsTransfer } from '../../components/SettingsTransfer';
 
 /**
  * Os ajustes do menu F10 do LARP City, gravados em data\7952987A\settings.ini.
@@ -96,8 +98,8 @@ export function GameSettingsPage() {
 
   const grouped = new Set(SETTING_GROUPS.flatMap(g => g.keys));
   const otherPicture = LARP_SETTINGS.filter(s => s.section !== 'untested' && !grouped.has(s.key) && s.key !== 'pipeline_cache_dir');
-  const groups = [...SETTING_GROUPS.map(g => ({ id: g.id, title: locale.startsWith('pt') ? g.pt : g.en, defs: g.keys.map(k => LARP_SETTINGS_BY_KEY[k]).filter(Boolean) }))];
-  if (otherPicture.length) groups.push({ id: 'other', title: locale.startsWith('pt') ? 'Outros' : 'Other', defs: otherPicture });
+  const groups = [...SETTING_GROUPS.map(g => ({ id: g.id, title: settingGroupTitle(g.id, locale), defs: g.keys.map(k => LARP_SETTINGS_BY_KEY[k]).filter(Boolean) }))];
+  if (otherPicture.length) groups.push({ id: 'other', title: settingGroupTitle('other', locale), defs: otherPicture });
   const q = query.trim().toLowerCase();
   const untested = LARP_SETTINGS.filter(s => s.section === 'untested' && (!q || s.key.includes(q) || s.label.toLowerCase().includes(q)));
   const larpVersion = info?.larpVersion ? coreVersion(info.larpVersion) : null;
@@ -165,6 +167,9 @@ export function GameSettingsPage() {
           </button>
         </div>
       </article>
+
+      <RecommendedSetup onApplied={() => void refresh()} />
+      <SettingsTransfer onImported={() => void refresh()} />
 
       {groups.map(g => (
         <article key={g.id} className="settings-card">

@@ -1,7 +1,12 @@
-# VIceStation — status 0.7.0
+# VIceStation — status 1.0.0 (em preparação, não publicada)
 
 ## Resumo
-A 0.7.0 traz a página **Controles**, com modo, ícones dos botões, mouse, teclas com captura, DualSense e teste de controle. Traz também o botão **Parar**, a sincronização com o F10 (o que muda no jogo aparece no VIceStation) e o botão Procurar atualizações. Ela corrige a escolha de ícones, que nunca valia com o `launch.ps1` oficial. Conquistas foram investigadas e continuam fora, com o motivo explicado na aba.
+A 1.0.0 ainda está em preparação: o usuário vai acrescentar mais coisas antes de publicar, e **nada foi enviado ao GitHub** (sem push, tag ou release). Até aqui, ela traz:
+- **Conquistas locais:** as 55 do GTA VI, 1.000 G, com notificação animada; o jogador marca o que conquistou.
+- **Configuração recomendada para o PC.**
+- **Importar e exportar** configurações (formato do F10) e saves.
+- **Atualização do LARP na mesma pasta**, com a opção "Mudar local".
+- **14 idiomas completos**, incluindo o catálogo de ajustes e controles do LARP.
 
 ## Arquitetura
 ```
@@ -18,6 +23,9 @@ electron/   main process (CommonJS compilado por tsc → build/electron)
   saves.ts           leitura dos saves no formato XGameSave do LARP (somente leitura)
   game-settings.ts   settings.ini do LARP (ajustes do F10): leitura e edição linha a linha, como o próprio LARP
   controls.ts        controls.ini e menu_style.ini do LARP; launch-vicestation.ps1 quando a escolha de ícones exige
+  transfer.ts        importar/exportar configurações (formato do F10) e saves (.zip com saves e storage)
+  recommend.ts       configuração recomendada a partir de GPU, VRAM, RAM e tela
+  achievements.ts    conquistas locais (achievements.json): desbloquear, desmarcar, Mítica automática
   diagnose.ts        diagnóstico de fechamentos (código + play.log + crashes.log), verificações preventivas e correções
   backups.ts         backup, restauração com backup de segurança, backup automático antes de jogar
   app-updater.ts     atualização do VIceStation (electron-updater, GitHub Releases)
@@ -26,17 +34,18 @@ shared/
   types.ts           tipos e constantes comuns (versão, repositórios, API)
   versions.ts        comparação de versões e escolha da build FULL
   larp/controls.ts   as 40 ações, o perfil Classic PC e os nomes de tecla do controls.ini (LARP v1.3.0)
+  achievements.ts    as 55 conquistas do GTA VI (nome, descrição, G, nível, secreta), com as fontes
   larp/catalog.ts    os 104 ajustes do settings.ini, extraídos do código-fonte do LARP City v1.3.0
 src/        interface React (Vite → build/renderer)
   onboarding/        assistente de 6 etapas
   components/        Logo, LaunchButton, LarpPicker/ProfilePicker, InstallLarp, ReleaseNotes
   dashboard/         barra superior e páginas
-  i18n/              14 idiomas (pt-BR e en completos)
+  i18n/              14 idiomas completos: locales/<lang>.ts (interface) e locales/larp-<lang>.ts (catálogo do LARP), tipados
 scripts/render-icon.cjs  gera assets/icon.png (npm run icon)
 tests/      node:test + Playwright/Electron; servidor local no lugar da API do GitHub
 .github/    CI, release por tag e modelos de issue
 ```
-Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.json`, `logs/`, `backups/`).
+Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.json`, `achievements.json`, `logs/`, `backups/`).
 
 ## Funcionalidades disponíveis
 - Assistente de primeira execução: boas-vindas, idioma (sugerido pelo Windows), executável, diagnóstico, compatibilidade (baixar e instalar ou selecionar pasta existente, e perfil) e resumo. Só aparece na primeira vez e pode ser refeito nas Configurações.
@@ -54,34 +63,41 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 - Configurações: tema; idioma; hardware com nova detecção; **atualizações do VIceStation** (verificar, baixar, reiniciar e atualizar; verificação ao abrir opcional); logs; refazer o onboarding; versão e pasta de dados.
 - **Saves:** saves reais da instalação (nome de exibição, data, tamanho, gravação) e armazenamento do jogo.
 - **Backups:** manual com observação, restaurar com backup de segurança, apagar com confirmação, pasta configurável, backup automático antes de jogar com limite de cópias, bloqueio com o jogo aberto.
+- **Conquistas locais:** 55 conquistas (1.000 G) com resumo, filtros, busca, secretas escondidas até Mostrar, Mítica automática, Desmarcar com confirmação e notificação animada com som opcional. Nada sai do PC.
+- **Configuração recomendada:** upscaler, resolução, modo, texturas, Reflex, pipelines, perfil e `stream_budget` pela GPU, VRAM, RAM e tela, com motivo e escolha do que aplicar.
+- **Importar/exportar configurações** (formato do F10, sem nada específico da máquina) e **saves** (`.zip`, backup ou pasta, com backup de segurança; cria `data\\7952987A\\saves` numa instalação nova).
+- Atualização do LARP na mesma pasta da instalação atual, com "Mudar local".
 - Persistência entre sessões e importação automática dos dados da 0.2.6.
 
 ## Ainda não implementado
-Estas páginas dizem isso explicitamente na interface:
-- **Conquistas:** o LARP v1.3.0 não implementa a Xbox Network, então os eventos de conquista do jogo não chegam a lugar legível, e os saves são criptografados. Nenhuma conquista é inventada nem desbloqueada na conta Xbox.
+- **Detecção automática das conquistas:** o jogo chama `XblAchievementsUpdateAchievementAsync`, que manda o progresso à Xbox Network. O LARP v1.3.0 não implementa a Xbox Network e não registra essas chamadas (o `larp.exe` não tem nenhuma referência a conquistas), e os saves são criptografados. Por isso o desbloqueio é marcado pelo jogador. Injetar código no jogo ou trocar DLLs dele para detectar está fora de questão.
 - Trocar os botões do próprio controle: o LARP v1.3.0 não oferece. O `controls.ini` só liga teclado e mouse aos botões.
 - Pacotes UPDATE do LARP: o app sempre instala a build FULL numa pasta nova (o caminho recomendado pelo LARP); não aplica UPDATE sobre uma pasta existente.
 - Assinatura digital do instalador (SmartScreen avisa na primeira instalação).
-- Tradução completa de 12 dos 14 idiomas; o seletor mostra a porcentagem de cada um. Os textos novos da 0.2.9 em diante existem em português e inglês. As descrições dos 81 ajustes "não testados" ficam no inglês original do LARP.
+- Ficam no inglês original: os 81 ajustes "não testados" do LARP e as dicas das ações de controle (texto ao passar o mouse). Os nomes e descrições das conquistas também, como no jogo.
+- Mover uma instalação existente do LARP para outra pasta. Hoje "Mudar local" vale para a próxima instalação ou atualização.
 
 ## Plano das próximas versões
-- **Conquistas:** só se o LARP passar a expor os eventos da Xbox Network; nenhuma conquista será inventada. Mostrar a lista oficial da conta Xbox (sem progresso do LARP) exigiria login na conta Microsoft.
+- 1.0.0: outros itens que o usuário ainda vai pedir antes de publicar.
+- Conquistas automáticas, se o LARP passar a expor as chamadas de conquista (o formato `source: 'auto'` já existe).
 - Importar backups de outra pasta e exportar um save isolado.
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
-- `npm test`: **48 de 48 passando**. Novos nesta versão (11):
-  - `controls.ini`: arquivo real do F10 lido como Classic PC; UTF-16 com BOM; mudar uma tecla torna o perfil custom, grava o resto do preset, tira o apelido (`a`) e mantém o comentário; perfis Modern e Classic; validação pelos nomes do `parse_vk` do LARP;
-  - `menu_style.ini` em ordem alfabética, com o valor padrão removido;
-  - `launch-vicestation.ps1`: só a linha `LARP_PROMPTS` sai, com BOM e acentos preservados; o original fica intacto; a cópia é apagada ao voltar para "Automático";
-  - interface: captura da tecla K grava `sprint = K`; a escolha PlayStation grava o `menu_style.ini`; mudança externa no `controls.ini` e no `settings.ini`, como o F10 faria, atualiza as páginas;
-  - Parar com um "jogo" falso (cópia do `PING.EXE` chamada `larp.exe`): fecha sem abrir o Solucionador e sem gravar diagnóstico. O teste é pulado se houver um LARP de verdade aberto;
-  - Atualizações: "Procurar atualizações" e "Nenhuma versão nova" com o LARP em dia;
-  - "device removed" no formato do `crashes.log` real.
-- Numa das rodadas, o teste "minimiza ao iniciar…" falhou uma vez (em 6,8 s, sem detalhe guardado). Não se repetiu em 9 execuções seguidas, nem isolado nem na suíte completa. Fica anotado como possível instabilidade do teste de janela.
-- Formatos conferidos no código da tag v1.3.0 (`mouse.rs`, `menu.rs`, `settings.rs`, `run.rs`) e nos arquivos reais da instalação, só lendo.
+- `npm test`: **95 de 95 passando**. Novos nesta versão:
+  - **i18n:** os 14 idiomas com todas as chaves, sem texto vazio e com os mesmos marcadores `{x}` do pt-BR; o catálogo do LARP completo em 13 idiomas (o inglês usa o original);
+  - **conquistas:**
+    - base com 55 itens, 1.000 G, 28 secretas, ids únicos e uma Mítica;
+    - desbloquear grava a data e a origem, e repetir não muda nada;
+    - a Mítica é recusada à mão, desbloqueia junto com a última e volta a travar ao desmarcar uma;
+    - id desconhecido é recusado; arquivo corrompido é guardado e lido como vazio; entradas inválidas são descartadas;
+    - interface: a secreta revela, o desbloqueio mostra a notificação ("10 G – Baited My Tackle") e soma o G, persiste entre aberturas, o filtro funciona e "Desmarcar" volta a 0 G; a última conquista dispara a da Mítica em seguida;
+  - **configurações e saves:** ida e volta no formato do F10; arquivo do F10 com valores ruins; recusas; criar `data\\7952987A\\saves`; exportar e importar `.zip`; importar por cima com backup de segurança; só saves sem storage; interface de Saves e de Ajustes do jogo;
+  - **recomendação:** quatro máquinas, de NVIDIA de 8 GB a RX 9070 XT, tela fora da lista e sem dados da placa;
+  - **instalação:** linha da pasta de atualização e atualização sem escolher a pasta.
+- Conferido visualmente: árabe da direita para a esquerda; alemão com textos longos; a página de Conquistas; a notificação a 150 ms (só o círculo) e a 1,3 s (a pílula aberta).
+- Conquistas: o `game_scarlett_master.exe` contém `XblAchievementsUpdateAchievementAsyncInternal` e `XblAchievementsUpdateAchievementForTitleIdAsync`, e o `larp.exe` v1.3.0 não tem nenhuma string de conquista. Os arquivos do jogo e do LARP foram só lidos.
 
 Não testado:
-- **Teste de controle com um controle físico:** nos testes automáticos nenhum controle estava conectado, e a página mostrou "Nenhum controle detectado".
-- Os ícones PlayStation e teclado e as teclas novas dentro do jogo: o jogo não foi aberto nos testes.
-- `nv-profile` numa placa NVIDIA, fechamentos reais do jogo, Windows 10 e Intel Arc.
+- A notificação e o som com o jogo aberto: os desbloqueios são feitos na janela do VIceStation.
+- Os itens não testados da 0.7.0 continuam valendo: controle físico, ícones dentro do jogo, `nv-profile` numa NVIDIA, Windows 10 e Intel Arc.

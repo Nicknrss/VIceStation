@@ -1,0 +1,178 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ACHIEVEMENTS, ACHIEVEMENTS_TOTAL_G, type AchievementDef } from '../../../shared/achievements';
+import type { AchievementsState } from '../../../shared/types';
+import { api, errorMessage } from '../../api';
+import { ACH_SOUND_KEY, AchievementToast, TrophyIcon } from '../../components/AchievementToast';
+import { useApp } from '../../state/AppContext';
+
+type Filter = 'all' | 'unlocked' | 'locked';
+
+/**
+ * Conquistas locais do GTA VI: lista completa (55, 1.000 G), desbloqueio marcado pelo jogador,
+ * a Mítica automática e a notificação animada. Nada sai do PC.
+ */
+export function AchievementsPage() {
+  const { t, locale } = useApp();
+  const [state, setState] = useState<AchievementsState | null>(null);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const [toasts, setToasts] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sound, setSound] = useState(() => localStorage.getItem(ACH_SOUND_KEY) !== 'off');
+
+  useEffect(() => {
+    api.getAchievements().then(setState, e => setError(errorMessage(e)));
+  }, []);
+
+  const unlocked = state?.unlocked ?? {};
+  const earnedG = ACHIEVEMENTS.reduce((sum, a) => sum + (unlocked[a.id] ? a.gamerscore : 0), 0);
+  const count = ACHIEVEMENTS.filter(a => unlocked[a.id]).length;
+  const pct = Math.round((earnedG / ACHIEVEMENTS_TOTAL_G) * 100);
+
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return ACHIEVEMENTS.filter(a => {
+      const isUnlocked = !!unlocked[a.id];
+      if (filter === 'unlocked' && !isUnlocked) return false;
+      if (filter === 'locked' && isUnlocked) return false;
+      if (!q) return true;
+      const visible = !a.hidden || isUnlocked || revealed.has(a.id);
+      return a.name.toLowerCase().includes(q) || (visible && a.description.toLowerCase().includes(q));
+    }).sort((a, b) => {
+      // Mítica primeiro; depois desbloqueadas (mais recentes antes) e então a ordem da lista.
+      if (a.mythic !== b.mythic) return a.mythic ? -1 : 1;
+      const ua = unlocked[a.id]?.at;
+      const ub = unlocked[b.id]?.at;
+      if (ua && ub) return ub.localeCompare(ua);
+      if (ua || ub) return ua ? -1 : 1;
+      return 0;
+    });
+  }, [filter, query, unlocked, revealed]);
+
+  const clearToasts = useCallback(() => setToasts([]), []);
+
+  async function unlock(a: AchievementDef) {
+    setBusy(a.id);
+    setError(null);
+    try {
+      const r = await api.unlockAchievement(a.id);
+      if (!r.ok || !r.data) throw new Error(r.error);
+      setState(r.data.state);
+      if (r.data.newly.length) setToasts(r.data.newly);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function relock(a: AchievementDef) {
+    if (!window.confirm(t('achRelockConfirm', { name: a.name }))) return;
+    setBusy(a.id);
+    setError(null);
+    try {
+      const r = await api.lockAchievement(a.id);
+      if (!r.ok || !r.data) throw new Error(r.error);
+      setState(r.data);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function toggleSound() {
+    const next = !sound;
+    localStorage.setItem(ACH_SOUND_KEY, next ? 'on' : 'off');
+    setSound(next);
+  }
+
+  return (
+    <>
+      <article className="settings-card ach-summary" data-testid="ach-summary">
+        <div className="ach-summary-top">
+          <div className="ach-summary-badge" aria-hidden="true">
+            <TrophyIcon size={34} />
+          </div>
+          <div>
+            <div className="eyebrow">Grand Theft Auto VI</div>
+            <div className="ach-score" data-testid="ach-score">
+              <strong>{earnedG}</strong> / {ACHIEVEMENTS_TOTAL_G} G
+            </div>
+            <div className="ach-count" data-testid="ach-count">
+              {t('achCount', { n: count, total: ACHIEVEMENTS.length })}
+            </div>
+          </div>
+          <div className="ach-pct">{pct}%</div>
+        </div>
+        <div className="ach-bar" aria-hidden="true">
+          <span style={{ width: `${pct}%` }} />
+        </div>
+        <p className="muted-note">{t('achHowText')}</p>
+        {state?.corrupt && <div className="error-text">{t('achCorrupt')}</div>}
+        {error && <div className="error-text" data-testid="ach-error">{error}</div>}
+      </article>
+
+      <div className="ach-toolbar">
+        <div className="segmented" role="tablist">
+          {(['all', 'unlocked', 'locked'] as Filter[]).map(f => (
+            <button key={f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)} data-testid={`ach-filter-${f}`}>
+              {t(f === 'all' ? 'achFilterAll' : f === 'unlocked' ? 'achFilterUnlocked' : 'achFilterLocked')}
+            </button>
+          ))}
+        </div>
+        <input className="text-input" type="search" placeholder={t('achSearch')} value={query} onChange={e => setQuery(e.target.value)} data-testid="ach-search" />
+        <label className="check-row">
+          <input type="checkbox" checked={sound} onChange={toggleSound} data-testid="ach-sound" />
+          {t('achSound')}
+        </label>
+      </div>
+
+      <ul className="ach-list" data-testid="ach-list">
+        {list.map(a => {
+          const u = unlocked[a.id];
+          const secret = a.hidden && !u && !revealed.has(a.id);
+          return (
+            <li key={a.id} className={`ach-item${u ? ' unlocked' : ''}${a.mythic ? ' mythic' : ''}`} data-testid={`ach-${a.id}`} data-unlocked={!!u}>
+              <div className="ach-icon" aria-hidden="true">
+                {secret ? '?' : <TrophyIcon />}
+              </div>
+              <div className="ach-body">
+                <div className="ach-name">
+                  {secret ? t('achSecret') : a.name}
+                  {a.mythic && <span className="ach-tag">{t('achMythic')}</span>}
+                </div>
+                <div className="ach-desc">{secret ? t('achSecretHint') : a.description}</div>
+                {u && <div className="ach-date">{t('achUnlockedOn', { date: new Date(u.at).toLocaleString(locale) })}</div>}
+                {a.mythic && !u && <div className="ach-date">{t('achMythicHint')}</div>}
+              </div>
+              <div className="ach-side">
+                {a.gamerscore > 0 && <span className="ach-g">{a.gamerscore} G</span>}
+                {secret && (
+                  <button className="button secondary small" onClick={() => setRevealed(new Set(revealed).add(a.id))} data-testid={`ach-reveal-${a.id}`}>
+                    {t('achReveal')}
+                  </button>
+                )}
+                {!a.mythic && !u && (
+                  <button className="button primary small" disabled={busy === a.id} onClick={() => void unlock(a)} data-testid={`ach-unlock-${a.id}`}>
+                    {t('achUnlock')}
+                  </button>
+                )}
+                {u && (
+                  <button className="button text small" disabled={busy === a.id} onClick={() => void relock(a)} data-testid={`ach-relock-${a.id}`}>
+                    {t('achRelock')}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="muted-note">{t('achSourceNote')}</p>
+
+      {toasts.length > 0 && <AchievementToast queue={toasts} onDone={clearToasts} />}
+    </>
+  );
+}

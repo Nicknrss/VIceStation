@@ -65,6 +65,17 @@ const api: ViceStationApi = {
   openBackupDir: () => ipcRenderer.invoke('backups:open-dir'),
   openSavesDir: () => ipcRenderer.invoke('saves:open-dir'),
   getControls: () => ipcRenderer.invoke('controls:get'),
+  getInstallDir: () => ipcRenderer.invoke('larp:install-dir'),
+  exportSettings: () => ipcRenderer.invoke('transfer:export-settings'),
+  importSettings: () => ipcRenderer.invoke('transfer:import-settings'),
+  exportSaves: () => ipcRenderer.invoke('transfer:export-saves'),
+  importSaves: kind => ipcRenderer.invoke('transfer:import-saves', kind),
+  createSavesFolder: () => ipcRenderer.invoke('transfer:create-saves-folder'),
+  getRecommendations: () => ipcRenderer.invoke('recommend:get'),
+  applyRecommendations: keys => ipcRenderer.invoke('recommend:apply', keys),
+  getAchievements: () => ipcRenderer.invoke('achievements:get'),
+  unlockAchievement: id => ipcRenderer.invoke('achievements:unlock', id),
+  lockAchievement: id => ipcRenderer.invoke('achievements:lock', id),
   onLarpFilesChanged: cb => {
     const listener = (_e: unknown, files: string[]) => cb(files);
     ipcRenderer.on('larp:files-changed', listener);

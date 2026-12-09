@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { InstallDirChoice } from '../../../shared/types';
 import { compareVersions, coreVersion } from '../../../shared/versions';
 import { LARP_REPO } from '../../../shared/types';
 import { api } from '../../api';
@@ -95,6 +96,7 @@ export function UpdatesPage() {
                     {t('noNewVersion')}
                   </div>
                 )}
+                <InstallDirLine />
                 <div className="button-row">
                   <button className="button primary" onClick={() => void checkNow()} disabled={loading} data-testid="check-larp-update">
                     {loading ? t('checkingReleases') : t('checkForUpdates')}
@@ -156,6 +158,31 @@ export function UpdatesPage() {
           </button>
         </div>
       </article>
+    </div>
+  );
+}
+
+/** Pasta onde as próximas atualizações do LARP serão instaladas, com a opção de mudar. */
+function InstallDirLine() {
+  const { t } = useApp();
+  const [dir, setDir] = useState<InstallDirChoice | null>(null);
+  useEffect(() => {
+    void api.getInstallDir().then(setDir);
+  }, []);
+  async function change() {
+    const r = await api.chooseInstallDir();
+    if (r) setDir(r);
+  }
+  return (
+    <div className="folder-picker" data-testid="install-dir-line">
+      <div className="folder-icon">⇩</div>
+      <div className="folder-copy">
+        <strong>{dir ? dir.dir : t('installFolder')}</strong>
+        <span>{t('installDirUpdates')}</span>
+      </div>
+      <button className="button secondary" onClick={() => void change()} data-testid="change-install-dir">
+        {t('changeInstallFolder')}
+      </button>
     </div>
   );
 }

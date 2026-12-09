@@ -3,6 +3,8 @@ import type { ExeResult, LarpOptionKey } from '../../../shared/types';
 import { api, errorMessage } from '../../api';
 import { LarpPicker, ProfilePicker } from '../../components/LarpPicker';
 import { LaunchButton } from '../../components/LaunchButton';
+import { RecommendedSetup } from '../../components/RecommendedSetup';
+import { SettingsTransfer } from '../../components/SettingsTransfer';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus, useLarpInfo } from '../../state/useGame';
 
@@ -133,6 +135,9 @@ export function GamePage() {
         <h2>{t('profileLabel')}</h2>
         <ProfilePicker />
       </article>
+
+      {info?.ok && <RecommendedSetup onApplied={() => void larp.refresh()} />}
+      {info?.ok && <SettingsTransfer />}
 
       {info?.ok && Object.keys(info.options).length > 0 && <OptionsCard options={info.options} onSaved={larp.setInfo} />}
 

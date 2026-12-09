@@ -37,6 +37,65 @@ export function SavesPage({ onBackups }: { onBackups(): void }) {
     setMsg(r.ok && r.data ? { ok: true, text: t('backupCreated', { name: r.data.id }) } : { ok: false, text: r.error ?? '' });
   }
 
+  async function transfer(kind: 'export' | 'zip' | 'folder' | 'create') {
+    if ((kind === 'zip' || kind === 'folder') && saves && saves.totalBytes > 0 && !window.confirm(t('savesImportConfirm'))) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      if (kind === 'export') {
+        const r = await api.exportSaves();
+        if (!r.ok) setMsg({ ok: false, text: r.error ?? '' });
+        else if (r.data) setMsg({ ok: true, text: t('savesExported', { file: r.data }) });
+      } else if (kind === 'create') {
+        const r = await api.createSavesFolder();
+        setMsg(r.ok ? { ok: true, text: t('savesFolderCreated', { dir: r.data ?? '' }) } : { ok: false, text: r.error ?? '' });
+      } else {
+        const r = await api.importSaves(kind);
+        if (!r.ok) setMsg({ ok: false, text: r.error ?? '' });
+        else if (r.data) {
+          const parts = r.data.parts.join(' + ');
+          const text = [
+            t('savesImported', { parts }),
+            r.data.safetyBackup ? t('savesImportSafety', { name: r.data.safetyBackup }) : '',
+            r.data.warning === 'no-storage' ? t('savesImportNoStorage') : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+          setMsg({ ok: true, text });
+        }
+      }
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    } finally {
+      setBusy(false);
+      void refresh();
+    }
+  }
+
+  const transferCard = (s: SavesInfo) => (
+    <article className="settings-card" data-testid="saves-transfer">
+      <h2>{t('savesTransferTitle')}</h2>
+      {!s.exists && <div className="inline-result" data-testid="saves-no-data">{t('savesNoDataFolder')}</div>}
+      <p className="muted-note">{t('savesTransferText')}</p>
+      <div className="button-row">
+        <button className="button primary" disabled={busy || running} onClick={() => void transfer('zip')} data-testid="saves-import-zip">
+          {t('savesImportZip')}
+        </button>
+        <button className="button secondary" disabled={busy || running} onClick={() => void transfer('folder')} data-testid="saves-import-folder">
+          {t('savesImportFolder')}
+        </button>
+        <button className="button secondary" disabled={busy || running || s.totalBytes === 0} onClick={() => void transfer('export')} data-testid="saves-export">
+          {t('savesExport')}
+        </button>
+        {!s.exists && (
+          <button className="button text" disabled={busy} onClick={() => void transfer('create')} data-testid="saves-create-folder">
+            {t('savesCreateFolder')}
+          </button>
+        )}
+      </div>
+    </article>
+  );
+
   if (saves === undefined) return null;
   if (!settings.larpDir || saves === null) {
     return (
@@ -89,10 +148,12 @@ export function SavesPage({ onBackups }: { onBackups(): void }) {
         </div>
       </article>
 
+      {transferCard(saves)}
+
       <article className="settings-card">
         <h2>{t('savesListTitle')}</h2>
         {saves.containers.length === 0 ? (
-          <p>{t('savesNone')}</p>
+          <p data-testid="saves-none">{t('savesNone')}</p>
         ) : (
           <ul className="release-list" data-testid="saves-list">
             {saves.containers.map(c => (

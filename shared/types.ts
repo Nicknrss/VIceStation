@@ -3,7 +3,7 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '0.7.0';
+export const APP_VERSION = '1.0.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -110,6 +110,63 @@ export interface ExeResult {
   path?: string;
   size?: number;
   message: string;
+}
+
+/** Resultado da importação de configurações (formato do F10 → Export settings). */
+export interface ImportReport {
+  applied: number;
+  /** Chaves puladas: machine (específica da máquina), path (caminho) ou value (valor inválido). */
+  skipped: { key: string; why: 'machine' | 'path' | 'value' }[];
+  /** Chaves que esta versão do LARP não conhece. */
+  ignored: string[];
+}
+
+export interface ImportSavesResult {
+  parts: string[];
+  safetyBackup: string | null;
+  warning: 'no-storage' | null;
+}
+
+export type RecommendationReason =
+  | 'upscalerNvidia'
+  | 'upscalerAmd'
+  | 'upscalerOther'
+  | 'resolution'
+  | 'upscalerMode'
+  | 'texturesFull'
+  | 'texturesLow'
+  | 'reflex'
+  | 'pipelinesOn'
+  | 'pipelinesOff'
+  | 'seriesS'
+  | 'seriesX'
+  | 'streamBudget';
+
+export interface Recommendation {
+  /** settings: settings.ini; options: options.ini; profile: perfil do VIceStation (series-x/series-s). */
+  target: 'settings' | 'options' | 'profile';
+  key: string;
+  value: string;
+  current: string;
+  done: boolean;
+  reason: RecommendationReason;
+  vars: Record<string, string | number>;
+}
+
+export interface RecommendationInput {
+  gpuName: string | null;
+  gpuVendor: 'NVIDIA' | 'AMD' | 'Intel' | null;
+  vramGB: number | null;
+  ramGB: number | null;
+  display: { width: number; height: number } | null;
+  settings: Record<string, string>;
+  options: Partial<Record<LarpOptionKey, string>>;
+  profile: Profile | null;
+}
+
+export interface RecommendationsInfo {
+  input: RecommendationInput;
+  items: Recommendation[];
 }
 
 export interface IpcResult<T = undefined> {
@@ -425,6 +482,20 @@ export interface ViceStationApi {
   getControls(): Promise<ControlsInfo | null>;
   /** settings.ini, controls.ini ou menu_style.ini mudou (o F10 grava na hora). */
   onLarpFilesChanged(cb: (files: string[]) => void): () => void;
+  /** Pasta onde o LARP é instalado/atualizado (a escolhida ou a da instalação atual). */
+  getInstallDir(): Promise<InstallDirChoice | null>;
+  /** null em data quando o usuário cancela o diálogo. */
+  exportSettings(): Promise<IpcResult<string | null>>;
+  importSettings(): Promise<IpcResult<ImportReport | null>>;
+  exportSaves(): Promise<IpcResult<string | null>>;
+  importSaves(kind: 'zip' | 'folder'): Promise<IpcResult<ImportSavesResult | null>>;
+  createSavesFolder(): Promise<IpcResult<string>>;
+  getRecommendations(): Promise<IpcResult<RecommendationsInfo>>;
+  applyRecommendations(keys: string[]): Promise<IpcResult<RecommendationsInfo>>;
+  getAchievements(): Promise<AchievementsState>;
+  /** newly: ids desbloqueados agora (a Mítica pode vir junto, por último). */
+  unlockAchievement(id: string): Promise<IpcResult<{ state: AchievementsState; newly: string[] }>>;
+  lockAchievement(id: string): Promise<IpcResult<AchievementsState>>;
   setControls(patch: ControlsPatch): Promise<IpcResult<ControlsInfo>>;
   getGameSettings(): Promise<GameSettingsInfo | null>;
   setGameSettings(patch: Record<string, string>): Promise<IpcResult<GameSettingsInfo>>;
@@ -436,4 +507,16 @@ export interface ViceStationApi {
   openLogFolder(): Promise<void>;
   showInFolder(file: string): Promise<void>;
   log(level: 'info' | 'warn' | 'error', message: string): void;
+}
+
+/** Conquistas locais (achievements.json na pasta de dados do app; nada sai do PC). */
+export type UnlockSource = 'manual' | 'auto';
+export interface AchievementUnlock {
+  at: string;
+  source: UnlockSource;
+}
+export interface AchievementsState {
+  unlocked: Record<string, AchievementUnlock>;
+  /** O arquivo estava ilegível; uma cópia foi guardada ao lado como achievements.json.corrupt-<data>. */
+  corrupt: boolean;
 }

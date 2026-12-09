@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0 (em preparação, não publicada)
+### Adicionado
+- **Conquistas** (a aba deixa de ser só um aviso): as 55 conquistas do Grand Theft Auto VI no Xbox Series X|S, que somam 1.000 G, com estas regras:
+  - **tudo local:** o progresso fica em `achievements.json`, na pasta de dados do VIceStation, e nada vai para a internet nem para a conta Xbox;
+  - **o jogador marca o que conquistou.** O LARP City v1.3.0 não avisa o PC quando o jogo desbloqueia uma conquista: o jogo chama `XblAchievementsUpdateAchievementAsync`, que manda o progresso para a Xbox Network, e o LARP não implementa a Xbox Network nem registra essas chamadas no log. Cada desbloqueio guarda a origem (`manual` ou `auto`), para uma detecção automática futura entrar sem mudar o formato;
+  - a **Mítica** ("Vice Got a Price!") se desbloqueia sozinha quando as outras 54 são desbloqueadas, e volta a travar se alguma for desmarcada;
+  - as **28 secretas** ficam escondidas até você clicar em Mostrar;
+  - resumo com gamerscore, contagem e porcentagem; filtros, busca e "Desmarcar" com confirmação;
+  - **notificação animada no estilo dos consoles:** o círculo surge, a pílula se abre com "Conquista desbloqueada · 10 G – Nome" e depois se recolhe; a Mítica tem destaque próprio. O som é sintetizado na hora e pode ser desligado. Ícones e som são do VIceStation; nenhum logo, som ou arte da Microsoft ou da Rockstar é usado;
+  - a lista (nomes, descrições, G e secretas) foi conferida em duas fontes públicas independentes ([gta.wiki](https://gta.wiki/w/Achievements_and_Trophies_in_GTA_VI) e [GamesFuze](https://gamesfuze.com/gta-6-wiki/achievements/)). Não é dado oficial. Os nomes e as descrições ficam no inglês original.
+- **Configuração recomendada para o PC** (Ajustes do jogo e Meu jogo): lê a placa de vídeo, a VRAM, a RAM e a tela e propõe upscaler, resolução, modo do upscaler, texturas, Reflex, pipelines na memória, perfil Series X/S e `stream_budget`, cada um com o motivo. Nada muda até você aplicar, e você escolhe quais aplicar.
+- **Importar e exportar configurações** (Ajustes do jogo): gráficos do F10, opções de menu e controles num `.ini`, no mesmo formato do F10 → Export settings do LARP. Pastas, caminhos e orçamentos de memória da máquina nunca entram. Na importação, o que foi pulado aparece com o motivo, e os arquivos anteriores ficam em `.bak`.
+- **Importar e exportar saves** (Saves): exporta `saves\` e `storage\` juntos num `.zip`. Importa de `.zip`, de backup do VIceStation ou de pasta, sempre com backup de segurança antes. Numa instalação nova, sem a pasta `data\`, a página oferece importar e cria `data\7952987A\saves`.
+- **Atualizar o LARP sem escolher a pasta de novo:** a atualização vai para a mesma pasta da instalação atual, e a opção "Mudar local" aparece em Atualizações e na tela de instalação.
+- **14 idiomas completos:** espanhol, francês, alemão, italiano, japonês, chinês simplificado, coreano, russo, polonês, turco, holandês e árabe passam de parciais a 100%. Isso vale para a interface e para o catálogo do LARP: nomes e descrições dos 23 ajustes principais, opções, grupos, 45 ações de controle e nomes de teclas. O árabe usa layout da direita para a esquerda. Um teste confere todas as chaves e os marcadores `{x}` de cada idioma.
+
+### Alterado
+- As telas "não implementado" foram removidas: não sobrou nenhuma.
+
 ## 0.7.0
 ### Adicionado
 - **Botão Parar** na Visão geral e em Meu jogo, quando o jogo está aberto, inclusive se ele foi aberto por fora do VIceStation. Pede confirmação, primeiro pede para o jogo fechar (como o X da janela) e só força o encerramento se ele não fechar em 8 segundos. Um jogo fechado pelo Parar não conta como erro: o Solucionador não abre.

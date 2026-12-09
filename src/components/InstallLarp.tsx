@@ -19,6 +19,16 @@ export function InstallLarp({ release, asset, onInstalled }: { release: LarpRele
   const enough = dir?.freeBytes == null || dir.freeBytes >= need;
 
   useEffect(() => api.onInstallProgress(setProgress), []);
+  // A pasta já escolhida (ou a da instalação atual): atualizar não pergunta de novo.
+  useEffect(() => {
+    let alive = true;
+    void api.getInstallDir().then(d => {
+      if (alive && d) setDir(cur => cur ?? d);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function chooseDir() {
     const r = await api.chooseInstallDir();
@@ -77,10 +87,12 @@ export function InstallLarp({ release, asset, onInstalled }: { release: LarpRele
           </span>
         </div>
         <button className="button secondary" onClick={() => void chooseDir()} disabled={running} data-testid="choose-install-dir">
-          {t('chooseInstallFolder')}
+          {dir ? t('changeInstallFolder') : t('chooseInstallFolder')}
         </button>
       </div>
-      <div className="muted-note">{t('installFolderHint')}</div>
+      <div className="muted-note" data-testid="install-dir-hint">
+        {dir && settings.larpDir ? t('installFolderUpdateHint', { folder: dir.dir }) : t('installFolderHint')}
+      </div>
       {dir && !enough && <div className="inline-result error">{t('notEnoughSpace')}</div>}
       {settings.larpDir && (
         <label className="check-row">

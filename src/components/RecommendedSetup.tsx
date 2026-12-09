@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import type { Recommendation, RecommendationsInfo } from '../../shared/types';
+import { api, errorMessage } from '../api';
+import { choiceLabel, settingLabel } from '../i18n/larpSettings';
+import type { StringKey } from '../i18n';
+import { useApp } from '../state/AppContext';
+import { useGameStatus } from '../state/useGame';
+
+const id = (r: Recommendation) => `${r.target}:${r.key}`;
+
+/**
+ * "Melhor configuração para este PC": o main process calcula a partir da placa, da VRAM, da RAM e da
+ * tela; aqui o usuário vê o valor atual, o recomendado e o motivo, e escolhe o que aplicar.
+ */
+export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
+  const { t, locale, setSettings } = useApp();
+  const status = useGameStatus();
+  const running = !!status?.running;
+  const [info, setInfo] = useState<RecommendationsInfo | null>(null);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  function show(data: RecommendationsInfo) {
+    setInfo(data);
+    setChosen(new Set(data.items.filter(i => !i.done).map(id)));
+  }
+
+  async function detect() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.getRecommendations();
+      if (r.ok && r.data) show(r.data);
+      else setMsg({ ok: false, text: r.error ?? '' });
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function apply() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const n = chosen.size;
+      const r = await api.applyRecommendations([...chosen]);
+      if (r.ok && r.data) {
+        show(r.data);
+        setSettings(await api.getSettings());
+        setMsg({ ok: true, text: t('recApplied', { n }) });
+        onApplied?.();
+      } else setMsg({ ok: false, text: r.error ?? '' });
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const name = (r: Recommendation) =>
+    r.target === 'settings' ? settingLabel(r.key, locale) : r.target === 'profile' ? t('profileLabel') : `${r.key} (options.ini)`;
+  const val = (r: Recommendation, v: string) =>
+    r.target === 'settings' ? (v === 'default' ? t('gsDefault') : choiceLabel(r.key, v, locale)) : r.target === 'profile' ? (v === 'series-s' ? 'Series S' : 'Series X') : v === 'default' ? t('gsDefault') : `${v} MB`;
+  const pending = info?.items.filter(i => !i.done) ?? [];
+  const input = info?.input;
+
+  return (
+    <article className="settings-card" data-testid="rec-card">
+      <h2>{t('recTitle')}</h2>
+      <p className="muted-note">{t('recText')}</p>
+      {input && (
+        <p className="path-line" data-testid="rec-machine">
+          {[
+            input.gpuName ?? t('recNoGpu'),
+            input.vramGB !== null ? `${input.vramGB} GB VRAM` : null,
+            input.ramGB !== null ? `${input.ramGB} GB RAM` : null,
+            input.display ? `${input.display.width}×${input.display.height}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
+      {info && info.items.length > 0 && (
+        <div className="gs-list" data-testid="rec-list">
+          {info.items.map(r => (
+            <label key={id(r)} className={`gs-row rec-row${r.done ? ' done' : ''}`} data-testid={`rec-${r.key}`}>
+              <div className="gs-text">
+                <strong>{name(r)}</strong>
+                <small>{t(`rec_${r.reason}` as StringKey, r.vars)}</small>
+                <span className="gs-meta">
+                  {r.done ? (
+                    <b className="ok-text">{t('recAlready', { value: val(r, r.value) })}</b>
+                  ) : (
+                    <>
+                      {val(r, r.current)} → <b>{val(r, r.value)}</b>
+                    </>
+                  )}
+                </span>
+              </div>
+              {!r.done && (
+                <input
+                  type="checkbox"
+                  checked={chosen.has(id(r))}
+                  disabled={busy || running}
+                  onChange={e =>
+                    setChosen(s => {
+                      const n = new Set(s);
+                      if (e.target.checked) n.add(id(r));
+                      else n.delete(id(r));
+                      return n;
+                    })
+                  }
+                />
+              )}
+            </label>
+          ))}
+        </div>
+      )}
+      {info && info.items.length === 0 && <p className="muted-note">{t('recNothing')}</p>}
+      {info && info.items.length > 0 && pending.length === 0 && <div className="inline-result ok" data-testid="rec-all-done">{t('recAllDone')}</div>}
+      {running && <div className="inline-result error">{t('gameRunningBlock')}</div>}
+      {msg && (
+        <div className={`inline-result ${msg.ok ? 'ok' : 'error'}`} data-testid="rec-result">
+          {msg.text}
+        </div>
+      )}
+      <div className="button-row">
+        <button className={`button ${info ? 'secondary' : 'primary'}`} disabled={busy} onClick={() => void detect()} data-testid="rec-detect">
+          {info ? t('recDetectAgain') : t('recDetect')}
+        </button>
+        {pending.length > 0 && (
+          <button className="button primary" disabled={busy || running || chosen.size === 0} onClick={() => void apply()} data-testid="rec-apply">
+            {t('recApply', { n: chosen.size })}
+          </button>
+        )}
+      </div>
+      {info && <p className="muted-note">{t('recNote')}</p>}
+    </article>
+  );
+}

@@ -3,7 +3,7 @@ import type { ControlsInfo, ControlsPatch } from '../../../shared/types';
 import type { StringKey } from '../../i18n';
 import { api, errorMessage } from '../../api';
 import { GamepadTester } from '../../components/GamepadTester';
-import { ACTION_GROUPS, actionAbout, actionLabel, keyFromEvent, keyFromMouse, prettyKeys } from '../../i18n/larpControls';
+import { ACTION_GROUPS, actionAbout, actionGroupTitle, actionLabel, keyFromEvent, keyFromMouse, prettyKeys } from '../../i18n/larpControls';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
 
@@ -209,9 +209,9 @@ export function ControlsPage() {
           </div>
         )}
         {ACTION_GROUPS.map(g => (
-          <details key={g.pt} open={g.pt === 'Movimento' || g.pt === 'Ações'}>
+          <details key={g.id} open={g.id === 'movement' || g.id === 'actions'}>
             <summary>
-              <h3>{locale.startsWith('pt') ? g.pt : g.en}</h3>
+              <h3>{actionGroupTitle(g.id, locale)}</h3>
             </summary>
             <div className="gs-list">
               {g.keys.map(k => (

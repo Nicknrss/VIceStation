@@ -9,7 +9,7 @@ import { GameSettingsPage } from './pages/GameSettingsPage';
 import { TroubleshootPage } from './pages/TroubleshootPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { BackupsPage } from './pages/BackupsPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
+import { AchievementsPage } from './pages/AchievementsPage';
 import { SavesPage } from './pages/SavesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { UpdatesPage } from './pages/UpdatesPage';
@@ -23,7 +23,7 @@ const NAV: { id: PageId; label: StringKey; icon: string; subtitle: StringKey }[]
   { id: 'controls', label: 'controls', icon: '◎', subtitle: 'controlsSubtitle' },
   { id: 'troubleshoot', label: 'troubleshoot', icon: '✚', subtitle: 'troubleshootSubtitle' },
   { id: 'updates', label: 'updates', icon: '↻', subtitle: 'updatesSubtitle' },
-  { id: 'achievements', label: 'achievements', icon: '◇', subtitle: 'notAvailable' },
+  { id: 'achievements', label: 'achievements', icon: '◇', subtitle: 'achSubtitle' },
   { id: 'backups', label: 'backups', icon: '◫', subtitle: 'backupsSubtitle' },
   { id: 'saves', label: 'saves', icon: '▤', subtitle: 'savesSubtitle' },
   { id: 'settings', label: 'settings', icon: '⚙', subtitle: 'settingsSubtitle' },
@@ -118,7 +118,7 @@ export function Dashboard() {
           {page === 'updates' && <UpdatesPage />}
           {page === 'backups' && <BackupsPage />}
           {page === 'saves' && <SavesPage onBackups={() => setPage('backups')} />}
-          {page === 'achievements' && <PlaceholderPage page={page} />}
+          {page === 'achievements' && <AchievementsPage />}
         </div>
         <footer>
           VIceStation <span>•</span> {info.version}
