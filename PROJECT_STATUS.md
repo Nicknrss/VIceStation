@@ -54,7 +54,7 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 - **Atualizações:** versão instalada × mais recente, novidades da release, histórico, builds de teste opcionais e cache para uso sem internet.
 - **Jogar:** inicialização real pelo `bin\launch.ps1` do LARP, com perfil Series X/S, verificação de integridade (SHA-256), `game-dir.txt` automático, detecção de jogo já aberto e estado da sessão.
 - Meu jogo: dados da build, integridade, perfil, editor do `options.ini` e `play.log`.
-- **Ajustes do jogo:** 22 ajustes de imagem do F10 em grupos e em português, 81 "não testados" numa seção recolhida com busca; edição linha a linha do `settings.ini` (comentários e chaves desconhecidas mantidos, chaves renomeadas reconhecidas, `.bak`), bloqueada com o jogo aberto; `frame_rate` travado porque vem do `options.ini`.
+- **Ajustes do jogo:** 22 ajustes de imagem do F10 em grupos e 81 **Opções avançadas** (os "untested" do LARP) numa seção recolhida, tudo traduzido; controle por tipo (botões, deslizante, lista), busca geral, filtro de alterados, atalhos de grupo, ↺ por ajuste e barra de salvar; edição linha a linha do `settings.ini` (comentários e chaves desconhecidas mantidos, chaves renomeadas reconhecidas, `.bak`), bloqueada com o jogo aberto; `frame_rate` travado porque vem do `options.ini`.
 - **Solucionador:** diagnóstico do último fechamento (Device Removed, amdxc64, WaterTarget, ttdb ausente, resolução personalizada, pacote incompleto, ou desconhecido), aberto sozinho quando o jogo fecha com erro; correções com um clique (shader heap NVIDIA por `larp.exe nv-profile` em PowerShell de administrador, Series S, `stream_budget`, GPU de alto desempenho, limpar cache, resolução padrão, `larp.exe zip-logs`); verificação preventiva; oferta da correção NVIDIA antes de jogar.
 - Janela minimizada enquanto o jogo roda, restaurada quando ele fecha (opcional). **Botão Parar** com confirmação: fecha normalmente e força só se preciso; não conta como erro.
 - **Controles:** modo e ícones (`menu_style.ini`), mouse e direção e teclas com captura e perfis (`controls.ini`), DualSense e teste de controle pela Gamepad API (botões, gatilhos, analógicos, vibração, lista de botões testados).
@@ -67,6 +67,8 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 - **Conquistas locais:** 55 conquistas (1.000 G) com resumo, filtros, busca, secretas escondidas até Mostrar, Mítica automática, Desmarcar com confirmação e notificação animada com som opcional. Nada sai do PC.
 - **Configuração recomendada:** upscaler, resolução, modo, texturas, Reflex, pipelines, perfil e `stream_budget` pela GPU, VRAM, RAM e tela, com motivo e escolha do que aplicar.
 - **Importar/exportar configurações** (formato do F10, sem nada específico da máquina) e **saves** (`.zip`, backup ou pasta, com backup de segurança; cria `data\\7952987A\\saves` numa instalação nova).
+- **Alterações não salvas:** ao trocar de página com rascunho em Ajustes do jogo ou em Meu jogo, pergunta Salvar / Cancelar alterações / Continuar editando.
+- **Avisos de atualização** do VIceStation e do LARP no topo das páginas e com ponto no menu.
 - **Atualização automática do LARP** na própria pasta da instalação atual (ao abrir e a cada 6 h; espera o jogo fechar; desligável), com aviso e progresso; manual também na pasta atual, com "Mudar local".
 - Persistência entre sessões e importação automática dos dados da 0.2.6.
 
@@ -75,7 +77,7 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 - Trocar os botões do próprio controle: o LARP v1.3.0 não oferece. O `controls.ini` só liga teclado e mouse aos botões.
 - Pacotes UPDATE do LARP: o app sempre instala a build FULL numa pasta nova (o caminho recomendado pelo LARP); não aplica UPDATE sobre uma pasta existente.
 - Assinatura digital do instalador (SmartScreen avisa na primeira instalação).
-- Ficam no inglês original: os 81 ajustes "não testados" do LARP e as dicas das ações de controle (texto ao passar o mouse). Os nomes e descrições das conquistas também, como no jogo.
+- Ficam no inglês original: as dicas das ações de controle (texto ao passar o mouse) e os nomes e descrições das conquistas, como no jogo.
 - Mover uma instalação existente do LARP para outra pasta. Hoje "Mudar local" vale para a próxima instalação ou atualização.
 
 ## Plano das próximas versões
@@ -85,8 +87,11 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
-- `npm test`: **97 de 97 passando**. Novos nesta versão:
-  - **i18n:** os 14 idiomas com todas as chaves, sem texto vazio e com os mesmos marcadores `{x}` do pt-BR; o catálogo do LARP completo em 13 idiomas (o inglês usa o original);
+- `npm test`: **102 de 102 passando**. Novos nesta versão:
+  - **Ajustes do jogo:** botões, deslizante e ↺; busca "reflexo da água" abre as Opções avançadas com o nome traduzido (3 de 81); sem resultado; filtro de alterados; barra de salvar com a contagem;
+  - **alterações não salvas:** Continuar editando mantém a página; Cancelar alterações sai sem gravar; Salvar grava o `settings.ini` e sai; o mesmo nas opções de Meu jogo; sem alterações, nada é perguntado;
+  - **avisos:** versão nova do VIceStation (simulada nos testes) mostra o aviso em todas as páginas e o ponto em Configurações, e o clique abre as Configurações; LARP com atualização automática desligada mostra o aviso e o ponto em Atualizações;
+  - **i18n:** os 14 idiomas com todas as chaves, sem texto vazio e com os mesmos marcadores `{x}` do pt-BR; o catálogo do LARP completo em 13 idiomas (o inglês usa o original), incluindo as 81 Opções avançadas, que conferem com a lista "untested" do LARP;
   - **conquistas:**
     - base com 55 itens, 1.000 G, 28 secretas, ids únicos e uma Mítica;
     - desbloquear grava a data e a origem, e repetir não muda nada;
@@ -97,9 +102,12 @@ Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
   - **recomendação:** quatro máquinas, de NVIDIA de 8 GB a RX 9070 XT, tela fora da lista e sem dados da placa;
   - **instalação:** a atualização manual entra na pasta atual sem perguntar;
   - **atualização automática:** com o LARP v9.9.0 numa pasta chamada `Meu LARP`, o app instala a v9.9.9 sozinho nessa mesma pasta, traz o save, guarda `Meu LARP (v9.9.0 anterior)`, não deixa temporários e mostra o aviso na Visão geral; desligada, nada é baixado.
-- Conferido visualmente: o aviso e o progresso da atualização automática e o resultado; árabe da direita para a esquerda; alemão com textos longos; a página de Conquistas; a notificação a 150 ms (só o círculo) e a 1,3 s (a pílula aberta).
+- Conferido visualmente, em português e alemão: Ajustes do jogo (controles, atalhos, barra de salvar, Opções avançadas), o diálogo de alterações não salvas e o aviso de versão nova; o aviso e o progresso da atualização automática e o resultado; árabe da direita para a esquerda; alemão com textos longos; a página de Conquistas; a notificação a 150 ms (só o círculo) e a 1,3 s (a pílula aberta).
 - Conquistas: o `game_scarlett_master.exe` contém `XblAchievementsUpdateAchievementAsyncInternal` e `XblAchievementsUpdateAchievementForTitleIdAsync`, e o `larp.exe` v1.3.0 não tem nenhuma string de conquista. Os arquivos do jogo e do LARP foram só lidos.
 
+- O teste "minimiza ao iniciar…" falhou uma vez numa rodada parcial (já tinha acontecido na 0.7.0) e passou ao repetir e na suíte completa.
+
 Não testado:
+- O aviso de versão nova do VIceStation com uma release real: nos testes, a versão nova é simulada.
 - A notificação e o som com o jogo aberto: os desbloqueios são feitos na janela do VIceStation.
 - Os itens não testados da 0.7.0 continuam valendo: controle físico, ícones dentro do jogo, `nv-profile` numa NVIDIA, Windows 10 e Intel Arc.

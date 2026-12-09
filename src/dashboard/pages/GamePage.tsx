@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ExeResult, LarpOptionKey } from '../../../shared/types';
 import { api, errorMessage } from '../../api';
+import { useUnsavedGuard } from '../../state/unsaved';
 import { LarpPicker, ProfilePicker } from '../../components/LarpPicker';
 import { LaunchButton } from '../../components/LaunchButton';
 import { RecommendedSetup } from '../../components/RecommendedSetup';
@@ -170,19 +171,24 @@ function OptionsCard({ options, onSaved }: { options: Partial<Record<LarpOptionK
   const [draft, setDraft] = useState(options);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => setDraft(options), [options]);
-  const dirty = OPTION_META.some(m => draft[m.key] !== options[m.key]);
+  const changedCount = OPTION_META.filter(m => draft[m.key] !== options[m.key]).length;
+  const dirty = changedCount > 0;
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setResult(null);
     try {
       const patch: Partial<Record<LarpOptionKey, string>> = {};
       for (const m of OPTION_META) if (draft[m.key] !== undefined && draft[m.key] !== options[m.key]) patch[m.key] = draft[m.key]!.trim().toLowerCase();
       onSaved(await api.writeLarpOptions(patch));
       setResult({ ok: true, text: t('saved') });
+      return true;
     } catch (e) {
       setResult({ ok: false, text: errorMessage(e) });
+      return false;
     }
   }
+
+  useUnsavedGuard('gameOptions', { count: changedCount, save, discard: () => setDraft(options) });
 
   return (
     <article className="settings-card" data-testid="options-card">

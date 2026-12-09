@@ -192,13 +192,16 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     }
   });
 
-  test('atualização automática desligada: nada é baixado; a versão nova fica para o botão', { timeout: 90000 }, async () => {
+  test('atualização automática desligada: avisa, mas nada é baixado; a versão nova fica para o botão', { timeout: 90000 }, async () => {
     const ud = prepared('auto-off');
     const current = makeFakeLarp(path.join(tempDir('auto-off-home'), 'Larp AMD'), { vendor: 'AMD', version: '9.9.0-amd' });
     const s = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
     fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ ...s, larpDir: current, autoUpdateLarp: false }));
     const { app, page } = await launch(ud, { VICE_STATION_LARP_API: base, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '300' });
     try {
+      // Desligada, ainda avisa que há versão nova (na Visão geral e no menu).
+      await page.waitForSelector('[data-testid="auto-update-banner"]:has-text("Nova versão do LARP City disponível: v9.9.9")', { timeout: 30000 });
+      await page.waitForSelector('[data-testid="nav-dot-updates"]');
       await navigate(page, 'updates', 'Atualizações');
       await page.waitForSelector('[data-testid="update-status"]:has-text("Nova versão disponível")');
       await page.waitForSelector('[data-testid="auto-update-larp"]:not(:checked)');

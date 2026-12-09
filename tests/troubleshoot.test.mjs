@@ -8,7 +8,7 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
+import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir, setGameSetting } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -179,11 +179,11 @@ describe('páginas Ajustes do jogo e Solucionador', () => {
     const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
     try {
       await navigate(page, 'gameSettings', 'Ajustes do jogo');
-      await page.waitForSelector('[data-testid="gs-upscaler"] select');
+      await page.waitForSelector('[data-testid="gs-upscaler"]');
       assert.equal(await page.locator('[data-testid="gs-frame_generation"] select').inputValue(), '2x');
-      assert.equal(await page.locator('[data-testid="gs-frame_rate"] select').isDisabled(), true, 'frame_rate vem do options.ini');
-      await page.selectOption('[data-testid="gs-upscaler"] select', 'fsr');
-      await page.selectOption('[data-testid="gs-texture_detail"] select', '1 level down');
+      assert.equal(await page.locator('[data-testid="gs-frame_rate"] [data-choice="40"]').isDisabled(), true, 'frame_rate vem do options.ini');
+      await setGameSetting(page, 'upscaler', 'fsr');
+      await setGameSetting(page, 'texture_detail', '1 level down');
       await page.click('[data-testid="gs-save"]');
       await page.waitForSelector('[data-testid="gs-result"]:has-text("settings.ini")');
       const text = fs.readFileSync(path.join(title, 'settings.ini'), 'utf8');

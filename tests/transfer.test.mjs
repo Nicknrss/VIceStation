@@ -263,7 +263,7 @@ describe('interface', () => {
       assert.match(ini, /^texture_detail = 1 level down$/m);
       assert.match(fs.readFileSync(path.join(dir, 'options.ini'), 'utf8'), /^stream_budget\s*=\s*2500$/m);
       assert.equal(JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).profile, 'series-s');
-      assert.equal(await page.locator('[data-testid="gs-upscaler"] select').inputValue(), 'dlss', 'página atualizada');
+      await page.waitForSelector('[data-testid="gs-upscaler"][data-value="dlss"]'); // página atualizada
 
       await page.click('[data-testid="xfer-export"]');
       await page.waitForSelector('[data-testid="xfer-result"]:has-text("exportadas")');

@@ -239,7 +239,8 @@ export interface InstallRequest {
 
 /** Atualização automática do LARP City, feita pelo VIceStation em segundo plano. */
 export interface LarpAutoUpdateState {
-  status: 'idle' | 'checking' | 'up-to-date' | 'waiting-game' | 'installing' | 'done' | 'error';
+  /** available: há versão nova, mas a atualização automática está desligada (só avisa). */
+  status: 'idle' | 'checking' | 'up-to-date' | 'available' | 'waiting-game' | 'installing' | 'done' | 'error';
   /** Versão sendo instalada ou instalada. */
   version: string | null;
   message: string | null;

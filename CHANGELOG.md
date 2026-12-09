@@ -25,6 +25,15 @@
   A atualização manual também entra na pasta atual, sem perguntar. "Mudar local" instala em outra pasta, que passa a ser a do LARP.
 - **14 idiomas completos:** espanhol, francês, alemão, italiano, japonês, chinês simplificado, coreano, russo, polonês, turco, holandês e árabe passam de parciais a 100%. Isso vale para a interface e para o catálogo do LARP: nomes e descrições dos 23 ajustes principais, opções, grupos, 45 ações de controle e nomes de teclas. O árabe usa layout da direita para a esquerda. Um teste confere todas as chaves e os marcadores `{x}` de cada idioma.
 
+- **Ajustes do jogo mais interativos:**
+  - cada ajuste tem o controle que combina com ele: botões para poucas opções (Desligado/Ligado, Baixo/Médio/Alto/Ultra), controle deslizante para escalas (gamma, exposição, distâncias) e lista para o resto (resolução, idioma, upscaler);
+  - busca em todos os ajustes, pelo nome traduzido, pelo nome original ou pela chave;
+  - filtro "Alterados", atalhos para cada grupo com a contagem de alterações e um botão ↺ em cada ajuste para voltar ao padrão do jogo;
+  - o que mudou fica destacado, e uma barra fixa embaixo mostra quantas alterações faltam salvar, com Salvar e Descartar.
+- **Alterações não salvas:** ao sair de Ajustes do jogo ou das opções de Meu jogo sem salvar, o VIceStation pergunta: **Salvar alterações**, **Cancelar alterações** ou **Continuar editando**. Se salvar falhar (por exemplo, com o jogo aberto), você continua na página, que mostra o erro.
+- **Avisos de atualização:** quando há versão nova do VIceStation, aparece um aviso no topo de todas as páginas e um ponto em Configurações. Com a atualização automática do LARP desligada, a versão nova do LARP também aparece num aviso e com um ponto em Atualizações.
+- **Opções avançadas traduzidas:** os 81 ajustes que o LARP marca como "untested" passam a se chamar **Opções avançadas** e têm nome e descrição nos 14 idiomas. O aviso de que o próprio LARP não os testou continua. O grupo que se chamava "Avançado" (NVAPI CVV e pipelines na memória) virou "Memória e driver", para não confundir.
+
 ### Alterado
 - As telas "não implementado" foram removidas: não sobrou nenhuma.
 

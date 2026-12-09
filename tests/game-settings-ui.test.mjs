@@ -1,0 +1,142 @@
+// Ajustes do jogo interativos, alterações não salvas ao trocar de página e avisos de atualização.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, describe, test } from 'node:test';
+import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir, setGameSetting } from './_helpers.mjs';
+
+after(cleanup);
+
+function seed() {
+  const userData = tempDir('ud-gs');
+  const game = tempDir('jogo-gs');
+  fs.writeFileSync(path.join(game, 'Game_Scarlett_Master.exe'), 'x');
+  const larp = makeFakeLarp(tempDir('larp-gs'));
+  const ini = path.join(larp, 'data', '7952987A', 'settings.ini');
+  fs.mkdirSync(path.dirname(ini), { recursive: true });
+  fs.writeFileSync(ini, '[picture]\ngamma = 12\n');
+  fs.writeFileSync(
+    path.join(userData, 'settings.json'),
+    JSON.stringify({
+      schemaVersion: 1, language: 'pt-BR', languageChosen: true, themeMode: 'dark', legacyImported: true,
+      gameExePath: path.join(game, 'Game_Scarlett_Master.exe'), larpDir: larp, profile: 'series-x',
+      onboarding: { completed: true, completedAt: '2026-12-09T00:00:00Z', appVersion: '1.0.0' },
+    }),
+  );
+  return { userData, larp, ini };
+}
+const env = { VICE_STATION_LARP_API: 'http://127.0.0.1:9' };
+const rows = page => page.locator('.gs-row');
+
+describe('Ajustes do jogo', () => {
+  test('controles, voltar ao padrão, busca nas Opções avançadas traduzidas e filtro de alterados', { timeout: 90000 }, async () => {
+    const { userData } = seed();
+    const { app, page, errors } = await launch(userData, env);
+    try {
+      await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      // Botões: poucas opções curtas; nomes longos (upscaler) ficam numa lista.
+      await page.click('[data-testid="gs-motion_blur"] [data-choice="on"]');
+      await page.waitForSelector('[data-testid="gs-motion_blur"][data-value="on"].dirty');
+      assert.equal(await page.locator('[data-testid="gs-upscaler"] select').count(), 1);
+      await page.waitForSelector('[data-testid="gs-savebar"]:has-text("1 alteração")');
+      // Deslizante: gamma vem do arquivo (12); voltar ao padrão; mover.
+      await page.waitForSelector('[data-testid="gs-gamma"][data-value="12"]');
+      await page.click('[data-testid="gs-reset-gamma"]');
+      await page.waitForSelector('[data-testid="gs-gamma"][data-value="default"]');
+      await page.locator('[data-testid="gs-gamma"] input[type="range"]').fill('20');
+      await page.waitForSelector('[data-testid="gs-gamma"][data-value="20"]');
+      await page.waitForSelector('[data-testid="gs-savebar"]:has-text("2 alteração")');
+
+      // Busca em todos os ajustes, inclusive nas Opções avançadas, pelo nome em português.
+      await page.fill('[data-testid="gs-search"]', 'reflexo da água');
+      await page.waitForSelector('[data-testid="gs-water_reflection_res_x"]:has-text("Largura do reflexo da água")');
+      assert.equal(await page.locator('[data-testid="gs-advanced"]').getAttribute('open'), '');
+      assert.equal(await page.locator('[data-testid="gs-advanced"] summary').innerText(), 'Opções avançadas (3/81)');
+      assert.equal(await page.locator('[data-testid="gs-upscaler"]').count(), 0);
+      await page.fill('[data-testid="gs-search"]', 'zzz-nada');
+      await page.waitForSelector('[data-testid="gs-no-match"]');
+
+      // Filtro: só os alterados.
+      await page.fill('[data-testid="gs-search"]', '');
+      await page.click('[data-testid="gs-filter-changed"]');
+      assert.deepEqual(await rows(page).evaluateAll(r => r.map(x => x.dataset.testid).sort()), ['gs-gamma', 'gs-motion_blur']);
+      await page.click('[data-testid="gs-discard"]');
+      await page.waitForSelector('[data-testid="gs-savebar"]', { state: 'detached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('sair com alterações: continuar editando, cancelar as alterações ou salvar', { timeout: 90000 }, async () => {
+    const { userData, ini } = seed();
+    const { app, page, errors } = await launch(userData, env);
+    try {
+      await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      await setGameSetting(page, 'upscaler', 'fsr');
+      await page.click('.nav-item[data-page="updates"]');
+      await page.waitForSelector('[data-testid="unsaved-dialog"]:has-text("1 ajuste(s) em \\"Ajustes do jogo\\"")');
+      await page.click('[data-testid="unsaved-stay"]');
+      await page.waitForSelector('[data-testid="unsaved-dialog"]', { state: 'detached' });
+      assert.equal(await page.locator('[data-testid="page-title"]').innerText(), 'Ajustes do jogo');
+      await page.waitForSelector('[data-testid="gs-upscaler"][data-value="fsr"]');
+
+      // Cancelar as alterações: sai e o arquivo fica como estava.
+      await page.click('.nav-item[data-page="updates"]');
+      await page.click('[data-testid="unsaved-discard"]');
+      await page.waitForFunction(() => document.querySelector('[data-testid="page-title"]')?.textContent === 'Atualizações');
+      assert.doesNotMatch(fs.readFileSync(ini, 'utf8'), /upscaler/);
+
+      // Salvar: grava e então sai.
+      await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      await page.waitForSelector('[data-testid="gs-upscaler"][data-value="default"]');
+      await setGameSetting(page, 'upscaler', 'fsr');
+      await page.click('.nav-item[data-page="saves"]');
+      await page.click('[data-testid="unsaved-save"]');
+      await page.waitForFunction(() => document.querySelector('[data-testid="page-title"]')?.textContent === 'Saves');
+      assert.match(fs.readFileSync(ini, 'utf8'), /^upscaler = fsr$/m);
+      // Sem alterações, troca de página sem perguntar.
+      await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      await navigate(page, 'overview', 'Visão geral');
+      assert.equal(await page.locator('[data-testid="unsaved-dialog"]').count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('Meu jogo: opções do options.ini também perguntam antes de sair', { timeout: 90000 }, async () => {
+    const { userData, larp } = seed();
+    const { app, page } = await launch(userData, env);
+    try {
+      await navigate(page, 'game', 'Meu jogo');
+      await page.selectOption('[data-option="frame_rate"]', '40');
+      await page.click('.nav-item[data-page="overview"]');
+      await page.waitForSelector('[data-testid="unsaved-dialog"]');
+      await page.click('[data-testid="unsaved-save"]');
+      await page.waitForFunction(() => document.querySelector('[data-testid="page-title"]')?.textContent === 'Visão geral');
+      assert.match(fs.readFileSync(path.join(larp, 'options.ini'), 'utf8'), /^frame_rate = 40$/m);
+    } finally {
+      await safeClose(app);
+    }
+  });
+});
+
+describe('avisos de atualização', () => {
+  test('versão nova do VIceStation: aviso em todas as páginas e ponto no menu; abre as Configurações', { timeout: 90000 }, async () => {
+    const { userData } = seed();
+    const { app, page, errors } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
+    try {
+      await page.waitForSelector('[data-testid="app-update-banner"]:has-text("Nova versão do VIceStation disponível: 9.9.9")');
+      await page.waitForSelector('[data-testid="nav-dot-settings"]');
+      await navigate(page, 'saves', 'Saves');
+      await page.waitForSelector('[data-testid="app-update-banner"]');
+      await page.click('[data-testid="app-update-banner"]');
+      await page.waitForFunction(() => document.querySelector('[data-testid="page-title"]')?.textContent === 'Configurações');
+      assert.equal(await page.locator('[data-testid="app-update-banner"]').count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+});

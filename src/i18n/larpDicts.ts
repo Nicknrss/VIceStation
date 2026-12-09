@@ -38,7 +38,7 @@ export function larpDict(locale: Locale): LarpDict | null {
 
 /** Títulos e nomes de teclas em inglês (os nomes e descrições vêm do catálogo original). */
 export const LARP_EN: Pick<LarpDict, 'groups' | 'actionGroups' | 'keys'> = {
-  groups: { upscaling: 'Upscaler and frame generation', image: 'Image and textures', effects: 'Effects and color', interface: 'Interface and camera', advanced: 'Advanced', other: 'Other' },
+  groups: { upscaling: 'Upscaler and frame generation', image: 'Image and textures', effects: 'Effects and color', interface: 'Interface and camera', advanced: 'Memory and driver', other: 'Other' },
   actionGroups: { movement: 'Movement', actions: 'Actions', menus: 'Menus and D-pad', vehicles: 'Vehicles', aircraft: 'Aircraft' },
   keys: { left: 'Left button', right: 'Right button', middle: 'Middle button', mouse4: 'Mouse 4 (side)', mouse5: 'Mouse 5 (side)', space: 'Space', none: 'None' },
 };

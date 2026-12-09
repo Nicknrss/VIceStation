@@ -28,9 +28,16 @@ for (const [locale, dict] of Object.entries(LARP_DICTS)) {
     for (const [sec, items] of Object.entries(larpRef)) {
       for (const k of Object.keys(items)) {
         const v = dict[sec][k];
-        if (sec === 'settings') assert.ok(v?.[0]?.trim() && v?.[1]?.trim(), `${locale}.${sec}.${k}`);
+        if (sec === 'settings' || sec === 'advanced') assert.ok(v?.[0]?.trim() && v?.[1]?.trim(), `${locale}.${sec}.${k}`);
         else assert.ok(typeof v === 'string' && v.trim(), `${locale}.${sec}.${k}`);
       }
     }
   });
 }
+
+test('catálogo do LARP: as Opções avançadas cobrem todos os ajustes "untested" do LARP', async () => {
+  const { LARP_SETTINGS } = await import('../shared/larp/catalog.ts');
+  const untested = LARP_SETTINGS.filter(s => s.section === 'untested').map(s => s.key).sort();
+  assert.equal(untested.length, 81);
+  assert.deepEqual(Object.keys(larpRef.advanced).sort(), untested);
+});

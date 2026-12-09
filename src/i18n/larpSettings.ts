@@ -1,12 +1,12 @@
 /**
  * Nomes e descrições traduzidos dos ajustes principais do LARP City (menu F10), a partir das
- * descrições oficiais em shared/larp/catalog.ts. Em inglês vale o texto original do LARP;
- * ajustes fora desta lista também ficam com o texto original.
+ * descrições oficiais em shared/larp/catalog.ts, incluindo as Opções avançadas. Em inglês vale o
+ * texto original do LARP.
  */
 import type { Locale } from '../../shared/types';
 import { LARP_SETTINGS_BY_KEY } from '../../shared/larp/catalog';
 import { larpDict, LARP_EN } from './larpDicts.ts';
-import type { ChoiceKey, SettingGroupId, SettingKey } from './larpTypes.ts';
+import type { AdvancedKey, ChoiceKey, SettingGroupId, SettingKey } from './larpTypes.ts';
 
 export const SETTING_GROUPS: { id: SettingGroupId; keys: string[] }[] = [
   { id: 'upscaling', keys: ['upscaler', 'upscaler_mode', 'upscaler_sharpening', 'frame_generation', 'frame_generator', 'reflex'] },
@@ -37,7 +37,10 @@ const LANGUAGE_NAMES: Record<string, string> = {
 /** Nomes próprios: iguais em todos os idiomas. */
 const BRAND_CHOICES: Record<string, string> = { dlss: 'DLSS (NVIDIA)', fsr: 'FSR (AMD)', dittosr: 'DittoSR', ditto: 'DittoSR', boost: 'Boost', ultra: 'Ultra' };
 
-const setting = (key: string, locale: Locale) => larpDict(locale)?.settings[key as SettingKey];
+const setting = (key: string, locale: Locale) => {
+  const d = larpDict(locale);
+  return d?.settings[key as SettingKey] ?? d?.advanced[key as AdvancedKey];
+};
 
 export function settingLabel(key: string, locale: Locale): string {
   return setting(key, locale)?.[0] || LARP_SETTINGS_BY_KEY[key]?.label || key;

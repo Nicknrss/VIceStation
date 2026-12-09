@@ -168,11 +168,10 @@ describe('páginas Controles e Visão geral', () => {
     const { app, page } = await launch(seedUserData(larp), { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
     try {
       await navigate(page, 'gameSettings', 'Ajustes do jogo');
-      await page.waitForSelector('[data-testid="gs-upscaler"] select');
-      assert.equal(await page.locator('[data-testid="gs-upscaler"] select').inputValue(), 'fsr');
+      await page.waitForSelector('[data-testid="gs-upscaler"][data-value="fsr"]');
       fs.writeFileSync(ini, '[picture]\nupscaler = dlss\n');
       await page.waitForSelector('[data-testid="gs-live"]', { timeout: 10000 });
-      assert.equal(await page.locator('[data-testid="gs-upscaler"] select').inputValue(), 'dlss');
+      await page.waitForSelector('[data-testid="gs-upscaler"][data-value="dlss"]');
     } finally {
       await safeClose(app);
     }

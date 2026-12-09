@@ -4,7 +4,8 @@
  * Ao abrir o VIceStation (e a cada 6 horas), procura uma versão FULL mais nova para o fabricante da
  * build instalada e a instala na própria pasta da instalação atual, com os saves e as opções. Passa
  * pelas mesmas verificações da instalação manual (SHA-256, BUILD.txt); a versão anterior é renomeada
- * para "<pasta> (vX anterior)", nunca apagada. Com o jogo aberto, espera ele fechar.
+ * para "<pasta> (vX anterior)", nunca apagada. Com o jogo aberto, espera ele fechar. Desligada, só
+ * avisa que há versão nova.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,7 +41,7 @@ function set(deps: AutoUpdateDeps, next: Partial<LarpAutoUpdateState>) {
 /** Uma rodada: procura e, se houver versão nova, instala. Devolve o estado final. */
 export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdateState> {
   const s = deps.settings();
-  if (!s.autoUpdateLarp || !s.larpDir || busy || isInstalling()) return state;
+  if (!s.larpDir || busy || isInstalling()) return state;
   if (!fs.existsSync(path.join(s.larpDir, 'BUILD.txt'))) return state;
   busy = true;
   try {
@@ -61,6 +62,11 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     const pick = pickFull(releases.releases, vendor, s.includePrereleases);
     if (!pick || compareVersions(pick.release.tag, installed) <= 0) {
       set(deps, { status: 'up-to-date', version: null, message: null });
+      return state;
+    }
+    // Desligada: só avisa que há versão nova; a instalação fica para o botão em Atualizações.
+    if (!s.autoUpdateLarp) {
+      set(deps, { status: 'available', version: pick.release.tag, message: null });
       return state;
     }
     if (await deps.gameRunning()) {

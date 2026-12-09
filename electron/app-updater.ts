@@ -67,6 +67,9 @@ export function onUpdateState(cb: (s: AppUpdateState) => void): void {
 }
 
 export function getUpdateState(): AppUpdateState {
+  // Gancho exclusivo dos testes automatizados: simula uma versão nova publicada.
+  const fake = process.env.VICE_STATION_TEST_APP_UPDATE_VERSION;
+  if (fake) return { ...state, status: 'available', version: fake };
   return supported() ? state : { ...state, status: 'unsupported' };
 }
 

@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import type { AppUpdateState } from '../../shared/types';
+import { api } from '../api';
+import { pendingGuards, UnsavedContext, type UnsavedGuard } from '../state/unsaved';
 import { Brand } from '../components/Logo';
 import type { StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
@@ -51,6 +54,34 @@ function GameIndicator() {
 export function Dashboard() {
   const { t, update, theme, info } = useApp();
   const [page, setPage] = useState<PageId>('overview');
+  const [registry] = useState(() => new Map<string, UnsavedGuard>());
+  const [leaving, setLeaving] = useState<{ to: PageId; count: number } | null>(null);
+  const larpUpdate = useLarpAutoUpdate();
+  const appUpdate = useAppUpdateState();
+  const larpDot = larpUpdate?.status === 'available' || larpUpdate?.status === 'waiting-game' || larpUpdate?.status === 'installing';
+  const appDot = appUpdate?.status === 'available' || appUpdate?.status === 'downloaded';
+
+  /** Troca de página; com alterações não salvas, pergunta antes. */
+  function go(to: PageId) {
+    if (to === page) return;
+    const pending = pendingGuards(registry);
+    if (pending.length === 0) setPage(to);
+    else setLeaving({ to, count: pending.reduce((n, g) => n + g.count, 0) });
+  }
+  async function leave(action: 'save' | 'discard') {
+    if (!leaving) return;
+    const pending = pendingGuards(registry);
+    if (action === 'save') {
+      for (const g of pending) {
+        if (!(await g.save())) {
+          setLeaving(null); // não salvou: fica na página, que mostra o erro
+          return;
+        }
+      }
+    } else pending.forEach(g => g.discard());
+    setPage(leaving.to);
+    setLeaving(null);
+  }
   const current = NAV.find(n => n.id === page) ?? NAV[0];
   const status = useGameStatus();
   const exitAt = status?.lastExit?.at ?? null;
@@ -69,6 +100,7 @@ export function Dashboard() {
   }, [exitAt, status]);
 
   return (
+    <UnsavedContext.Provider value={registry}>
     <div className="app-shell" data-testid="dashboard">
       <header className="topbar">
         <Brand />
@@ -79,10 +111,11 @@ export function Dashboard() {
               className={`nav-item${n.id === page ? ' active' : ''}`}
               aria-current={n.id === page ? 'page' : undefined}
               data-page={n.id}
-              onClick={() => setPage(n.id)}
+              onClick={() => go(n.id)}
             >
               <span className="ico">{n.icon}</span>
               <span>{t(n.label)}</span>
+              {((n.id === 'updates' && larpDot) || (n.id === 'settings' && appDot)) && <span className="nav-dot" data-testid={`nav-dot-${n.id}`} aria-hidden="true" />}
             </button>
           ))}
         </nav>
@@ -108,9 +141,10 @@ export function Dashboard() {
             <p>{t(current.subtitle)}</p>
           </div>
         </div>
-        {page !== 'updates' && <AutoUpdateBanner onOpen={() => setPage('updates')} />}
+        {page !== 'updates' && <AutoUpdateBanner onOpen={() => go('updates')} />}
+        {page !== 'settings' && <AppUpdateBanner state={appUpdate} onOpen={() => go('settings')} />}
         <div className="page-body" key={page}>
-          {page === 'overview' && <OverviewPage onNavigate={setPage} />}
+          {page === 'overview' && <OverviewPage onNavigate={go} />}
           {page === 'game' && <GamePage />}
           {page === 'gameSettings' && <GameSettingsPage />}
           {page === 'controls' && <ControlsPage />}
@@ -125,7 +159,27 @@ export function Dashboard() {
           VIceStation <span>•</span> {info.version}
         </footer>
       </section>
+      {leaving && (
+        <div className="modal-backdrop" role="presentation">
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" data-testid="unsaved-dialog">
+            <h2 id="unsaved-title">{t('unsavedTitle')}</h2>
+            <p>{t('unsavedText', { n: leaving.count, page: t(current.label) })}</p>
+            <div className="button-row">
+              <button className="button primary" autoFocus onClick={() => void leave('save')} data-testid="unsaved-save">
+                {t('unsavedSave')}
+              </button>
+              <button className="button secondary" onClick={() => void leave('discard')} data-testid="unsaved-discard">
+                {t('unsavedDiscard')}
+              </button>
+              <button className="button text" onClick={() => setLeaving(null)} data-testid="unsaved-stay">
+                {t('unsavedStay')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+    </UnsavedContext.Provider>
   );
 }
 
@@ -137,7 +191,17 @@ function AutoUpdateBanner({ onOpen }: { onOpen(): void }) {
   if (!auto || hidden === auto.at) return null;
   const version = auto.version ?? '';
   const text =
-    auto.status === 'installing' ? t('autoUpdateInstalling', { version }) : auto.status === 'done' ? t('autoUpdateDone', { version }) : auto.status === 'error' && auto.message ? t('autoUpdateError', { error: auto.message }) : null;
+    auto.status === 'installing'
+      ? t('autoUpdateInstalling', { version })
+      : auto.status === 'done'
+        ? t('autoUpdateDone', { version })
+        : auto.status === 'available'
+          ? t('larpUpdateBanner', { version })
+          : auto.status === 'waiting-game'
+            ? t('autoUpdateWaiting', { version })
+            : auto.status === 'error' && auto.message
+              ? t('autoUpdateError', { error: auto.message })
+              : null;
   if (!text) return null;
   return (
     <button
@@ -150,6 +214,44 @@ function AutoUpdateBanner({ onOpen }: { onOpen(): void }) {
     >
       {auto.status === 'installing' && <span className="spinner-dot" aria-hidden="true" />}
       <span>{text}</span>
+    </button>
+  );
+}
+
+function useAppUpdateState() {
+  const [state, setState] = useState<AppUpdateState | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void api.getAppUpdateState().then(s => alive && setState(cur => cur ?? s));
+    const off = api.onAppUpdate(setState);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
+  return state;
+}
+
+/** Versão nova do próprio VIceStation: aparece em todas as páginas até abrir as Configurações. */
+function AppUpdateBanner({ state, onOpen }: { state: AppUpdateState | null; onOpen(): void }) {
+  const { t } = useApp();
+  const [hidden, setHidden] = useState<string | null>(null);
+  if (!state || (state.status !== 'available' && state.status !== 'downloaded')) return null;
+  const key = `${state.status}:${state.version}`;
+  if (hidden === key) return null;
+  const version = state.version ?? '';
+  return (
+    <button
+      className="auto-update-banner ok"
+      data-testid="app-update-banner"
+      onClick={() => {
+        setHidden(key);
+        onOpen();
+      }}
+    >
+      <span className="spinner-dot static" aria-hidden="true" />
+      <span>{state.status === 'downloaded' ? t('appUpdateBannerReady', { version }) : t('appUpdateBanner', { version })}</span>
+      <b className="banner-action">{t('bannerView')} →</b>
     </button>
   );
 }

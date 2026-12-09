@@ -102,3 +102,12 @@ export function makeFakeLarpZip(zipFile, opts) {
   execFileSync(tar, ['-a', '-cf', zipFile, '-C', work, 'Larp']);
   return fs.readFileSync(zipFile);
 }
+
+/** Muda um ajuste em Ajustes do jogo, qualquer que seja o controle (botões, lista ou deslizante). */
+export async function setGameSetting(page, key, value) {
+  const row = `[data-testid="gs-${key}"]`;
+  const select = page.locator(`${row} select`);
+  if (await select.count()) await select.selectOption(value);
+  else await page.click(`${row} [data-choice="${value}"]`);
+  await page.waitForSelector(`${row}[data-value="${value}"]`);
+}
