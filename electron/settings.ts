@@ -26,6 +26,7 @@ const DEFAULTS: Settings = {
   backupDir: null,
   autoBackupBeforeLaunch: true,
   autoBackupKeep: 10,
+  minimizeOnLaunch: true,
   systemInfo: null,
   onboarding: { completed: false, completedAt: null, appVersion: null },
   legacyImported: false,
@@ -106,6 +107,7 @@ function normalize(raw: unknown): Settings {
     installParentDir: isAbsPath(r.installParentDir) ? r.installParentDir : null,
     backupDir: isAbsPath(r.backupDir) ? r.backupDir : null,
     autoBackupBeforeLaunch: r.autoBackupBeforeLaunch !== false,
+    minimizeOnLaunch: r.minimizeOnLaunch !== false,
     autoBackupKeep: Number.isInteger(r.autoBackupKeep) && (r.autoBackupKeep as number) >= 1 && (r.autoBackupKeep as number) <= 100 ? (r.autoBackupKeep as number) : 10,
     systemInfo: normalizeSystemInfo(r.systemInfo),
     onboarding: {

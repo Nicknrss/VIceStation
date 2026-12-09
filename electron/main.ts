@@ -15,6 +15,8 @@ import { checkForUpdate, downloadUpdate, getUpdateState, installUpdate, onUpdate
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
 import { inspectLarp, larpPaths, readPlayLog, writeOptions } from './larp';
 import { listSaves, titleDir } from './saves';
+import { readGameSettings, validatePatch, writeGameSettings } from './game-settings';
+import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
 import { configureGameDir, getStatus, launch, onStatusChange } from './launcher';
@@ -31,6 +33,14 @@ const DEV_URL = 'http://localhost:5173';
 app.setPath('userData', process.env.VICE_STATION_USER_DATA || path.join(app.getPath('appData'), 'vice-station'));
 
 let mainWindow: BrowserWindow | null = null;
+/** true quando o VIceStation foi minimizado por ter iniciado o jogo. */
+let minimizedForGame = false;
+
+function restoreAfterGame(): void {
+  if (!minimizedForGame) return;
+  minimizedForGame = false;
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isMinimized()) mainWindow.restore();
+}
 
 /** Mica exige Windows 11 22H2 (build 22621) ou superior. */
 function supportsMica(): boolean {
@@ -233,7 +243,14 @@ function registerIpc(): void {
         backupNote = ` Atenção: o backup automático dos saves falhou (${error instanceof Error ? error.message : String(error)}).`;
       }
     }
+    // Sai da frente do jogo assim que ele é disparado; volta se ele falhar logo no início.
+    const minimize = s.minimizeOnLaunch && !!mainWindow && !mainWindow.isDestroyed();
+    if (minimize) {
+      minimizedForGame = true;
+      mainWindow!.minimize();
+    }
     const result = await launch(info.dir, s.profile ?? 'series-x');
+    if (minimize && !result.ok) restoreAfterGame();
     return backupNote && result.ok ? { ...result, message: result.message + backupNote } : result;
   });
 
@@ -294,6 +311,128 @@ function registerIpc(): void {
     fs.mkdirSync(dir, { recursive: true });
     await shell.openPath(dir);
   });
+  // ---------- Ajustes do jogo (settings.ini do LARP, os mesmos do F10) ----------
+  handle('game-settings:get', async () => {
+    const s = loadSettings();
+    if (!s.larpDir) return null;
+    const ctx = await larpContext();
+    return readGameSettings(ctx.dir, ctx.version);
+  });
+  handle('game-settings:set', (_e, patch: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      await writeGameSettings(ctx.dir, validatePatch(patch));
+      return readGameSettings(ctx.dir, ctx.version);
+    }),
+  );
+  handle('game-settings:reset', () =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      const current = readGameSettings(ctx.dir, ctx.version);
+      const patch = Object.fromEntries(Object.keys(current.values).filter(k => !current.unknownKeys.includes(k) && current.values[k] !== 'default').map(k => [k, 'default']));
+      if (Object.keys(patch).length) await writeGameSettings(ctx.dir, patch);
+      return readGameSettings(ctx.dir, ctx.version);
+    }),
+  );
+
+  // ---------- Diagnóstico de erros ----------
+  const lastSession = (): LastSession | null => {
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'last-session.json'), 'utf8')) as LastSession;
+      return typeof j.larpDir === 'string' && typeof j.at === 'string' ? j : null;
+    } catch {
+      return null;
+    }
+  };
+  handle('diagnosis:last', async () => {
+    const session = lastSession();
+    if (!session || !fs.existsSync(session.larpDir)) return null;
+    const s = loadSettings();
+    const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === gpuVendor()) ?? s.systemInfo?.gpuDetails[0];
+    const info = await inspectLarp(session.larpDir, gpuVendor());
+    return diagnose({
+      session,
+      gpuVendor: gpuVendor(),
+      gpuName: gpu?.name ?? null,
+      vramGB: gpu?.vramGB ?? null,
+      buildVendor: info.build?.vendor ?? null,
+      profile: s.profile,
+      gameExePath: s.gameExePath,
+      gpuHighPerformance: await gpuHighPerformance(larpPaths(session.larpDir).larpExe),
+      nvHeapMb: gpu?.vendor === 'NVIDIA' ? (await nvHeapStatus(larpPaths(session.larpDir).larpExe)).mb : null,
+    });
+  });
+  handle('diagnosis:checks', async () => {
+    const s = loadSettings();
+    if (!s.larpDir) return [];
+    const ctx = await larpContext();
+    return systemChecks({ larpDir: ctx.dir, gpus: s.systemInfo?.gpuDetails ?? [], profile: s.profile, gameExePath: s.gameExePath });
+  });
+  handle('diagnosis:action', (_e, id: unknown) =>
+    result(async (): Promise<string> => {
+      const s = loadSettings();
+      const ctx = await larpContext();
+      const exe = larpPaths(ctx.dir).larpExe;
+      switch (id) {
+        case 'series-s':
+          updateSettings({ profile: 'series-s' });
+          return 'Perfil Series S selecionado.';
+        case 'stream-budget-2500':
+        case 'stream-budget-2000': {
+          await ensureGameClosed();
+          const mb = id === 'stream-budget-2500' ? '2500' : '2000';
+          await writeOptions(ctx.dir, { stream_budget: mb });
+          return `stream_budget = ${mb} gravado no options.ini.`;
+        }
+        case 'reset-resolution':
+          await ensureGameClosed();
+          await writeGameSettings(ctx.dir, { resolution: 'default' });
+          return 'Resolução de volta ao padrão do jogo.';
+        case 'clear-cache': {
+          await ensureGameClosed();
+          const cache = path.join(ctx.dir, 'cache');
+          if (path.dirname(cache) !== ctx.dir) throw new Error('Pasta de cache inválida.');
+          if (!fs.existsSync(cache)) return 'Não havia cache de shaders para limpar.';
+          await fs.promises.rm(cache, { recursive: true, force: true });
+          log('info', `Cache de shaders apagado a pedido do usuário: ${cache}`);
+          return 'Cache de shaders apagado. A próxima abertura monta o cache de novo.';
+        }
+        case 'gpu-high-performance':
+          await setGpuHighPerformance(exe);
+          log('info', `Preferência de GPU de alto desempenho gravada para ${exe}`);
+          return 'O Windows vai usar a GPU de alto desempenho para o larp.exe.';
+        case 'nv-profile': {
+          const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === 'NVIDIA');
+          if (!gpu) throw new Error('Nenhuma placa NVIDIA detectada.');
+          const mb = recommendedHeapMb(gpu.vramGB);
+          const out = await runNvProfile(exe, mb);
+          log('info', `nv-profile --mb ${mb}: ${out}`);
+          return `Shader heap NVIDIA configurado: ${out}`;
+        }
+        case 'zip-logs': {
+          const zip = await runZipLogs(exe, ctx.dir);
+          if (zip) shell.showItemInFolder(zip);
+          return zip ? `Pacote de logs criado: ${zip}` : 'O larp.exe zip-logs terminou, mas o pacote não foi encontrado.';
+        }
+        case 'enable-test-builds':
+          updateSettings({ includePrereleases: true });
+          return 'Builds de teste ativadas.';
+        case 'open-logs': {
+          const dir = larpPaths(ctx.dir).logsDir;
+          if (fs.existsSync(dir)) await shell.openPath(dir);
+          return '';
+        }
+        case 'open-game-folder':
+          if (s.gameExePath) await shell.openPath(path.dirname(s.gameExePath));
+          return '';
+        default:
+          throw new Error('Ação desconhecida.');
+      }
+    }),
+  );
+
   handle('saves:open-dir', async () => {
     const s = loadSettings();
     if (!s.larpDir) return;
@@ -385,7 +524,21 @@ if (!app.requestSingleInstanceLock()) {
     log('info', `VIceStation ${APP_VERSION} iniciado · Electron ${process.versions.electron} · ${os.release()} · ${isDev ? 'dev' : 'produção'}`);
     applyThemeMode(loadSettings().themeMode);
     nativeTheme.on('updated', () => mainWindow?.webContents.send('theme:changed', effectiveTheme()));
-    onStatusChange(status => mainWindow?.webContents.send('game:status', status));
+    onStatusChange(status => {
+      mainWindow?.webContents.send('game:status', status);
+      // Guarda a última sessão iniciada pelo VIceStation para o diagnóstico (sobrevive a reiniciar o app).
+      const larpDir = loadSettings().larpDir;
+      if (!status.running && status.lastExit && larpDir) {
+        const session: LastSession = { code: signedCode(status.lastExit.code), at: status.lastExit.at, durationSec: status.lastExit.durationSec, larpDir };
+        try {
+          fs.writeFileSync(path.join(app.getPath('userData'), 'last-session.json'), JSON.stringify(session), 'utf8');
+        } catch (error) {
+          log('warn', 'Não foi possível guardar a última sessão:', error);
+        }
+      }
+      // Fim da sessão: volta a mostrar o VIceStation com o resultado (e o diagnóstico, se houve erro).
+      if (!status.running && status.lastExit) restoreAfterGame();
+    });
     onUpdateState(state => mainWindow?.webContents.send('app-update:state', state));
     registerIpc();
     createWindow();

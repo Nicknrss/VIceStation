@@ -28,9 +28,13 @@
 
 - **Instala o LARP City para você.** Detecta a placa de vídeo (NVIDIA, AMD ou Intel Arc) e baixa a build **FULL** correspondente das releases oficiais, na pasta que você escolher, mostrando antes o espaço livre e o necessário.
 - **Não instala nada sem conferir.** O download é verificado pelo SHA-256 publicado pelo GitHub; depois de extrair, o `BUILD.txt` precisa confirmar que é uma build FULL do fabricante certo e que o `larp.exe` não foi alterado. Se algo falha, nada fica na pasta.
-- **Atualiza sem perder nada.** Cada versão nova vai para uma pasta nova, como o LARP recomenda, e você pode trazer os saves (`data\`), `controls.ini` e as opções da instalação anterior, que continua lá para voltar se precisar.
+- **Pasta fácil de achar.** O LARP fica sempre em `Larp AMD`, `Larp NVIDIA` ou `Larp Intel Arc`, dentro da pasta que você escolher.
+- **Atualiza sem perder nada.** A versão nova é validada antes de entrar no lugar; a atual vira `Larp AMD (v1.3.0 anterior)`, e os saves (`data\`), o `controls.ini` e as opções vêm junto.
 - **Já tem o LARP extraído?** Basta selecionar a pasta: a validação é a mesma.
 - **Joga com um clique** no perfil Series X ou Series S (recomendado pela VRAM da placa), com as opções do `options.ini` (taxa de quadros, orçamento de streaming, versão do FSR na AMD) editáveis sem abrir o arquivo.
+- **Ajustes do jogo sem abrir o jogo.** As configurações do menu F10 (upscaler DLSS/FSR, geração de quadros, Reflex, detalhe das texturas, resolução, desfoque, HUD e mais) ficam numa página própria, em português, gravadas no `settings.ini` do LARP do mesmo jeito que o F10 grava.
+- **Solucionador.** Se o jogo fecha com erro, o VIceStation lê o código de saída e os logs do LARP, diz o que aconteceu e oferece a correção do guia oficial com um clique. Exemplo: numa placa NVIDIA, configura o shader heap do driver (`larp.exe nv-profile --mb 1024` até 10 GB de VRAM, `2048` acima disso) num PowerShell de administrador. Ele também confere esses problemas antes de você jogar.
+- **Sai da frente.** Ao iniciar o jogo o VIceStation minimiza, e volta quando o jogo fecha.
 - **Cuida dos seus saves.** A página Saves mostra os saves reais da instalação (nome, data, tamanho), lidos direto da pasta do LARP. Em Backups você cria cópias com observação, restaura com um clique e escolhe onde guardá-las. Antes de cada partida, o VIceStation faz um backup automático se os saves mudaram desde o último.
 - **Restaurar é seguro.** O backup é conferido pelo SHA-256, os saves atuais viram um backup de segurança antes de serem substituídos, e `saves\` e `storage\` sempre vão juntos (copiar só um deles faz o jogo começar do zero).
 - **Mostra o que está acontecendo:** estado do jogo em execução, duração da sessão, `play.log` do LARP e log próprio de diagnóstico.
@@ -44,6 +48,14 @@
   <tr>
     <td align="center"><sub>Configuração inicial: build recomendada para a placa e escolha da pasta</sub></td>
     <td align="center"><sub>Atualizações: versão instalada, mais recente e novidades da release</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/ajustes-do-jogo.png" alt="Ajustes do jogo"></td>
+    <td><img src="docs/images/solucionador.png" alt="Solucionador"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Ajustes do jogo: as configurações do menu F10</sub></td>
+    <td align="center"><sub>Solucionador: diagnóstico pelos logs e correções (dados de exemplo)</sub></td>
   </tr>
   <tr>
     <td><img src="docs/images/saves.png" alt="Saves"></td>
@@ -76,7 +88,7 @@
 ## Privacidade e segurança
 
 - Sem conta, sem telemetria. O app só acessa a internet para consultar a API pública do GitHub (releases do LARP City e do próprio VIceStation) e baixar arquivos de lá.
-- Não modifica arquivos do jogo nem executa comandos vindos de fora: só os scripts da própria build do LARP (`configure.ps1`, `launch.ps1`), depois de validada.
+- Não modifica arquivos do jogo nem executa comandos vindos de fora: só os scripts e ferramentas da própria build do LARP (`configure.ps1`, `launch.ps1`, `larp.exe nv-profile` e `zip-logs`), depois de validada. O que precisa de administrador passa pelo aviso do Windows, e só quando você clica.
 - Saves nunca são apagados sem você pedir: restaurar um backup sempre guarda antes os saves atuais. Configurações e backups ficam em `%APPDATA%\vice-station` (a pasta dos backups pode ser trocada), mantidos em atualizações e na desinstalação.
 
 ## Desenvolvimento
@@ -93,9 +105,9 @@ npm run dist       # gera dist/VIceStation-Setup.exe
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `electron/` | Processo principal: configurações, detecção de hardware, LARP (validação, download, instalação), saves e backups, inicialização do jogo, atualização do app |
+| `electron/` | Processo principal: configurações, detecção de hardware, LARP (validação, download, instalação), saves e backups, ajustes do jogo, solucionador, inicialização do jogo, atualização do app |
 | `src/` | Interface em React (onboarding e painel) |
-| `shared/` | Tipos e funções usadas pelos dois lados |
+| `shared/` | Tipos e funções usadas pelos dois lados, incluindo a lista de ajustes do F10 (`shared/larp/catalog.ts`, extraída do LARP City v1.3.0) |
 | `tests/` | Testes com `node:test` e Playwright controlando o Electron, com um servidor local no lugar da API do GitHub |
 
 Publicar uma versão: veja [docs/RELEASING.md](docs/RELEASING.md).

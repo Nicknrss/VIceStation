@@ -37,7 +37,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
       <LogoMark size={compact ? 18 : 20} />
       <div className="brand-word">
         <strong>VIceStation</strong>
-        {!compact && <small>LARP CITY LAUNCHER</small>}
+        {!compact && <small>LAUNCHER</small>}
       </div>
     </div>
   );

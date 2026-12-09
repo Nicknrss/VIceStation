@@ -109,18 +109,18 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.9-amd")');
       assert.match(await page.locator('[data-testid="update-status"]').innerText(), /versão mais recente/);
 
-      const installed = path.join(parent, 'LarpCity v9.9.9 AMD');
+      const installed = path.join(parent, 'Larp AMD');
       assert.equal(readSettings(userData).larpDir, installed);
       assert.match(fs.readFileSync(path.join(installed, 'BUILD.txt'), 'utf8'), /Windows AMD \(FULL\)/);
-      assert.deepEqual(fs.readdirSync(parent), ['LarpCity v9.9.9 AMD'], 'sem temporários');
+      assert.deepEqual(fs.readdirSync(parent), ['Larp AMD'], 'pasta fixa por fabricante, sem temporários');
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
     } finally {
       await safeClose(app);
     }
   });
 
-  test('builds de teste: atualiza para a rc trazendo os saves, sem alterar a instalação anterior', { timeout: 90000 }, async () => {
-    const old = path.join(parent, 'LarpCity v9.9.9 AMD');
+  test('builds de teste: atualiza para a rc em "Larp AMD", trazendo os saves e guardando a anterior', { timeout: 90000 }, async () => {
+    const old = path.join(parent, 'Larp AMD');
     fs.mkdirSync(path.join(old, 'data'), { recursive: true });
     fs.writeFileSync(path.join(old, 'data', 'save.sav'), 'meu save');
     fs.writeFileSync(path.join(old, 'options.ini'), fs.readFileSync(path.join(old, 'options.ini'), 'utf8').replace('frame_rate = 60', 'frame_rate = 40'));
@@ -136,11 +136,15 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await page.click('[data-testid="start-install"]');
       await page.waitForSelector('[data-testid="install-result"]', { timeout: 60000 });
 
-      const fresh = path.join(parent, 'LarpCity v10.0.0-amd-rc.1 AMD');
+      assert.match(await page.locator('[data-testid="install-result"]').innerText(), /anterior foi mantida em "Larp AMD \(v9\.9\.9 anterior\)"/);
+      const fresh = path.join(parent, 'Larp AMD');
+      const kept = path.join(parent, 'Larp AMD (v9.9.9 anterior)');
       assert.equal(readSettings(userData).larpDir, fresh);
+      assert.match(fs.readFileSync(path.join(fresh, 'BUILD.txt'), 'utf8'), /v10\.0\.0-amd-rc\.1/);
       assert.equal(fs.readFileSync(path.join(fresh, 'data', 'save.sav'), 'utf8'), 'meu save', 'save copiado');
       assert.match(fs.readFileSync(path.join(fresh, 'options.ini'), 'utf8'), /^frame_rate = 40$/m, 'opção preservada');
-      assert.ok(fs.existsSync(path.join(old, 'data', 'save.sav')), 'instalação anterior intacta');
+      assert.equal(fs.readFileSync(path.join(kept, 'data', 'save.sav'), 'utf8'), 'meu save', 'instalação anterior intacta, só renomeada');
+      assert.deepEqual(fs.readdirSync(parent).sort(), ['Larp AMD', 'Larp AMD (v9.9.9 anterior)']);
     } finally {
       await safeClose(app);
     }

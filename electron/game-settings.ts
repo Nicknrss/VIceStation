@@ -1,0 +1,147 @@
+/**
+ * Ajustes do jogo (os mesmos do menu F10 do LARP City): data\7952987A\settings.ini.
+ *
+ * Mesmas regras do LARP (crates/larp-hle/src/settings/file.rs):
+ *  - linhas "chave = valor" sob [seção]; comentários com ";" ou "#", inclusive no fim da linha;
+ *  - vale a ÚLTIMA linha de uma chave; chaves antigas renomeadas contam como as atuais;
+ *  - mudar um valor troca só aquela linha e mantém o comentário dela; chave ausente vai para o fim
+ *    da sua seção (ou para uma seção nova no fim do arquivo);
+ *  - "default" deixa o valor do próprio jogo.
+ * O F10 grava nesse arquivo enquanto o jogo roda; por isso o VIceStation só edita com o jogo fechado.
+ */
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { LARP_RENAMED_KEYS, LARP_SETTINGS_BY_KEY, LARP_SETTINGS_VERSION } from '../shared/larp/catalog';
+import type { GameSettingsInfo } from '../shared/types';
+import { log } from './logger';
+import { titleDir } from './saves';
+
+const RENAMED = new Map(LARP_RENAMED_KEYS);
+
+/** Opções que o launch.ps1 oficial define por variável de ambiente (vencem o arquivo). */
+const ENV_FROM_LAUNCHER: Record<string, string> = { frame_rate: 'options.ini (frame_rate) → LARP_FRAME_RATE' };
+
+export function settingsFile(larpDir: string): string {
+  return path.join(titleDir(larpDir), 'settings.ini');
+}
+
+function entry(line: string): { key: string; value: string } | null {
+  const t = line.trim();
+  if (!t || t.startsWith(';') || t.startsWith('#') || t.startsWith('[')) return null;
+  const eq = t.indexOf('=');
+  if (eq < 0) return null;
+  const key = t.slice(0, eq).trim();
+  const value = t.slice(eq + 1).split(/[;#]/)[0].trim();
+  return { key: RENAMED.get(key) ?? key, value };
+}
+
+function inlineComment(line: string): string | null {
+  const eq = line.indexOf('=');
+  if (eq < 0) return null;
+  const rest = line.slice(eq + 1);
+  const at = rest.search(/[;#]/);
+  return at < 0 ? null : rest.slice(at).trimEnd();
+}
+
+export function parseSettings(text: string): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
+    const e = entry(line);
+    if (e) values[e.key] = e.value;
+  }
+  return values;
+}
+
+/** Aplica as mudanças como o menu F10 faria, preservando todo o resto do arquivo. */
+export function applySettings(text: string, patch: Record<string, string>): string {
+  const eol = /\r\n/.test(text) ? '\r\n' : '\n';
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/);
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  for (const [key, value] of Object.entries(patch)) {
+    const def = LARP_SETTINGS_BY_KEY[key];
+    const line = `${key} = ${value}`;
+    let last = -1;
+    lines.forEach((l, i) => {
+      if (entry(l)?.key === key) last = i;
+    });
+    if (last >= 0) {
+      const comment = inlineComment(lines[last]);
+      lines[last] = comment ? `${line} ${comment}` : line;
+      continue;
+    }
+    const header = `[${def.section}]`;
+    const start = lines.findIndex(l => l.trim() === header);
+    if (start < 0) {
+      lines.push('', header, line);
+      continue;
+    }
+    let end = lines.length;
+    for (let i = start + 1; i < lines.length; i++) {
+      if (lines[i].trim().startsWith('[')) {
+        end = i;
+        break;
+      }
+    }
+    let after = start;
+    for (let i = end - 1; i > start; i--) {
+      if (entry(lines[i])) {
+        after = i;
+        break;
+      }
+    }
+    lines.splice(after + 1, 0, line);
+  }
+  return lines.join(eol) + eol;
+}
+
+export function validatePatch(patch: unknown): Record<string, string> {
+  if (!patch || typeof patch !== 'object') throw new Error('Ajustes inválidos.');
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
+    const def = LARP_SETTINGS_BY_KEY[key];
+    if (!def) throw new Error(`Ajuste desconhecido: ${key}.`);
+    if (typeof value !== 'string' || (value !== 'default' && !def.choices.includes(value))) throw new Error(`Valor inválido para ${key}: ${String(value)}.`);
+    out[key] = value;
+  }
+  return out;
+}
+
+export function readGameSettings(larpDir: string, larpVersion: string | null): GameSettingsInfo {
+  const file = settingsFile(larpDir);
+  let text = '';
+  let exists = false;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+    exists = true;
+  } catch {
+    /* o LARP cria o arquivo na primeira execução */
+  }
+  const values = parseSettings(text);
+  return {
+    file,
+    exists,
+    values,
+    unknownKeys: Object.keys(values).filter(k => !LARP_SETTINGS_BY_KEY[k]),
+    catalogVersion: LARP_SETTINGS_VERSION,
+    larpVersion,
+    overriddenBy: ENV_FROM_LAUNCHER,
+  };
+}
+
+export async function writeGameSettings(larpDir: string, patch: Record<string, string>): Promise<void> {
+  const file = settingsFile(larpDir);
+  await fsp.mkdir(path.dirname(file), { recursive: true });
+  let text = '';
+  try {
+    text = await fsp.readFile(file, 'utf8');
+    await fsp.copyFile(file, `${file}.bak`);
+  } catch {
+    text = '; Ajustes do LARP City para este jogo (os mesmos do menu F10). Criado pelo VIceStation.\n; "default" mantém o valor do próprio jogo.\n';
+  }
+  const next = applySettings(text, patch);
+  const tmp = `${file}.vicestation-tmp`;
+  await fsp.writeFile(tmp, next, 'utf8');
+  await fsp.rename(tmp, file);
+  log('info', `settings.ini atualizado (${Object.entries(patch).map(([k, v]) => `${k}=${v}`).join(', ')}).`);
+}

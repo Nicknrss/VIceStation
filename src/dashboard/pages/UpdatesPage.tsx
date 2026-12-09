@@ -64,7 +64,7 @@ export function UpdatesPage() {
             )}
             {flowVisible && (
               <>
-                {installed && newer && <div className="muted-note">{t('updateNewFolder')}</div>}
+                {installed && newer && <div className="muted-note">{t('updateNewFolder', { vendor: recommended.asset.variant === 'Intel' ? 'Intel Arc' : recommended.asset.variant })}</div>}
                 <InstallLarp
                   release={recommended.release}
                   asset={recommended.asset}

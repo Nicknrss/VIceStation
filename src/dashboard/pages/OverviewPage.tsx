@@ -31,7 +31,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
           <div className="orbit orbit-two" />
           <LogoMark size={46} />
           <div className="art-caption">
-            VIceStation <small>LARP CITY LAUNCHER</small>
+            VIceStation <small>LAUNCHER</small>
           </div>
         </div>
       </div>

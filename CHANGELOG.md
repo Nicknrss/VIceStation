@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.6.0
+### Adicionado
+- **Ajustes do jogo** (página nova): as configurações do menu F10 do LARP City, gravadas no `data\7952987A\settings.ini` da instalação. São 22 ajustes de imagem organizados em grupos e em português, com descrição e quando cada um vale ("na hora", "recria a imagem" ou "na próxima abertura"):
+  - upscaler (DLSS, FSR, DittoSR), modo e nitidez;
+  - geração de quadros (2x a 6x), gerador (DLSS, FSR, MVFG, DittoSR) e NVIDIA Reflex;
+  - resolução, detalhe das texturas, TAA, desfoque de movimento, gamma, exposição, HUD, primeira pessoa e outros;
+  - os 81 ajustes que o próprio LARP marca como "não testados" ficam numa seção recolhida, com aviso e busca.
+
+  O arquivo é editado como o F10 faz: só a linha alterada muda, os comentários e as chaves desconhecidas são mantidos, as chaves antigas renomeadas são reconhecidas e a versão anterior fica em `settings.ini.bak`. A edição fica bloqueada com o jogo aberto. `frame_rate` aparece travado, porque o `launch.ps1` usa o valor do `options.ini` (Meu jogo). A lista de ajustes vem do código-fonte do LARP City v1.3.0.
+- **Solucionador** (página nova), baseado no guia de erros comuns do LARP City:
+  - **Último fechamento:** quando o jogo fecha com erro, o VIceStation lê o código de saída, o `play.log` e o `crashes.log`, identifica o problema e abre o Solucionador sozinho. Problemas reconhecidos:
+    - `-2005270523` / `0x887A0005` (Device Removed);
+    - `-1073741819` no `amdxc64.dll` (RX 9060 XT, 9070 e 9070 XT);
+    - `-1073740791` WaterTarget (GPU errada ou sem VRAM);
+    - `-2147483645`: falta o `ttdb_graphics.ttpf`, ou resolução personalizada;
+    - "no replacement shaders" (pacote incompleto).
+  - **Correções com um clique:**
+    - **shader heap NVIDIA:** abre um PowerShell de administrador que roda `larp.exe nv-profile --mb 1024` em placas de até 10 GB ou `--mb 2048` acima disso, e depois confere o resultado no driver;
+    - perfil Series S e `stream_budget` 2500 ou 2000;
+    - preferência de GPU de alto desempenho do Windows para o `larp.exe`;
+    - limpar o cache de shaders (com confirmação);
+    - voltar a resolução ao padrão;
+    - pacote de logs pelo `larp.exe zip-logs`.
+  - **Verificação preventiva:** confere o shader heap NVIDIA, a VRAM com o perfil e o `stream_budget`, PCs com duas placas de vídeo e o banco de texturas do jogo, antes de o jogo fechar.
+  - **Antes de jogar:** numa placa NVIDIA com o shader heap ainda no padrão do driver, o VIceStation oferece a correção antes de iniciar (uma vez por sessão; cancelar inicia o jogo normalmente).
+- O VIceStation **minimiza ao iniciar o jogo** e volta quando o jogo fecha, mostrando o resultado. Pode ser desligado em Configurações → Meu jogo.
+
+### Alterado
+- A instalação do LARP City vai sempre para uma pasta de nome fixo: **`Larp AMD`**, **`Larp NVIDIA`** ou **`Larp Intel Arc`**. Ao atualizar, a versão atual é renomeada para `Larp AMD (v1.3.0 anterior)`; nada é apagado, e se a troca falhar a pasta original volta ao lugar. Uma pasta com esse nome que não seja uma instalação do LARP é recusada.
+- Logo e tela inicial: "VIceStation · LAUNCHER" no lugar de "LARP CITY LAUNCHER".
+- Abaixo de 1500 px de largura, a barra superior esconde os ícones para os 9 itens caberem numa linha.
+
+### Corrigido
+- O workflow de release criava duas releases para a mesma tag, com só o `.blockmap` anexado. Agora o electron-builder só gera os arquivos, e a release é criada uma vez pelo `gh`, com as notas do CHANGELOG.
+
 ## 0.5.0
 Primeira versão publicada no GitHub (github.com/Nicknrss/VIceStation). Inclui tudo da 0.2.9, que não chegou a ser publicada.
 

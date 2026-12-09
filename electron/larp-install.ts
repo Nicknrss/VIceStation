@@ -22,7 +22,7 @@ import { promisify } from 'node:util';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { InstallProgress, InstallResult, LarpReleaseAsset, LarpVariant } from '../shared/types';
 import { applyOptions, inspectLarp, larpPaths, parseOptions } from './larp';
-import { USER_AGENT } from './larp-releases';
+import { coreVersion, USER_AGENT } from './larp-releases';
 import { log } from './logger';
 
 const execFileAsync = promisify(execFile);
@@ -111,6 +111,26 @@ async function migrate(from: string, to: string): Promise<string[]> {
   return copied;
 }
 
+export function larpFolderName(variant: LarpVariant): string {
+  return `Larp ${variant === 'Intel' ? 'Intel Arc' : variant}`;
+}
+
+/** "Larp AMD (v1.3.0 anterior)", com sufixo numérico se já existir. */
+async function previousName(parentDir: string, dir: string, variant: LarpVariant): Promise<string> {
+  let version = '';
+  try {
+    const first = (await fsp.readFile(path.join(dir, 'BUILD.txt'), 'utf8')).replace(/^\uFEFF/, '').split(/\r?\n/)[0];
+    const raw = /\bv(\d+\.\d+\.\d+[^\s]*)/.exec(first)?.[1];
+    version = raw ? coreVersion(raw) : '';
+  } catch {
+    /* sem versão legível */
+  }
+  const base = `${larpFolderName(variant)} (${version ? `v${version} ` : ''}anterior)`;
+  let candidate = path.join(parentDir, base);
+  for (let i = 2; fs.existsSync(candidate); i++) candidate = path.join(parentDir, `${base} ${i}`);
+  return candidate;
+}
+
 export interface InstallJob {
   asset: LarpReleaseAsset;
   version: string;
@@ -127,7 +147,9 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
   const { asset, parentDir, onProgress } = job;
   const stamp = Date.now();
   const staging = path.join(parentDir, `.vice-station-download-${stamp}`);
-  const finalDir = path.join(parentDir, `LarpCity ${job.version} ${asset.variant}`);
+  // Nome fixo por fabricante ("Larp AMD", "Larp NVIDIA", "Larp Intel Arc"): fácil de achar e o mesmo a cada versão.
+  const finalDir = path.join(parentDir, larpFolderName(asset.variant));
+  let previousDir: string | null = null;
   const zipFile = path.join(staging, asset.name);
   const extractDir = path.join(staging, 'extract');
   const fail = (message: string): InstallResult => {
@@ -141,7 +163,11 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (asset.kind !== 'FULL') return fail('Somente builds FULL podem ser instaladas.');
     if (!path.isAbsolute(parentDir) || !fs.existsSync(parentDir)) return fail('A pasta de instalação não existe.');
     if (fs.existsSync(finalDir) && (await fsp.readdir(finalDir)).length > 0) {
-      return fail(`Já existe uma pasta "${path.basename(finalDir)}" com arquivos em ${parentDir}. Escolha outra pasta ou remova-a manualmente.`);
+      // Uma instalação anterior do LARP é guardada com a versão no nome; qualquer outra pasta não é tocada.
+      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt'))) {
+        return fail(`Já existe uma pasta "${path.basename(finalDir)}" em ${parentDir} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.`);
+      }
+      previousDir = finalDir;
     }
     const free = await freeBytes(parentDir);
     const estimate = asset.size * 4 + SAFETY_BYTES;
@@ -217,11 +243,24 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
 
     // 7. Mover para o destino final e limpar
     onProgress({ phase: 'finishing' });
-    if (fs.existsSync(finalDir)) await fsp.rm(finalDir, { recursive: true, force: true }); // só chega aqui se estiver vazia
-    await fsp.rename(buildDir, finalDir);
+    let keptAs: string | null = null;
+    if (previousDir) {
+      keptAs = await previousName(parentDir, previousDir, asset.variant);
+      await fsp.rename(previousDir, keptAs);
+    } else if (fs.existsSync(finalDir)) {
+      await fsp.rmdir(finalDir); // pasta vazia
+    }
+    try {
+      await fsp.rename(buildDir, finalDir);
+    } catch (error) {
+      if (keptAs) await fsp.rename(keptAs, finalDir).catch(() => {}); // devolve a instalação anterior ao lugar
+      throw error;
+    }
     await fsp.rm(staging, { recursive: true, force: true });
 
-    const extra = migrated.length ? ` Copiado da instalação anterior: ${migrated.join(', ')}.` : '';
+    const extra =
+      (migrated.length ? ` Copiado da instalação anterior: ${migrated.join(', ')}.` : '') +
+      (keptAs ? ` A versão anterior foi mantida em "${path.basename(keptAs)}".` : '');
     log('info', `LARP City instalado em ${finalDir}.${extra}`);
     onProgress({ phase: 'done', message: finalDir });
     return { ok: true, larpDir: finalDir, message: `${info.build.title} instalado em ${finalDir}.${extra}` };

@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../components/Logo';
 import type { StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { useGameStatus } from '../state/useGame';
 import { GamePage } from './pages/GamePage';
+import { GameSettingsPage } from './pages/GameSettingsPage';
+import { TroubleshootPage } from './pages/TroubleshootPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { BackupsPage } from './pages/BackupsPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
@@ -11,11 +13,13 @@ import { SavesPage } from './pages/SavesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { UpdatesPage } from './pages/UpdatesPage';
 
-export type PageId = 'overview' | 'game' | 'updates' | 'achievements' | 'backups' | 'saves' | 'settings';
+export type PageId = 'overview' | 'game' | 'gameSettings' | 'troubleshoot' | 'updates' | 'achievements' | 'backups' | 'saves' | 'settings';
 
 const NAV: { id: PageId; label: StringKey; icon: string; subtitle: StringKey }[] = [
   { id: 'overview', label: 'overview', icon: '▦', subtitle: 'dashboardSubtitle' },
   { id: 'game', label: 'myGame', icon: '▣', subtitle: 'gameSubtitle' },
+  { id: 'gameSettings', label: 'gameSettings', icon: '☷', subtitle: 'gameSettingsSubtitle' },
+  { id: 'troubleshoot', label: 'troubleshoot', icon: '✚', subtitle: 'troubleshootSubtitle' },
   { id: 'updates', label: 'updates', icon: '↻', subtitle: 'updatesSubtitle' },
   { id: 'achievements', label: 'achievements', icon: '◇', subtitle: 'notAvailable' },
   { id: 'backups', label: 'backups', icon: '◫', subtitle: 'backupsSubtitle' },
@@ -46,6 +50,21 @@ export function Dashboard() {
   const { t, update, theme, info } = useApp();
   const [page, setPage] = useState<PageId>('overview');
   const current = NAV.find(n => n.id === page) ?? NAV[0];
+  const status = useGameStatus();
+  const exitAt = status?.lastExit?.at ?? null;
+  const seenExit = useRef<string | null | undefined>(undefined);
+  // O jogo fechou com erro nesta execução do VIceStation: abre o Solucionador com o diagnóstico.
+  useEffect(() => {
+    if (status === null) return;
+    if (seenExit.current === undefined) {
+      seenExit.current = exitAt;
+      return;
+    }
+    if (exitAt && exitAt !== seenExit.current) {
+      seenExit.current = exitAt;
+      if (status.lastExit && status.lastExit.code !== 0) setPage('troubleshoot');
+    }
+  }, [exitAt, status]);
 
   return (
     <div className="app-shell" data-testid="dashboard">
@@ -90,6 +109,8 @@ export function Dashboard() {
         <div className="page-body" key={page}>
           {page === 'overview' && <OverviewPage onNavigate={setPage} />}
           {page === 'game' && <GamePage />}
+          {page === 'gameSettings' && <GameSettingsPage />}
+          {page === 'troubleshoot' && <TroubleshootPage onNavigate={setPage} />}
           {page === 'settings' && <SettingsPage />}
           {page === 'updates' && <UpdatesPage />}
           {page === 'backups' && <BackupsPage />}

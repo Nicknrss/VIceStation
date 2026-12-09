@@ -89,6 +89,17 @@ export function SettingsPage() {
       </article>
 
       <article className="settings-card">
+        <h2>{t('myGame')}</h2>
+        <label className="check-row">
+          <input type="checkbox" checked={settings.minimizeOnLaunch} onChange={e => void update({ minimizeOnLaunch: e.target.checked })} data-testid="minimize-on-launch" />
+          <span>
+            <strong>{t('minimizeOnLaunch')}</strong>
+            <small>{t('minimizeOnLaunchHint')}</small>
+          </span>
+        </label>
+      </article>
+
+      <article className="settings-card">
         <h2>{t('onboardingSection')}</h2>
         <p>{t('onboardingText')}</p>
         <div className="button-row">

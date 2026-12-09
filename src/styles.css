@@ -1382,3 +1382,46 @@ body[data-theme='light'] .release-notes {
   color: var(--text);
   font: inherit;
 }
+
+/* ---------- 0.6.0: Ajustes do jogo e Solucionador ---------- */
+.gs-head { display: flex; flex-direction: column; gap: 12px; }
+.gs-list { display: flex; flex-direction: column; }
+.gs-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.gs-row:first-child { border-top: 0; }
+.gs-row.dirty .gs-text strong::after { content: ' •'; color: var(--warn); }
+.gs-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gs-text small { color: var(--text-3); line-height: 1.45; }
+.gs-meta { font-size: 11px; color: var(--text-3); }
+.gs-meta code { font-size: 11px; }
+.gs-row select { width: 100%; }
+details > summary { cursor: pointer; list-style: revert; }
+details > summary h2 { display: inline; }
+details[open] > summary { margin-bottom: 12px; }
+details .text-input { margin: 12px 0 4px; width: 100%; }
+.ts-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.ts-diag h3 { margin: 0 0 4px; }
+.ts-steps { margin: 6px 0 12px; padding-left: 20px; line-height: 1.55; }
+.ts-actions { flex-wrap: wrap; margin-top: 8px; }
+.ts-evidence { margin-top: 12px; font-size: 12px; }
+.ts-evidence ul { margin: 6px 0 0; padding-left: 18px; }
+.ts-checks { list-style: none; margin: 12px 0 0; padding: 0; }
+.ts-checks li { padding: 12px 0; border-top: 1px solid var(--border); }
+.ts-checks li:first-child { border-top: 0; }
+.ts-checks p { margin: 6px 0 0; color: var(--text-3); line-height: 1.5; }
+.ts-check-title { display: flex; align-items: center; gap: 10px; }
+.badge.ts-ok { color: var(--ok); }
+.badge.ts-warn { color: var(--warn); }
+.badge.ts-problem { color: var(--error); }
+/* 9 itens na barra: abaixo de 1500 px os ícones saem e o espaçamento diminui para caber numa linha. */
+@media (max-width: 1500px) {
+  .top-nav { gap: 2px; }
+  .nav-item { padding: 0 9px; }
+  .nav-item .ico { display: none; }
+}

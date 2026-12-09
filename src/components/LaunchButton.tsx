@@ -20,12 +20,34 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
     if (lastExitAt) setResult(prev => (prev?.ok ? null : prev));
   }, [lastExitAt]);
 
+  /**
+   * Antes de jogar: placa NVIDIA com o shader heap padrão do driver fecha o jogo com Device Removed.
+   * Oferece a correção (PowerShell de administrador com larp.exe nv-profile). Pergunta uma vez por sessão.
+   */
+  async function nvidiaPreflight() {
+    const nvidia = settings.systemInfo?.gpuDetails.find(g => g.vendor === 'NVIDIA');
+    if (!nvidia || sessionStorage.getItem('vicestation.nvPreflightAsked')) return;
+    try {
+      const check = (await api.troubleshootChecks()).find(c => c.id === 'nv-heap');
+      const fix = check?.actions.find(a => a.id === 'nv-profile');
+      if (!check || check.status !== 'problem' || !fix) return;
+      sessionStorage.setItem('vicestation.nvPreflightAsked', '1');
+      const mb = /(\d{4})/.exec(fix.label)?.[1] ?? '2048';
+      if (!window.confirm(t('nvPreflight', { gpu: nvidia.name, mb }))) return;
+      const r = await api.runDiagnosisAction('nv-profile');
+      setResult({ ok: r.ok, text: r.ok ? (r.data ?? '') : (r.error ?? '') });
+    } catch {
+      /* a verificação nunca impede de jogar */
+    }
+  }
+
   async function play(ignoreVendorMismatch = false) {
     setBusy(true);
     setResult(null);
     try {
       // Sem perfil salvo, grava o mesmo que a interface mostra (recomendado pela VRAM ou Series X).
       if (!settings.profile) await update({ profile: recommendedProfile(settings.systemInfo) ?? 'series-x' });
+      if (!ignoreVendorMismatch) await nvidiaPreflight();
       const r = await api.launchGame({ ignoreVendorMismatch });
       const mismatch = /^vendor-mismatch:(\w+):(\w+)$/.exec(r.message);
       if (mismatch) {

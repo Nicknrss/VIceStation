@@ -3,7 +3,7 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.6.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -69,6 +69,8 @@ export interface Settings {
   autoBackupBeforeLaunch: boolean;
   /** Quantos backups automáticos manter (os manuais nunca são apagados automaticamente). */
   autoBackupKeep: number;
+  /** Minimizar o VIceStation ao iniciar o jogo e restaurar quando ele fechar. */
+  minimizeOnLaunch: boolean;
   systemInfo: SystemInfo | null;
   onboarding: {
     completed: boolean;
@@ -256,6 +258,67 @@ export interface BackupsInfo {
   backups: BackupEntry[];
 }
 
+export interface GameSettingsInfo {
+  /** data\7952987A\settings.ini */
+  file: string;
+  exists: boolean;
+  /** Valores do arquivo por chave (chaves antigas já convertidas para as atuais). */
+  values: Record<string, string>;
+  /** Chaves do arquivo que o catálogo do VIceStation não conhece (são mantidas como estão). */
+  unknownKeys: string[];
+  catalogVersion: string;
+  larpVersion: string | null;
+  /** Ajustes que o launch.ps1 define por variável de ambiente, com a origem. */
+  overriddenBy: Record<string, string>;
+}
+
+export type DiagnosisActionId =
+  | 'series-s'
+  | 'stream-budget-2500'
+  | 'stream-budget-2000'
+  | 'reset-resolution'
+  | 'clear-cache'
+  | 'gpu-high-performance'
+  | 'nv-profile'
+  | 'zip-logs'
+  | 'enable-test-builds'
+  | 'open-updates'
+  | 'open-logs'
+  | 'open-game-folder';
+
+export interface DiagnosisAction {
+  id: DiagnosisActionId;
+  label: string;
+  description: string;
+  /** Texto de confirmação, quando a ação altera algo relevante. */
+  confirm?: string;
+  /** Já está aplicado (o botão aparece como concluído). */
+  done?: boolean;
+}
+
+export interface TroubleshootCheck {
+  id: 'nv-heap' | 'vram' | 'hybrid-gpu' | 'ttdb';
+  status: 'ok' | 'warn' | 'problem' | 'info';
+  title: string;
+  detail: string;
+  actions: DiagnosisAction[];
+}
+
+export interface Diagnosis {
+  /** Identificador do problema conhecido ou "unknown". */
+  id: string;
+  code: number | null;
+  codeHex: string | null;
+  at: string | null;
+  durationSec: number | null;
+  title: string;
+  cause: string;
+  steps: string[];
+  actions: DiagnosisAction[];
+  /** O que foi encontrado nos logs e arquivos e embasou o diagnóstico. */
+  evidence: string[];
+}
+
 export type LarpOptionKey = 'frame_rate' | 'stream_budget' | 'fsr_fg_version';
 
 export interface LarpInfo {
@@ -334,6 +397,12 @@ export interface ViceStationApi {
   chooseBackupDir(): Promise<IpcResult<BackupsInfo> | null>;
   openBackupDir(): Promise<void>;
   openSavesDir(): Promise<void>;
+  getGameSettings(): Promise<GameSettingsInfo | null>;
+  setGameSettings(patch: Record<string, string>): Promise<IpcResult<GameSettingsInfo>>;
+  resetGameSettings(): Promise<IpcResult<GameSettingsInfo>>;
+  diagnoseLastExit(): Promise<Diagnosis | null>;
+  troubleshootChecks(): Promise<TroubleshootCheck[]>;
+  runDiagnosisAction(id: DiagnosisActionId): Promise<IpcResult<string>>;
   readLogTail(lines: number): Promise<string>;
   openLogFolder(): Promise<void>;
   showInFolder(file: string): Promise<void>;

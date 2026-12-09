@@ -1,8 +1,8 @@
 # Como publicar uma versão
 
 O VIceStation se atualiza pelas **GitHub Releases** deste repositório (`Nicknrss/VIceStation`).
-O app instalado lê o `latest.yml` da release mais recente; por isso toda versão precisa ser publicada pelo
-`electron-builder` (workflow ou `npm run release`), e não só com o `.exe` anexado à mão.
+O app instalado lê o `latest.yml` da release mais recente; por isso toda release precisa ter os três arquivos
+gerados pelo `electron-builder`: `VIceStation-Setup.exe`, `VIceStation-Setup.exe.blockmap` e `latest.yml`.
 
 ## Primeira vez
 
@@ -28,16 +28,17 @@ Se o repositório tiver outro nome, troque em dois lugares: `build.publish` no `
    git tag v0.3.0
    git push && git push --tags
    ```
-5. O workflow **Release** roda os testes, gera `VIceStation-Setup.exe`, `VIceStation-Setup.exe.blockmap` e `latest.yml`
-   e publica a release. Edite a release no GitHub para colar as notas do CHANGELOG: elas aparecem no app em
-   Configurações → Atualizações do VIceStation.
+5. O workflow **Release** roda os testes, gera os três arquivos (`npm run dist -- --publish never`) e cria a release
+   com o `gh`, uma única vez, usando como notas a seção `## X.Y.Z` do CHANGELOG. As notas aparecem no app em
+   Configurações → Atualizações do VIceStation. Se a release já existir, os arquivos são substituídos (`--clobber`).
 
 ### Publicar da sua máquina (alternativa)
 
 ```powershell
-$env:GH_TOKEN = "<token com permissão de escrita em Contents>"
-npm run release
+npm run dist
+gh release create v0.6.0 dist/VIceStation-Setup.exe dist/VIceStation-Setup.exe.blockmap dist/latest.yml --title "VIceStation 0.6.0" --notes-file notas.md
 ```
+Evite `npm run release` (`--publish always`): ele pode criar uma segunda release para a mesma tag quando o workflow também roda.
 
 ## Observações
 
