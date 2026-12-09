@@ -18,7 +18,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.electron.json --noEmit",
     "start": "npm run build && electron .",
     "dev": "concurrently -k -n vite,tsc,electron \"vite\" \"tsc -w -p tsconfig.electron.json --preserveWatchOutput\" \"wait-on tcp:5173 file:build/electron/main.js && electron . --dev\"",
-    "test": "npm run typecheck && npm run build && node --test tests/",
+    "test": "npm run typecheck && npm run build && node --test tests/*.test.mjs",
     "dist": "npm run build && electron-builder --win nsis",
     "audit": "npm audit",
     "audit:prod": "npm audit --omit=dev",
