@@ -1,17 +1,32 @@
 {
   "name": "vice-station",
-  "version": "0.2.6",
-  "description": "Vice Station desktop app - dashboard startup and onboarding transition fixes",
-  "main": "src/main.js",
+  "version": "0.2.7",
+  "description": "Vice Station: launcher e gerenciador do LARP City para Windows",
+  "main": "build/electron/main.js",
   "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --win nsis",
+    "build": "tsc -p tsconfig.electron.json && vite build",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.electron.json --noEmit",
+    "start": "npm run build && electron .",
+    "dev": "concurrently -k -n vite,tsc,electron \"vite\" \"tsc -w -p tsconfig.electron.json --preserveWatchOutput\" \"wait-on tcp:5173 file:build/electron/main.js && electron . --dev\"",
+    "test": "npm run typecheck && npm run build && node --test tests/",
+    "dist": "npm run build && electron-builder --win nsis",
     "audit": "npm audit",
     "audit:prod": "npm audit --omit=dev"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
     "electron": "45.6.2",
-    "electron-builder": "26.18.1"
+    "electron-builder": "26.18.1",
+    "playwright-core": "^1.65.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "wait-on": "^9.5.1"
   },
   "build": {
     "appId": "com.vicestation.desktop",
@@ -20,7 +35,8 @@
       "output": "dist"
     },
     "files": [
-      "src/**/*",
+      "build/**/*",
+      "!build/**/*.map",
       "package.json"
     ],
     "win": {
