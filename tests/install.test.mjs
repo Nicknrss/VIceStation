@@ -128,7 +128,8 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     try {
       await navigate(page, 'updates', 'Atualizações');
       await page.waitForSelector('[data-testid="latest-version"]:has-text("v9.9.9")');
-      await page.check('[data-testid="include-prereleases"]');
+      // O estado da caixa vem das configurações salvas: espera o efeito do clique, não a caixa em si.
+      await page.click('[data-testid="include-prereleases"]');
       await page.waitForSelector('[data-testid="latest-version"]:has-text("v10.0.0-amd-rc.1")');
       assert.match(await page.locator('[data-testid="update-status"]').innerText(), /Nova versão disponível/);
       await page.click('[data-testid="choose-install-dir"]');
