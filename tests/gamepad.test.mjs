@@ -189,8 +189,10 @@ describe('controle', () => {
       await press(page, B.a);
       await page.waitForSelector('.bp-title:has-text("Controles")');
       await page.waitForSelector('[data-testid="ctl-tab-general"][aria-selected="true"]');
-      // Analógico direito rola a página do Big Picture.
+      // Analógico direito rola a página do Big Picture, mesmo com o foco no menu lateral e o menu
+      // com rolagem própria (tela pequena, como o monitor de 1024x768 do CI).
       await page.locator('.bp-rail-item[data-page="achievements"]').click();
+      await page.addStyleTag({ content: '.bp-rail { max-height: 200px; }' });
       await page.waitForSelector('[data-testid="ach-list"] > li');
       await page.evaluate(() => { navigator.getGamepads()[0].axes[3] = 1; });
       await until(async () => (await top()) > 100, 5000);

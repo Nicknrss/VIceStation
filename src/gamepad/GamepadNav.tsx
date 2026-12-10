@@ -267,7 +267,9 @@ export function GamepadNav() {
       // Analógico direito: rola a página.
       const ry = pad.axes[3] ?? 0;
       if (Math.abs(ry) > 0.2) {
-        const from = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.querySelector('.bp-page-inner, .page-body');
+        // Sempre o conteúdo: com o foco num diálogo, rola o diálogo; senão a página (nunca o menu lateral ou o do topo).
+        const dialog = scope();
+        const from = dialog !== document ? (dialog as Element).firstElementChild : document.querySelector('.bp-page-inner, .page-body');
         scroller(from)?.scrollBy({ top: ry * 22 });
       }
 
