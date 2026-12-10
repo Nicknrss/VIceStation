@@ -1,8 +1,9 @@
-# VIceStation — status 1.0.0 (em preparação, não publicada)
+# VIceStation — status 1.0.0 (publicada em 2026-12-09)
 
 ## Resumo
-A 1.0.0 ainda está em preparação: o usuário vai acrescentar mais coisas antes de publicar, e **nada foi enviado ao GitHub** (sem push, tag ou release). Até aqui, ela traz:
-- **Conquistas locais:** as 55 do GTA VI, 1.000 G, com notificação animada; o jogador marca o que conquistou.
+A 1.0.0 foi publicada em github.com/Nicknrss/VIceStation (tag v1.0.0). Ela traz:
+- **Conquistas locais:** as 55 do GTA VI, 1.000 G, com notificação animada; o jogador marca o que conquistou, e o VIceStation desbloqueia sozinho as que o LARP registrar no `play.log` (o nº do jogo é identificado uma vez pelo jogador).
+- **Atualizar e reiniciar com um clique:** baixa, instala sem o assistente e reabre; com o jogo aberto, espera ele fechar.
 - **Configuração recomendada para o PC.**
 - **Importar e exportar** configurações (formato do F10) e saves.
 - **Atualização automática do LARP**, na própria pasta atual, com a opção "Mudar local".
@@ -81,13 +82,15 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 - Mover uma instalação existente do LARP para outra pasta. Hoje "Mudar local" vale para a próxima instalação ou atualização.
 
 ## Plano das próximas versões
-- 1.0.0: outros itens que o usuário ainda vai pedir antes de publicar.
-- Conquistas automáticas, se o LARP passar a expor as chamadas de conquista (o formato `source: 'auto'` já existe).
+- Conquistas automáticas de fato dependem de o LARP registrar as conquistas no `play.log` (linha `achievement: progress reported id=<n> percent=<p>`). Há um patch pronto e testado em unidade para o LARP (`crates/larp-hle/src/modules/xuser.rs`), ainda não proposto ao projeto e não testado dentro do jogo.
+- A instalação silenciosa da atualização do app só pode ser testada de ponta a ponta quando existir uma versão mais nova que a 1.0.0.
 - Importar backups de outra pasta e exportar um save isolado.
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
-- `npm test`: **102 de 102 passando**. Novos nesta versão:
+- `npm test`: **108 de 108 passando**. Novos nesta versão:
+  - **conquistas automáticas:** leitura das linhas do LARP com cores ANSI e CRLF; nº novo fica pendente, identificado uma vez e depois desbloqueia sozinho; cada evento conta uma vez (desmarcar não é desfeito ao reler o mesmo log); uma conquista não recebe dois números; a Mítica vem junto com a última; na tela, ponto no menu, identificação, notificação e etiqueta "Automática";
+  - **Atualizar e reiniciar:** com uma versão nova simulada, um clique baixa e chega a "Reiniciando" (registrado no log); com o jogo aberto, espera ele fechar e então reinicia;
   - **Ajustes do jogo:** botões, deslizante e ↺; busca "reflexo da água" abre as Opções avançadas com o nome traduzido (3 de 81); sem resultado; filtro de alterados; barra de salvar com a contagem;
   - **alterações não salvas:** Continuar editando mantém a página; Cancelar alterações sai sem gravar; Salvar grava o `settings.ini` e sai; o mesmo nas opções de Meu jogo; sem alterações, nada é perguntado;
   - **avisos:** versão nova do VIceStation (simulada nos testes) mostra o aviso em todas as páginas e o ponto em Configurações, e o clique abre as Configurações; LARP com atualização automática desligada mostra o aviso e o ponto em Atualizações;

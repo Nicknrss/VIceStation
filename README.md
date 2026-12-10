@@ -41,11 +41,11 @@
 - **Sincronizado com o F10.** O que você muda no menu F10 dentro do jogo aparece no VIceStation na hora, e o que você muda no VIceStation vale na próxima abertura.
 - **Cuida dos seus saves.** A página Saves mostra os saves reais da instalação (nome, data, tamanho), lidos direto da pasta do LARP. Em Backups você cria cópias com observação, restaura com um clique e escolhe onde guardá-las. Antes de cada partida, o VIceStation faz um backup automático se os saves mudaram desde o último.
 - **Importa e exporta saves** em `.zip` (saves e storage juntos), de backup ou de pasta, sempre com backup de segurança antes. Numa instalação nova, cria a pasta `data\7952987A\saves`.
-- **Conquistas locais.** As 55 conquistas do GTA VI (1.000 G), com gamerscore, secretas escondidas e a notificação animada ao desbloquear. Tudo fica no seu PC, nada vai para a internet nem para a conta Xbox. Como o LARP não informa quando o jogo desbloqueia uma conquista, você marca o que conquistou.
+- **Conquistas locais.** As 55 conquistas do GTA VI (1.000 G), com gamerscore, secretas escondidas e a notificação animada ao desbloquear. Tudo fica no seu PC, nada vai para a internet nem para a conta Xbox. Você pode marcar o que conquistou, e o VIceStation também lê o registro do LARP (`play.log`): quando uma versão do LARP passar a registrar as conquistas que o jogo reporta (a v1.3.0 ainda não registra), elas desbloqueiam sozinhas. Na primeira vez, o jogo informa só um número, e você diz uma vez qual conquista é.
 - **Restaurar é seguro.** O backup é conferido pelo SHA-256, os saves atuais viram um backup de segurança antes de serem substituídos, e `saves\` e `storage\` sempre vão juntos (copiar só um deles faz o jogo começar do zero).
 - **Mostra o que está acontecendo:** estado do jogo em execução, duração da sessão, `play.log` do LARP e log próprio de diagnóstico.
 - **14 idiomas completos**, inclusive os nomes e descrições dos ajustes e dos controles do LARP; o árabe usa layout da direita para a esquerda.
-- **Se mantém atualizado:** o próprio VIceStation procura versões novas nas [releases deste repositório](https://github.com/Nicknrss/VIceStation/releases), mostra as novidades e atualiza com um clique; nada é baixado nem instalado sem a sua confirmação.
+- **Se mantém atualizado:** o próprio VIceStation procura versões novas nas [releases deste repositório](https://github.com/Nicknrss/VIceStation/releases), mostra as novidades e, com um clique em **Reiniciar e atualizar**, baixa, instala e reabre sozinho (com o jogo aberto, espera ele fechar). Nada é baixado nem instalado sem esse clique.
 
 <table>
   <tr>
