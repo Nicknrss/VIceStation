@@ -312,7 +312,7 @@ function launchOverrides(menu: Record<string, string>): RegExp[] {
   return out;
 }
 
-/** Caracteres que o PowerShell trata como curinga em -Path ("[CYBERLEEK]" vira um conjunto de letras). */
+/** Caracteres que o PowerShell trata como curinga em -Path ("Jogo [v1.0]": os colchetes viram um conjunto de letras). */
 export const PS_WILDCARD = /[[\]*?]/;
 
 /** Pasta do jogo gravada no game-dir.txt (primeira linha, sem BOM). */
