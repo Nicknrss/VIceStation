@@ -27,6 +27,7 @@ import { coreVersion, USER_AGENT } from './larp-releases';
 import { log } from './logger';
 
 import { T } from './i18n';
+import { renameLarpDir } from './larp-locks';
 const execFileAsync = promisify(execFile);
 const MB = 1024 * 1024;
 /** Margem além do tamanho extraído (logs, primeira execução). O cache de shaders cresce depois e é avisado na interface. */
@@ -283,14 +284,14 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     let keptAs: string | null = null;
     if (previousDir) {
       keptAs = await previousName(parentDir, previousDir, path.basename(finalDir));
-      await fsp.rename(previousDir, keptAs);
+      await renameLarpDir(previousDir, keptAs); // solta as vigias do VIceStation e tenta de novo se estiver ocupada
     } else if (fs.existsSync(finalDir)) {
       await fsp.rmdir(finalDir); // pasta vazia
     }
     try {
       await fsp.rename(buildDir, finalDir);
     } catch (error) {
-      if (keptAs) await fsp.rename(keptAs, finalDir).catch(() => {}); // devolve a instalação anterior ao lugar
+      if (keptAs) await renameLarpDir(keptAs, finalDir).catch(() => {}); // devolve a instalação anterior ao lugar
       throw error;
     }
     await fsp.rm(staging, { recursive: true, force: true });

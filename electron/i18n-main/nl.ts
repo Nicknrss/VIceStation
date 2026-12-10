@@ -269,4 +269,5 @@ export const nl: Record<string, string> = {
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "De kopie van {v0} is onvolledig ({v1} van {v2} bestanden). Er is niets geïmporteerd.",
   "{v0} de {v1} conquistas": "{v0} van {v1} prestaties",
   "Jogando pelo VIceStation": "Gespeeld via VIceStation",
+  "A pasta \"{v0}\" está em uso por outro programa e não pôde ser renomeada. Feche o jogo, janelas do Explorer e terminais abertos nela (ou dentro dela) e tente de novo. Nada foi alterado.": "De map \"{v0}\" wordt door een ander programma gebruikt en kon niet worden hernoemd. Sluit het spel en Verkenner-vensters of terminals die erin (of in een submap) geopend zijn, en probeer het opnieuw. Er is niets gewijzigd.",
 };

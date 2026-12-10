@@ -269,4 +269,5 @@ export const zhCN: Record<string, string> = {
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "{v0} 的复制不完整（{v2} 个文件中的 {v1} 个）。未导入任何内容。",
   "{v0} de {v1} conquistas": "成就 {v0}/{v1}",
   "Jogando pelo VIceStation": "通过 VIceStation 游玩",
+  "A pasta \"{v0}\" está em uso por outro programa e não pôde ser renomeada. Feche o jogo, janelas do Explorer e terminais abertos nela (ou dentro dela) e tente de novo. Nada foi alterado.": "文件夹“{v0}”正被其他程序使用,无法重命名。请关闭游戏,以及在其中(或其子文件夹中)打开的资源管理器窗口和终端,然后重试。没有做任何更改。",
 };

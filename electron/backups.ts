@@ -24,6 +24,7 @@ import { log } from './logger';
 import { TITLE_ID, titleDir, treeStats } from './saves';
 
 import { T } from './i18n';
+import { renameLarpDir } from './larp-locks';
 const execFileAsync = promisify(execFile);
 const ID_RE = /^VIceStation-saves-\d{8}-\d{6}(?:-\d+)?-(manual|before-launch|before-restore)$/;
 
@@ -228,7 +229,7 @@ export async function restoreBackup(o: RestoreOptions): Promise<{ safetyBackup: 
 
     // 3. Troca: atual → replaced, restaurado → atual; se falhar, desfaz.
     const hadCurrent = fs.existsSync(tdir);
-    if (hadCurrent) await fsp.rename(tdir, replaced);
+    if (hadCurrent) await renameLarpDir(tdir, replaced); // a pasta é vigiada pelo VIceStation (F10)
     try {
       await fsp.rename(restored, tdir);
     } catch (error) {

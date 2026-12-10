@@ -269,4 +269,5 @@ export const fr: Record<string, string> = {
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "La copie de {v0} est incomplète ({v1} fichiers sur {v2}). Rien n'a été importé.",
   "{v0} de {v1} conquistas": "{v0} succès sur {v1}",
   "Jogando pelo VIceStation": "Joué via VIceStation",
+  "A pasta \"{v0}\" está em uso por outro programa e não pôde ser renomeada. Feche o jogo, janelas do Explorer e terminais abertos nela (ou dentro dela) e tente de novo. Nada foi alterado.": "Le dossier « {v0} » est utilisé par un autre programme et n'a pas pu être renommé. Fermez le jeu, ainsi que les fenêtres de l'Explorateur ou les terminaux ouverts dedans (ou dans un sous-dossier), puis réessayez. Rien n'a été modifié.",
 };

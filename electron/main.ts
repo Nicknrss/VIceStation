@@ -46,6 +46,7 @@ import { detectSystem } from './system';
 import { setMainLocale, T } from './i18n';
 import { readPlayStats, recordSession } from './play-stats';
 import { startDiscordPresence, type DiscordPresence } from './discord-presence';
+import { onReleaseLarpDir } from './larp-locks';
 import { ACHIEVEMENTS } from '../shared/achievements';
 import { matchLocale } from '../shared/locale';
 import { compareVersions, pickFull } from '../shared/versions';
@@ -510,6 +511,13 @@ function registerIpc(): void {
     }
   };
   app.on('before-quit', () => watchers.forEach(w => w.close()));
+  // Antes de renomear a pasta do LARP (atualização, reinstalação, restaurar saves): a vigia em data\7952987A
+  // impede o Windows de renomear a pasta (EPERM). Ela volta na próxima vez que a página pedir os arquivos.
+  onReleaseLarpDir(() => {
+    for (const w of watchers) w.close();
+    watchers = [];
+    watchedDir = null;
+  });
 
   // ---------- Controles (controls.ini e menu_style.ini do LARP) ----------
   handle('controls:get', async () => {

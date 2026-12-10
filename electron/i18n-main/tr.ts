@@ -269,4 +269,5 @@ export const tr: Record<string, string> = {
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "{v0} kopyası eksik kaldı ({v2} dosyadan {v1} tanesi). Hiçbir şey içe aktarılmadı.",
   "{v0} de {v1} conquistas": "{v1} başarımdan {v0}",
   "Jogando pelo VIceStation": "VIceStation ile oynanıyor",
+  "A pasta \"{v0}\" está em uso por outro programa e não pôde ser renomeada. Feche o jogo, janelas do Explorer e terminais abertos nela (ou dentro dela) e tente de novo. Nada foi alterado.": "\"{v0}\" klasörü başka bir program tarafından kullanıldığı için yeniden adlandırılamadı. Oyunu ve bu klasörde (ya da alt klasöründe) açık Dosya Gezgini pencerelerini veya terminalleri kapatıp yeniden deneyin. Hiçbir şey değiştirilmedi.",
 };

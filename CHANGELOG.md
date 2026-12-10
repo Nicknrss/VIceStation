@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 (2026-12-10)
+
+### Fixed
+- **LARP updates failed with "EPERM: operation not permitted, rename 'N:\Larp AMD' -> 'N:\Larp AMD (v… previous)'".** VIceStation watches `data\7952987A` to follow the changes you make in the F10 menu, and on Windows a folder can't be renamed while something has a folder inside it open. After opening **Game settings** or **Controls**, every LARP update, clean reinstall and save restore failed this way. VIceStation now lets go of that folder before renaming, and retries for a few seconds when another program (an antivirus scan, an Explorer window) holds it for a moment. If the folder stays in use, the message says what to close; nothing is changed.
+
 ## 2.0.0 (2026-12-10)
 
 ### Added

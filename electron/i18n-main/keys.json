@@ -267,5 +267,6 @@
 "Antes de importar {v0}",
 "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.",
 "{v0} de {v1} conquistas",
-"Jogando pelo VIceStation"
+"Jogando pelo VIceStation",
+"A pasta \"{v0}\" está em uso por outro programa e não pôde ser renomeada. Feche o jogo, janelas do Explorer e terminais abertos nela (ou dentro dela) e tente de novo. Nada foi alterado."
 ]

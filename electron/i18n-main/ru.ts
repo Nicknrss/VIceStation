@@ -269,4 +269,5 @@ export const ru: Record<string, string> = {
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "Копия {v0} неполная ({v1} из {v2} файлов). Ничего не импортировано.",
   "{v0} de {v1} conquistas": "Достижения: {v0} из {v1}",
   "Jogando pelo VIceStation": "Играет через VIceStation",
+  "A pasta \"{v0}\" está em uso por outro programa e não pôde ser renomeada. Feche o jogo, janelas do Explorer e terminais abertos nela (ou dentro dela) e tente de novo. Nada foi alterado.": "Папка «{v0}» используется другой программой, и её не удалось переименовать. Закройте игру, а также окна Проводника и терминалы, открытые в ней (или во вложенной папке), и попробуйте снова. Ничего не изменено.",
 };

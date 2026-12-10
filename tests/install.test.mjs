@@ -241,6 +241,8 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     const current = makeFakeLarp(path.join(home, 'Larp AMD'), { vendor: 'AMD', version: '9.9.0-amd' });
     fs.mkdirSync(path.join(current, 'data'), { recursive: true });
     fs.writeFileSync(path.join(current, 'data', 'save.sav'), 'meu save');
+    fs.mkdirSync(path.join(current, 'data', '7952987A'), { recursive: true });
+    fs.writeFileSync(path.join(current, 'data', '7952987A', 'settings.ini'), '[picture]\nmotion_blur = off\n');
     const s = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
     fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ ...s, larpDir: current }));
     const env = { VICE_STATION_LARP_API: base, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '300' };
@@ -260,6 +262,9 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     run = await launch(ud, env);
     try {
       await run.page.waitForSelector('[data-testid="update-prompt"][data-kind="larp"]', { timeout: 30000 });
+      // Ajustes do jogo / Controles abertos antes: o VIceStation vigia data\7952987A, o que fazia o Windows
+      // recusar renomear "Larp AMD" (EPERM) na 2.0.0. A vigia tem de ser solta antes da troca de pasta.
+      await run.page.evaluate(() => Promise.all([window.viceStation.getGameSettings(), window.viceStation.getControls()]));
       await run.page.click('[data-testid="update-prompt-yes"]');
       await run.page.waitForSelector('[data-testid="auto-update-banner"]:has-text("atualizado para v9.9.9")', { timeout: 60000 });
       assert.match(fs.readFileSync(path.join(current, 'BUILD.txt'), 'utf8'), /v9\.9\.9-amd/);

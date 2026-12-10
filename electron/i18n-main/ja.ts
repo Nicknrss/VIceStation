@@ -269,4 +269,5 @@ export const ja: Record<string, string> = {
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "{v0} のコピーが不完全です ({v2} 個中 {v1} 個のファイル)。何もインポートされていません。",
   "{v0} de {v1} conquistas": "実績 {v0}/{v1}",
   "Jogando pelo VIceStation": "VIceStation でプレイ中",
+  "A pasta \"{v0}\" está em uso por outro programa e não pôde ser renomeada. Feche o jogo, janelas do Explorer e terminais abertos nela (ou dentro dela) e tente de novo. Nada foi alterado.": "フォルダー「{v0}」は別のプログラムが使用中のため、名前を変更できませんでした。ゲームと、その中(またはサブフォルダー)で開いているエクスプローラーやターミナルを閉じてから、もう一度お試しください。何も変更されていません。",
 };

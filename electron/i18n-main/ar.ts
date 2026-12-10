@@ -269,4 +269,5 @@ export const ar: Record<string, string> = {
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "نسخ {v0} غير مكتمل ({v1} من {v2} ملفات). لم يتم استيراد أي شيء.",
   "{v0} de {v1} conquistas": "{v0} من {v1} إنجازًا",
   "Jogando pelo VIceStation": "يلعب عبر VIceStation",
+  "A pasta \"{v0}\" está em uso por outro programa e não pôde ser renomeada. Feche o jogo, janelas do Explorer e terminais abertos nela (ou dentro dela) e tente de novo. Nada foi alterado.": "المجلد \"{v0}\" مستخدم من برنامج آخر ولم يمكن إعادة تسميته. أغلق اللعبة ونوافذ المستكشف أو الطرفيات المفتوحة فيه (أو داخله) ثم حاول مرة أخرى. لم يتم تغيير أي شيء.",
 };

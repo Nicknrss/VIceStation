@@ -269,4 +269,5 @@ export const pl: Record<string, string> = {
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "Kopia {v0} była niepełna ({v1} z {v2} plików). Nic nie zostało zaimportowane.",
   "{v0} de {v1} conquistas": "Osiągnięcia: {v0} z {v1}",
   "Jogando pelo VIceStation": "Gra przez VIceStation",
+  "A pasta \"{v0}\" está em uso por outro programa e não pôde ser renomeada. Feche o jogo, janelas do Explorer e terminais abertos nela (ou dentro dela) e tente de novo. Nada foi alterado.": "Folder „{v0}” jest używany przez inny program i nie można zmienić jego nazwy. Zamknij grę oraz okna Eksploratora i terminale otwarte w nim (lub w jego podfolderze) i spróbuj ponownie. Nic nie zostało zmienione.",
 };

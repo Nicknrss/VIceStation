@@ -1,6 +1,11 @@
-# VIceStation — status 2.0.0
+# VIceStation — status 2.0.1
 
 ## Resumo
+A 2.0.1 corrige o EPERM ao atualizar o LARP (relatado pelo usuário: "rename 'N:\larp AMD' -> 'N:\larp AMD (v1.3.1-rc.3 anterior)'").
+- Causa, reproduzida: o fs.watch em data\7952987A (vigia do F10 em main.ts) impede o Windows de renomear a pasta-mãe. A vigia na própria pasta não atrapalha, só a de uma subpasta.
+- `electron/larp-locks.ts`: `renameLarpDir` solta as vigias registradas (`onReleaseLarpDir`) a cada tentativa e tenta até 8 vezes (~6 s) em EPERM/EBUSY/EACCES; depois lança `FolderInUseError` com mensagem nos 14 idiomas. Usado na instalação/atualização (larp-install.ts) e ao restaurar saves (backups.ts).
+- Testes: tests/larp-locks.test.mjs e o teste "Atualizar agora" de install.test.mjs, que agora abre Ajustes do jogo e Controles antes de atualizar. Os testes de instalação precisam do jogo fechado: com um larp.exe real aberto no PC, o app adia a atualização para quando o jogo fechar.
+
 A 2.0.0 (pedido do usuário: juntar Discord, layout e Big Picture e lançar como 2.0) traz:
 - **Menos rolagem.** Controles em abas (`ctl-tab-*`; a aba fica em sessionStorage `vice:controls-tab`) com um grupo de teclas por vez (`ctl-group-*`). Conquistas em grade (`.ach-list` com auto-fill de 330 px) e barra de filtros fixa.
 - **Big Picture estilo Steam.** Menu lateral fixo (`Rail` em BigPicture.tsx, `data-testid="bp-rail"`); só `.bp-page` rola.

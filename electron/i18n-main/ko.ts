@@ -269,4 +269,5 @@ export const ko: Record<string, string> = {
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "{v0} 복사가 불완전합니다({v2}개 중 {v1}개 파일). 아무것도 가져오지 않았습니다.",
   "{v0} de {v1} conquistas": "도전 과제 {v0}/{v1}",
   "Jogando pelo VIceStation": "VIceStation으로 플레이 중",
+  "A pasta \"{v0}\" está em uso por outro programa e não pôde ser renomeada. Feche o jogo, janelas do Explorer e terminais abertos nela (ou dentro dela) e tente de novo. Nada foi alterado.": "\"{v0}\" 폴더를 다른 프로그램이 사용 중이라 이름을 바꿀 수 없습니다. 게임과, 그 폴더(또는 하위 폴더)에 열려 있는 탐색기 창이나 터미널을 닫고 다시 시도하세요. 아무것도 변경되지 않았습니다.",
 };
