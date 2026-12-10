@@ -76,6 +76,7 @@ describe('jogo no monitor do VIceStation', { skip: process.platform !== 'win32' 
   test('janela comum: mesmo tamanho, centralizada na área de trabalho do outro monitor', { timeout: 90000 }, async () => {
     const g = await fakeGame(false);
     try {
+      // Fora do centro da janela de teste (40,40 420x320) em qualquer tamanho de tela.
       const target = { x: g.screen.x + 300, y: g.screen.y + 200, width: 900, height: 700 };
       const out = await place(g.child.pid, target);
       assert.match(out, /moved /);
@@ -90,7 +91,8 @@ describe('jogo no monitor do VIceStation', { skip: process.platform !== 'win32' 
     const g = await fakeGame(true);
     try {
       assert.deepEqual(g.at, g.screen, 'a janela cobre o monitor');
-      const target = { x: g.screen.x + 100, y: g.screen.y + 100, width: 800, height: 600 };
+      // O destino não pode conter o centro da janela (senão ela já conta como "no lugar"): no CI a tela é 1024x768.
+      const target = { x: g.screen.x + 20, y: g.screen.y + 20, width: Math.floor(g.screen.width / 3), height: Math.floor(g.screen.height / 3) };
       const out = await place(g.child.pid, target);
       assert.match(out, /\(borderless\)/);
       await settledAt(g, target);
