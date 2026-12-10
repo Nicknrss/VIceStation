@@ -619,6 +619,10 @@ export const zhCN: Record<StringKey, string> = {
   ovCoverAlt: "游戏封面",
   gameOnAppMonitor: "在 VIceStation 所在的显示器上打开游戏",
   gameOnAppMonitorHint: "有多个显示器时,游戏会在 VIceStation 所在的屏幕上打开。如果游戏窗口出现在其他屏幕,VIceStation 会在启动时把它移过去。",
+
+  discordPresence: "在 Discord 上显示我正在玩",
+
+  discordPresenceHint: "PC 上打开 Discord 时,游戏运行期间你的个人资料会显示“正在玩 Grand Theft Auto VI”,并附带游戏时间和成就。",
   unsupportedGpuConfirm: "{gpu} 属于 LARP City 不支持的 {family} 系列(不支持 DirectX 12 Ultimate)。游戏很可能在启动后立即关闭。\n\n仍要打开吗?",
   gpuUnsupported: "{gpu} 属于 LARP City 不支持的 {family} 系列:缺少 DirectX 12 Ultimate(网格着色器、着色器模型 6.6、光线追踪)。游戏会在启动后立即关闭,任何设置都无法解决。",
   madeByShort: "作者 Nicknrss",

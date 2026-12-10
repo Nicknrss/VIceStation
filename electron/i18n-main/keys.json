@@ -265,5 +265,7 @@
 "Escolha um arquivo .zip ou uma pasta.",
 "Nenhuma pasta \"saves\" ou \"storage\" foi encontrada no que você escolheu. Nada foi importado.",
 "Antes de importar {v0}",
-"A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado."
+"A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.",
+"{v0} de {v1} conquistas",
+"Jogando pelo VIceStation"
 ]

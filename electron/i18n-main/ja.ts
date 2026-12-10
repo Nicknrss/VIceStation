@@ -267,4 +267,6 @@ export const ja: Record<string, string> = {
   "Nenhuma pasta \"saves\" ou \"storage\" foi encontrada no que você escolheu. Nada foi importado.": "選んだ場所に \"saves\" または \"storage\" フォルダーが見つかりません。何もインポートされていません。",
   "Antes de importar {v0}": "{v0} をインポートする前",
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "{v0} のコピーが不完全です ({v2} 個中 {v1} 個のファイル)。何もインポートされていません。",
+  "{v0} de {v1} conquistas": "実績 {v0}/{v1}",
+  "Jogando pelo VIceStation": "VIceStation でプレイ中",
 };

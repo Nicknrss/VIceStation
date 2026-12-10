@@ -267,4 +267,6 @@ export const ru: Record<string, string> = {
   "Nenhuma pasta \"saves\" ou \"storage\" foi encontrada no que você escolheu. Nada foi importado.": "В выбранном месте не найдена папка \"saves\" или \"storage\". Ничего не импортировано.",
   "Antes de importar {v0}": "Перед импортом {v0}",
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "Копия {v0} неполная ({v1} из {v2} файлов). Ничего не импортировано.",
+  "{v0} de {v1} conquistas": "Достижения: {v0} из {v1}",
+  "Jogando pelo VIceStation": "Играет через VIceStation",
 };

@@ -3,7 +3,7 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '1.5.1';
+export const APP_VERSION = '1.6.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -91,6 +91,8 @@ export interface Settings {
   minimizeOnLaunch: boolean;
   /** Abrir o jogo no monitor em que o VIceStation está (move a janela do larp.exe quando ela aparece). */
   gameOnAppMonitor: boolean;
+  /** Mostrar no Discord que está jogando (Rich Presence), com tempo de jogo e conquistas. */
+  discordPresence: boolean;
   /** Navegar pelo VIceStation com o controle. */
   gamepadNav: boolean;
   /** Modo Big Picture: tela cheia, interface maior, feita para o controle. */

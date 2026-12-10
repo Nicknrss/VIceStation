@@ -132,6 +132,13 @@ export function SettingsPage() {
             <small>{t('gameOnAppMonitorHint')}</small>
           </span>
         </label>
+        <label className="check-row">
+          <input type="checkbox" checked={settings.discordPresence} onChange={e => void update({ discordPresence: e.target.checked })} data-testid="discord-presence" />
+          <span>
+            <strong>{t('discordPresence')}</strong>
+            <small>{t('discordPresenceHint')}</small>
+          </span>
+        </label>
         {isHybrid(settings.systemInfo?.gpuDetails) && (
           <label className="check-row">
             <input type="checkbox" checked={settings.preferDedicatedGpu} onChange={e => void update({ preferDedicatedGpu: e.target.checked })} data-testid="prefer-dedicated-gpu" />

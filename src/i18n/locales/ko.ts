@@ -619,6 +619,10 @@ export const ko: Record<StringKey, string> = {
   ovCoverAlt: "게임 표지",
   gameOnAppMonitor: "VIceStation이 있는 모니터에서 게임 열기",
   gameOnAppMonitorHint: "모니터가 여러 대면 게임이 VIceStation이 있는 화면에서 열립니다. 게임 창이 다른 화면에 나타나면 VIceStation이 시작 직후 그쪽으로 옮깁니다.",
+
+  discordPresence: "Discord에 게임 중임을 표시",
+
+  discordPresenceHint: "PC에서 Discord가 열려 있으면 게임이 실행되는 동안 프로필에 \"Grand Theft Auto VI 하는 중\"이 플레이 시간, 도전 과제와 함께 표시됩니다.",
   unsupportedGpuConfirm: "{gpu}은(는) LARP City가 지원하지 않는 {family} 계열입니다(DirectX 12 Ultimate 미지원). 게임이 시작하자마자 종료될 가능성이 높습니다.\n\n그래도 여시겠습니까?",
   gpuUnsupported: "{gpu}은(는) LARP City가 지원하지 않는 {family} 계열입니다. DirectX 12 Ultimate(메시 셰이더, 셰이더 모델 6.6, 레이 트레이싱)가 없습니다. 게임이 시작하자마자 종료되며 어떤 설정으로도 해결되지 않습니다.",
   madeByShort: "제작: Nicknrss",

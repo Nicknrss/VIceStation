@@ -45,6 +45,8 @@ import { detectSystem } from './system';
 
 import { setMainLocale, T } from './i18n';
 import { readPlayStats, recordSession } from './play-stats';
+import { startDiscordPresence, type DiscordPresence } from './discord-presence';
+import { ACHIEVEMENTS } from '../shared/achievements';
 import { matchLocale } from '../shared/locale';
 import { compareVersions, pickFull } from '../shared/versions';
 const isDev = process.argv.includes('--dev');
@@ -81,6 +83,20 @@ function applyThemeMode(mode: ThemeMode): void {
 }
 
 let achievementWatch: { scanNow: () => void; stop: () => void } | null = null;
+let discord: DiscordPresence | null = null;
+
+/** Status do Discord conforme o jogo e a opção discordPresence: aberto mostra, fechado ou desligado limpa. */
+async function refreshDiscord(): Promise<void> {
+  if (!discord) return;
+  const status = await getStatus();
+  if (!status.running || !loadSettings().discordPresence) return discord.set(null);
+  const unlocked = Object.keys(readAchievements(app.getPath('userData')).unlocked).length;
+  discord.set({
+    startedAt: status.startedAt,
+    details: T('{v0} de {v1} conquistas', { v0: unlocked, v1: ACHIEVEMENTS.length }),
+    largeText: T('Jogando pelo VIceStation'),
+  });
+}
 /** Dependências da atualização do LARP, para o "Atualizar" do aviso. */
 let larpUpdateDeps: AutoUpdateDeps | null = null;
 const notified = new Set<string>();
@@ -142,6 +158,7 @@ function registerIpc(): void {
     if (patch?.themeMode) applyThemeMode(next.themeMode);
     // Big Picture: tela cheia; ao sair, volta à janela.
     if (patch && 'bigPicture' in patch) mainWindow?.setFullScreen(next.bigPicture);
+    if (patch && 'discordPresence' in patch) void refreshDiscord();
     return next;
   });
   handle('settings:import-legacy', (_e, data: LegacyLocalData) => {
@@ -601,8 +618,16 @@ function registerIpc(): void {
   };
   handle('recommend:get', () => result(recommendations));
   handle('achievements:get', () => readAchievements(app.getPath('userData')));
-  handle('achievements:unlock', (_e, id: unknown) => result(async () => unlockAchievement(app.getPath('userData'), String(id), 'manual')));
-  handle('achievements:lock', (_e, id: unknown) => result(async () => lockAchievement(app.getPath('userData'), String(id))));
+  handle('achievements:unlock', (_e, id: unknown) => result(async () => {
+    const r = unlockAchievement(app.getPath('userData'), String(id), 'manual');
+    void refreshDiscord();
+    return r;
+  }));
+  handle('achievements:lock', (_e, id: unknown) => result(async () => {
+    const r = lockAchievement(app.getPath('userData'), String(id));
+    void refreshDiscord();
+    return r;
+  }));
   handle('achievements:assign', (_e, xboxId: unknown, id: unknown) => result(async () => assignXboxId(app.getPath('userData'), String(xboxId), String(id))));
   handle('achievements:dismiss', (_e, xboxId: unknown) => result(async () => dismissPending(app.getPath('userData'), String(xboxId))));
   handle('achievements:scan', () => {
@@ -958,11 +983,17 @@ if (!app.requestSingleInstanceLock()) {
       larpDir: () => loadSettings().larpDir,
       userData: app.getPath('userData'),
       gameRunning: () => gameIsRunning,
-      emit: r => mainWindow?.webContents.send('achievements:detected', r),
+      emit: r => {
+        mainWindow?.webContents.send('achievements:detected', r);
+        void refreshDiscord();
+      },
       intervalMs: Number(process.env.VICE_STATION_ACH_SCAN_MS) || 4000,
     });
+    discord = startDiscordPresence();
+    app.on('before-quit', () => discord?.stop());
     onStatusChange(status => {
       gameIsRunning = status.running;
+      void refreshDiscord();
       if (!status.running) stopWindowPlacement();
       if (!status.running) setTimeout(() => achievementWatch?.scanNow(), 1500);
     });

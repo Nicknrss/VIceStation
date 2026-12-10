@@ -619,6 +619,10 @@ export const pl: Record<StringKey, string> = {
   ovCoverAlt: "Okładka gry",
   gameOnAppMonitor: "Otwieraj grę na monitorze VIceStation",
   gameOnAppMonitorHint: "Przy kilku monitorach gra otwiera się na ekranie, na którym jest VIceStation. Jeśli okno gry pojawi się na innym, VIceStation przeniesie je tam zaraz po starcie.",
+
+  discordPresence: "Pokazuj na Discordzie, że gram",
+
+  discordPresenceHint: "Gdy Discord jest otwarty na PC, w czasie gry Twój profil pokazuje „Gra w Grand Theft Auto VI” wraz z czasem gry i osiągnięciami.",
   unsupportedGpuConfirm: "{gpu} należy do rodziny {family}, której LARP City nie obsługuje (brak DirectX 12 Ultimate). Gra najpewniej zamknie się zaraz po uruchomieniu.\n\nOtworzyć mimo to?",
   gpuUnsupported: "{gpu} należy do rodziny {family}, której LARP City nie obsługuje: brakuje jej DirectX 12 Ultimate (mesh shadery, shader model 6.6, ray tracing). Gra zamyka się zaraz po uruchomieniu i żadne ustawienie tego nie naprawi.",
   madeByShort: "autor: Nicknrss",

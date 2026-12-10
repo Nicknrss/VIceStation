@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 (2026-12-10)
+
+### Added
+- **Discord status.** While the game is open, your Discord profile shows **Playing Grand Theft Auto VI**, with the time played in this session and how many achievements you have unlocked (for example "12 of 55 achievements"). It updates when an achievement is unlocked and disappears when the game closes.
+  - It works with the Discord app open on the same PC. VIceStation talks to it locally, the same way games do; nothing else is sent anywhere.
+  - Turn it off in **Settings → My game → Show on Discord that I'm playing**.
 ## 1.5.1 (2026-12-10)
 
 ### Added

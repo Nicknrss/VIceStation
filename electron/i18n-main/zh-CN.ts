@@ -267,4 +267,6 @@ export const zhCN: Record<string, string> = {
   "Nenhuma pasta \"saves\" ou \"storage\" foi encontrada no que você escolheu. Nada foi importado.": "在所选位置未找到 \"saves\" 或 \"storage\" 文件夹。未导入任何内容。",
   "Antes de importar {v0}": "导入 {v0} 之前",
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "{v0} 的复制不完整（{v2} 个文件中的 {v1} 个）。未导入任何内容。",
+  "{v0} de {v1} conquistas": "成就 {v0}/{v1}",
+  "Jogando pelo VIceStation": "通过 VIceStation 游玩",
 };

@@ -619,6 +619,10 @@ export const nl: Record<StringKey, string> = {
   ovCoverAlt: "Spelcover",
   gameOnAppMonitor: "Het spel openen op de monitor van VIceStation",
   gameOnAppMonitorHint: "Met meer dan één monitor opent het spel op het scherm waar VIceStation staat. Verschijnt het spelvenster op een ander scherm, dan verplaatst VIceStation het daarheen meteen bij de start.",
+
+  discordPresence: "Op Discord laten zien dat ik speel",
+
+  discordPresenceHint: "Met Discord open op de pc toont je profiel \"Speelt Grand Theft Auto VI\" zolang het spel open is, met speeltijd en prestaties.",
   unsupportedGpuConfirm: "De {gpu} hoort bij de {family}-familie, die LARP City niet ondersteunt (geen DirectX 12 Ultimate). Het spel sluit hoogstwaarschijnlijk direct na het starten.\n\nToch openen?",
   gpuUnsupported: "De {gpu} hoort bij de {family}-familie, die LARP City niet ondersteunt: DirectX 12 Ultimate ontbreekt (mesh shaders, shader model 6.6, raytracing). Het spel sluit direct na het starten en geen enkele instelling lost dat op.",
   madeByShort: "door Nicknrss",

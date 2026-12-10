@@ -267,4 +267,6 @@ export const tr: Record<string, string> = {
   "Nenhuma pasta \"saves\" ou \"storage\" foi encontrada no que você escolheu. Nada foi importado.": "Seçtiğiniz yerde \"saves\" veya \"storage\" klasörü bulunamadı. Hiçbir şey içe aktarılmadı.",
   "Antes de importar {v0}": "{v0} içe aktarılmadan önce",
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "{v0} kopyası eksik kaldı ({v2} dosyadan {v1} tanesi). Hiçbir şey içe aktarılmadı.",
+  "{v0} de {v1} conquistas": "{v1} başarımdan {v0}",
+  "Jogando pelo VIceStation": "VIceStation ile oynanıyor",
 };

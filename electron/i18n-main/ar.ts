@@ -267,4 +267,6 @@ export const ar: Record<string, string> = {
   "Nenhuma pasta \"saves\" ou \"storage\" foi encontrada no que você escolheu. Nada foi importado.": "لم يتم العثور على مجلد \"saves\" أو \"storage\" فيما اخترته. لم يتم استيراد أي شيء.",
   "Antes de importar {v0}": "قبل استيراد {v0}",
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "نسخ {v0} غير مكتمل ({v1} من {v2} ملفات). لم يتم استيراد أي شيء.",
+  "{v0} de {v1} conquistas": "{v0} من {v1} إنجازًا",
+  "Jogando pelo VIceStation": "يلعب عبر VIceStation",
 };

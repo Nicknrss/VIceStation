@@ -1,7 +1,14 @@
-# VIceStation — status 1.5.1
+# VIceStation — status 1.6.0
 
 ## Resumo
-A 1.5.1 traz:
+A 1.6.0 traz:
+- **Status do Discord (Rich Presence)** em `electron/discord-presence.ts`, sem dependência nova: fala com o Discord aberto no PC pelo pipe local `\\?\pipe\discord-ipc-0..9` (opcode + tamanho em int32 LE + JSON; handshake `{v:1, client_id}`, depois `SET_ACTIVITY`).
+  - Enquanto o jogo roda, o perfil mostra "Jogando <nome do aplicativo do Discord>" com o contador da sessão (`status.startedAt`) e "N de 55 conquistas". Atualiza a cada conquista (automática ou manual) e some quando o jogo fecha.
+  - O nome vem do aplicativo cadastrado no portal de desenvolvedores do Discord, chamado "Grand Theft Auto VI". O ID fica em `DISCORD_APP_ID` (a variável `VICE_STATION_DISCORD_APP_ID` serve para testar). Sem ID, o recurso fica parado e só registra no log. A imagem grande usa o asset `cover` do aplicativo, se houver.
+  - Setting `discordPresence` (padrão ligado), em Configurações → Meu jogo. Sem Discord aberto, tenta de novo a cada 15 s enquanto o jogo roda.
+  - Teste `tests/discord-presence.test.mjs` com um Discord falso (`VICE_STATION_DISCORD_PIPE`).
+
+Resumo da 1.5.1:
 - **Reinstalação limpa para o código -2147483645 (0x80000003)**, por decisão do projeto: em toda parada com esse código, o Diagnóstico põe "Reinstalar o LARP do zero (ficam só os saves)" como primeira ação (`reinstall-larp`, com confirmação).
   - `runCleanReinstall` (larp-auto-update.ts) baixa a FULL da mesma versão instalada (ou a mais recente, se ela não estiver mais publicada) e chama `installLarp` com `migrateMode: 'saves-only'`. Só vêm `data\7952987A\saves` e `storage`.
   - A versão atual vira cópia em "Larp backups"; o resto da data\ antiga fica em "(vX anterior)", que nunca é apagada.

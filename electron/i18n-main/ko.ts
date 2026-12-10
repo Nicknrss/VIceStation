@@ -267,4 +267,6 @@ export const ko: Record<string, string> = {
   "Nenhuma pasta \"saves\" ou \"storage\" foi encontrada no que você escolheu. Nada foi importado.": "선택한 곳에서 \"saves\" 또는 \"storage\" 폴더를 찾을 수 없습니다. 아무것도 가져오지 않았습니다.",
   "Antes de importar {v0}": "{v0} 가져오기 전",
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "{v0} 복사가 불완전합니다({v2}개 중 {v1}개 파일). 아무것도 가져오지 않았습니다.",
+  "{v0} de {v1} conquistas": "도전 과제 {v0}/{v1}",
+  "Jogando pelo VIceStation": "VIceStation으로 플레이 중",
 };

@@ -619,6 +619,10 @@ export const tr: Record<StringKey, string> = {
   ovCoverAlt: "Oyun kapağı",
   gameOnAppMonitor: "Oyunu VIceStation'ın monitöründe aç",
   gameOnAppMonitorHint: "Birden fazla monitör varsa oyun, VIceStation'ın bulunduğu ekranda açılır. Oyun penceresi başka bir ekranda çıkarsa VIceStation onu başlangıçta oraya taşır.",
+
+  discordPresence: "Discord'da oynadığımı göster",
+
+  discordPresenceHint: "Bilgisayarda Discord açıkken, oyun açık olduğu sürece profilinde oyun süresi ve başarımlarla birlikte \"Grand Theft Auto VI oynuyor\" görünür.",
   unsupportedGpuConfirm: "{gpu}, LARP City'nin desteklemediği {family} ailesinden (DirectX 12 Ultimate yok). Oyun büyük olasılıkla açılır açılmaz kapanacak.\n\nYine de açılsın mı?",
   gpuUnsupported: "{gpu}, LARP City'nin desteklemediği {family} ailesinden: DirectX 12 Ultimate yok (mesh shader, shader model 6.6, ışın izleme). Oyun açılır açılmaz kapanır ve hiçbir ayar bunu çözmez.",
   madeByShort: "Nicknrss tarafından",

@@ -619,6 +619,10 @@ export const ja: Record<StringKey, string> = {
   ovCoverAlt: "ゲームのカバー",
   gameOnAppMonitor: "VIceStation のモニターでゲームを開く",
   gameOnAppMonitorHint: "複数のモニターがある場合、ゲームは VIceStation があるモニターで開きます。ゲームのウィンドウが別のモニターに出たら、起動直後に VIceStation がそちらへ移動します。",
+
+  discordPresence: "プレイ中であることを Discord に表示",
+
+  discordPresenceHint: "PC で Discord が開いていると、ゲームの起動中はプロフィールに「Grand Theft Auto VI をプレイ中」と表示され、プレイ時間と実績も表示されます。",
   unsupportedGpuConfirm: "{gpu} は LARP City が対応していない {family} ファミリーです(DirectX 12 Ultimate 非対応)。ゲームは起動直後に終了する可能性が高いです。\n\nそれでも起動しますか?",
   gpuUnsupported: "{gpu} は LARP City が対応していない {family} ファミリーです。DirectX 12 Ultimate(メッシュシェーダー、シェーダーモデル 6.6、レイトレーシング)がありません。ゲームは起動直後に終了し、設定では解決できません。",
   madeByShort: "by Nicknrss",

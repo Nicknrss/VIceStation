@@ -267,4 +267,6 @@ export const pl: Record<string, string> = {
   "Nenhuma pasta \"saves\" ou \"storage\" foi encontrada no que você escolheu. Nada foi importado.": "W wybranym miejscu nie znaleziono folderu \"saves\" ani \"storage\". Nic nie zostało zaimportowane.",
   "Antes de importar {v0}": "Przed importem {v0}",
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "Kopia {v0} była niepełna ({v1} z {v2} plików). Nic nie zostało zaimportowane.",
+  "{v0} de {v1} conquistas": "Osiągnięcia: {v0} z {v1}",
+  "Jogando pelo VIceStation": "Gra przez VIceStation",
 };

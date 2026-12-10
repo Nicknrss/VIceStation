@@ -267,4 +267,6 @@ export const nl: Record<string, string> = {
   "Nenhuma pasta \"saves\" ou \"storage\" foi encontrada no que você escolheu. Nada foi importado.": "Er is geen map \"saves\" of \"storage\" gevonden in wat je koos. Er is niets geïmporteerd.",
   "Antes de importar {v0}": "Voor het importeren van {v0}",
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "De kopie van {v0} is onvolledig ({v1} van {v2} bestanden). Er is niets geïmporteerd.",
+  "{v0} de {v1} conquistas": "{v0} van {v1} prestaties",
+  "Jogando pelo VIceStation": "Gespeeld via VIceStation",
 };

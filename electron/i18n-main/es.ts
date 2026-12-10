@@ -267,4 +267,6 @@ export const es: Record<string, string> = {
   "Nenhuma pasta \"saves\" ou \"storage\" foi encontrada no que você escolheu. Nada foi importado.": "No se encontró ninguna carpeta \"saves\" o \"storage\" en lo que elegiste. No se importó nada.",
   "Antes de importar {v0}": "Antes de importar {v0}",
   "A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.": "La copia de {v0} quedó incompleta ({v1} de {v2} archivos). No se importó nada.",
+  "{v0} de {v1} conquistas": "{v0} de {v1} logros",
+  "Jogando pelo VIceStation": "Jugando con VIceStation",
 };
