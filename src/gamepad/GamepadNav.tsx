@@ -42,7 +42,8 @@ function scope(): ParentNode {
 }
 
 function candidates(): HTMLElement[] {
-  return [...scope().querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible);
+  // A barra de dicas dos botões fica fora do caminho do direcional (continua clicável com o mouse).
+  return [...scope().querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => visible(el) && !el.closest('.pad-hints'));
 }
 
 const center = (el: Element) => {
@@ -104,7 +105,48 @@ function nudge(el: HTMLElement, step: 1 | -1): boolean {
 function focus(el: HTMLElement | null) {
   if (!el) return;
   el.focus({ preventScroll: true });
-  el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  // No Big Picture o item em foco fica no meio da tela, como nos consoles.
+  const big = document.body.hasAttribute('data-big-picture');
+  el.scrollIntoView({ block: big ? 'center' : 'nearest', inline: 'nearest', behavior: 'smooth' });
+}
+
+/** A área que rola em volta do elemento (a página do Big Picture, a janela...). */
+export function scroller(from: Element | null): HTMLElement | null {
+  for (let el = from?.parentElement ?? null; el; el = el.parentElement) {
+    const s = getComputedStyle(el);
+    if (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1) return el;
+  }
+  // Foco fora da área que rola (barra do topo, menu): vale a área da página aberta.
+  const body = document.querySelector('.bp-page-inner, .page-body');
+  if (body && from !== body && !body.contains(from)) return scroller(body);
+  return (document.scrollingElement as HTMLElement | null) ?? null;
+}
+
+function view(sc: HTMLElement): { top: number; bottom: number } {
+  if (sc === document.scrollingElement) return { top: 0, bottom: window.innerHeight };
+  const r = sc.getBoundingClientRect();
+  return { top: r.top, bottom: r.bottom };
+}
+
+/**
+ * Para cima/baixo: se o próximo item está longe (fora da área que rola, ou além de um quarto de tela) e ainda
+ * há o que rolar, rola um pedaço em vez de pular. Assim dá para ler textos sem botões e voltar ao topo da página
+ * antes de chegar ao "Voltar" ou às abas, que ficam fora da rolagem.
+ */
+export function scrollInstead(sc: HTMLElement | null, next: HTMLElement | null, dir: 'up' | 'down'): boolean {
+  if (!sc) return false;
+  const can = dir === 'up' ? sc.scrollTop > 1 : sc.scrollTop + sc.clientHeight < sc.scrollHeight - 1;
+  if (!can) return false;
+  if (!next || !sc.contains(next)) return true;
+  const v = view(sc);
+  const r = next.getBoundingClientRect();
+  const margin = (v.bottom - v.top) * 0.25;
+  return dir === 'down' ? r.top > v.bottom + margin : r.bottom < v.top - margin;
+}
+
+function step(sc: HTMLElement, dir: 'up' | 'down') {
+  const h = sc === document.scrollingElement ? window.innerHeight : sc.clientHeight;
+  sc.scrollBy({ top: (dir === 'up' ? -1 : 1) * Math.round(h * 0.45), behavior: 'smooth' });
 }
 
 /** Aba anterior/próxima dentro da página (qualquer [role=tablist] visível). */
@@ -199,7 +241,14 @@ export function GamepadNav() {
       }
       if (fire && dir) {
         const el = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-        if (!(el && (dir === 'left' || dir === 'right') && nudge(el, dir === 'right' ? 1 : -1))) focus(nextInDirection(el, dir, candidates()));
+        if (!(el && (dir === 'left' || dir === 'right') && nudge(el, dir === 'right' ? 1 : -1))) {
+          const next = nextInDirection(el, dir, candidates());
+          if (dir === 'up' || dir === 'down') {
+            const sc = scope() === document ? scroller(el ?? document.querySelector('.bp-page-inner, .page-body')) : null;
+            if (sc && scrollInstead(sc, next, dir)) step(sc, dir);
+            else focus(next);
+          } else focus(next);
+        }
       }
 
       if (down(BUTTON.a)) {
@@ -217,7 +266,10 @@ export function GamepadNav() {
 
       // Analógico direito: rola a página.
       const ry = pad.axes[3] ?? 0;
-      if (Math.abs(ry) > 0.2) (document.querySelector('.content') ?? document.scrollingElement)?.scrollBy({ top: ry * 18 });
+      if (Math.abs(ry) > 0.2) {
+        const from = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.querySelector('.bp-page-inner, .page-body');
+        scroller(from)?.scrollBy({ top: ry * 22 });
+      }
 
       s.prev = pressed;
     };

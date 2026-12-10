@@ -288,6 +288,8 @@ export const es: Record<StringKey, string> = {
   ctlMagenta: "Magenta",
   ctlWhite: "Blanco",
   ctlTester: "Probar mando",
+
+  ctlTabGeneral: "General",
   ctlTesterHint: "Conecta el mando y pulsa cualquier botón. Cada botón se pone verde al pulsarlo: cuando todos estén verdes, todos funcionan.",
   ctlNoPadRemap: "LARP City v1.3.0 no permite reasignar los botones del propio mando (controls.ini solo asigna teclado y ratón a los botones). Usa el menú de controles del juego o la app del fabricante del mando.",
   padNone: "No se detectó ningún mando.",

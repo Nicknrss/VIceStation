@@ -1,7 +1,13 @@
-# VIceStation — status 1.6.0
+# VIceStation — status 2.0.0
 
 ## Resumo
-A 1.6.0 traz:
+A 2.0.0 (pedido do usuário: juntar Discord, layout e Big Picture e lançar como 2.0) traz:
+- **Menos rolagem.** Controles em abas (`ctl-tab-*`; a aba fica em sessionStorage `vice:controls-tab`) com um grupo de teclas por vez (`ctl-group-*`). Conquistas em grade (`.ach-list` com auto-fill de 330 px) e barra de filtros fixa.
+- **Big Picture estilo Steam.** Menu lateral fixo (`Rail` em BigPicture.tsx, `data-testid="bp-rail"`); só `.bp-page` rola.
+- **Controle nas páginas longas** (GamepadNav.tsx): `scroller()` acha a área que rola; o analógico direito rola essa área (antes mirava `.content`, que não existe no Big Picture). Para cima/baixo, `scrollInstead()` rola meia tela quando o próximo item está fora da área ou longe, e assim dá para voltar ao topo antes de ir para o "Voltar". No Big Picture o foco fica centralizado. A barra `.pad-hints` saiu do direcional.
+- Teste novo em gamepad.test.mjs: desce até o fim de Conquistas, volta ao topo, chega no Voltar e no menu, e rola com o analógico.
+
+E o que seria a 1.6.0:
 - **Status do Discord (Rich Presence)** em `electron/discord-presence.ts`, sem dependência nova: fala com o Discord aberto no PC pelo pipe local `\\?\pipe\discord-ipc-0..9` (opcode + tamanho em int32 LE + JSON; handshake `{v:1, client_id}`, depois `SET_ACTIVITY`).
   - Enquanto o jogo roda, o perfil mostra "Jogando <nome do aplicativo do Discord>" com o contador da sessão (`status.startedAt`) e "N de 55 conquistas". Atualiza a cada conquista (automática ou manual) e some quando o jogo fecha.
   - O nome vem do aplicativo cadastrado no portal de desenvolvedores do Discord, chamado "Grand Theft Auto VI". O ID fica em `DISCORD_APP_ID` (a variável `VICE_STATION_DISCORD_APP_ID` serve para testar). Sem ID, o recurso fica parado e só registra no log. A imagem grande usa o asset `cover` do aplicativo, se houver.

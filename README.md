@@ -53,6 +53,7 @@ What it is **not**:
 
 - [What is VIceStation?](#what-is-vicestation)
 - [Get started](#get-started)
+- [New in 2.0](#new-in-20)
 - [New in 1.5.1](#new-in-151)
 - [New in 1.5.0](#new-in-150)
 - [New in 1.2.6](#new-in-126)
@@ -78,6 +79,15 @@ What it is **not**:
 3. **Press Play.** The first launch of each LARP version builds the shader cache, which can take 30 to 60 minutes on the start screen. After that, it starts quickly.
 
 **You need:** Windows 10 or 11 (64-bit) and a graphics card with DirectX 12 Ultimate, which LARP City requires: NVIDIA RTX 20 or newer, AMD RX 6000 or newer, or Intel Arc ([requirements](https://github.com/larpcity/larp)). NVIDIA GTX 10/16, AMD RX 400/500, RX Vega, RX 5000 and most integrated graphics are not supported; VIceStation tells you before you play.
+
+## New in 2.0
+
+| | |
+| --- | --- |
+| 🎮 **Big Picture, Steam style** | Pages open next to a fixed side menu with every area. Only the content scrolls, the focused item stays centered, and the controller always gets you back to the top. |
+| 🕹️ **Controls in tabs** | General, Keyboard and mouse keys (one group at a time), DualSense and Test controller. No more scrolling through every binding. |
+| 🏆 **Achievements in a grid** | Cards in two or three columns, with the filters and search pinned at the top. |
+| 💬 **Discord status** | While you play, your Discord profile shows **Playing Grand Theft Auto VI** with the session time and your achievements. |
 
 ## New in 1.5.1
 
@@ -195,7 +205,7 @@ It leaves your settings alone after a crash, after a very short session, or once
   </tr>
   <tr>
     <td align="center"><sub>Big Picture home: Play, your journey and a tile for every area</sub></td>
-    <td align="center"><sub>Pages open full screen, with Back on B</sub></td>
+    <td align="center"><sub>Pages open next to a side menu, with Back on B</sub></td>
   </tr>
 </table>
 
@@ -212,7 +222,7 @@ You can do everything with an **Xbox, PlayStation or any other controller Window
 | Start | Options | Big Picture on / off |
 | Right stick | Right stick | Scroll |
 
-**Big Picture** is a console-style layout made for the TV. Its home screen puts the game and a large **Play** button up front, shows your play time and achievements, and has a tile for every area. Pages open in full screen with a **Back** button. It always stays in full screen until you leave Big Picture, with Start, the *Exit Big Picture* tile or **Settings → Controller**. You can also turn controller navigation off in Settings.
+**Big Picture** is a console-style layout made for the TV. Its home screen puts the game and a large **Play** button up front, shows your play time and achievements, and has a tile for every area. Pages open in full screen next to a fixed side menu with every area, like Steam's Big Picture: press left to reach the menu, and only the page content scrolls, with the focused item kept in the middle of the screen. It always stays in full screen until you leave Big Picture, with Start, the *Exit Big Picture* tile or **Settings → Controller**. You can also turn controller navigation off in Settings.
 
 ## Game settings and controls
 
@@ -225,7 +235,7 @@ You can do everything with an **Xbox, PlayStation or any other controller Window
 - **Import and export** settings in LARP's own F10 format. Paths and machine details are never included.
 - **Controls:**
   - keyboard or controller mode, and button icons (Xbox, PlayStation or keyboard);
-  - mouse sensitivity and key bindings;
+  - mouse sensitivity and key bindings, one group at a time;
   - DualSense support and a button-by-button controller test.
 
 <p align="center"><img src="docs/images/controls.png" width="760" alt="Controls"></p>

@@ -1,11 +1,18 @@
 # Changelog
 
-## 1.6.0 (2026-12-10)
+## 2.0.0 (2026-12-10)
 
 ### Added
+- **Big Picture, Steam style.** Pages now open next to a fixed side menu with every area of VIceStation, so you can jump anywhere with the D-pad (left reaches the menu from any point of the page) and only the content on the right scrolls.
+- **Controls in tabs.** The Controls page is split into **General**, **Keyboard and mouse keys**, **DualSense** and **Test controller**. Key bindings show one group at a time (Movement, Actions, Menus and D-pad, Vehicles, Aircraft), picked from chips at the top, so the page no longer runs several screens long.
+- **Achievements in a grid.** The 55 achievements are shown as cards in two or three columns instead of one long list, and the filters and search stay at the top while you scroll.
 - **Discord status.** While the game is open, your Discord profile shows **Playing Grand Theft Auto VI**, with the time played in this session and how many achievements you have unlocked (for example "12 of 55 achievements"). It updates when an achievement is unlocked and disappears when the game closes.
   - It works with the Discord app open on the same PC. VIceStation talks to it locally, the same way games do; nothing else is sent anywhere.
   - Turn it off in **Settings → My game → Show on Discord that I'm playing**.
+
+### Fixed
+- **Going back up in Big Picture.** On long pages, the controller could take you down but not back up: the right stick tried to scroll an area that doesn't exist in Big Picture, and the D-pad jumped straight to **Back** at the top while the page stayed scrolled down. Now the right stick scrolls the page, and up/down scroll the page in steps when the next item is far away, so you always get back to the top before leaving it. The focused item stays in the middle of the screen.
+- The button bar at the bottom (with *Exit Big Picture*) is no longer reached with the D-pad by accident; it still works with the mouse and with Start.
 ## 1.5.1 (2026-12-10)
 
 ### Added

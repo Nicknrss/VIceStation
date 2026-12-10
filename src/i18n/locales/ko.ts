@@ -288,6 +288,8 @@ export const ko: Record<StringKey, string> = {
   ctlMagenta: "마젠타",
   ctlWhite: "흰색",
   ctlTester: "컨트롤러 테스트",
+
+  ctlTabGeneral: "일반",
   ctlTesterHint: "컨트롤러를 연결하고 아무 버튼이나 누르세요. 누른 버튼은 초록색이 됩니다. 모두 초록색이 되면 모두 작동하는 것입니다.",
   ctlNoPadRemap: "컨트롤러 자체의 버튼 재지정은 LARP City v1.3.0에서 지원하지 않습니다(controls.ini는 키보드와 마우스를 버튼에 연결할 뿐입니다). 게임의 조작 메뉴나 컨트롤러 제조사 앱을 사용하세요.",
   padNone: "컨트롤러가 감지되지 않았습니다.",

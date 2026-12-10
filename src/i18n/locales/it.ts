@@ -288,6 +288,8 @@ export const it: Record<StringKey, string> = {
   ctlMagenta: "Magenta",
   ctlWhite: "Bianco",
   ctlTester: "Prova controller",
+
+  ctlTabGeneral: "Generale",
   ctlTesterHint: "Collega il controller e premi un pulsante. Ogni pulsante diventa verde dopo essere stato premuto: quando sono tutti verdi, funzionano tutti.",
   ctlNoPadRemap: "Rimappare i pulsanti del controller stesso non è supportato da LARP City v1.3.0 (controls.ini associa solo tastiera e mouse ai pulsanti). Usa il menu dei controlli del gioco o l’app del produttore del controller.",
   padNone: "Nessun controller rilevato.",

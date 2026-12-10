@@ -288,6 +288,8 @@ export const de: Record<StringKey, string> = {
   ctlMagenta: "Magenta",
   ctlWhite: "Weiß",
   ctlTester: "Controller testen",
+
+  ctlTabGeneral: "Allgemein",
   ctlTesterHint: "Schließe den Controller an und drücke eine Taste. Jede Taste wird nach dem Drücken grün: Wenn alle grün sind, funktionieren alle.",
   ctlNoPadRemap: "Das Neubelegen der Controller-Tasten selbst unterstützt LARP City v1.3.0 nicht (controls.ini belegt nur Tastatur und Maus auf die Tasten). Nutze das Steuerungsmenü des Spiels oder die App des Controller-Herstellers.",
   padNone: "Kein Controller erkannt.",

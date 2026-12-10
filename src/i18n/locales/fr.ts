@@ -288,6 +288,8 @@ export const fr: Record<StringKey, string> = {
   ctlMagenta: "Magenta",
   ctlWhite: "Blanc",
   ctlTester: "Tester la manette",
+
+  ctlTabGeneral: "Général",
   ctlTesterHint: "Branchez la manette et appuyez sur un bouton. Chaque bouton devient vert une fois pressé : quand tous sont verts, tous fonctionnent.",
   ctlNoPadRemap: "Réassigner les boutons de la manette elle-même n’est pas pris en charge par LARP City v1.3.0 (controls.ini associe seulement clavier et souris aux boutons). Utilisez le menu des commandes du jeu ou l’application du fabricant de la manette.",
   padNone: "Aucune manette détectée.",

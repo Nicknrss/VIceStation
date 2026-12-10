@@ -11,8 +11,8 @@ import net from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { log } from './logger';
 
-/** Aplicativo "Grand Theft Auto VI" no portal de desenvolvedores do Discord. Vazio: o recurso fica parado. */
-export const DISCORD_APP_ID = '';
+/** Aplicativo "Grand Theft Auto VI" no portal de desenvolvedores do Discord (criado pelo Nicknrss). Vazio: o recurso fica parado. */
+export const DISCORD_APP_ID = '1580654353629581414';
 
 const OP_HANDSHAKE = 0;
 const OP_FRAME = 1;

@@ -3,7 +3,8 @@
  *
  *   Início   o jogo em destaque com o botão Jogar, números da jornada e uma grade de blocos grandes
  *            (uma para cada área do VIceStation, mais "Sair do Big Picture").
- *   Páginas  abrem numa moldura própria, com o título, "Voltar" e a interface maior.
+ *   Páginas  abrem numa moldura própria, com o título, "Voltar" e a interface maior. À esquerda fica um menu
+ *            fixo com todas as áreas (como o da Steam), e só o conteúdo à direita rola.
  *
  * A lógica (páginas, alterações não salvas, avisos) continua no Dashboard; aqui é só a apresentação.
  */
@@ -239,6 +240,23 @@ function Home({ tiles, onOpen, onExit }: { tiles: Tile[]; onOpen(id: PageId): vo
   );
 }
 
+/** Menu lateral fixo das páginas: o direcional para a esquerda chega nele de qualquer ponto da página. */
+function Rail({ page, tiles, go }: { page: PageId; tiles: Tile[]; go(id: PageId): void }) {
+  const { t } = useApp();
+  const items: { id: PageId; label: StringKey; dot?: boolean }[] = [{ id: 'overview', label: 'overview' }, ...tiles];
+  return (
+    <nav className="bp-rail" aria-label={t('mainNav')} data-testid="bp-rail">
+      {items.map(it => (
+        <button key={it.id} className={`bp-rail-item${it.id === page ? ' active' : ''}`} aria-current={it.id === page ? 'page' : undefined} onClick={() => go(it.id)} data-page={it.id}>
+          <TileIcon id={it.id} />
+          <span>{t(it.label)}</span>
+          {it.dot && <i className="bp-tile-dot" aria-hidden="true" />}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 export function BigPictureLayout(props: {
   page: PageId;
   title: string;
@@ -258,9 +276,12 @@ export function BigPictureLayout(props: {
       {home ? (
         <Home tiles={props.tiles} onOpen={props.go} onExit={props.onExit} />
       ) : (
-        <main className="bp-page" data-testid="bp-page">
-          <div className="bp-page-inner">{props.children}</div>
-        </main>
+        <div className="bp-body">
+          <Rail page={props.page} tiles={props.tiles} go={props.go} />
+          <main className="bp-page" data-testid="bp-page">
+            <div className="bp-page-inner">{props.children}</div>
+          </main>
+        </div>
       )}
       {props.overlays}
     </div>

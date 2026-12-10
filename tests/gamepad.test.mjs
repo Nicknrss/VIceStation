@@ -105,6 +105,7 @@ describe('controle', () => {
 
       // Controles > teste: enquanto grava os botões, RB não troca de página; Back + Start encerra.
       await navigate(page, 'controls', 'Controles');
+      await page.click('[data-testid="ctl-tab-tester"]');
       await page.click('[data-testid="pad-capture"]');
       await page.waitForSelector('[data-gamepad-capture="on"]');
       await press(page, B.rb);
@@ -149,6 +150,53 @@ describe('controle', () => {
       await page.waitForSelector('.top-nav');
       await until(async () => !(await fullScreen()), 8000);
       await until(() => readSettings(userData).bigPicture === false);
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('Big Picture: menu lateral; nas páginas longas o direcional desce até o fim e volta ao topo; analógico direito rola', { timeout: 120000 }, async () => {
+    const userData = seed({ bigPicture: true });
+    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
+    const top = () => page.locator('[data-testid="bp-page"]').evaluate(e => e.scrollTop);
+    const max = () => page.locator('[data-testid="bp-page"]').evaluate(e => e.scrollHeight - e.clientHeight);
+    try {
+      await page.waitForSelector('[data-testid="bp-home"]');
+      await fakePad(page);
+      await page.locator('.bp-tile[data-page="achievements"]').focus();
+      await press(page, B.a);
+      await page.waitForSelector('[data-testid="bp-rail"] .bp-rail-item.active[data-page="achievements"]');
+      await page.waitForSelector('[data-testid="ach-list"] > li');
+      assert.ok((await max()) > 200, 'a página de conquistas rola');
+      // Desce até o fim só com o direcional.
+      await page.locator('[data-testid="ach-sound"]').focus();
+      const tap = async b => { await press(page, b); await new Promise(r => setTimeout(r, 120)); };
+      for (let i = 0; i < 80 && (await top()) < (await max()) - 2; i++) await tap(B.down);
+      await until(async () => (await top()) >= (await max()) - 2, 8000);
+      // E volta ao topo: a página rola de volta antes de o foco sair dela.
+      for (let i = 0; i < 120 && (await top()) > 1; i++) await tap(B.up);
+      await until(async () => (await top()) <= 1, 8000);
+      // Mais para cima chega no "Voltar"; para a esquerda, no menu lateral.
+      for (let i = 0; i < 10 && (await activeTestId(page)) !== 'bp-back'; i++) await tap(B.up);
+      assert.equal(await activeTestId(page), 'bp-back');
+      await page.locator('[data-testid="ach-search"]').focus();
+      const inRail = () => page.evaluate(() => !!document.activeElement?.closest('[data-testid="bp-rail"]'));
+      for (let i = 0; i < 6 && !(await inRail()); i++) await tap(B.left); // passa pelos filtros e chega ao menu
+      assert.ok(await inRail(), 'o direcional para a esquerda chega ao menu lateral');
+      // O menu lateral abre outra página.
+      await page.locator('.bp-rail-item[data-page="controls"]').focus();
+      await press(page, B.a);
+      await page.waitForSelector('.bp-title:has-text("Controles")');
+      await page.waitForSelector('[data-testid="ctl-tab-general"][aria-selected="true"]');
+      // Analógico direito rola a página do Big Picture.
+      await page.locator('.bp-rail-item[data-page="achievements"]').click();
+      await page.waitForSelector('[data-testid="ach-list"] > li');
+      await page.evaluate(() => { navigator.getGamepads()[0].axes[3] = 1; });
+      await until(async () => (await top()) > 100, 5000);
+      await page.evaluate(() => { navigator.getGamepads()[0].axes[3] = -1; });
+      await until(async () => (await top()) <= 1, 8000);
+      await page.evaluate(() => { navigator.getGamepads()[0].axes[3] = 0; });
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);

@@ -288,6 +288,8 @@ export const nl: Record<StringKey, string> = {
   ctlMagenta: "Magenta",
   ctlWhite: "Wit",
   ctlTester: "Controller testen",
+
+  ctlTabGeneral: "Algemeen",
   ctlTesterHint: "Sluit de controller aan en druk op een knop. Elke knop wordt groen nadat je erop drukt: als ze allemaal groen zijn, werken ze allemaal.",
   ctlNoPadRemap: "Het opnieuw toewijzen van de knoppen van de controller zelf wordt niet ondersteund door LARP City v1.3.0 (controls.ini koppelt alleen toetsenbord en muis aan de knoppen). Gebruik het besturingsmenu van de game of de app van de controllerfabrikant.",
   padNone: "Geen controller gedetecteerd.",

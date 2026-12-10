@@ -288,6 +288,8 @@ export const ja: Record<StringKey, string> = {
   ctlMagenta: "マゼンタ",
   ctlWhite: "白",
   ctlTester: "コントローラーのテスト",
+
+  ctlTabGeneral: "全般",
   ctlTesterHint: "コントローラーを接続して、どれかボタンを押してください。押したボタンは緑になります。すべて緑になれば、すべて動作しています。",
   ctlNoPadRemap: "コントローラー自体のボタンの割り当て変更は LARP City v1.3.0 では対応していません（controls.ini はキーボードとマウスをボタンに割り当てるだけです）。ゲームの操作メニューか、コントローラーメーカーのアプリを使ってください。",
   padNone: "コントローラーが検出されません。",

@@ -8,6 +8,8 @@ import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
 
 type Choice = [value: string, label: StringKey];
+type Tab = 'general' | 'keys' | 'dualsense' | 'tester';
+const TAB_KEY = 'vice:controls-tab';
 
 const MODE: Choice[] = [
   ['auto', 'ctlAuto'],
@@ -19,6 +21,12 @@ const PROMPTS: Choice[] = [
   ['xbox', 'ctlPromptsXbox'],
   ['playstation', 'ctlPromptsPs'],
   ['keys', 'ctlPromptsKeys'],
+];
+const TABS: { id: Tab; label: StringKey | null }[] = [
+  { id: 'general', label: 'ctlTabGeneral' },
+  { id: 'keys', label: 'ctlKeysTitle' },
+  { id: 'dualsense', label: null },
+  { id: 'tester', label: 'ctlTester' },
 ];
 const ON_OFF_AUTO: Choice[] = [
   ['auto', 'ctlAuto'],
@@ -38,6 +46,13 @@ export function ControlsPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [capture, setCapture] = useState<{ key: string; append: boolean } | null>(null);
+  // Uma aba por vez (menos rolagem); a última aberta volta ao reabrir a página.
+  const [tab, setTabState] = useState<Tab>(() => (sessionStorage.getItem(TAB_KEY) as Tab | null) ?? 'general');
+  const setTab = (next: Tab) => {
+    sessionStorage.setItem(TAB_KEY, next);
+    setTabState(next);
+  };
+  const [group, setGroup] = useState<string>(ACTION_GROUPS[0]?.id ?? '');
 
   const refresh = useCallback(async () => {
     try {
@@ -164,56 +179,73 @@ export function ControlsPage() {
         )}
       </article>
 
-      <article className="settings-card">
-        <h2>{t('ctlModeTitle')}</h2>
-        <div className="gs-list">
-          {row(t('ctlMode'), t('ctlModeHint'), select('menu', 'controls', MODE, 'ctl-mode'))}
-          {row(t('ctlPrompts'), t('ctlPromptsHint'), select('menu', 'prompts', PROMPTS, 'ctl-prompts'))}
-        </div>
-        {info?.launchOverride && <div className="muted-note" data-testid="ctl-launch-note">{t('ctlLaunchOverride')}</div>}
-        <div className="muted-note">{t('ctlNextStart')}</div>
-      </article>
+      <nav className="gs-tabs ctl-tabs" role="tablist" aria-label={t('controls')} data-testid="ctl-tabs">
+        {TABS.map(tb => (
+          <button key={tb.id} type="button" role="tab" aria-selected={tab === tb.id} className={`gs-tab${tab === tb.id ? ' active' : ''}`} onClick={() => setTab(tb.id)} data-testid={`ctl-tab-${tb.id}`}>
+            <span>{tb.label ? t(tb.label) : 'DualSense'}</span>
+          </button>
+        ))}
+      </nav>
 
-      <article className="settings-card">
-        <h2>{t('ctlMouseTitle')}</h2>
-        <div className="gs-list">
-          {row(t('ctlSensitivity'), t('ctlSensitivityHint'), select('options', 'sensitivity', ['1', '0.25', '0.5', '0.75', '1.25', '1.5', '2', '3'], 'ctl-sensitivity'))}
-          {row(t('ctlInvertY'), t('ctlInvertYHint'), select('options', 'invert_y', [['0', 'ctlOff'], ['1', 'ctlOn']]))}
-          {row(t('ctlWheelInvert'), t('ctlWheelInvertHint'), select('options', 'wheel_invert', [['0', 'ctlOff'], ['1', 'ctlOn']]))}
-          {row(t('ctlKeyboardDriving'), t('ctlKeyboardDrivingHint'), select('options', 'keyboard_driving', [['1', 'ctlOn'], ['0', 'ctlOff']]))}
-          {row(t('ctlAutoCenter'), t('ctlAutoCenterHint'), select('options', 'vehicle_auto_center', [['1', 'ctlOn'], ['auto', 'ctlAuto'], ['0', 'ctlOff']]))}
-        </div>
-      </article>
-
-      <article className="settings-card">
-        <div className="ts-head">
-          <div>
-            <h2>{t('ctlKeysTitle')}</h2>
-            <div className="muted-note">{t('ctlKeysHint', { profile: profileLabel })}</div>
-          </div>
-          <div className="button-row">
-            <button className="button secondary" disabled={disabled || info?.profile === 'classic'} onClick={() => window.confirm(t('ctlPresetConfirm', { name: t('ctlProfileClassic') })) && void save({ profile: 'classic' })} data-testid="ctl-classic">
-              {t('ctlProfileClassic')}
-            </button>
-            <button className="button text" disabled={disabled || info?.profile === 'modern'} onClick={() => window.confirm(t('ctlPresetConfirm', { name: t('ctlProfileModern') })) && void save({ profile: 'modern' })}>
-              {t('ctlProfileModern')}
-            </button>
-          </div>
-        </div>
-        {capture && (
-          <div className="inline-result ok capture-banner" data-testid="ctl-capturing">
-            {t('ctlPressKey', { action: actionLabel(capture.key, locale) })}
-            <button className="button text" data-capture-cancel onClick={() => setCapture(null)}>
-              {t('ctlCancel')}
-            </button>
-          </div>
-        )}
-        {ACTION_GROUPS.map(g => (
-          <details key={g.id} open={g.id === 'movement' || g.id === 'actions'}>
-            <summary>
-              <h3>{actionGroupTitle(g.id, locale)}</h3>
-            </summary>
+      {tab === 'general' && (
+        <div className="ctl-general">
+          <article className="settings-card">
+            <h2>{t('ctlModeTitle')}</h2>
             <div className="gs-list">
+              {row(t('ctlMode'), t('ctlModeHint'), select('menu', 'controls', MODE, 'ctl-mode'))}
+              {row(t('ctlPrompts'), t('ctlPromptsHint'), select('menu', 'prompts', PROMPTS, 'ctl-prompts'))}
+            </div>
+            {info?.launchOverride && <div className="muted-note" data-testid="ctl-launch-note">{t('ctlLaunchOverride')}</div>}
+            <div className="muted-note">{t('ctlNextStart')}</div>
+          </article>
+
+          <article className="settings-card">
+            <h2>{t('ctlMouseTitle')}</h2>
+            <div className="gs-list">
+              {row(t('ctlSensitivity'), t('ctlSensitivityHint'), select('options', 'sensitivity', ['1', '0.25', '0.5', '0.75', '1.25', '1.5', '2', '3'], 'ctl-sensitivity'))}
+              {row(t('ctlInvertY'), t('ctlInvertYHint'), select('options', 'invert_y', [['0', 'ctlOff'], ['1', 'ctlOn']]))}
+              {row(t('ctlWheelInvert'), t('ctlWheelInvertHint'), select('options', 'wheel_invert', [['0', 'ctlOff'], ['1', 'ctlOn']]))}
+              {row(t('ctlKeyboardDriving'), t('ctlKeyboardDrivingHint'), select('options', 'keyboard_driving', [['1', 'ctlOn'], ['0', 'ctlOff']]))}
+              {row(t('ctlAutoCenter'), t('ctlAutoCenterHint'), select('options', 'vehicle_auto_center', [['1', 'ctlOn'], ['auto', 'ctlAuto'], ['0', 'ctlOff']]))}
+            </div>
+          </article>
+        </div>
+      )}
+
+      {tab === 'keys' && (
+        <article className="settings-card">
+          <div className="ts-head">
+            <div>
+              <h2>{t('ctlKeysTitle')}</h2>
+              <div className="muted-note">{t('ctlKeysHint', { profile: profileLabel })}</div>
+            </div>
+            <div className="button-row">
+              <button className="button secondary" disabled={disabled || info?.profile === 'classic'} onClick={() => window.confirm(t('ctlPresetConfirm', { name: t('ctlProfileClassic') })) && void save({ profile: 'classic' })} data-testid="ctl-classic">
+                {t('ctlProfileClassic')}
+              </button>
+              <button className="button text" disabled={disabled || info?.profile === 'modern'} onClick={() => window.confirm(t('ctlPresetConfirm', { name: t('ctlProfileModern') })) && void save({ profile: 'modern' })}>
+                {t('ctlProfileModern')}
+              </button>
+            </div>
+          </div>
+          {capture && (
+            <div className="inline-result ok capture-banner" data-testid="ctl-capturing">
+              {t('ctlPressKey', { action: actionLabel(capture.key, locale) })}
+              <button className="button text" data-capture-cancel onClick={() => setCapture(null)}>
+                {t('ctlCancel')}
+              </button>
+            </div>
+          )}
+          {/* Um grupo de ações por vez, escolhido nos chips; as linhas ficam em duas colunas em telas largas. */}
+          <div className="gs-subtabs" role="radiogroup" aria-label={t('ctlKeysTitle')}>
+            {ACTION_GROUPS.map(g => (
+              <button key={g.id} type="button" role="radio" aria-checked={group === g.id} className={`gs-chip${group === g.id ? ' active' : ''}`} onClick={() => setGroup(g.id)} data-testid={`ctl-group-${g.id}`}>
+                {actionGroupTitle(g.id, locale)} <span className="gs-chip-n">{g.keys.length}</span>
+              </button>
+            ))}
+          </div>
+          {ACTION_GROUPS.filter(g => g.id === group).map(g => (
+            <div key={g.id} className="gs-list bind-grid">
               {g.keys.map(k => (
                 <div key={k} className={`gs-row bind-row${capture?.key === k ? ' dirty' : ''}`} data-testid={`bind-${k}`}>
                   <div className="gs-text" title={actionAbout(k)}>
@@ -239,16 +271,14 @@ export function ControlsPage() {
                 </div>
               ))}
             </div>
-          </details>
-        ))}
-        <div className="muted-note">{t('ctlKeysLive')}</div>
-      </article>
+          ))}
+          <div className="muted-note">{t('ctlKeysLive')}</div>
+        </article>
+      )}
 
-      <article className="settings-card">
-        <details>
-          <summary>
-            <h2>DualSense / DualShock 4</h2>
-          </summary>
+      {tab === 'dualsense' && (
+        <article className="settings-card">
+          <h2>DualSense / DualShock 4</h2>
           <div className="gs-list">
             {row(t('ctlDsTriggers'), t('ctlDsTriggersHint'), select('menu', 'ds_triggers', ON_OFF_AUTO))}
             {row(t('ctlDsStrength'), '', select('menu', 'ds_trigger_strength', [['strong', 'ctlStrong'], ['medium', 'ctlMedium'], ['weak', 'ctlWeak'], ['off', 'ctlOff']]))}
@@ -256,15 +286,17 @@ export function ControlsPage() {
             {row(t('ctlDsHaptics'), '', select('menu', 'ds_haptics', ON_OFF_AUTO))}
             {row(t('ctlDsGain'), '', select('menu', 'haptics_gain', ['0', '4', '6', '8', '10', '12', '14']))}
           </div>
-        </details>
-      </article>
+        </article>
+      )}
 
-      <article className="settings-card">
-        <h2>{t('ctlTester')}</h2>
-        <div className="muted-note">{t('ctlTesterHint')}</div>
-        <GamepadTester />
-        <div className="muted-note">{t('ctlNoPadRemap')}</div>
-      </article>
+      {tab === 'tester' && (
+        <article className="settings-card">
+          <h2>{t('ctlTester')}</h2>
+          <div className="muted-note">{t('ctlTesterHint')}</div>
+          <GamepadTester />
+          <div className="muted-note">{t('ctlNoPadRemap')}</div>
+        </article>
+      )}
     </div>
   );
 }

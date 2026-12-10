@@ -140,6 +140,10 @@ describe('páginas Controles e Visão geral', () => {
     const { app, page, errors } = await launch(seedUserData(larp), { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
     try {
       await navigate(page, 'controls', 'Controles');
+      // Abas: Geral abre primeiro; as teclas ficam na aba própria, um grupo por vez.
+      await page.waitForSelector('[data-testid="ctl-tab-general"][aria-selected="true"]');
+      await page.click('[data-testid="ctl-tab-keys"]');
+      await page.click('[data-testid="ctl-group-actions"]');
       await page.waitForSelector('[data-testid="bind-value-sprint"]:has-text("Espaço")');
       await page.click('[data-testid="bind-change-sprint"]');
       await page.waitForSelector('[data-testid="ctl-capturing"]');
@@ -147,14 +151,19 @@ describe('páginas Controles e Visão geral', () => {
       await page.waitForSelector('[data-testid="bind-value-sprint"]:has-text("K")');
       assert.match(fs.readFileSync(path.join(larp, 'controls.ini'), 'utf8'), /^sprint = K$/m);
 
+      await page.click('[data-testid="ctl-tab-general"]');
       await page.selectOption('[data-testid="ctl-prompts"]', 'playstation');
       await page.waitForSelector('[data-testid="ctl-launch-note"]');
       assert.match(fs.readFileSync(path.join(larp, 'data', '7952987A', 'menu_style.ini'), 'utf8'), /^prompts = playstation$/m);
 
       // Mudança feita "pelo F10" (outro programa grava o arquivo): a página acompanha.
+      // A aba e o grupo escolhidos continuam ao voltar para eles.
+      await page.click('[data-testid="ctl-tab-keys"]');
+      await page.waitForSelector('[data-testid="ctl-group-actions"][aria-checked="true"]');
       fs.writeFileSync(path.join(larp, 'controls.ini'), fs.readFileSync(path.join(larp, 'controls.ini'), 'utf8').replace('sprint = K', 'sprint = J'));
       await page.waitForSelector('[data-testid="bind-value-sprint"]:has-text("J")', { timeout: 10000 });
-      assert.ok(await page.locator('[data-testid="pad-empty"], [data-testid="pad-tester"]').count());
+      await page.click('[data-testid="ctl-tab-tester"]');
+      await page.waitForSelector('[data-testid="pad-empty"], [data-testid="pad-tester"]');
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
     } finally {
       await safeClose(app);

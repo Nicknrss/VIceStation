@@ -288,6 +288,8 @@ export const zhCN: Record<StringKey, string> = {
   ctlMagenta: "品红",
   ctlWhite: "白",
   ctlTester: "测试手柄",
+
+  ctlTabGeneral: "常规",
   ctlTesterHint: "连接手柄并按任意按钮。按过的按钮会变绿：全部变绿时说明全部正常。",
   ctlNoPadRemap: "LARP City v1.3.0 不支持重新映射手柄本身的按钮（controls.ini 只把键盘和鼠标绑定到按钮上）。请使用游戏的操作菜单或手柄厂商的应用。",
   padNone: "未检测到手柄。",

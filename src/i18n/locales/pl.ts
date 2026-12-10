@@ -288,6 +288,8 @@ export const pl: Record<StringKey, string> = {
   ctlMagenta: "Magenta",
   ctlWhite: "Biały",
   ctlTester: "Testuj kontroler",
+
+  ctlTabGeneral: "Ogólne",
   ctlTesterHint: "Podłącz kontroler i naciśnij dowolny przycisk. Każdy przycisk po naciśnięciu robi się zielony: gdy wszystkie są zielone, wszystkie działają.",
   ctlNoPadRemap: "Zmiana przypisania przycisków samego kontrolera nie jest obsługiwana przez LARP City v1.3.0 (controls.ini przypisuje do przycisków tylko klawiaturę i mysz). Użyj menu sterowania w grze lub aplikacji producenta kontrolera.",
   padNone: "Nie wykryto kontrolera.",

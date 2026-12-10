@@ -288,6 +288,8 @@ export const tr: Record<StringKey, string> = {
   ctlMagenta: "Eflatun",
   ctlWhite: "Beyaz",
   ctlTester: "Kumandayı test et",
+
+  ctlTabGeneral: "Genel",
   ctlTesterHint: "Kumandayı bağlayın ve herhangi bir düğmeye basın. Her düğme basıldıktan sonra yeşil olur: hepsi yeşil olunca hepsi çalışıyor demektir.",
   ctlNoPadRemap: "Kumandanın kendi düğmelerini yeniden atamak LARP City v1.3.0’da desteklenmiyor (controls.ini yalnızca klavye ve fareyi düğmelere bağlar). Oyunun kontrol menüsünü veya kumanda üreticisinin uygulamasını kullanın.",
   padNone: "Kumanda algılanmadı.",
