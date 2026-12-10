@@ -2,6 +2,9 @@
 
 ## 1.0.1 (2026-12-10)
 
+### Corrigido
+- **Download do LARP voltou a funcionar.** A lista de releases do larpcity/larp no GitHub passou a vir vazia, embora a v1.3.0 continue publicada (só aparece pelo link da tag). Por isso, quem estava instalando o VIceStation agora não conseguia baixar o LARP. Agora o VIceStation também consulta a release mais recente e, quando a lista vem vazia, as tags de versão uma a uma, ignorando as que não são versão. Testado contra o GitHub real: a v1.3.0 aparece com os pacotes AMD e NVIDIA e os hashes para validação.
+
 ### Alterado
 - **Conquistas automáticas no formato da proposta oficial do LARP.** Já existe uma proposta aprovada no LARP City, ainda não incluída numa versão (larpcity/larp#3313, issue #3188), que guarda o progresso das conquistas. O VIceStation passa a ler:
   - o arquivo `data\7952987A\achievements.txt`;

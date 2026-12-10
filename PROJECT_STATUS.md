@@ -1,7 +1,7 @@
 # VIceStation — status 1.0.1
 
 ## Resumo
-A 1.0.1 lê as conquistas no formato da proposta larpcity/larp#3313 (`data\7952987A\achievements.txt` e `achievement unlocked id=<n>` no `play.log`). A 1.0.0 foi publicada em github.com/Nicknrss/VIceStation (tag v1.0.0) e trouxe:
+A 1.0.1 volta a achar as releases do LARP, cuja lista no GitHub passou a vir vazia (agora consulta também `/releases/latest` e as tags), e lê as conquistas no formato da proposta larpcity/larp#3313 (`data\7952987A\achievements.txt` e `achievement unlocked id=<n>` no `play.log`). A 1.0.0 foi publicada em github.com/Nicknrss/VIceStation (tag v1.0.0) e trouxe:
 - **Conquistas locais:** as 55 do GTA VI, 1.000 G, com notificação animada; o jogador marca o que conquistou, e o VIceStation desbloqueia sozinho as que o LARP registrar no `play.log` (o nº do jogo é identificado uma vez pelo jogador).
 - **Atualizar e reiniciar com um clique:** baixa, instala sem o assistente e reabre; com o jogo aberto, espera ele fechar.
 - **Configuração recomendada para o PC.**
@@ -88,7 +88,7 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
-- `npm test`: **109 de 109 passando** (1.0.1: leitura do `achievements.txt` e da linha `achievement unlocked`, sem contar duas vezes).
+- `npm test`: **113 de 113 passando** (1.0.1: busca de releases com a lista vazia, pela /latest e pelas tags; leitura do `achievements.txt` e da linha `achievement unlocked`, sem contar duas vezes).
 - Na 1.0.0: **108 de 108**. Novos nesta versão:
   - **conquistas automáticas:** leitura das linhas do LARP com cores ANSI e CRLF; nº novo fica pendente, identificado uma vez e depois desbloqueia sozinho; cada evento conta uma vez (desmarcar não é desfeito ao reler o mesmo log); uma conquista não recebe dois números; a Mítica vem junto com a última; na tela, ponto no menu, identificação, notificação e etiqueta "Automática";
   - **Atualizar e reiniciar:** com uma versão nova simulada, um clique baixa e chega a "Reiniciando" (registrado no log); com o jogo aberto, espera ele fechar e então reinicia;
