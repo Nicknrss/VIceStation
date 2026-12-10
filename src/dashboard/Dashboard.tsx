@@ -120,7 +120,7 @@ export function Dashboard() {
     <div className="app-shell" data-testid="dashboard">
       <header className="topbar">
         <Brand />
-        <nav className="top-nav" aria-label="Navegação principal">
+        <nav className="top-nav" aria-label={t('mainNav')}>
           {NAV.map(n => (
             <button
               key={n.id}

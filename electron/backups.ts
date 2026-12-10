@@ -23,6 +23,7 @@ import { freeBytes } from './larp-install';
 import { log } from './logger';
 import { TITLE_ID, titleDir, treeStats } from './saves';
 
+import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 const ID_RE = /^VIceStation-saves-\d{8}-\d{6}(?:-\d+)?-(manual|before-launch|before-restore)$/;
 
@@ -119,10 +120,10 @@ export interface CreateOptions {
 export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
   const tdir = titleDir(o.larpDir);
   const stats = treeStats(tdir);
-  if (!fs.existsSync(tdir) || stats.files === 0) throw new Error('Não há saves nesta instalação do LARP City para copiar.');
+  if (!fs.existsSync(tdir) || stats.files === 0) throw new Error(T('Não há saves nesta instalação do LARP City para copiar.'));
   await fsp.mkdir(o.dir, { recursive: true });
   const free = await freeBytes(o.dir);
-  if (free !== null && free < stats.bytes + 64 * 1024 * 1024) throw new Error(`Espaço insuficiente na pasta de backups (${o.dir}).`);
+  if (free !== null && free < stats.bytes + 64 * 1024 * 1024) throw new Error(T('Espaço insuficiente na pasta de backups ({v0}).', { v0: o.dir }));
 
   let id = `VIceStation-saves-${stamp()}-${o.reason}`;
   for (let i = 2; fs.existsSync(path.join(o.dir, `${id}.zip`)); i++) id = `VIceStation-saves-${stamp()}-${i}-${o.reason}`;
@@ -133,7 +134,7 @@ export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
     // Conferência: o zip abre, contém só a pasta do título e o mesmo número de arquivos.
     const entries = await zipEntries(partial);
     const fileCount = entries.filter(e => !e.endsWith('/')).length;
-    if (!entriesValid(entries) || fileCount !== stats.files) throw new Error(`Backup incompleto: ${fileCount} de ${stats.files} arquivos.`);
+    if (!entriesValid(entries) || fileCount !== stats.files) throw new Error(T('Backup incompleto: {v0} de {v1} arquivos.', { v0: fileCount, v1: stats.files }));
     const sha256 = await sha256File(partial);
     const zipBytes = (await fsp.stat(partial)).size;
     await fsp.rename(partial, zip);
@@ -181,8 +182,8 @@ async function removeFiles(dir: string, id: string): Promise<void> {
 }
 
 export async function deleteBackup(dir: string, id: string): Promise<void> {
-  if (!ID_RE.test(id)) throw new Error('Backup inválido.');
-  if (!fs.existsSync(path.join(dir, `${id}.json`)) && !fs.existsSync(path.join(dir, `${id}.zip`))) throw new Error('Backup não encontrado.');
+  if (!ID_RE.test(id)) throw new Error(T('Backup inválido.'));
+  if (!fs.existsSync(path.join(dir, `${id}.json`)) && !fs.existsSync(path.join(dir, `${id}.zip`))) throw new Error(T('Backup não encontrado.'));
   await removeFiles(dir, id);
   log('info', `Backup apagado pelo usuário: ${id}`);
 }
@@ -196,13 +197,13 @@ export interface RestoreOptions {
 }
 
 export async function restoreBackup(o: RestoreOptions): Promise<{ safetyBackup: BackupEntry | null }> {
-  if (!ID_RE.test(o.id)) throw new Error('Backup inválido.');
+  if (!ID_RE.test(o.id)) throw new Error(T('Backup inválido.'));
   const sidecar = readSidecars(o.dir).find(s => s.id === o.id);
   const zip = path.join(o.dir, `${o.id}.zip`);
-  if (!sidecar || !fs.existsSync(zip)) throw new Error('Backup não encontrado.');
-  if ((await sha256File(zip)) !== sidecar.sha256) throw new Error('O arquivo do backup foi alterado ou está corrompido (SHA-256 não confere). Nada foi restaurado.');
+  if (!sidecar || !fs.existsSync(zip)) throw new Error(T('Backup não encontrado.'));
+  if ((await sha256File(zip)) !== sidecar.sha256) throw new Error(T('O arquivo do backup foi alterado ou está corrompido (SHA-256 não confere). Nada foi restaurado.'));
   const entries = await zipEntries(zip);
-  if (!entriesValid(entries)) throw new Error(`O backup não tem a estrutura esperada (${TITLE_ID}\\). Nada foi restaurado.`);
+  if (!entriesValid(entries)) throw new Error(T('O backup não tem a estrutura esperada ({v0}\\). Nada foi restaurado.', { v0: TITLE_ID }));
 
   const dataDir = path.join(o.larpDir, 'data');
   const tdir = titleDir(o.larpDir);
@@ -211,7 +212,7 @@ export async function restoreBackup(o: RestoreOptions): Promise<{ safetyBackup: 
   // 1. Backup de segurança do estado atual (se houver algo).
   let safetyBackup: BackupEntry | null = null;
   if (fs.existsSync(tdir) && treeStats(tdir).files > 0) {
-    safetyBackup = await createBackup({ dir: o.dir, larpDir: o.larpDir, larpVersion: o.larpVersion, reason: 'before-restore', note: `Antes de restaurar ${o.id}`, containers: o.containers });
+    safetyBackup = await createBackup({ dir: o.dir, larpDir: o.larpDir, larpVersion: o.larpVersion, reason: 'before-restore', note: T('Antes de restaurar {v0}', { v0: o.id }), containers: o.containers });
   }
 
   // 2. Extrai numa pasta temporária no mesmo disco e valida.
@@ -223,7 +224,7 @@ export async function restoreBackup(o: RestoreOptions): Promise<{ safetyBackup: 
     await execFileAsync(tarExe(), ['-xf', zip, '-C', staging], { windowsHide: true, timeout: 10 * 60000, maxBuffer: 16 * 1024 * 1024 });
     const restored = path.join(staging, TITLE_ID);
     const count = treeStats(restored).files;
-    if (count !== entries.filter(e => !e.endsWith('/')).length) throw new Error('A extração do backup ficou incompleta. Nada foi restaurado.');
+    if (count !== entries.filter(e => !e.endsWith('/')).length) throw new Error(T('A extração do backup ficou incompleta. Nada foi restaurado.'));
 
     // 3. Troca: atual → replaced, restaurado → atual; se falhar, desfaz.
     const hadCurrent = fs.existsSync(tdir);

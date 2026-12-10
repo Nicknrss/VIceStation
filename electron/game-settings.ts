@@ -18,6 +18,7 @@ import { decodeText } from './controls';
 import { log } from './logger';
 import { titleDir } from './saves';
 
+import { T } from './i18n';
 const RENAMED = new Map(LARP_RENAMED_KEYS);
 
 /** Opções que o launch.ps1 oficial define por variável de ambiente (vencem o arquivo). */
@@ -97,12 +98,12 @@ export function applySettings(text: string, patch: Record<string, string>): stri
 }
 
 export function validatePatch(patch: unknown): Record<string, string> {
-  if (!patch || typeof patch !== 'object') throw new Error('Ajustes inválidos.');
+  if (!patch || typeof patch !== 'object') throw new Error(T('Ajustes inválidos.'));
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
     const def = LARP_SETTINGS_BY_KEY[key];
     if (!def) throw new Error(`Ajuste desconhecido: ${key}.`);
-    if (typeof value !== 'string' || (value !== 'default' && !def.choices.includes(value))) throw new Error(`Valor inválido para ${key}: ${String(value)}.`);
+    if (typeof value !== 'string' || (value !== 'default' && !def.choices.includes(value))) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: key, v1: String(value) }));
     out[key] = value;
   }
   return out;

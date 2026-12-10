@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir, setGameSetting } from './_helpers.mjs';
+import { cleanup, gsTab, launch, makeFakeLarp, navigate, safeClose, tempDir, setGameSetting } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -34,12 +34,19 @@ describe('Ajustes do jogo', () => {
     const { app, page, errors } = await launch(userData, env);
     try {
       await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      // Abre em Tela; as abas separam os ajustes e mostram quantos foram alterados.
+      await page.waitForSelector('[data-testid="gs-tab-screen"][aria-selected="true"]');
+      await page.waitForSelector('[data-testid="gs-resolution"]');
+      assert.equal(await page.locator('[data-testid="gs-upscaler"]').count(), 0);
+      await gsTab(page, 'graphics');
       // Botões: poucas opções curtas; nomes longos (upscaler) ficam numa lista.
       await page.click('[data-testid="gs-motion_blur"] [data-choice="on"]');
       await page.waitForSelector('[data-testid="gs-motion_blur"][data-value="on"].dirty');
       assert.equal(await page.locator('[data-testid="gs-upscaler"] select').count(), 1);
       await page.waitForSelector('[data-testid="gs-savebar"]:has-text("1 alteração")');
+      await page.waitForSelector('[data-testid="gs-tab-graphics"] .gs-count:has-text("1")');
       // Deslizante: gamma vem do arquivo (12); voltar ao padrão; mover.
+      await gsTab(page, 'screen');
       await page.waitForSelector('[data-testid="gs-gamma"][data-value="12"]');
       await page.click('[data-testid="gs-reset-gamma"]');
       await page.waitForSelector('[data-testid="gs-gamma"][data-value="default"]');
@@ -50,8 +57,8 @@ describe('Ajustes do jogo', () => {
       // Busca em todos os ajustes, inclusive nas Opções avançadas, pelo nome em português.
       await page.fill('[data-testid="gs-search"]', 'reflexo da água');
       await page.waitForSelector('[data-testid="gs-water_reflection_res_x"]:has-text("Largura do reflexo da água")');
-      assert.equal(await page.locator('[data-testid="gs-advanced"]').getAttribute('open'), '');
-      assert.equal(await page.locator('[data-testid="gs-advanced"] summary').innerText(), 'Opções avançadas (3/81)');
+      assert.equal(await page.locator('[data-testid="gs-advanced"] h2').innerText(), 'Opções avançadas (3/81)');
+      assert.equal(await page.locator('[data-testid="gs-tabs"]').count(), 0, 'a busca mostra resultados de todas as abas');
       assert.equal(await page.locator('[data-testid="gs-upscaler"]').count(), 0);
       await page.fill('[data-testid="gs-search"]', 'zzz-nada');
       await page.waitForSelector('[data-testid="gs-no-match"]');
@@ -62,6 +69,18 @@ describe('Ajustes do jogo', () => {
       assert.deepEqual(await rows(page).evaluateAll(r => r.map(x => x.dataset.testid).sort()), ['gs-gamma', 'gs-motion_blur']);
       await page.click('[data-testid="gs-discard"]');
       await page.waitForSelector('[data-testid="gs-savebar"]', { state: 'detached' });
+
+      // Opções avançadas divididas em grupos.
+      await page.click('.gs-toolbar .segmented [role="radio"]:first-child');
+      await gsTab(page, 'advanced');
+      const all = await rows(page).count();
+      assert.equal(all, 81);
+      await page.click('[data-testid="gs-adv-water"]');
+      const water = await rows(page).evaluateAll(r => r.map(x => x.dataset.testid));
+      assert.ok(water.length > 3 && water.length < 20 && water.every(id => id.includes('water')), water.join());
+      await gsTab(page, 'files');
+      await page.waitForSelector('[data-testid="xfer-card"]');
+      await page.waitForSelector('[data-testid="gs-reset"]');
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);
@@ -79,7 +98,7 @@ describe('Ajustes do jogo', () => {
       await page.click('[data-testid="unsaved-stay"]');
       await page.waitForSelector('[data-testid="unsaved-dialog"]', { state: 'detached' });
       assert.equal(await page.locator('[data-testid="page-title"]').innerText(), 'Ajustes do jogo');
-      await page.waitForSelector('[data-testid="gs-upscaler"][data-value="fsr"]');
+      await page.waitForSelector('[data-testid="gs-upscaler"][data-value="fsr"]'); // continua na mesma aba
 
       // Cancelar as alterações: sai e o arquivo fica como estava.
       await page.click('.nav-item[data-page="updates"]');

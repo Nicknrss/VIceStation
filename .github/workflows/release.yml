@@ -1,6 +1,6 @@
 # Publica uma nova versão do VIceStation quando uma tag vX.Y.Z é enviada.
-# Gera VIceStation-Setup.exe, o .blockmap e o latest.yml (usado pela atualização automática do app)
-# e anexa tudo a uma release no GitHub. A versão da tag precisa ser igual à do package.json.
+# Publica só o VIceStation-Setup.exe e o latest.yml (que a atualização automática do app lê). O .blockmap não vai: sem ele a atualização baixa o instalador inteiro.
+# A versão da tag precisa ser igual à do package.json.
 name: Release
 
 on:
@@ -50,7 +50,7 @@ jobs:
           # Novidades: a seção "## X.Y.Z" do CHANGELOG.md, até a próxima seção.
           awk -v v="$VERSION" '$0 ~ "^## "v"( |$)" {on=1; next} on && /^## / {exit} on {print}' CHANGELOG.md > notes.md
           test -s notes.md || echo "VIceStation $VERSION" > notes.md
-          ASSETS="dist/VIceStation-Setup.exe dist/VIceStation-Setup.exe.blockmap dist/latest.yml"
+          ASSETS="dist/VIceStation-Setup.exe dist/latest.yml"
           for f in $ASSETS; do test -f "$f" || { echo "::error::Arquivo ausente: $f"; exit 1; }; done
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" $ASSETS --clobber

@@ -1617,3 +1617,136 @@ details > summary h3 { display: inline; margin: 0; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .gs-savebar, .modal-backdrop { animation: none; }
 }
+
+/* Ajustes do jogo em abas (1.1.0) */
+.gs-tabs {
+  position: sticky; top: 0; z-index: 5;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px;
+  margin: 0 0 14px; padding: 6px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--solid-bg);
+}
+.gs-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 6px; border: 1px solid transparent; border-radius: 9px;
+  background: transparent; color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer;
+  position: relative; transition: background 0.15s, color 0.15s;
+}
+.gs-tab:hover { background: var(--hover); color: var(--text); }
+.gs-tab.active { background: var(--active); color: var(--text); border-color: var(--border-strong); }
+.gs-tab .gs-count { position: absolute; top: 5px; inset-inline-end: 6px; }
+.gs-tab-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.gs-tab.active .gs-tab-icon { stroke: var(--accent, currentColor); }
+.gs-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 6px; }
+.gs-chip-n { opacity: 0.55; font-variant-numeric: tabular-nums; }
+.rec-advanced { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.rec-advanced h3 { margin: 0 0 4px; font-size: 14px; }
+.rec-advanced .button.small { margin: 6px 0 8px; padding: 6px 12px; font-size: 12px; }
+
+/*
+ * Paletas (1.1.0): cores inspiradas no clima de Vice City e de Leonida (neon, pôr do sol, praia).
+ * Só cores: nenhuma arte, logotipo ou fonte do jogo. Cada paleta tem versão escura e clara,
+ * escolhida pelo modo de tema que já existia.
+ */
+:root { --accent: var(--text); --accent-2: var(--text-2); --tint-a: transparent; --tint-b: transparent; }
+body[data-palette]:not([data-palette='graphite'])::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 55% at 0% 0%, var(--tint-a), transparent 70%),
+    radial-gradient(ellipse 65% 55% at 100% 100%, var(--tint-b), transparent 70%);
+}
+body[data-palette]:not([data-palette='graphite']) {
+  --primary-bg: var(--accent);
+  --logo-a: var(--accent);
+  --logo-b: var(--accent-2);
+  --active: color-mix(in srgb, var(--accent) 22%, transparent);
+  --border-strong: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+body[data-palette]:not([data-palette='graphite']) .button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+body[data-palette='vice-city'] {
+  --accent: #ff4fa3; --accent-2: #22d3ee; --primary-fg: #1a0b14;
+  --solid-bg: #1b1020; --shell: rgba(42, 16, 50, 0.32); --topbar: rgba(48, 20, 58, 0.5);
+  --tint-a: rgba(255, 79, 163, 0.2); --tint-b: rgba(34, 211, 238, 0.16);
+}
+body[data-palette='vice-city'][data-theme='light'] {
+  --accent: #c81e6e; --accent-2: #0b8ea0; --primary-fg: #fff;
+  --solid-bg: #fdf1f7; --shell: rgba(255, 236, 246, 0.42); --topbar: rgba(255, 240, 248, 0.66);
+  --tint-a: rgba(255, 79, 163, 0.18); --tint-b: rgba(34, 211, 238, 0.16);
+}
+body[data-palette='sunset'] {
+  --accent: #ff8a3d; --accent-2: #d04ad8; --primary-fg: #1f0f08;
+  --solid-bg: #1f1218; --shell: rgba(52, 22, 30, 0.32); --topbar: rgba(58, 26, 34, 0.5);
+  --tint-a: rgba(255, 138, 61, 0.2); --tint-b: rgba(208, 74, 216, 0.16);
+}
+body[data-palette='sunset'][data-theme='light'] {
+  --accent: #c2410c; --accent-2: #9d2bb0; --primary-fg: #fff;
+  --solid-bg: #fff4ea; --shell: rgba(255, 238, 222, 0.42); --topbar: rgba(255, 243, 232, 0.66);
+  --tint-a: rgba(255, 138, 61, 0.22); --tint-b: rgba(208, 74, 216, 0.14);
+}
+body[data-palette='leonida'] {
+  --accent: #2cc5b0; --accent-2: #f2b54a; --primary-fg: #071a17;
+  --solid-bg: #0f1c1d; --shell: rgba(14, 40, 40, 0.32); --topbar: rgba(16, 46, 46, 0.5);
+  --tint-a: rgba(44, 197, 176, 0.18); --tint-b: rgba(242, 181, 74, 0.14);
+}
+body[data-palette='leonida'][data-theme='light'] {
+  --accent: #0b7a6d; --accent-2: #b4740f; --primary-fg: #fff;
+  --solid-bg: #eefaf7; --shell: rgba(228, 248, 243, 0.42); --topbar: rgba(236, 250, 246, 0.66);
+  --tint-a: rgba(44, 197, 176, 0.18); --tint-b: rgba(242, 181, 74, 0.18);
+}
+
+.palette-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.palette-option {
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch; text-align: start;
+  padding: 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
+}
+.palette-option:hover { background: var(--hover); }
+.palette-option.selected { border-color: var(--text); box-shadow: 0 0 0 1px var(--text) inset; }
+.palette-swatch { height: 38px; border-radius: 7px; border: 1px solid var(--border); }
+.palette-option strong { font-size: 13px; }
+.palette-option small { color: var(--text-3); font-size: 11px; }
+.palette-title { margin: 18px 0 0; font-size: 14px; }
+
+/* Visão geral: sua jornada (1.1.0) */
+.ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 22px; }
+.ov-card {
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: start;
+  padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  color: var(--text); font: inherit;
+}
+.ov-card small { color: var(--text-2); font-size: 12px; }
+.ov-card .ov-note { color: var(--text-3); font-size: 11px; line-height: 1.4; }
+.ov-card .button.text { margin-top: auto; padding-inline: 0; }
+.ov-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.ov-big { font-size: 22px; font-weight: 650; }
+.ov-progress { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px; cursor: pointer; }
+.ov-progress:hover { background: var(--hover); }
+.ov-progress-text { display: flex; flex-direction: column; gap: 4px; }
+.ov-ring-box { position: relative; width: 92px; height: 92px; flex: none; }
+.ov-ring-box strong { position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; }
+.ov-ring { width: 92px; height: 92px; }
+.ov-ring-track { fill: none; stroke: var(--border); stroke-width: 7; }
+.ov-ring-fill { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray 0.6s ease; }
+.ov-latest { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.ov-latest li { display: flex; align-items: center; gap: 10px; }
+.ov-latest li div { display: flex; flex-direction: column; min-width: 0; }
+.ov-latest strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Ícones próprios das conquistas (1.1.0): moldura na cor do nível do troféu. */
+.ach-glyph {
+  --tier: #c98a55;
+  display: inline-grid; place-items: center; flex: none; border-radius: 28%;
+  color: var(--tier);
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--tier) 30%, transparent), color-mix(in srgb, var(--tier) 8%, transparent) 70%);
+  border: 1.5px solid color-mix(in srgb, var(--tier) 70%, transparent);
+}
+.ach-glyph.tier-silver { --tier: #b9c3cf; }
+.ach-glyph.tier-gold { --tier: #f0c14b; }
+.ach-glyph.tier-platinum { --tier: #9fd8ff; }
+body[data-theme='light'] .ach-glyph { --tier: #9a5a22; }
+body[data-theme='light'] .ach-glyph.tier-silver { --tier: #5d6b7a; }
+body[data-theme='light'] .ach-glyph.tier-gold { --tier: #a87800; }
+body[data-theme='light'] .ach-glyph.tier-platinum { --tier: #2a78b0; }
+.ach-glyph.locked { filter: grayscale(1); opacity: 0.5; }
+.ach-icon:has(.ach-glyph) { background: none; border: 0; }
+.ach-icon .ach-glyph.locked { opacity: 1; }

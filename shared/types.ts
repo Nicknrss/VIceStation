@@ -3,7 +3,7 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '1.0.1';
+export const APP_VERSION = '1.1.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -15,6 +15,9 @@ export const LOCALES = ['pt-BR', 'en', 'es', 'fr', 'de', 'it', 'ja', 'zh-CN', 'k
 export type Locale = (typeof LOCALES)[number];
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+/** Paleta de cores do VIceStation, combinada com o modo claro/escuro. */
+export type Palette = 'graphite' | 'vice-city' | 'sunset' | 'leonida';
+export const PALETTES: Palette[] = ['graphite', 'vice-city', 'sunset', 'leonida'];
 export type Profile = 'series-x' | 'series-s';
 export type GpuVendor = 'NVIDIA' | 'AMD' | 'Intel' | 'Outro';
 export type EffectiveTheme = 'light' | 'dark';
@@ -52,6 +55,7 @@ export interface Settings {
   /** true quando o usuário escolheu o idioma explicitamente (senão seguimos o Windows). */
   languageChosen: boolean;
   themeMode: ThemeMode;
+  palette: Palette;
   gameExePath: string | null;
   /** Pasta da instalação do LARP City (a que contém BUILD.txt e bin\larp.exe). */
   larpDir: string | null;
@@ -142,7 +146,11 @@ export type RecommendationReason =
   | 'pipelinesOff'
   | 'seriesS'
   | 'seriesX'
-  | 'streamBudget';
+  | 'streamBudget'
+  | 'advTextures'
+  | 'advRt'
+  | 'advVehicles'
+  | 'advWater';
 
 export interface Recommendation {
   /** settings: settings.ini; options: options.ini; profile: perfil do VIceStation (series-x/series-s). */
@@ -153,6 +161,8 @@ export interface Recommendation {
   done: boolean;
   reason: RecommendationReason;
   vars: Record<string, string | number>;
+  /** Ajuste da parte avançada do LARP (seção "untested" do catálogo): vem desmarcado. */
+  advanced?: boolean;
 }
 
 export interface RecommendationInput {
@@ -513,6 +523,7 @@ export interface ViceStationApi {
   getRecommendations(): Promise<IpcResult<RecommendationsInfo>>;
   applyRecommendations(keys: string[]): Promise<IpcResult<RecommendationsInfo>>;
   getAchievements(): Promise<AchievementsState>;
+  getPlayStats(): Promise<PlayStats>;
   /** newly: ids desbloqueados agora (a Mítica pode vir junto, por último). */
   unlockAchievement(id: string): Promise<IpcResult<{ state: AchievementsState; newly: string[] }>>;
   lockAchievement(id: string): Promise<IpcResult<AchievementsState>>;
@@ -550,6 +561,14 @@ export interface AchievementsState {
   /** nº do jogo (Xbox) → id da conquista na lista. */
   xboxIds: Record<string, string>;
 }
+/** Tempo de jogo das sessões abertas pelo VIceStation. */
+export interface PlayStats {
+  totalSec: number;
+  sessions: number;
+  lastPlayedAt: string | null;
+  lastDurationSec: number | null;
+}
+
 export interface AchievementPending {
   xboxId: string;
   at: string;

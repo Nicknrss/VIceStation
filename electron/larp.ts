@@ -18,6 +18,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { LarpBuild, LarpInfo, LarpOptionKey } from '../shared/types';
 
+import { T } from './i18n';
 export const OPTION_RULES: Record<LarpOptionKey, { test: RegExp; hint: string }> = {
   frame_rate: { test: /^(30|40|60)$/, hint: '30, 40 ou 60' },
   stream_budget: { test: /^(default|[1-9][0-9]{0,6})$/, hint: 'default ou um número de MB (ex.: 2000)' },
@@ -141,16 +142,16 @@ export async function inspectLarp(input: string, detectedVendor: string | null):
 
   const buildText = await readText(p.build);
   const build = buildText ? parseBuildTxt(buildText) : null;
-  if (!build) problems.push('BUILD.txt não encontrado: esta não parece ser uma pasta do LARP City.');
+  if (!build) problems.push(T('BUILD.txt não encontrado: esta não parece ser uma pasta do LARP City.'));
   else {
-    if (!build.vendor) problems.push('O BUILD.txt não informa o fabricante da build (AMD, NVIDIA ou Intel Arc).');
-    if (!build.version) warnings.push('Não foi possível ler a versão no BUILD.txt.');
-    if (build.kind === 'UPDATE') warnings.push('Esta pasta veio de um pacote UPDATE. Para instalações limpas use sempre a build FULL.');
+    if (!build.vendor) problems.push(T('O BUILD.txt não informa o fabricante da build (AMD, NVIDIA ou Intel Arc).'));
+    if (!build.version) warnings.push(T('Não foi possível ler a versão no BUILD.txt.'));
+    if (build.kind === 'UPDATE') warnings.push(T('Esta pasta veio de um pacote UPDATE. Para instalações limpas use sempre a build FULL.'));
   }
-  if (!files.larpExe) problems.push('bin\\larp.exe não encontrado.');
-  if (!files.launchPs1) problems.push('bin\\launch.ps1 não encontrado.');
-  if (!files.configurePs1) problems.push('bin\\configure.ps1 não encontrado.');
-  if (!files.optionsIni) warnings.push('options.ini não encontrado; o LARP usará os valores padrão.');
+  if (!files.larpExe) problems.push(T('bin\\larp.exe não encontrado.'));
+  if (!files.launchPs1) problems.push(T('bin\\launch.ps1 não encontrado.'));
+  if (!files.configurePs1) problems.push(T('bin\\configure.ps1 não encontrado.'));
+  if (!files.optionsIni) warnings.push(T('options.ini não encontrado; o LARP usará os valores padrão.'));
 
   let integrity: LarpInfo['integrity'] = 'unknown';
   let actualSha256: string | null = null;
@@ -159,15 +160,15 @@ export async function inspectLarp(input: string, detectedVendor: string | null):
       actualSha256 = await sha256File(p.larpExe);
       if (build?.larpExeSha256) {
         integrity = actualSha256 === build.larpExeSha256 ? 'ok' : 'mismatch';
-        if (integrity === 'mismatch') problems.push('O SHA-256 do bin\\larp.exe não confere com o BUILD.txt. O arquivo foi alterado ou está corrompido; baixe a build FULL novamente.');
-      } else warnings.push('O BUILD.txt não traz o SHA-256 do larp.exe; a integridade não pôde ser verificada.');
+        if (integrity === 'mismatch') problems.push(T('O SHA-256 do bin\\larp.exe não confere com o BUILD.txt. O arquivo foi alterado ou está corrompido; baixe a build FULL novamente.'));
+      } else warnings.push(T('O BUILD.txt não traz o SHA-256 do larp.exe; a integridade não pôde ser verificada.'));
     } catch {
-      problems.push('Não foi possível ler bin\\larp.exe.');
+      problems.push(T('Não foi possível ler bin\\larp.exe.'));
     }
   }
 
   if (build?.vendor && (detectedVendor === 'AMD' || detectedVendor === 'NVIDIA' || detectedVendor === 'Intel') && build.vendor !== detectedVendor) {
-    warnings.push(`Esta é uma build ${build.vendor}, mas a placa de vídeo detectada é ${detectedVendor}. Use a build FULL ${detectedVendor}.`);
+    warnings.push(T('Esta é uma build {v0}, mas a placa de vídeo detectada é {v1}. Use a build FULL {v2}.', { v0: build.vendor, v1: detectedVendor, v2: detectedVendor }));
   }
 
   const gameDirText = await readText(p.gameDirTxt);
@@ -192,12 +193,12 @@ export async function inspectLarp(input: string, detectedVendor: string | null):
 export async function writeOptions(dir: string, patch: Partial<Record<LarpOptionKey, string>>): Promise<void> {
   for (const [key, value] of Object.entries(patch)) {
     const rule = OPTION_RULES[key as LarpOptionKey];
-    if (!rule) throw new Error(`Opção desconhecida: ${key}`);
-    if (typeof value !== 'string' || !rule.test.test(value)) throw new Error(`Valor inválido para ${key}: use ${rule.hint}.`);
+    if (!rule) throw new Error(T('Opção desconhecida: {v0}', { v0: key }));
+    if (typeof value !== 'string' || !rule.test.test(value)) throw new Error(T('Valor inválido para {v0}: use {v1}.', { v0: key, v1: T(rule.hint) }));
   }
   const file = larpPaths(dir).options;
   const text = await readText(file);
-  if (text === null) throw new Error('options.ini não encontrado na pasta do LARP.');
+  if (text === null) throw new Error(T('options.ini não encontrado na pasta do LARP.'));
   const next = applyOptions(text, patch);
   // Cópia de segurança antes de alterar, e escrita atômica.
   await fsp.copyFile(file, `${file}.bak`);

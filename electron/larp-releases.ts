@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { APP_VERSION, LARP_REPO, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { T } from './i18n';
 export { compareVersions, coreVersion, pickFull } from '../shared/versions';
 
 const ASSET_RE = /-windows(?:-(amd|arc))?-(FULL|UPDATE)\.zip$/i;
@@ -45,7 +46,7 @@ export function parseAsset(a: GhAsset): LarpReleaseAsset | null {
 }
 
 export function parseReleases(raw: unknown): LarpRelease[] {
-  if (!Array.isArray(raw)) throw new Error('Resposta inesperada da API do GitHub.');
+  if (!Array.isArray(raw)) throw new Error(T('Resposta inesperada da API do GitHub.'));
   return (raw as GhRelease[])
     .filter(r => r && !r.draft && typeof r.tag_name === 'string')
     .map(r => ({
@@ -72,7 +73,7 @@ const HEADERS = { Accept: 'application/vnd.github+json', 'User-Agent': USER_AGEN
 
 async function getJson(url: string, allow404 = false): Promise<unknown> {
   const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
-  if (res.status === 403 || res.status === 429) throw new Error('Limite de consultas da API do GitHub atingido. Tente novamente em alguns minutos.');
+  if (res.status === 403 || res.status === 429) throw new Error(T('Limite de consultas da API do GitHub atingido. Tente novamente em alguns minutos.'));
   if (allow404 && res.status === 404) return null;
   if (!res.ok) throw new Error(`GitHub respondeu ${res.status}.`);
   return res.json();
@@ -110,7 +111,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     const base = apiBase();
     const raw: GhRelease[] = [];
     const listed = await getJson(`${base}/releases?per_page=50`);
-    if (!Array.isArray(listed)) throw new Error('Resposta inesperada da API do GitHub.');
+    if (!Array.isArray(listed)) throw new Error(T('Resposta inesperada da API do GitHub.'));
     raw.push(...(listed as GhRelease[]));
     const have = () => new Set(raw.map(r => r?.tag_name));
     const latest = (await getJson(`${base}/releases/latest`, true)) as GhRelease | null;
@@ -133,7 +134,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     }
     return result;
   } catch (error) {
-    const message = error instanceof Error ? (error.name === 'TimeoutError' ? 'Tempo esgotado ao consultar o GitHub.' : error.message) : String(error);
+    const message = error instanceof Error ? (error.name === 'TimeoutError' ? T('Tempo esgotado ao consultar o GitHub.') : error.message) : String(error);
     try {
       const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) as LarpReleasesResult;
       return { ...cached, fromCache: true, error: message };

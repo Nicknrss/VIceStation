@@ -23,6 +23,7 @@ import { larpPaths } from './larp';
 import { log } from './logger';
 import { titleDir } from './saves';
 
+import { T } from './i18n';
 /** Opções do menu_style.ini que o VIceStation edita. O primeiro valor é o padrão. */
 export const MENU_OPTIONS: Record<string, string[]> = {
   controls: ['auto', 'mnk', 'pad'],
@@ -233,11 +234,11 @@ async function writeAtomic(file: string, text: string): Promise<void> {
 }
 
 export function validateControlsPatch(raw: unknown): ControlsPatch {
-  if (!raw || typeof raw !== 'object') throw new Error('Alteração inválida.');
+  if (!raw || typeof raw !== 'object') throw new Error(T('Alteração inválida.'));
   const p = raw as ControlsPatch;
   const out: ControlsPatch = {};
   if (p.profile !== undefined) {
-    if (!['classic', 'modern'].includes(p.profile)) throw new Error(`Perfil inválido: ${String(p.profile)}.`);
+    if (!['classic', 'modern'].includes(p.profile)) throw new Error(T('Perfil inválido: {v0}.', { v0: String(p.profile) }));
     out.profile = p.profile;
   }
   for (const [field, table] of [
@@ -246,16 +247,16 @@ export function validateControlsPatch(raw: unknown): ControlsPatch {
   ] as const) {
     const values = p[field];
     if (values === undefined) continue;
-    if (typeof values !== 'object' || values === null) throw new Error('Alteração inválida.');
+    if (typeof values !== 'object' || values === null) throw new Error(T('Alteração inválida.'));
     for (const [k, v] of Object.entries(values)) {
-      if (!table[k] || typeof v !== 'string' || !table[k].includes(v)) throw new Error(`Valor inválido para ${k}: ${String(v)}.`);
+      if (!table[k] || typeof v !== 'string' || !table[k].includes(v)) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: String(v) }));
     }
     out[field] = values;
   }
   if (p.bindings !== undefined) {
     for (const [k, v] of Object.entries(p.bindings)) {
-      if (!BINDING_KEYS.includes(k)) throw new Error(`Ação desconhecida: ${k}.`);
-      if (typeof v !== 'string' || !validBinding(v)) throw new Error(`Tecla inválida para ${k}: ${String(v)}.`);
+      if (!BINDING_KEYS.includes(k)) throw new Error(T('Ação desconhecida: {v0}.', { v0: k }));
+      if (typeof v !== 'string' || !validBinding(v)) throw new Error(T('Tecla inválida para {v0}: {v1}.', { v0: k, v1: String(v) }));
     }
     out.bindings = p.bindings;
   }
@@ -330,7 +331,7 @@ export async function launchScriptFor(larpDir: string): Promise<{ script: string
   for (const re of overrides) {
     if (!re.test(text)) {
       log('warn', `launch.ps1 sem a linha esperada (${re.source}); usando o original.`);
-      return { script: original, note: 'Esta versão do launch.ps1 é diferente da esperada: a escolha de ícones pode não valer.' };
+      return { script: original, note: T('Esta versão do launch.ps1 é diferente da esperada: a escolha de ícones pode não valer.') };
     }
     text = text.replace(re, '# (VIceStation: linha removida para valer a escolha do menu_style.ini)');
   }

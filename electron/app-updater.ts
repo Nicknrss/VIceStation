@@ -12,6 +12,7 @@ import { autoUpdater, type UpdateInfo } from 'electron-updater';
 import { APP_REPO, APP_VERSION, type AppUpdateState } from '../shared/types';
 import { log } from './logger';
 
+import { T } from './i18n';
 // Gancho exclusivo dos testes automatizados: simula uma versão nova publicada e o download dela;
 // no lugar de reiniciar, só registra no log.
 const FAKE = process.env.VICE_STATION_TEST_APP_UPDATE_VERSION || null;
@@ -35,8 +36,8 @@ function notes(info: UpdateInfo): string {
 
 function friendly(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
-  if (/404|Cannot find latest|No published versions/i.test(msg)) return `Nenhuma versão publicada ainda em github.com/${APP_REPO.owner}/${APP_REPO.repo}.`;
-  if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|net::ERR_/i.test(msg)) return 'Sem conexão com o GitHub. Tente novamente mais tarde.';
+  if (/404|Cannot find latest|No published versions/i.test(msg)) return T('Nenhuma versão publicada ainda em github.com/{v0}/{v1}.', { v0: APP_REPO.owner, v1: APP_REPO.repo });
+  if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|net::ERR_/i.test(msg)) return T('Sem conexão com o GitHub. Tente novamente mais tarde.');
   return msg.split('\n')[0].slice(0, 300);
 }
 

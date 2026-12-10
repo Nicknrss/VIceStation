@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { APP_REPO, type AppUpdateState, type ThemeMode } from '../../../shared/types';
+import { APP_REPO, PALETTES, type AppUpdateState, type Palette, type ThemeMode } from '../../../shared/types';
 import { ReleaseNotes } from '../../components/ReleaseNotes';
 import { api, errorMessage } from '../../api';
 import { HardwareGrid } from '../../components/HardwareGrid';
 import { LanguageSelect } from '../../onboarding/Onboarding';
 import { useApp } from '../../state/AppContext';
+import type { StringKey } from '../../i18n';
 
 export function SettingsPage() {
   const { t, settings, update, setSettings, locale, info } = useApp();
@@ -37,6 +38,13 @@ export function SettingsPage() {
     setSettings(await api.resetOnboarding());
   }
 
+  const paletteInfo: Record<Palette, { name: string; desc: StringKey; swatch: string }> = {
+    graphite: { name: t('paletteGraphite'), desc: 'paletteGraphiteDesc', swatch: 'linear-gradient(135deg, #3a3a3a, #9a9a9a)' },
+    'vice-city': { name: 'Vice City', desc: 'paletteViceDesc', swatch: 'linear-gradient(135deg, #ff4fa3, #7b3fe4 55%, #22d3ee)' },
+    sunset: { name: 'Sunset', desc: 'paletteSunsetDesc', swatch: 'linear-gradient(135deg, #ffc15e, #ff8a3d 40%, #d04ad8)' },
+    leonida: { name: 'Leonida', desc: 'paletteLeonidaDesc', swatch: 'linear-gradient(135deg, #2cc5b0, #7fd8c8 50%, #f2b54a)' },
+  };
+
   const themes: { id: ThemeMode; label: 'light' | 'dark' | 'system' }[] = [
     { id: 'light', label: 'light' },
     { id: 'dark', label: 'dark' },
@@ -60,6 +68,24 @@ export function SettingsPage() {
               onClick={() => void update({ themeMode: th.id })}
             >
               {t(th.label)}
+            </button>
+          ))}
+        </div>
+        <h3 className="palette-title">{t('paletteTitle')}</h3>
+        <div className="palette-options" role="radiogroup" aria-label={t('paletteTitle')}>
+          {PALETTES.map(p => (
+            <button
+              key={p}
+              type="button"
+              role="radio"
+              aria-checked={settings.palette === p}
+              className={`palette-option${settings.palette === p ? ' selected' : ''}`}
+              onClick={() => void update({ palette: p })}
+              data-palette-choice={p}
+            >
+              <span className="palette-swatch" style={{ background: paletteInfo[p].swatch }} aria-hidden="true" />
+              <strong>{paletteInfo[p].name}</strong>
+              <small>{t(paletteInfo[p].desc)}</small>
             </button>
           ))}
         </div>

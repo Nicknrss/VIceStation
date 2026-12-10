@@ -1,15 +1,77 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameSettingsInfo } from '../../../shared/types';
 import { LARP_SETTINGS, LARP_SETTINGS_BY_KEY, type LarpSettingDef } from '../../../shared/larp/catalog';
 import { coreVersion } from '../../../shared/versions';
 import { api, errorMessage } from '../../api';
-import { choiceLabel, settingAbout, settingGroupTitle, settingLabel, SETTING_GROUPS } from '../../i18n/larpSettings';
+import { choiceLabel, settingAbout, settingLabel } from '../../i18n/larpSettings';
+import type { StringKey } from '../../i18n';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
 import { RecommendedSetup } from '../../components/RecommendedSetup';
 import { SettingsTransfer } from '../../components/SettingsTransfer';
 import { SettingControl } from '../../components/SettingControl';
 import { useUnsavedGuard } from '../../state/unsaved';
+
+type TabId = 'recommended' | 'screen' | 'graphics' | 'interface' | 'system' | 'advanced' | 'files';
+
+/** Abas: o que é da tela, o que é dos gráficos, e o resto separado, em vez de uma página só para rolar. */
+const TAB_KEYS: Partial<Record<TabId, string[]>> = {
+  screen: ['resolution', 'frame_rate', 'sync_interval', 'scaling_mode', 'gamma', 'exposure'],
+  graphics: ['upscaler', 'upscaler_mode', 'upscaler_sharpening', 'frame_generation', 'frame_generator', 'reflex', 'texture_detail', 'taa', 'motion_blur', 'motion_blur_limit', 'motion_blur_scale'],
+  interface: ['language', 'hud_placement', 'hud_scale', 'first_person'],
+  system: ['nvapi_cvv', 'keep_graphics_pipelines'],
+};
+
+const TABS: { id: TabId; label: StringKey }[] = [
+  { id: 'recommended', label: 'gsTabRecommended' },
+  { id: 'screen', label: 'gsTabScreen' },
+  { id: 'graphics', label: 'gsTabGraphics' },
+  { id: 'interface', label: 'gsTabInterface' },
+  { id: 'system', label: 'gsTabSystem' },
+  { id: 'advanced', label: 'gsTabAdvanced' },
+  { id: 'files', label: 'gsTabFiles' },
+];
+
+/** Subdivisão das 81 Opções avançadas pelo nome da chave (a primeira regra que bate vence). */
+type AdvCat = 'water' | 'rt' | 'shadows' | 'textures' | 'lighting' | 'world' | 'other';
+const ADV_RULES: [AdvCat, RegExp][] = [
+  ['water', /water/],
+  ['rt', /^rt_|bvh/],
+  ['shadows', /shadow/],
+  ['textures', /texture|pom_/],
+  ['lighting', /lighting|illumination|volumetric|timecycle|lens_flare|subsurface|alpha_transmission|ssro|reflection|mirror/],
+  ['world', /lod|distance|tree|grass|imposter|cull|vehicle|fur|hair|deepsurface|tessellation|decal|particle|damage/],
+];
+const advCat = (key: string): AdvCat => ADV_RULES.find(([, re]) => re.test(key))?.[0] ?? 'other';
+const ADV_CATS: { id: AdvCat; label: StringKey }[] = [
+  { id: 'textures', label: 'gsAdvTextures' },
+  { id: 'shadows', label: 'gsAdvShadows' },
+  { id: 'lighting', label: 'gsAdvLighting' },
+  { id: 'rt', label: 'gsAdvRt' },
+  { id: 'water', label: 'gsAdvWater' },
+  { id: 'world', label: 'gsAdvWorld' },
+  { id: 'other', label: 'gsAdvOther' },
+];
+
+const ICON_PATHS: Record<TabId, string> = {
+  recommended: 'M12 3l2.4 5.6L20 9.3l-4.3 3.9 1.2 5.8L12 16l-4.9 3 1.2-5.8L4 9.3l5.6-.7z',
+  screen: 'M3 5h18v11H3zM8 20h8M12 16v4',
+  graphics: 'M4 19l5-7 4 5 3-4 4 6zM8 8.5a1.5 1.5 0 1 0 0-.01',
+  interface: 'M3 4h18v16H3zM3 9h18M8 9v11',
+  system: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
+  advanced: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4',
+  files: 'M7 4v12M3 12l4 4 4-4M17 20V8M13 12l4-4 4 4',
+};
+function TabIcon({ id }: { id: TabId }): ReactNode {
+  return (
+    <svg className="gs-tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={ICON_PATHS[id]} />
+    </svg>
+  );
+}
+
+// A última aba aberta continua aberta ao voltar para a página.
+let lastTab: TabId = 'screen';
 
 /**
  * Os ajustes do menu F10 do LARP City, gravados em data\7952987A\settings.ini.
@@ -26,7 +88,12 @@ export function GameSettingsPage() {
   const [query, setQuery] = useState('');
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [live, setLive] = useState(false);
-  const advancedRef = useRef<HTMLDetailsElement>(null);
+  const [tab, setTabState] = useState<TabId>(lastTab);
+  const [adv, setAdv] = useState<AdvCat | 'all'>('all');
+  const setTab = (id: TabId) => {
+    lastTab = id;
+    setTabState(id);
+  };
 
   const refresh = useCallback(async () => {
     try {
@@ -105,28 +172,27 @@ export function GameSettingsPage() {
     );
   }
 
-  const grouped = new Set(SETTING_GROUPS.flatMap(g => g.keys));
-  const otherPicture = LARP_SETTINGS.filter(s => s.section !== 'untested' && !grouped.has(s.key) && s.key !== 'pipeline_cache_dir');
-  const groups = [...SETTING_GROUPS.map(g => ({ id: g.id as string, title: settingGroupTitle(g.id, locale), defs: g.keys.map(k => LARP_SETTINGS_BY_KEY[k]).filter(Boolean) }))];
-  if (otherPicture.length) groups.push({ id: 'other', title: settingGroupTitle('other', locale), defs: otherPicture });
-  const advancedAll = LARP_SETTINGS.filter(s => s.section === 'untested');
-  groups.push({ id: 'untested', title: t('gsUntested'), defs: advancedAll });
+  const inTabs = new Set(Object.values(TAB_KEYS).flat());
+  const extraSystem = LARP_SETTINGS.filter(s => s.section !== 'untested' && !inTabs.has(s.key) && s.key !== 'pipeline_cache_dir');
+  const defsOf = (id: TabId): LarpSettingDef[] => {
+    if (id === 'advanced') return LARP_SETTINGS.filter(s => s.section === 'untested');
+    const keys = TAB_KEYS[id];
+    if (!keys) return [];
+    const defs = keys.map(k => LARP_SETTINGS_BY_KEY[k]).filter(Boolean);
+    return id === 'system' ? [...defs, ...extraSystem] : defs;
+  };
+  const advancedAll = defsOf('advanced');
 
   // Busca no nome traduzido, no nome original e na chave; "Alterados" mostra o que difere do arquivo.
   const q = query.trim().toLowerCase();
+  const isDirty = (def: LarpSettingDef) => value(def.key) !== current(def.key);
   const matches = (def: LarpSettingDef) =>
-    (!q || def.key.includes(q) || def.label.toLowerCase().includes(q) || settingLabel(def.key, locale).toLowerCase().includes(q)) &&
-    (!onlyChanged || value(def.key) !== current(def.key));
-  const visible = groups.map(g => ({ ...g, defs: g.defs.filter(matches), changedCount: g.defs.filter(d => value(d.key) !== current(d.key)).length }));
+    (!q || def.key.includes(q) || def.label.toLowerCase().includes(q) || settingLabel(def.key, locale).toLowerCase().includes(q)) && (!onlyChanged || isDirty(def));
   const filtering = !!q || onlyChanged;
-  const nothing = visible.every(g => g.defs.length === 0);
+  const results = TABS.map(tb => ({ ...tb, defs: defsOf(tb.id).filter(matches) })).filter(r => r.defs.length > 0);
+  const tabChanged = (id: TabId) => defsOf(id).filter(isDirty).length;
   const larpVersion = info?.larpVersion ? coreVersion(info.larpVersion) : null;
   const disabled = busy || running;
-
-  function jump(id: string) {
-    if (id === 'untested' && advancedRef.current) advancedRef.current.open = true;
-    document.getElementById(`gs-group-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
 
   const row = (def: LarpSettingDef) => {
     const overridden = info?.overriddenBy[def.key];
@@ -194,15 +260,7 @@ export function GameSettingsPage() {
             </div>
           )}
         </div>
-        <div className="button-row">
-          <button className="button text" disabled={disabled || !info?.exists} onClick={() => void resetAll()} data-testid="gs-reset">
-            {t('gsResetAll')}
-          </button>
-        </div>
       </article>
-
-      <RecommendedSetup onApplied={() => void refresh()} />
-      <SettingsTransfer onImported={() => void refresh()} />
 
       <div className="gs-toolbar" data-testid="gs-toolbar">
         <input className="text-input" type="search" placeholder={t('gsSearchAll')} value={query} onChange={e => setQuery(e.target.value)} data-testid="gs-search" />
@@ -214,44 +272,93 @@ export function GameSettingsPage() {
             {t('gsFilterChanged')} {changed.length > 0 && <b className="gs-count">{changed.length}</b>}
           </button>
         </div>
-        {!filtering && (
-          <nav className="gs-jump" aria-label={t('gsJump')}>
-            {visible.map(g => (
-              <button key={g.id} type="button" className="gs-chip" onClick={() => jump(g.id)}>
-                {g.title}
-                {g.changedCount > 0 && <b className="gs-count">{g.changedCount}</b>}
-              </button>
-            ))}
-          </nav>
-        )}
       </div>
 
-      {nothing && <div className="muted-note gs-empty" data-testid="gs-no-match">{t('gsNoMatch')}</div>}
+      {!filtering && (
+        <nav className="gs-tabs" role="tablist" aria-label={t('gsJump')} data-testid="gs-tabs">
+          {TABS.map(tb => {
+            const n = tabChanged(tb.id);
+            return (
+              <button
+                key={tb.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === tb.id}
+                className={`gs-tab${tab === tb.id ? ' active' : ''}`}
+                onClick={() => setTab(tb.id)}
+                data-testid={`gs-tab-${tb.id}`}
+              >
+                <TabIcon id={tb.id} />
+                <span>{t(tb.label)}</span>
+                {n > 0 && <b className="gs-count">{n}</b>}
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
-      {visible
-        .filter(g => g.id !== 'untested' && g.defs.length > 0)
-        .map(g => (
-          <article key={g.id} id={`gs-group-${g.id}`} className="settings-card">
-            <h2>{g.title}</h2>
-            <div className="gs-list">{g.defs.map(row)}</div>
+      {filtering && results.length === 0 && <div className="muted-note gs-empty" data-testid="gs-no-match">{t('gsNoMatch')}</div>}
+
+      {filtering &&
+        results.map(r => (
+          <article key={r.id} className="settings-card" data-testid={r.id === 'advanced' ? 'gs-advanced' : `gs-results-${r.id}`}>
+            <h2>
+              {r.id === 'advanced' ? `${t('gsUntested')} (${r.defs.length}/${advancedAll.length})` : t(r.label)}
+            </h2>
+            {r.id === 'advanced' && <div className="inline-result error">{t('gsUntestedWarn')}</div>}
+            <div className="gs-list">{r.defs.map(row)}</div>
           </article>
         ))}
 
-      {visible
-        .filter(g => g.id === 'untested' && g.defs.length > 0)
-        .map(g => (
-          <article key={g.id} id="gs-group-untested" className="settings-card">
-            <details data-testid="gs-advanced" ref={advancedRef} open={filtering || undefined}>
-              <summary>
-                <h2>
-                  {t('gsUntested')} ({filtering ? `${g.defs.length}/${advancedAll.length}` : advancedAll.length})
-                </h2>
-              </summary>
-              <div className="inline-result error">{t('gsUntestedWarn')}</div>
-              <div className="gs-list">{g.defs.map(row)}</div>
-            </details>
+      {!filtering && tab === 'recommended' && <RecommendedSetup onApplied={() => void refresh()} />}
+
+      {!filtering && tab === 'files' && (
+        <>
+          <SettingsTransfer onImported={() => void refresh()} />
+          <article className="settings-card">
+            <h2>{t('gsResetAll')}</h2>
+            <p className="muted-note">{t('gsResetText')}</p>
+            <div className="button-row">
+              <button className="button secondary" disabled={disabled || !info?.exists} onClick={() => void resetAll()} data-testid="gs-reset">
+                {t('gsResetAll')}
+              </button>
+            </div>
           </article>
-        ))}
+        </>
+      )}
+
+      {!filtering && (tab === 'screen' || tab === 'graphics' || tab === 'interface' || tab === 'system') && (
+        <article className="settings-card" data-testid={`gs-panel-${tab}`}>
+          <div className="gs-list">{defsOf(tab).map(row)}</div>
+        </article>
+      )}
+
+      {!filtering && tab === 'advanced' && (
+        <article className="settings-card" data-testid="gs-panel-advanced">
+          <div className="inline-result error">{t('gsUntestedWarn')}</div>
+          <div className="gs-subtabs" role="radiogroup" aria-label={t('gsUntested')}>
+            {[{ id: 'all' as const, label: 'gsAdvAll' as StringKey }, ...ADV_CATS].map(c => {
+              const defs = c.id === 'all' ? advancedAll : advancedAll.filter(d => advCat(d.key) === c.id);
+              const n = defs.filter(isDirty).length;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={adv === c.id}
+                  className={`gs-chip${adv === c.id ? ' active' : ''}`}
+                  onClick={() => setAdv(c.id)}
+                  data-testid={`gs-adv-${c.id}`}
+                >
+                  {t(c.label)} <span className="gs-chip-n">{defs.length}</span>
+                  {n > 0 && <b className="gs-count">{n}</b>}
+                </button>
+              );
+            })}
+          </div>
+          <div className="gs-list">{advancedAll.filter(d => adv === 'all' || advCat(d.key) === adv).map(row)}</div>
+        </article>
+      )}
 
       {changed.length > 0 && (
         <div className="gs-savebar" role="region" aria-label={t('gsUnsaved', { n: changed.length })} data-testid="gs-savebar">

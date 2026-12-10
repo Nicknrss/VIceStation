@@ -9,7 +9,9 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LOCALES, type GpuDetails, type LegacyLocalData, type Locale, type Settings, type SettingsPatch, type SystemInfo, type ThemeMode } from '../shared/types';
+import { LOCALES, PALETTES, type Palette, type GpuDetails, type LegacyLocalData, type Locale, type Settings, type SettingsPatch, type SystemInfo, type ThemeMode } from '../shared/types';
+import { matchLocale } from '../shared/locale';
+import { setMainLocale } from './i18n';
 import { log } from './logger';
 
 const DEFAULTS: Settings = {
@@ -17,6 +19,7 @@ const DEFAULTS: Settings = {
   language: 'pt-BR',
   languageChosen: false,
   themeMode: 'system',
+  palette: 'graphite',
   gameExePath: null,
   larpDir: null,
   profile: null,
@@ -100,6 +103,7 @@ function normalize(raw: unknown): Settings {
     language: isLocale(r.language) ? r.language : DEFAULTS.language,
     languageChosen: r.languageChosen === true,
     themeMode: isTheme(r.themeMode) ? r.themeMode : DEFAULTS.themeMode,
+    palette: PALETTES.includes(r.palette as Palette) ? (r.palette as Palette) : DEFAULTS.palette,
     gameExePath: isAbsPath(r.gameExePath) ? r.gameExePath : null,
     larpDir: isAbsPath(r.larpDir) ? r.larpDir : null,
     profile: r.profile === 'series-x' || r.profile === 'series-s' ? r.profile : null,
@@ -148,6 +152,7 @@ export function loadSettings(): Settings {
     log('error', 'settings.json inválido; usando padrões. Cópia preservada em', backup, error);
     cache = { ...DEFAULTS, onboarding: { ...DEFAULTS.onboarding } };
   }
+  setMainLocale(cache.languageChosen ? cache.language : matchLocale(app.getLocale()));
   return cache;
 }
 
@@ -160,6 +165,8 @@ export function updateSettings(patch: SettingsPatch): Settings {
   });
   writeAtomic(merged);
   cache = merged;
+  // As mensagens do processo principal seguem o idioma escolhido.
+  setMainLocale(merged.languageChosen ? merged.language : matchLocale(app.getLocale()));
   return merged;
 }
 

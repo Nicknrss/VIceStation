@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AchievementIcon } from './AchievementIcon';
 import { ACHIEVEMENTS_BY_ID } from '../../shared/achievements';
 import { useApp } from '../state/AppContext';
 
@@ -61,7 +62,7 @@ export function AchievementToast({ queue, onDone }: { queue: string[]; onDone: (
   return (
     <div className={`ach-toast${def.mythic ? ' mythic' : ''}`} role="status" aria-live="polite" data-testid="ach-toast" data-id={def.id} key={`${def.id}-${index}`}>
       <div className="ach-toast-badge" aria-hidden="true">
-        <TrophyIcon />
+        <AchievementIcon id={def.id} size={40} />
       </div>
       <div className="ach-toast-text">
         <span className="ach-toast-title">{t(def.mythic ? 'achToastMythic' : 'achToastTitle')}</span>

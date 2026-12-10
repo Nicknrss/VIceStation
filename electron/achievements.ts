@@ -12,6 +12,7 @@ import path from 'node:path';
 import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID } from '../shared/achievements';
 import type { AchievementPending, AchievementsState, AchievementUnlock, UnlockSource } from '../shared/types';
 
+import { T } from './i18n';
 const FILE = 'achievements.json';
 const MYTHIC = ACHIEVEMENTS.find(a => a.mythic)!;
 /** Quantos eventos do play.log lembrar para não processar duas vezes. */
@@ -118,7 +119,7 @@ export interface UnlockResult {
 
 export function unlockAchievement(dir: string, id: string, source: UnlockSource, now = new Date()): UnlockResult {
   if (!ACHIEVEMENTS_BY_ID.has(id)) throw new Error(`Conquista desconhecida: ${id}`);
-  if (id === MYTHIC.id) throw new Error('A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.');
+  if (id === MYTHIC.id) throw new Error(T('A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.'));
   const doc = load(dir);
   const newly = unlockIn(doc, id, source, now.toISOString());
   if (newly.length) save(dir, doc);
@@ -189,12 +190,12 @@ export function applyDetected(dir: string, events: DetectedEvent[]): DetectResul
 /** O jogador diz qual conquista é um id do Xbox pendente: guarda a relação e desbloqueia. */
 export function assignXboxId(dir: string, xboxId: string, id: string): UnlockResult {
   if (!ACHIEVEMENTS_BY_ID.has(id)) throw new Error(`Conquista desconhecida: ${id}`);
-  if (id === MYTHIC.id) throw new Error('A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.');
+  if (id === MYTHIC.id) throw new Error(T('A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.'));
   const doc = load(dir);
   const pending = doc.pending[xboxId];
-  if (!pending) throw new Error('Esta conquista não está mais pendente.');
+  if (!pending) throw new Error(T('Esta conquista não está mais pendente.'));
   const other = Object.entries(doc.xboxIds).find(([x, v]) => v === id && x !== xboxId);
-  if (other) throw new Error(`Esta conquista já corresponde ao nº ${other[0]} do jogo.`);
+  if (other) throw new Error(T('Esta conquista já corresponde ao nº {v0} do jogo.', { v0: other[0] }));
   doc.xboxIds[xboxId] = id;
   delete doc.pending[xboxId];
   const newly = unlockIn(doc, id, 'auto', pending.at);

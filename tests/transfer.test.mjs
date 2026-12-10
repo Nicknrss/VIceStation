@@ -8,7 +8,8 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
+import { cleanup, gsTab, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
+const { LARP_SETTINGS_BY_KEY } = await import('../shared/larp/catalog.ts');
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -159,8 +160,31 @@ describe('configuração recomendada', () => {
   const byKey = items => Object.fromEntries(items.map(i => [i.key, i.value]));
 
   test('NVIDIA de 8 GB em 1080p: DLSS, texturas um nível abaixo, Reflex, Series S e stream_budget 2500', () => {
-    const r = byKey(recommend({ ...base, gpuVendor: 'NVIDIA', vramGB: 8, display: { width: 1920, height: 1080 } }));
-    assert.deepEqual(r, { upscaler: 'dlss', resolution: '1920x1080', upscaler_mode: 'balanced', texture_detail: '1 level down', reflex: 'on', profile: 'series-s', stream_budget: '2500' });
+    const items = recommend({ ...base, gpuVendor: 'NVIDIA', vramGB: 8, display: { width: 1920, height: 1080 } });
+    assert.deepEqual(byKey(items.filter(i => !i.advanced)), { upscaler: 'dlss', resolution: '1920x1080', upscaler_mode: 'balanced', texture_detail: '1 level down', reflex: 'on', profile: 'series-s', stream_budget: '2500' });
+    // Opções avançadas: um degrau abaixo para 8 GB, todas no settings.ini e todas válidas no catálogo do LARP.
+    const adv = items.filter(i => i.advanced);
+    assert.deepEqual(byKey(adv), {
+      texture_streaming_quality: 'medium', people_texture_limit: 'medium', people_props_texture_limit: 'medium', vehicle_texture_limit: 'medium',
+      weapon_texture_limit: 'medium', hair_gpu_memory_budget: 'medium', bvh_quality: 'low', rt_directional_shadows: 'low', rt_local_shadows: 'low',
+      rt_dynamic_shadows: 'off', vehicle_hd_count: '3', water_reflection_res_x: '512', water_reflection_res_y: '256',
+    });
+    for (const i of adv) {
+      assert.equal(i.target, 'settings');
+      assert.equal(LARP_SETTINGS_BY_KEY[i.key]?.section, 'untested', i.key);
+      assert.ok(LARP_SETTINGS_BY_KEY[i.key].choices.includes(i.value), `${i.key}=${i.value}`);
+    }
+  });
+
+  test('opções avançadas: 6 GB desce mais; 12 GB só um pouco; 16 GB deixa o padrão do jogo', () => {
+    const six = byKey(recommend({ ...base, gpuVendor: 'AMD', vramGB: 6 }).filter(i => i.advanced));
+    assert.equal(six.texture_streaming_quality, 'low');
+    assert.equal(six.vehicle_hd_count, '2');
+    const twelve = byKey(recommend({ ...base, gpuVendor: 'NVIDIA', vramGB: 12 }).filter(i => i.advanced));
+    assert.equal(twelve.texture_streaming_quality, 'high');
+    assert.equal(twelve.bvh_quality, 'medium');
+    assert.equal(twelve.water_reflection_res_x, undefined);
+    assert.equal(recommend({ ...base, gpuVendor: 'AMD', vramGB: 16 }).filter(i => i.advanced).length, 0);
   });
 
   test('RX 9070 XT de 16 GB em 1440p: FSR qualidade, texturas completas, Series X, sem stream_budget', () => {
@@ -253,17 +277,27 @@ describe('interface', () => {
     const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9', VICE_STATION_TEST_DISPLAY: '1920x1080', VICE_STATION_TEST_SAVE_PATH: out, VICE_STATION_TEST_OPEN_PATH: out });
     try {
       await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      await gsTab(page, 'recommended');
       await page.click('[data-testid="rec-detect"]');
       await page.waitForSelector('[data-testid="rec-machine"]:has-text("RTX 4060")');
       await page.waitForSelector('[data-testid="rec-stream_budget"]');
+      // RTX 4060 (8 GB): opções avançadas recomendadas, mas desmarcadas até o usuário escolher.
+      await page.waitForSelector('[data-testid="rec-advanced"] [data-testid="rec-vehicle_hd_count"]:has-text("3")');
+      assert.equal(await page.locator('[data-testid="rec-texture_streaming_quality"] input').isChecked(), false);
+      await page.click('[data-testid="rec-adv-all"]');
+      assert.equal(await page.locator('[data-testid="rec-texture_streaming_quality"] input').isChecked(), true);
       await page.click('[data-testid="rec-apply"]');
       await page.waitForSelector('[data-testid="rec-all-done"]');
       const ini = fs.readFileSync(path.join(title(dir), 'settings.ini'), 'utf8');
       assert.match(ini, /^upscaler = dlss$/m);
       assert.match(ini, /^texture_detail = 1 level down$/m);
+      assert.match(ini, /^texture_streaming_quality = medium$/m);
+      assert.match(ini, /^vehicle_hd_count = 3$/m);
       assert.match(fs.readFileSync(path.join(dir, 'options.ini'), 'utf8'), /^stream_budget\s*=\s*2500$/m);
       assert.equal(JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).profile, 'series-s');
+      await gsTab(page, 'graphics');
       await page.waitForSelector('[data-testid="gs-upscaler"][data-value="dlss"]'); // página atualizada
+      await gsTab(page, 'files');
 
       await page.click('[data-testid="xfer-export"]');
       await page.waitForSelector('[data-testid="xfer-result"]:has-text("exportadas")');

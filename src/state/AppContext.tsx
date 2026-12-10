@@ -49,6 +49,10 @@ export function AppProvider({ info, initial, children }: { info: AppInfo; initia
   }, [theme]);
 
   useEffect(() => {
+    document.body.dataset.palette = settings.palette;
+  }, [settings.palette]);
+
+  useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
   }, [locale]);

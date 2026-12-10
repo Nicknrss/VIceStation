@@ -31,6 +31,7 @@ import { parseSettings, settingsFile, writeGameSettings } from './game-settings'
 import { log } from './logger';
 import { TITLE_ID, titleDir, treeStats } from './saves';
 
+import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 const tarExe = () => path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
 
@@ -124,9 +125,9 @@ export function parseSettingsExport(text: string): Line[] {
   const version = Number(header('version'));
   const format = header('format');
   if (!Number.isInteger(version) || (format !== undefined && format.toLowerCase() !== FORMAT)) {
-    throw new Error('Este arquivo não é uma exportação de configurações do LARP (falta [larp-settings] version).');
+    throw new Error(T('Este arquivo não é uma exportação de configurações do LARP (falta [larp-settings] version).'));
   }
-  if (version < 1 || version > VERSION) throw new Error(`Versão ${version} do arquivo não é lida por esta versão (lê até ${VERSION}).`);
+  if (version < 1 || version > VERSION) throw new Error(T('Versão {v0} do arquivo não é lida por esta versão (lê até {v1}).', { v0: version, v1: VERSION }));
   // A última linha de uma chave repetida vale, como no LARP.
   const seen = new Set<string>();
   return lines
@@ -204,7 +205,7 @@ const BINDING_KEYS = [...LARP_CONTROLS.map(c => c.key), ...LARP_CONTROLS.flatMap
 const ALIAS_TO_KEY = new Map(LARP_CONTROLS.flatMap(c => c.aliases.map(a => [a, c.key] as [string, string])));
 
 export async function importSettingsText(larpDir: string, text: string): Promise<ImportReport> {
-  if (Buffer.byteLength(text) > MAX_BYTES) throw new Error('Arquivo grande demais para ser uma exportação de configurações.');
+  if (Buffer.byteLength(text) > MAX_BYTES) throw new Error(T('Arquivo grande demais para ser uma exportação de configurações.'));
   const plan = planSettingsImport(text);
   let applied = 0;
   if (Object.keys(plan.settings).length) {
@@ -253,7 +254,7 @@ export async function exportSettingsTo(larpDir: string, dest: string): Promise<v
 
 export async function importSettingsFrom(larpDir: string, file: string): Promise<ImportReport> {
   const st = await fsp.stat(file);
-  if (st.size > MAX_BYTES) throw new Error('Arquivo grande demais para ser uma exportação de configurações.');
+  if (st.size > MAX_BYTES) throw new Error(T('Arquivo grande demais para ser uma exportação de configurações.'));
   return importSettingsText(larpDir, decodeText(await fsp.readFile(file)));
 }
 
@@ -272,7 +273,7 @@ export async function exportSaves(larpDir: string, dest: string): Promise<{ file
   const tdir = titleDir(larpDir);
   const parts = SAVE_PARTS.filter(p => fs.existsSync(path.join(tdir, p)));
   const files = parts.reduce((n, p) => n + treeStats(path.join(tdir, p)).files, 0);
-  if (!files) throw new Error('Não há saves nesta instalação do LARP City para exportar.');
+  if (!files) throw new Error(T('Não há saves nesta instalação do LARP City para exportar.'));
   const partial = `${dest}.partial`;
   await fsp.rm(partial, { force: true });
   try {
@@ -283,7 +284,7 @@ export async function exportSaves(larpDir: string, dest: string): Promise<{ file
     });
     const entries = await zipEntries(partial);
     const count = entries.filter(e => !e.endsWith('/')).length;
-    if (count !== files) throw new Error(`Exportação incompleta: ${count} de ${files} arquivos.`);
+    if (count !== files) throw new Error(T('Exportação incompleta: {v0} de {v1} arquivos.', { v0: count, v1: files }));
     await fsp.rm(dest, { force: true });
     await fsp.rename(partial, dest);
     log('info', `Saves exportados para ${dest} (${files} arquivos).`);
@@ -307,7 +308,7 @@ async function zipEntries(zip: string): Promise<string[]> {
  */
 export function findSaveRoot(entries: string[]): string | null {
   const norm = entries.map(e => e.replace(/\\/g, '/').replace(/^\.\//, ''));
-  if (norm.some(e => e.split('/').includes('..') || /^[a-z]:/i.test(e) || e.startsWith('/'))) throw new Error('O arquivo tem caminhos inválidos. Nada foi importado.');
+  if (norm.some(e => e.split('/').includes('..') || /^[a-z]:/i.test(e) || e.startsWith('/'))) throw new Error(T('O arquivo tem caminhos inválidos. Nada foi importado.'));
   const roots = new Set<string>();
   for (const e of norm) {
     const parts = e.split('/');
@@ -325,7 +326,7 @@ export function findSaveRoot(entries: string[]): string | null {
     // Prefere a que termina na pasta do título.
     const title = [...roots].find(r => r.split('/').pop()?.toUpperCase() === TITLE_ID);
     if (title !== undefined) return title;
-    throw new Error('O arquivo tem mais de um conjunto de saves. Nada foi importado.');
+    throw new Error(T('O arquivo tem mais de um conjunto de saves. Nada foi importado.'));
   }
   return [...roots][0];
 }
@@ -351,10 +352,10 @@ export interface ImportSavesOptions {
 export async function importSaves(o: ImportSavesOptions): Promise<{ safetyBackup: BackupEntry | null; parts: string[]; warning: 'no-storage' | null }> {
   const st = await fsp.stat(o.source);
   const isZip = st.isFile();
-  if (isZip && !/\.zip$/i.test(o.source)) throw new Error('Escolha um arquivo .zip ou uma pasta.');
+  if (isZip && !/\.zip$/i.test(o.source)) throw new Error(T('Escolha um arquivo .zip ou uma pasta.'));
   const entries = isZip ? await zipEntries(o.source) : listTree(o.source);
   const root = findSaveRoot(entries);
-  if (root === null) throw new Error('Nenhuma pasta "saves" ou "storage" foi encontrada no que você escolheu. Nada foi importado.');
+  if (root === null) throw new Error(T('Nenhuma pasta "saves" ou "storage" foi encontrada no que você escolheu. Nada foi importado.'));
   const parts = SAVE_PARTS.filter(p => entries.some(e => e.startsWith(root ? `${root}/${p}/` : `${p}/`)));
 
   const tdir = titleDir(o.larpDir);
@@ -368,7 +369,7 @@ export async function importSaves(o: ImportSavesOptions): Promise<{ safetyBackup
       larpDir: o.larpDir,
       larpVersion: o.larpVersion,
       reason: 'before-restore',
-      note: `Antes de importar ${path.basename(o.source)}`,
+      note: T('Antes de importar {v0}', { v0: path.basename(o.source) }),
       containers: o.containers,
     });
   }
@@ -388,7 +389,7 @@ export async function importSaves(o: ImportSavesOptions): Promise<{ safetyBackup
     for (const p of parts) {
       const expected = entries.filter(e => e.startsWith(root ? `${root}/${p}/` : `${p}/`) && !e.endsWith('/')).length;
       const got = treeStats(path.join(srcRoot, p)).files;
-      if (got !== expected) throw new Error(`A cópia de ${p} ficou incompleta (${got} de ${expected} arquivos). Nada foi importado.`);
+      if (got !== expected) throw new Error(T('A cópia de {v0} ficou incompleta ({v1} de {v2} arquivos). Nada foi importado.', { v0: p, v1: got, v2: expected }));
     }
     // 3. Troca pasta a pasta; se algo falhar, devolve o que já foi trocado.
     for (const p of parts) {

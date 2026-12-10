@@ -91,7 +91,7 @@ describe('interface', () => {
       // Secreta: nome escondido até revelar.
       await page.waitForSelector('[data-testid="ach-trust"]:has-text("Conquista secreta")');
       await page.click('[data-testid="ach-reveal-trust"]');
-      await page.waitForSelector('[data-testid="ach-trust"]:has-text("Complete Breakfast Run.")');
+      await page.waitForSelector('[data-testid="ach-trust"]:has-text("Conclua Breakfast Run.")');
 
       await page.click('[data-testid="ach-sound"]'); // sem som no teste
       await page.click('[data-testid="ach-unlock-baited-my-tackle"]');

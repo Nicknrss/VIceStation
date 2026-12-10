@@ -23,7 +23,7 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
 
   function show(data: RecommendationsInfo) {
     setInfo(data);
-    setChosen(new Set(data.items.filter(i => !i.done).map(id)));
+    setChosen(new Set(data.items.filter(i => !i.done && !i.advanced).map(id)));
   }
 
   async function detect() {
@@ -64,6 +64,41 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
   const val = (r: Recommendation, v: string) =>
     r.target === 'settings' ? (v === 'default' ? t('gsDefault') : choiceLabel(r.key, v, locale)) : r.target === 'profile' ? (v === 'series-s' ? 'Series S' : 'Series X') : v === 'default' ? t('gsDefault') : `${v} MB`;
   const pending = info?.items.filter(i => !i.done) ?? [];
+  const basic = info?.items.filter(i => !i.advanced) ?? [];
+  const advanced = info?.items.filter(i => i.advanced) ?? [];
+  const advPending = advanced.filter(i => !i.done && !chosen.has(id(i)));
+  const row = (r: Recommendation) => (
+    <label key={id(r)} className={`gs-row rec-row${r.done ? ' done' : ''}`} data-testid={`rec-${r.key}`}>
+      <div className="gs-text">
+        <strong>{name(r)}</strong>
+        <small>{t(`rec_${r.reason}` as StringKey, r.vars)}</small>
+        <span className="gs-meta">
+          {r.done ? (
+            <b className="ok-text">{t('recAlready', { value: val(r, r.value) })}</b>
+          ) : (
+            <>
+              {val(r, r.current)} → <b>{val(r, r.value)}</b>
+            </>
+          )}
+        </span>
+      </div>
+      {!r.done && (
+        <input
+          type="checkbox"
+          checked={chosen.has(id(r))}
+          disabled={busy || running}
+          onChange={e =>
+            setChosen(s => {
+              const n = new Set(s);
+              if (e.target.checked) n.add(id(r));
+              else n.delete(id(r));
+              return n;
+            })
+          }
+        />
+      )}
+    </label>
+  );
   const input = info?.input;
 
   return (
@@ -82,44 +117,30 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
             .join(' · ')}
         </p>
       )}
-      {info && info.items.length > 0 && (
+      {basic.length > 0 && (
         <div className="gs-list" data-testid="rec-list">
-          {info.items.map(r => (
-            <label key={id(r)} className={`gs-row rec-row${r.done ? ' done' : ''}`} data-testid={`rec-${r.key}`}>
-              <div className="gs-text">
-                <strong>{name(r)}</strong>
-                <small>{t(`rec_${r.reason}` as StringKey, r.vars)}</small>
-                <span className="gs-meta">
-                  {r.done ? (
-                    <b className="ok-text">{t('recAlready', { value: val(r, r.value) })}</b>
-                  ) : (
-                    <>
-                      {val(r, r.current)} → <b>{val(r, r.value)}</b>
-                    </>
-                  )}
-                </span>
-              </div>
-              {!r.done && (
-                <input
-                  type="checkbox"
-                  checked={chosen.has(id(r))}
-                  disabled={busy || running}
-                  onChange={e =>
-                    setChosen(s => {
-                      const n = new Set(s);
-                      if (e.target.checked) n.add(id(r));
-                      else n.delete(id(r));
-                      return n;
-                    })
-                  }
-                />
-              )}
-            </label>
-          ))}
+          {basic.map(row)}
+        </div>
+      )}
+      {advanced.length > 0 && (
+        <div className="rec-advanced" data-testid="rec-advanced">
+          <h3>{t('recAdvTitle')}</h3>
+          <p className="muted-note">{t('recAdvText')}</p>
+          {advPending.length > 0 && (
+            <button
+              className="button secondary small"
+              disabled={busy || running}
+              onClick={() => setChosen(s => new Set([...s, ...advPending.map(id)]))}
+              data-testid="rec-adv-all"
+            >
+              {t('recAdvAll', { n: advPending.length })}
+            </button>
+          )}
+          <div className="gs-list">{advanced.map(row)}</div>
         </div>
       )}
       {info && info.items.length === 0 && <p className="muted-note">{t('recNothing')}</p>}
-      {info && info.items.length > 0 && pending.length === 0 && <div className="inline-result ok" data-testid="rec-all-done">{t('recAllDone')}</div>}
+      {info && basic.length > 0 && basic.every(i => i.done) && <div className="inline-result ok" data-testid="rec-all-done">{t('recAllDone')}</div>}
       {running && <div className="inline-result error">{t('gameRunningBlock')}</div>}
       {msg && (
         <div className={`inline-result ${msg.ok ? 'ok' : 'error'}`} data-testid="rec-result">

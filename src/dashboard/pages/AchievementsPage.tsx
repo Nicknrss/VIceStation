@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ACHIEVEMENTS, ACHIEVEMENTS_TOTAL_G, type AchievementDef } from '../../../shared/achievements';
+import { achievementDescription } from '../../../shared/achievement-texts';
 import type { AchievementsState } from '../../../shared/types';
 import { api, errorMessage } from '../../api';
 import { ACH_SOUND_KEY, AchievementToast, TrophyIcon } from '../../components/AchievementToast';
+import { AchievementIcon } from '../../components/AchievementIcon';
 import { useApp } from '../../state/AppContext';
 
 type Filter = 'all' | 'unlocked' | 'locked';
@@ -41,7 +43,7 @@ export function AchievementsPage() {
       if (filter === 'locked' && isUnlocked) return false;
       if (!q) return true;
       const visible = !a.hidden || isUnlocked || revealed.has(a.id);
-      return a.name.toLowerCase().includes(q) || (visible && a.description.toLowerCase().includes(q));
+      return a.name.toLowerCase().includes(q) || (visible && (a.description.toLowerCase().includes(q) || achievementDescription(a.id, a.description, locale).toLowerCase().includes(q)));
     }).sort((a, b) => {
       // Mítica primeiro; depois desbloqueadas (mais recentes antes) e então a ordem da lista.
       if (a.mythic !== b.mythic) return a.mythic ? -1 : 1;
@@ -51,7 +53,7 @@ export function AchievementsPage() {
       if (ua || ub) return ua ? -1 : 1;
       return 0;
     });
-  }, [filter, query, unlocked, revealed]);
+  }, [filter, query, unlocked, revealed, locale]);
 
   const clearToasts = useCallback(() => setToasts([]), []);
 
@@ -181,14 +183,14 @@ export function AchievementsPage() {
           return (
             <li key={a.id} className={`ach-item${u ? ' unlocked' : ''}${a.mythic ? ' mythic' : ''}`} data-testid={`ach-${a.id}`} data-unlocked={!!u}>
               <div className="ach-icon" aria-hidden="true">
-                {secret ? '?' : <TrophyIcon />}
+                {secret ? '?' : <AchievementIcon id={a.id} size={46} locked={!unlocked[a.id]} />}
               </div>
               <div className="ach-body">
                 <div className="ach-name">
                   {secret ? t('achSecret') : a.name}
                   {a.mythic && <span className="ach-tag">{t('achMythic')}</span>}
                 </div>
-                <div className="ach-desc">{secret ? t('achSecretHint') : a.description}</div>
+                <div className="ach-desc">{secret ? t('achSecretHint') : achievementDescription(a.id, a.description, locale)}</div>
                 {u && (
                   <div className="ach-date">
                     {t('achUnlockedOn', { date: new Date(u.at).toLocaleString(locale) })}

@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 import type { GpuDetails, SystemInfo } from '../shared/types';
 import { log } from './logger';
 
+import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 
 const SCRIPT = String.raw`
@@ -102,13 +103,13 @@ function fallback(): SystemInfo {
     osVersion: os.release(),
     osBuild: '',
     arch: os.arch(),
-    cpu: `${cpus[0]?.model ?? 'Não identificado'} · ${cpus.length} threads`,
-    cpuName: cpus[0]?.model ?? 'Não identificado',
+    cpu: T('{v0} · {v1} threads', { v0: cpus[0]?.model ?? T('Não identificado'), v1: cpus.length }),
+    cpuName: cpus[0]?.model ?? T('Não identificado'),
     physicalCores: null,
     logicalCores: cpus.length,
     ram: `${ramGB} GB`,
     ramGB,
-    gpu: 'Não identificada',
+    gpu: T('Não identificada'),
     gpuDetails: [],
     detectedAt: new Date().toISOString(),
   };
@@ -136,12 +137,12 @@ export async function detectSystem(): Promise<SystemInfo> {
     osBuild: build,
     arch: raw.Arch ?? os.arch(),
     cpuName: raw.CpuName?.trim() || base.cpuName,
-    cpu: `${raw.CpuName?.trim() || base.cpuName} · ${raw.Cores ?? '?'} núcleos / ${raw.Logical ?? base.logicalCores} threads`,
+    cpu: T('{v0} · {v1} núcleos / {v2} threads', { v0: raw.CpuName?.trim() || base.cpuName, v1: raw.Cores ?? '?', v2: raw.Logical ?? base.logicalCores }),
     physicalCores: Number(raw.Cores) || null,
     logicalCores: Number(raw.Logical) || base.logicalCores,
     ramGB,
     ram: `${ramGB} GB`,
-    gpu: gpus.length ? gpus.map(g => g.name).join(' / ') : 'Não identificada',
+    gpu: gpus.length ? gpus.map(g => g.name).join(' / ') : T('Não identificada'),
     gpuDetails: gpus,
     detectedAt: new Date().toISOString(),
   };

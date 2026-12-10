@@ -16,6 +16,7 @@ import { installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
 import { log } from './logger';
 
+import { T } from './i18n';
 export interface AutoUpdateDeps {
   settings(): { larpDir: string | null; autoUpdateLarp: boolean; includePrereleases: boolean };
   releasesCache: string;
@@ -56,7 +57,7 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     const releases = await fetchReleases(deps.releasesCache);
     // Sem internet, o cache pode estar velho: não instala nada a partir dele.
     if (releases.error) {
-      set(deps, { status: 'error', message: `Não foi possível consultar o GitHub: ${releases.error}` });
+      set(deps, { status: 'error', message: T('Não foi possível consultar o GitHub: {v0}', { v0: releases.error }) });
       return state;
     }
     const pick = pickFull(releases.releases, vendor, s.includePrereleases);

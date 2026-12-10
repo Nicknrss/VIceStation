@@ -1,13 +1,14 @@
-# VIceStation — status 1.0.1
+# VIceStation — status 1.1.0
 
 ## Resumo
-A 1.0.1 volta a achar as releases do LARP, cuja lista no GitHub passou a vir vazia (agora consulta também `/releases/latest` e as tags), e lê as conquistas no formato da proposta larpcity/larp#3313 (`data\7952987A\achievements.txt` e `achievement unlocked id=<n>` no `play.log`). A 1.0.0 foi publicada em github.com/Nicknrss/VIceStation (tag v1.0.0) e trouxe:
-- **Conquistas locais:** as 55 do GTA VI, 1.000 G, com notificação animada; o jogador marca o que conquistou, e o VIceStation desbloqueia sozinho as que o LARP registrar no `play.log` (o nº do jogo é identificado uma vez pelo jogador).
-- **Atualizar e reiniciar com um clique:** baixa, instala sem o assistente e reabre; com o jogo aberto, espera ele fechar.
-- **Configuração recomendada para o PC.**
-- **Importar e exportar** configurações (formato do F10) e saves.
-- **Atualização automática do LARP**, na própria pasta atual, com a opção "Mudar local".
-- **14 idiomas completos**, incluindo o catálogo de ajustes e controles do LARP.
+A 1.1.0 inclui a correção que seria a 1.0.1 (que não chegou a ser publicada): volta a achar as releases do LARP, cuja lista no GitHub passou a vir vazia, e lê as conquistas no formato da proposta larpcity/larp#3313. Além disso:
+- **Tradução completa de verdade:** as 201 mensagens do processo principal (erros, verificações do Solucionador, resultados) passaram para os 14 idiomas, e as descrições das 55 conquistas para 13 idiomas (o inglês é o original).
+- **Ajustes do jogo em abas** (Recomendado, Tela, Gráficos, Interface, Sistema, Avançado, Importar e exportar), com as 81 Opções avançadas em 7 grupos.
+- **Configuração recomendada com Opções avançadas** pela VRAM (até 12 GB), desmarcadas por padrão.
+- **Visão geral nova:** progresso nas conquistas, últimas conquistas, tempo de jogo, último save e último backup.
+- **Paletas de cores:** Grafite, Vice City, Sunset e Leonida, cada uma clara e escura.
+- **Ícones próprios para as 55 conquistas.**
+- README e notas de release em inglês; a release publica só o `VIceStation-Setup.exe` e o `latest.yml`.
 
 ## Arquitetura
 ```
@@ -28,6 +29,9 @@ electron/   main process (CommonJS compilado por tsc → build/electron)
   recommend.ts       configuração recomendada a partir de GPU, VRAM, RAM e tela
   larp-auto-update.ts atualização automática do LARP City na pasta atual
   achievements.ts    conquistas locais (achievements.json): desbloquear, desmarcar, Mítica automática
+  achievement-watch.ts leitura do play.log e do achievements.txt do LARP
+  play-stats.ts      tempo de jogo das sessões abertas pelo VIceStation
+  i18n.ts, i18n-main/ mensagens do processo principal nos 14 idiomas
   diagnose.ts        diagnóstico de fechamentos (código + play.log + crashes.log), verificações preventivas e correções
   backups.ts         backup, restauração com backup de segurança, backup automático antes de jogar
   app-updater.ts     atualização do VIceStation (electron-updater, GitHub Releases)
@@ -37,6 +41,8 @@ shared/
   versions.ts        comparação de versões e escolha da build FULL
   larp/controls.ts   as 40 ações, o perfil Classic PC e os nomes de tecla do controls.ini (LARP v1.3.0)
   achievements.ts    as 55 conquistas do GTA VI (nome, descrição, G, nível, secreta), com as fontes
+  achievement-texts.ts descrições das conquistas traduzidas
+  locale.ts          escolha do idioma a partir do locale do Windows
   larp/catalog.ts    os 104 ajustes do settings.ini, extraídos do código-fonte do LARP City v1.3.0
 src/        interface React (Vite → build/renderer)
   onboarding/        assistente de 6 etapas
@@ -47,7 +53,7 @@ scripts/render-icon.cjs  gera assets/icon.png (npm run icon)
 tests/      node:test + Playwright/Electron; servidor local no lugar da API do GitHub
 .github/    CI, release por tag e modelos de issue
 ```
-Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.json`, `achievements.json`, `logs/`, `backups/`).
+Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.json`, `achievements.json`, `play-stats.json`, `logs/`, `backups/`).
 
 ## Funcionalidades disponíveis
 - Assistente de primeira execução: boas-vindas, idioma (sugerido pelo Windows), executável, diagnóstico, compatibilidade (baixar e instalar ou selecionar pasta existente, e perfil) e resumo. Só aparece na primeira vez e pode ser refeito nas Configurações.
@@ -55,18 +61,18 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 - **Atualizações:** versão instalada × mais recente, novidades da release, histórico, builds de teste opcionais e cache para uso sem internet.
 - **Jogar:** inicialização real pelo `bin\launch.ps1` do LARP, com perfil Series X/S, verificação de integridade (SHA-256), `game-dir.txt` automático, detecção de jogo já aberto e estado da sessão.
 - Meu jogo: dados da build, integridade, perfil, editor do `options.ini` e `play.log`.
-- **Ajustes do jogo:** 22 ajustes de imagem do F10 em grupos e 81 **Opções avançadas** (os "untested" do LARP) numa seção recolhida, tudo traduzido; controle por tipo (botões, deslizante, lista), busca geral, filtro de alterados, atalhos de grupo, ↺ por ajuste e barra de salvar; edição linha a linha do `settings.ini` (comentários e chaves desconhecidas mantidos, chaves renomeadas reconhecidas, `.bak`), bloqueada com o jogo aberto; `frame_rate` travado porque vem do `options.ini`.
+- **Ajustes do jogo:** em abas (Recomendado, Tela, Gráficos, Interface, Sistema, Avançado, Importar e exportar); 22 ajustes de imagem do F10 e 81 **Opções avançadas** (os "untested" do LARP) em 7 grupos, tudo traduzido; controle por tipo (botões, deslizante, lista), busca geral, filtro de alterados, atalhos de grupo, ↺ por ajuste e barra de salvar; edição linha a linha do `settings.ini` (comentários e chaves desconhecidas mantidos, chaves renomeadas reconhecidas, `.bak`), bloqueada com o jogo aberto; `frame_rate` travado porque vem do `options.ini`.
 - **Solucionador:** diagnóstico do último fechamento (Device Removed, amdxc64, WaterTarget, ttdb ausente, resolução personalizada, pacote incompleto, ou desconhecido), aberto sozinho quando o jogo fecha com erro; correções com um clique (shader heap NVIDIA por `larp.exe nv-profile` em PowerShell de administrador, Series S, `stream_budget`, GPU de alto desempenho, limpar cache, resolução padrão, `larp.exe zip-logs`); verificação preventiva; oferta da correção NVIDIA antes de jogar.
 - Janela minimizada enquanto o jogo roda, restaurada quando ele fecha (opcional). **Botão Parar** com confirmação: fecha normalmente e força só se preciso; não conta como erro.
 - **Controles:** modo e ícones (`menu_style.ini`), mouse e direção e teclas com captura e perfis (`controls.ini`), DualSense e teste de controle pela Gamepad API (botões, gatilhos, analógicos, vibração, lista de botões testados).
 - **Sincronização com o F10:** `settings.ini`, `controls.ini` e `menu_style.ini` observados; as páginas se atualizam sozinhas.
 - Detecção local de Windows, arquitetura, CPU, núcleos e threads, RAM, GPU, fabricante, VRAM e driver.
-- Visão geral com o botão Jogar, versão do LARP, hardware e perfil.
-- Configurações: tema; idioma; hardware com nova detecção; **atualizações do VIceStation** (verificar, baixar, reiniciar e atualizar; verificação ao abrir opcional); logs; refazer o onboarding; versão e pasta de dados.
+- Visão geral com o botão Jogar, última sessão, progresso nas conquistas, últimas conquistas, tempo de jogo, último save e backup, versão do LARP, hardware e perfil. O save é criptografado: a porcentagem vem das conquistas.
+- Configurações: tema (claro, escuro, sistema) e paleta (Grafite, Vice City, Sunset, Leonida); idioma; hardware com nova detecção; **atualizações do VIceStation** (verificar, baixar, reiniciar e atualizar; verificação ao abrir opcional); logs; refazer o onboarding; versão e pasta de dados.
 - **Saves:** saves reais da instalação (nome de exibição, data, tamanho, gravação) e armazenamento do jogo.
 - **Backups:** manual com observação, restaurar com backup de segurança, apagar com confirmação, pasta configurável, backup automático antes de jogar com limite de cópias, bloqueio com o jogo aberto.
-- **Conquistas locais:** 55 conquistas (1.000 G) com resumo, filtros, busca, secretas escondidas até Mostrar, Mítica automática, Desmarcar com confirmação e notificação animada com som opcional. Nada sai do PC.
-- **Configuração recomendada:** upscaler, resolução, modo, texturas, Reflex, pipelines, perfil e `stream_budget` pela GPU, VRAM, RAM e tela, com motivo e escolha do que aplicar.
+- **Conquistas locais:** 55 conquistas (1.000 G), cada uma com ícone próprio e descrição traduzida, com resumo, filtros, busca, secretas escondidas até Mostrar, Mítica automática, Desmarcar com confirmação e notificação animada com som opcional. Nada sai do PC.
+- **Configuração recomendada:** upscaler, resolução, modo, texturas, Reflex, pipelines, perfil e `stream_budget` pela GPU, VRAM, RAM e tela, com motivo e escolha do que aplicar; nas placas de até 12 GB, também 13 Opções avançadas que mais gastam VRAM (desmarcadas por padrão).
 - **Importar/exportar configurações** (formato do F10, sem nada específico da máquina) e **saves** (`.zip`, backup ou pasta, com backup de segurança; cria `data\\7952987A\\saves` numa instalação nova).
 - **Alterações não salvas:** ao trocar de página com rascunho em Ajustes do jogo ou em Meu jogo, pergunta Salvar / Cancelar alterações / Continuar editando.
 - **Avisos de atualização** do VIceStation e do LARP no topo das páginas e com ponto no menu.
@@ -78,17 +84,25 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 - Trocar os botões do próprio controle: o LARP v1.3.0 não oferece. O `controls.ini` só liga teclado e mouse aos botões.
 - Pacotes UPDATE do LARP: o app sempre instala a build FULL numa pasta nova (o caminho recomendado pelo LARP); não aplica UPDATE sobre uma pasta existente.
 - Assinatura digital do instalador (SmartScreen avisa na primeira instalação).
-- Ficam no inglês original: as dicas das ações de controle (texto ao passar o mouse) e os nomes e descrições das conquistas, como no jogo.
+- Ficam no inglês original: as dicas das ações de controle (texto ao passar o mouse) e os nomes das conquistas e das missões, como no jogo.
+- Porcentagem de conclusão lida do save: o save é criptografado.
 - Mover uma instalação existente do LARP para outra pasta. Hoje "Mudar local" vale para a próxima instalação ou atualização.
 
 ## Plano das próximas versões
 - Conquistas automáticas de fato dependem da PR larpcity/larp#3313: ela foi aprovada, mas ainda não foi incluída numa versão do LARP. O VIceStation já lê o formato dela. Não abrimos uma PR própria, porque concorreria com essa (regras do `AGENTS.md` §3 do LARP).
-- A instalação silenciosa da atualização do app só pode ser testada de ponta a ponta quando existir uma versão mais nova que a 1.0.0.
+- A instalação silenciosa da atualização do app (1.0.0 → 1.1.0) só pode ser conferida de ponta a ponta depois de publicar a 1.1.0. A release não tem mais o `.blockmap`: o electron-updater cai para o download completo.
 - Importar backups de outra pasta e exportar um save isolado.
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
-- `npm test`: **113 de 113 passando** (1.0.1: busca de releases com a lista vazia, pela /latest e pelas tags; leitura do `achievements.txt` e da linha `achievement unlocked`, sem contar duas vezes).
+- `npm test`: **118 de 118 passando**. Novos ou alterados na 1.1.0:
+  - **tradução do processo principal:** toda mensagem `T('…')` do código existe nas 13 tabelas, com os mesmos marcadores e quebras de linha; `T` troca de idioma e cai no português sem tradução;
+  - **conquistas:** as 55 têm ícone próprio e descrição nos 13 idiomas; a página mostra a descrição traduzida;
+  - **recomendação:** opções avançadas para 6, 8 e 12 GB (nenhuma com 16 GB), todas válidas no catálogo do LARP; na tela vêm desmarcadas, "Marcar as avançadas" marca e aplicar grava no `settings.ini`;
+  - **Ajustes do jogo em abas:** abre em Tela; contagem de alterações por aba; busca mostra resultados de todas as abas; Avançado com 81 itens e o grupo Água só com ajustes de água; Importar e exportar com o card de transferência e o reset.
+- Auditoria de idioma (todas as páginas em inglês, procurando texto em português): nada na interface; só aparecem linhas do log interno de diagnóstico.
+- Conferido visualmente: Visão geral (Grafite, Vice City e Sunset claro), abas de Ajustes do jogo, Recomendado, Conquistas com os ícones, paletas em Configurações.
+- Na 1.0.1: **113 de 113** (1.0.1: busca de releases com a lista vazia, pela /latest e pelas tags; leitura do `achievements.txt` e da linha `achievement unlocked`, sem contar duas vezes).
 - Na 1.0.0: **108 de 108**. Novos nesta versão:
   - **conquistas automáticas:** leitura das linhas do LARP com cores ANSI e CRLF; nº novo fica pendente, identificado uma vez e depois desbloqueia sozinho; cada evento conta uma vez (desmarcar não é desfeito ao reler o mesmo log); uma conquista não recebe dois números; a Mítica vem junto com a última; na tela, ponto no menu, identificação, notificação e etiqueta "Automática";
   - **Atualizar e reiniciar:** com uma versão nova simulada, um clique baixa e chega a "Reiniciando" (registrado no log); com o jogo aberto, espera ele fechar e então reinicia;

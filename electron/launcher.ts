@@ -14,6 +14,7 @@ import { launchScriptFor } from './controls';
 import { larpPaths } from './larp';
 import { log } from './logger';
 
+import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File'];
 const GAME_PROCESSES = ['larp.exe', 'game_scarlett_master.exe'];
@@ -65,7 +66,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 export async function stopGame(): Promise<LaunchResult> {
   const GRACE_MS = 8000;
   const current = await getStatus();
-  if (!current.running) return { ok: true, message: 'O jogo não está aberto.' };
+  if (!current.running) return { ok: true, message: T('O jogo não está aberto.') };
   stopRequested = current.source === 'vice-station';
   const images = GAME_PROCESSES.flatMap(name => ['/IM', name]);
   log('info', 'Parar o jogo: pedindo para fechar.');
@@ -82,10 +83,10 @@ export async function stopGame(): Promise<LaunchResult> {
   }
   if (await findRunningGame()) {
     stopRequested = false;
-    return { ok: false, message: 'Não foi possível fechar o jogo. Feche pela própria janela ou pelo Gerenciador de Tarefas.' };
+    return { ok: false, message: T('Não foi possível fechar o jogo. Feche pela própria janela ou pelo Gerenciador de Tarefas.') };
   }
   if (current.source === 'external') setStatus({ running: false, source: null, pid: null, startedAt: null });
-  return { ok: true, message: forced ? 'O jogo não respondeu ao pedido de fechar e foi encerrado à força.' : 'Jogo fechado.' };
+  return { ok: true, message: forced ? T('O jogo não respondeu ao pedido de fechar e foi encerrado à força.') : T('Jogo fechado.') };
 }
 
 export async function configureGameDir(larpDir: string, gameDir: string): Promise<LaunchResult> {
@@ -98,19 +99,19 @@ export async function configureGameDir(larpDir: string, gameDir: string): Promis
       timeout: 30000,
     });
     log('info', '[configure.ps1]', stdout.trim());
-    return { ok: true, message: `Pasta do jogo registrada no LARP: ${gameDir}` };
+    return { ok: true, message: T('Pasta do jogo registrada no LARP: {v0}', { v0: gameDir }) };
   } catch (error) {
     const e = error as { stderr?: string; message?: string };
     const detail = (e.stderr || e.message || String(error)).trim();
     log('error', 'configure.ps1 falhou:', detail);
-    return { ok: false, message: `O configure.ps1 do LARP falhou: ${detail.split(/\r?\n/)[0]}` };
+    return { ok: false, message: T('O configure.ps1 do LARP falhou: {v0}', { v0: detail.split(/\r?\n/)[0] }) };
   }
 }
 
 export async function launch(larpDir: string, profile: Profile): Promise<LaunchResult> {
   const current = await getStatus();
   if (current.running) {
-    return { ok: false, message: current.source === 'external' ? 'O jogo já está aberto (iniciado fora do VIceStation).' : 'O jogo já está em execução.' };
+    return { ok: false, message: current.source === 'external' ? T('O jogo já está aberto (iniciado fora do VIceStation).') : T('O jogo já está em execução.') };
   }
   const { script, note: scriptNote } = await launchScriptFor(larpDir);
   const args = [...PS_ARGS, script, ...(profile === 'series-s' ? ['-SeriesS'] : [])];
@@ -148,8 +149,8 @@ export async function launch(larpDir: string, profile: Profile): Promise<LaunchR
   });
 
   const early = await Promise.race([exited, new Promise<'running'>(r => setTimeout(() => r('running'), EARLY_FAILURE_MS))]);
-  if (early === 'running') return { ok: true, message: 'Jogo iniciado. A primeira execução de uma versão nova monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.' + (scriptNote ? ` ${scriptNote}` : '') };
-  if (early === 0) return { ok: true, message: 'O launch.ps1 terminou sem erro.' };
-  const reason = output.filter(l => !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)).slice(-3).join(' ') || `código ${early}`;
-  return { ok: false, message: `O LARP não iniciou: ${reason}` };
+  if (early === 'running') return { ok: true, message: T('Jogo iniciado. A primeira execução de uma versão nova monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.') + (scriptNote ? ` ${scriptNote}` : '') };
+  if (early === 0) return { ok: true, message: T('O launch.ps1 terminou sem erro.') };
+  const reason = output.filter(l => !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)).slice(-3).join(' ') || T('código {v0}', { v0: early });
+  return { ok: false, message: T('O LARP não iniciou: {v0}', { v0: reason }) };
 }

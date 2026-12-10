@@ -104,8 +104,20 @@ export function makeFakeLarpZip(zipFile, opts) {
 }
 
 /** Muda um ajuste em Ajustes do jogo, qualquer que seja o controle (botões, lista ou deslizante). */
+/** Abre uma aba de Ajustes do jogo (recommended, screen, graphics, interface, system, advanced, files). */
+export async function gsTab(page, id) {
+  await page.click(`[data-testid="gs-tab-${id}"]`);
+  await page.waitForSelector(`[data-testid="gs-tab-${id}"][aria-selected="true"]`);
+}
+
+/** Muda um ajuste do jogo, abrindo a aba onde ele está se precisar. */
 export async function setGameSetting(page, key, value) {
   const row = `[data-testid="gs-${key}"]`;
+  if (!(await page.locator(row).count()))
+    for (const id of ['screen', 'graphics', 'interface', 'system', 'advanced']) {
+      await gsTab(page, id);
+      if (await page.locator(row).count()) break;
+    }
   const select = page.locator(`${row} select`);
   if (await select.count()) await select.selectOption(value);
   else await page.click(`${row} [data-choice="${value}"]`);

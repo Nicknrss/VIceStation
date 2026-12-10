@@ -1,6 +1,34 @@
 # Changelog
 
-## 1.0.1 (2026-12-10)
+## 1.1.0 (2026-12-10)
+
+> Release notes are in English from this version on. Earlier entries stay in Portuguese.
+
+### Fixed
+- **Downloading LARP City works again.** The release list of larpcity/larp on GitHub now comes back empty, even though v1.3.0 is still published (it only shows up through the tag link), so new VIceStation users could not download LARP. VIceStation now also asks GitHub for the latest release and, when the list is empty, looks up the version tags one by one (non-version tags are skipped). Tested against the real GitHub API: v1.3.0 shows up with its AMD and NVIDIA packages and the hashes used for validation.
+- **Everything is really translated now.** Error messages, troubleshooting checks and results that came from the app core were still in Portuguese in every language; all 201 of them are now translated into the 14 languages, and a test checks that every message in the code exists in every language. Numbers in messages use the chosen language's format.
+
+### Added
+- **Game settings in tabs:** Recommended, Display, Graphics, Interface, System, Advanced and Import and export, each with an icon and a count of unsaved changes, instead of one long page. The 81 advanced options are split into Textures, Shadows, Lighting and effects, Ray tracing, Water, World and detail, and Other. Search still looks through every tab. The last tab you used stays open.
+- **The recommended setup now covers the advanced options too.** On cards with up to 12 GB of VRAM, VIceStation recommends one step down on the advanced settings that use the most video memory: texture limits and streaming, ray tracing, vehicles in high detail and water reflection (each step depends on 6, 8 or 12 GB). With 16 GB or more, the game's own default stays. LARP marks these options as untested, so they are listed apart and start unchecked; one click checks them all.
+- **A livelier Overview:**
+  - achievement progress (count, G earned and a progress ring);
+  - your latest achievements;
+  - play time and number of sessions;
+  - when the game last saved and when the last backup was made;
+  - the last session in the header.
+  
+  The game save is encrypted, so the completion percentage of the save itself cannot be read. The Overview says so and shows achievement progress instead of an invented number. Play time counts only sessions launched through VIceStation, starting with this version.
+- **Color palettes** in Settings: Graphite (the original look), Vice City (neon pink and cyan), Sunset (orange and purple) and Leonida (sea teal and golden sand). Each one has a light and a dark version that follow the light/dark mode, so Sunset with Light gives you Sunset Light. These are only colors inspired by the game's mood: no artwork, logo or font from the game is used.
+- **An icon for every achievement:** 55 original drawings, each hinting at the achievement (a fish for the fishing ones, a vault for the bank heists, a bowling pin, a UFO…). The frame color follows the trophy tier. They also show up in the unlock notification. These are not the official images.
+- **Achievement descriptions translated** into the 13 languages besides English. Achievement and mission names stay in the original English, because they are titles from the game and VIceStation does not make up unofficial localized names.
+
+### Changed
+- **Automatic achievements read the format of the LARP proposal** larpcity/larp#3313 (issue #3188), which is approved but not in a release yet. VIceStation reads `data\7952987A\achievements.txt` and the `achievement unlocked id=<n>` line in `play.log`. Each achievement counts once even if it shows up in both, and an achievement you unchecked does not come back when the same file is read again. The previous format is still accepted.
+- "Reset all settings" moved to the Import and export tab.
+- The README is now in English.
+
+## 1.0.1 (não publicada; incluída na 1.1.0)
 
 ### Corrigido
 - **Download do LARP voltou a funcionar.** A lista de releases do larpcity/larp no GitHub passou a vir vazia, embora a v1.3.0 continue publicada (só aparece pelo link da tag). Por isso, quem estava instalando o VIceStation agora não conseguia baixar o LARP. Agora o VIceStation também consulta a release mais recente e, quando a lista vem vazia, as tags de versão uma a uma, ignorando as que não são versão. Testado contra o GitHub real: a v1.3.0 aparece com os pacotes AMD e NVIDIA e os hashes para validação.

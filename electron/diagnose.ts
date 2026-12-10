@@ -19,6 +19,7 @@ import { parseSettings, settingsFile } from './game-settings';
 import { larpPaths, parseOptions } from './larp';
 import { titleDir } from './saves';
 
+import { mainLocale, T } from './i18n';
 const execFileAsync = promisify(execFile);
 
 export const CODES = {
@@ -123,24 +124,24 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
   }
 
   const base = { code, codeHex: hex(code), at: session.at, durationSec: session.durationSec };
-  const evidence: string[] = [`Código de saída ${code} (${hex(code)}) após ${session.durationSec} s.`];
+  const evidence: string[] = [T('Código de saída {v0} ({v1}) após {v2} s.', { v0: code, v1: hex(code), v2: session.durationSec })];
   const midVram = ctx.vramGB === null || ctx.vramGB <= 12;
   const seriesS: DiagnosisAction = {
     id: 'series-s',
     label: 'Usar o perfil Series S',
-    description: 'Mais leve: o LARP recomenda para placas de 6 a 12 GB de VRAM.',
+    description: T('Mais leve: o LARP recomenda para placas de 6 a 12 GB de VRAM.'),
     done: ctx.profile === 'series-s',
   };
   const budget = (mb: '2500' | '2000'): DiagnosisAction => ({
     id: mb === '2500' ? 'stream-budget-2500' : 'stream-budget-2000',
     label: `stream_budget = ${mb}`,
-    description: `Limita a memória de texturas e geometria em streaming a ${mb} MB (options.ini).`,
+    description: T('Limita a memória de texturas e geometria em streaming a {v0} MB (options.ini).', { v0: mb }),
     done: options.stream_budget === mb,
   });
   const zipLogs: DiagnosisAction = {
     id: 'zip-logs',
-    label: 'Gerar pacote de logs (larp zip-logs)',
-    description: 'Ferramenta do próprio LARP: junta os logs num .zip para relatar o problema. Confira o conteúdo antes de compartilhar.',
+    label: T('Gerar pacote de logs (larp zip-logs)'),
+    description: T('Ferramenta do próprio LARP: junta os logs num .zip para relatar o problema. Confira o conteúdo antes de compartilhar.'),
   };
 
   const find = (re: RegExp, label: string) => {
@@ -154,10 +155,10 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     return {
       ...base,
       id: 'no-replacement-shaders',
-      title: 'O LARP foi iniciado fora do pacote completo',
-      cause: 'O larp.exe não encontrou as pastas shader-replace\\, dlss\\ e fsr\\ ao lado dele: a instalação do LARP está incompleta.',
-      steps: ['Reinstale a build FULL pela página Atualizações (o VIceStation baixa e valida o pacote completo).', 'Inicie sempre pelo VIceStation, series-x.cmd ou series-s.cmd, nunca abrindo o larp.exe direto.'],
-      actions: [{ id: 'open-updates', label: 'Abrir Atualizações', description: 'Reinstalar a build FULL.' }],
+      title: T('O LARP foi iniciado fora do pacote completo'),
+      cause: T('O larp.exe não encontrou as pastas shader-replace\\, dlss\\ e fsr\\ ao lado dele: a instalação do LARP está incompleta.'),
+      steps: [T('Reinstale a build FULL pela página Atualizações (o VIceStation baixa e valida o pacote completo).'), T('Inicie sempre pelo VIceStation, series-x.cmd ou series-s.cmd, nunca abrindo o larp.exe direto.')],
+      actions: [{ id: 'open-updates', label: T('Abrir Atualizações'), description: 'Reinstalar a build FULL.' }],
       evidence,
     };
   }
@@ -169,25 +170,25 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     const steps: string[] = [];
     if (ctx.gpuVendor === 'NVIDIA' || ctx.buildVendor === 'NVIDIA') {
       const mb = recommendedHeapMb(ctx.vramGB);
-      steps.push(`NVIDIA: aumente o shader heap do driver para ${mb} MiB com "larp.exe nv-profile --mb ${mb}" (${mb === 1024 ? 'placas de até 10 GB' : 'placas acima de 10 GB'}). O VIceStation faz isso num PowerShell de administrador.`);
+      steps.push(T('NVIDIA: aumente o shader heap do driver para {v0} MiB com "larp.exe nv-profile --mb {v1}" ({v2}). O VIceStation faz isso num PowerShell de administrador.', { v0: mb, v1: mb, v2: mb === 1024 ? T('placas de até 10 GB') : T('placas acima de 10 GB') }));
       actions.push({
         id: 'nv-profile',
         label: `Corrigir: shader heap ${mb} MiB`,
-        description: 'Abre o PowerShell como administrador e roda larp.exe nv-profile (o Windows pede confirmação).',
-        confirm: `O VIceStation vai abrir o PowerShell como administrador e executar:\n\nlarp.exe nv-profile --mb ${mb}\n\nIsso cria ou atualiza o perfil "Larp (shader heap)" no driver NVIDIA. Continuar?`,
+        description: T('Abre o PowerShell como administrador e roda larp.exe nv-profile (o Windows pede confirmação).'),
+        confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nlarp.exe nv-profile --mb {v0}\n\nIsso cria ou atualiza o perfil "Larp (shader heap)" no driver NVIDIA. Continuar?', { v0: mb }),
         done: ctx.nvHeapMb === mb,
       });
     }
     if (midVram) {
-      steps.push('Em placas de 8 a 12 GB: use o perfil Series S e stream_budget = 2500 no options.ini.');
+      steps.push(T('Em placas de 8 a 12 GB: use o perfil Series S e stream_budget = 2500 no options.ini.'));
       actions.push(seriesS, budget('2500'));
     }
-    steps.push('Mantenha o driver de vídeo atualizado.');
+    steps.push(T('Mantenha o driver de vídeo atualizado.'));
     return {
       ...base,
       id: 'device-removed',
-      title: 'A placa de vídeo parou de responder (Device Removed)',
-      cause: 'O driver reiniciou a GPU durante o jogo (DXGI_ERROR_DEVICE_REMOVED). Acontece principalmente depois da tela de carregamento, em placas de 8 a 12 GB.',
+      title: T('A placa de vídeo parou de responder (Device Removed)'),
+      cause: T('O driver reiniciou a GPU durante o jogo (DXGI_ERROR_DEVICE_REMOVED). Acontece principalmente depois da tela de carregamento, em placas de 8 a 12 GB.'),
       steps,
       actions: [...actions, zipLogs],
       evidence,
@@ -198,14 +199,14 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     return {
       ...base,
       id: 'water-target',
-      title: 'Placa de vídeo errada ou sem memória de vídeo (WaterTarget)',
-      cause: 'O jogo ficou sem memória de vídeo ou rodou na GPU errada (comum em notebooks com placa integrada).',
-      steps: ['Marque o larp.exe como "Alto desempenho" nas Configurações gráficas do Windows.', 'Use o perfil Series S e stream_budget = 2000 no options.ini.'],
+      title: T('Placa de vídeo errada ou sem memória de vídeo (WaterTarget)'),
+      cause: T('O jogo ficou sem memória de vídeo ou rodou na GPU errada (comum em notebooks com placa integrada).'),
+      steps: [T('Marque o larp.exe como "Alto desempenho" nas Configurações gráficas do Windows.'), T('Use o perfil Series S e stream_budget = 2000 no options.ini.')],
       actions: [
         {
           id: 'gpu-high-performance',
-          label: 'Usar a GPU de alto desempenho para o larp.exe',
-          description: 'Grava a preferência do Windows (Configurações › Sistema › Tela › Elementos gráficos) para o larp.exe desta instalação.',
+          label: T('Usar a GPU de alto desempenho para o larp.exe'),
+          description: T('Grava a preferência do Windows (Configurações › Sistema › Tela › Elementos gráficos) para o larp.exe desta instalação.'),
           done: ctx.gpuHighPerformance,
         },
         seriesS,
@@ -220,23 +221,23 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     const amdxc = find(/amdxc64[^\n]*/i, 'log');
     const rx9000 = !!ctx.gpuName && /RX\s*90[67]0/i.test(ctx.gpuName);
     if (amdxc || (ctx.gpuVendor === 'AMD' && rx9000)) {
-      if (!amdxc && ctx.gpuName) evidence.push(`Placa ${ctx.gpuName}, da série citada no guia.`);
+      if (!amdxc && ctx.gpuName) evidence.push(T('Placa {v0}, da série citada no guia.', { v0: ctx.gpuName }));
       return {
         ...base,
         id: 'amd-shader-compiler',
-        title: amdxc ? 'Falha no compilador de shaders da AMD (amdxc64.dll)' : 'Provável falha no compilador de shaders da AMD',
-        cause: 'O compilador de shaders do driver AMD falhou durante a compilação (comum nas RX 9060 XT, 9070 e 9070 XT).',
+        title: amdxc ? T('Falha no compilador de shaders da AMD (amdxc64.dll)') : T('Provável falha no compilador de shaders da AMD'),
+        cause: T('O compilador de shaders do driver AMD falhou durante a compilação (comum nas RX 9060 XT, 9070 e 9070 XT).'),
         steps: [
-          'Atualize para a build Windows AMD mais recente, inclusive a de teste (AMD Radeon [Test]).',
-          'Limpe a pasta cache do LARP antes de abrir de novo. O cache de shaders será montado outra vez (30 a 60 minutos na primeira abertura).',
+          T('Atualize para a build Windows AMD mais recente, inclusive a de teste (AMD Radeon [Test]).'),
+          T('Limpe a pasta cache do LARP antes de abrir de novo. O cache de shaders será montado outra vez (30 a 60 minutos na primeira abertura).'),
         ],
         actions: [
-          { id: 'enable-test-builds', label: 'Ver builds AMD de teste', description: 'Ativa as builds de teste e abre Atualizações.' },
+          { id: 'enable-test-builds', label: T('Ver builds AMD de teste'), description: T('Ativa as builds de teste e abre Atualizações.') },
           {
             id: 'clear-cache',
-            label: 'Limpar o cache de shaders',
-            description: 'Apaga a pasta cache\\ do LARP (não toca em saves nem configurações).',
-            confirm: 'Apagar a pasta cache\\ desta instalação do LARP?\n\nSaves e configurações não são afetados. Na próxima abertura o jogo monta o cache de shaders de novo, o que pode levar de 30 a 60 minutos.',
+            label: T('Limpar o cache de shaders'),
+            description: T('Apaga a pasta cache\\ do LARP (não toca em saves nem configurações).'),
+            confirm: T('Apagar a pasta cache\\ desta instalação do LARP?\n\nSaves e configurações não são afetados. Na próxima abertura o jogo monta o cache de shaders de novo, o que pode levar de 30 a 60 minutos.'),
           },
           zipLogs,
         ],
@@ -250,14 +251,14 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     const missingTtdb = /\+0x3e42541/i.test(crashes) || (ttdb.file !== null && !ttdb.ok);
     if (/\+0x3e42541/i.test(crashes)) evidence.push('crashes.log: +0x3e42541');
     if (missingTtdb) {
-      evidence.push(ttdb.size === null ? `Arquivo não encontrado: ${ttdb.file}` : `${ttdb.file}: ${ttdb.size} bytes (esperado ${TTDB_SIZE}).`);
+      evidence.push(ttdb.size === null ? T('Arquivo não encontrado: {v0}', { v0: ttdb.file }) : `${ttdb.file}: ${ttdb.size} bytes (esperado ${TTDB_SIZE}).`);
       return {
         ...base,
         id: 'ttdb-missing',
-        title: 'Arquivo de texturas do jogo ausente ou incompleto',
-        cause: 'Falta o banco de texturas data\\ttdb\\graphics\\ttdb_graphics.ttpf na pasta do jogo. Cópias incompletas às vezes não têm a subpasta graphics\\.',
-        steps: [`Confira se existe data\\ttdb\\graphics\\ttdb_graphics.ttpf na pasta do jogo, com ${TTDB_SIZE.toLocaleString('pt-BR')} bytes.`, 'Se faltar, refaça a cópia do jogo a partir da sua mídia original.'],
-        actions: [{ id: 'open-game-folder', label: 'Abrir a pasta do jogo', description: 'Para conferir os arquivos.' }],
+        title: T('Arquivo de texturas do jogo ausente ou incompleto'),
+        cause: T('Falta o banco de texturas data\\ttdb\\graphics\\ttdb_graphics.ttpf na pasta do jogo. Cópias incompletas às vezes não têm a subpasta graphics\\.'),
+        steps: [T('Confira se existe data\\ttdb\\graphics\\ttdb_graphics.ttpf na pasta do jogo, com {v0} bytes.', { v0: TTDB_SIZE.toLocaleString(mainLocale()) }), T('Se faltar, refaça a cópia do jogo a partir da sua mídia original.')],
+        actions: [{ id: 'open-game-folder', label: T('Abrir a pasta do jogo'), description: T('Para conferir os arquivos.') }],
         evidence,
       };
     }
@@ -266,12 +267,12 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
       return {
         ...base,
         id: 'custom-resolution',
-        title: 'Resolução personalizada não suportada nesta build',
-        cause: 'A build do LARP não aceitou a resolução definida no settings.ini ao iniciar (corrigido nas versões mais novas).',
-        steps: ['Volte a resolução para o padrão do jogo (remove o efeito da linha resolution do settings.ini).', 'Ou atualize o LARP City.'],
+        title: T('Resolução personalizada não suportada nesta build'),
+        cause: T('A build do LARP não aceitou a resolução definida no settings.ini ao iniciar (corrigido nas versões mais novas).'),
+        steps: [T('Volte a resolução para o padrão do jogo (remove o efeito da linha resolution do settings.ini).'), 'Ou atualize o LARP City.'],
         actions: [
-          { id: 'reset-resolution', label: 'Voltar a resolução para o padrão', description: 'Grava resolution = default no settings.ini.', done: !gameSettings.resolution || gameSettings.resolution === 'default' },
-          { id: 'open-updates', label: 'Abrir Atualizações', description: 'Ver se há versão mais nova.' },
+          { id: 'reset-resolution', label: T('Voltar a resolução para o padrão'), description: T('Grava resolution = default no settings.ini.'), done: !gameSettings.resolution || gameSettings.resolution === 'default' },
+          { id: 'open-updates', label: T('Abrir Atualizações'), description: T('Ver se há versão mais nova.') },
         ],
         evidence,
       };
@@ -281,10 +282,10 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
   return {
     ...base,
     id: 'unknown',
-    title: `O jogo fechou com o código ${code} (${hex(code)})`,
-    cause: 'Este erro não está no guia de erros comuns. O play.log e o crashes.log costumam ter os detalhes.',
-    steps: ['Veja o play.log em Meu jogo.', 'Gere o pacote de logs e relate em github.com/larpcity/larp/issues, conferindo antes se não há dados pessoais.'],
-    actions: [zipLogs, { id: 'open-logs', label: 'Abrir a pasta de logs do LARP', description: 'play.log e pacotes gerados.' }],
+    title: T('O jogo fechou com o código {v0} ({v1})', { v0: code, v1: hex(code) }),
+    cause: T('Este erro não está no guia de erros comuns. O play.log e o crashes.log costumam ter os detalhes.'),
+    steps: [T('Veja o play.log em Meu jogo.'), T('Gere o pacote de logs e relate em github.com/larpcity/larp/issues, conferindo antes se não há dados pessoais.')],
+    actions: [zipLogs, { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: 'play.log e pacotes gerados.' }],
     evidence,
   };
 }
@@ -351,11 +352,11 @@ export async function runNvProfile(larpExe: string, mb: 1024 | 2048): Promise<st
     await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', outer], { windowsHide: true, timeout: 5 * 60000 });
   } catch (error) {
     const e = error as { code?: number; stderr?: string; message: string };
-    if (e.code === 1223 || /cancel/i.test(e.stderr ?? '')) throw new Error('A execução como administrador foi cancelada no aviso do Windows.');
-    throw new Error(`larp.exe nv-profile --mb ${mb} falhou (código ${e.code ?? '?'}).`);
+    if (e.code === 1223 || /cancel/i.test(e.stderr ?? '')) throw new Error(T('A execução como administrador foi cancelada no aviso do Windows.'));
+    throw new Error(T('larp.exe nv-profile --mb {v0} falhou (código {v1}).', { v0: mb, v1: e.code ?? '?' }));
   }
   const after = await nvHeapStatus(larpExe);
-  if (after.mb !== mb) throw new Error(`O comando terminou, mas o driver informa: ${after.text || 'sem resposta'}.`);
+  if (after.mb !== mb) throw new Error(T('O comando terminou, mas o driver informa: {v0}.', { v0: after.text || 'sem resposta' }));
   return after.text;
 }
 
@@ -386,21 +387,24 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     const action: DiagnosisAction = {
       id: 'nv-profile',
       label: `Corrigir: shader heap ${want} MiB`,
-      description: 'Abre o PowerShell como administrador e roda larp.exe nv-profile (o Windows pede confirmação).',
-      confirm: `O VIceStation vai abrir o PowerShell como administrador e executar:\n\nlarp.exe nv-profile --mb ${want}\n\nIsso cria ou atualiza o perfil "Larp (shader heap)" no driver NVIDIA. Continuar?`,
+      description: T('Abre o PowerShell como administrador e roda larp.exe nv-profile (o Windows pede confirmação).'),
+      confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nlarp.exe nv-profile --mb {v0}\n\nIsso cria ou atualiza o perfil "Larp (shader heap)" no driver NVIDIA. Continuar?', { v0: want }),
       done: st.mb === want,
     };
     checks.push({
       id: 'nv-heap',
       status: !st.available ? 'info' : st.mb === want ? 'ok' : st.mb === null ? 'problem' : 'warn',
-      title: 'Shader heap do driver NVIDIA',
+      title: T('Shader heap do driver NVIDIA'),
       detail: !st.available
-        ? `Não foi possível consultar o driver (${st.text || 'larp.exe nv-profile não respondeu'}).`
+        ? T('Não foi possível consultar o driver ({v0}).', { v0: st.text || T('larp.exe nv-profile não respondeu') })
         : st.mb === want
-          ? `${st.mb} MiB, o recomendado para ${nvidia.name}${nvidia.vramGB ? ` (${nvidia.vramGB} GB)` : ''}.`
+          ? T('{v0} MiB, o recomendado para {v1}{v2}.', { v0: st.mb, v1: nvidia.name, v2: nvidia.vramGB ? ` (${nvidia.vramGB} GB)` : '' })
           : st.mb === null
-            ? `Ainda no padrão do driver (512 MiB). É a causa do fechamento com o código -2005270523 (0x887A0005, Device Removed) depois da tela de carregamento. Recomendado: ${want} MiB${nvidia.vramGB ? ` para ${nvidia.vramGB} GB de VRAM` : ''}.`
-            : `${st.mb} MiB; o recomendado para ${nvidia.vramGB ?? '?'} GB de VRAM é ${want} MiB.`,
+            ? T('Ainda no padrão do driver (512 MiB). É a causa do fechamento com o código -2005270523 (0x887A0005, Device Removed) depois da tela de carregamento. Recomendado: {v0} MiB{v1}.', {
+                v0: want,
+                v1: nvidia.vramGB ? T(' para {v0} GB de VRAM', { v0: nvidia.vramGB }) : '',
+              })
+            : T('{v0} MiB; o recomendado para {v1} GB de VRAM é {v2} MiB.', { v0: st.mb, v1: nvidia.vramGB ?? '?', v2: want }),
       actions: st.available ? [action] : [],
     });
   }
@@ -412,14 +416,14 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     checks.push({
       id: 'vram',
       status: seriesS && budgetOk ? 'ok' : 'warn',
-      title: `Memória de vídeo (${vram} GB)`,
+      title: T('Memória de vídeo ({v0} GB)', { v0: vram }),
       detail:
         seriesS && budgetOk
-          ? `Perfil Series S e stream_budget = ${options.stream_budget}, como o guia recomenda para placas de 8 a 12 GB.`
-          : 'Em placas de 8 a 12 GB o guia recomenda o perfil Series S e stream_budget = 2500 no options.ini, para evitar falta de VRAM e o Device Removed.',
+          ? T('Perfil Series S e stream_budget = {v0}, como o guia recomenda para placas de 8 a 12 GB.', { v0: options.stream_budget })
+          : T('Em placas de 8 a 12 GB o guia recomenda o perfil Series S e stream_budget = 2500 no options.ini, para evitar falta de VRAM e o Device Removed.'),
       actions: [
         { id: 'series-s', label: 'Usar o perfil Series S', description: 'Perfil mais leve.', done: seriesS },
-        { id: 'stream-budget-2500', label: 'stream_budget = 2500', description: 'Limita o streaming de texturas a 2500 MB.', done: budgetOk },
+        { id: 'stream-budget-2500', label: 'stream_budget = 2500', description: T('Limita o streaming de texturas a 2500 MB.'), done: budgetOk },
       ],
     });
   }
@@ -430,11 +434,11 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     checks.push({
       id: 'hybrid-gpu',
       status: hp ? 'ok' : 'warn',
-      title: 'Placa de vídeo usada pelo jogo',
+      title: T('Placa de vídeo usada pelo jogo'),
       detail: hp
-        ? 'O Windows está configurado para rodar o larp.exe na GPU de alto desempenho.'
-        : 'Este PC tem mais de uma placa de vídeo. Sem a preferência de alto desempenho, o jogo pode rodar na integrada e fechar com -1073740791 (WaterTarget).',
-      actions: [{ id: 'gpu-high-performance', label: 'Usar a GPU de alto desempenho', description: 'Grava a preferência do Windows para o larp.exe.', done: hp }],
+        ? T('O Windows está configurado para rodar o larp.exe na GPU de alto desempenho.')
+        : T('Este PC tem mais de uma placa de vídeo. Sem a preferência de alto desempenho, o jogo pode rodar na integrada e fechar com -1073740791 (WaterTarget).'),
+      actions: [{ id: 'gpu-high-performance', label: T('Usar a GPU de alto desempenho'), description: T('Grava a preferência do Windows para o larp.exe.'), done: hp }],
     });
   }
 
@@ -443,13 +447,13 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     checks.push({
       id: 'ttdb',
       status: ttdb.ok ? 'ok' : 'problem',
-      title: 'Banco de texturas do jogo',
+      title: T('Banco de texturas do jogo'),
       detail: ttdb.ok
-        ? 'data\\ttdb\\graphics\\ttdb_graphics.ttpf presente e com o tamanho certo.'
+        ? T('data\\ttdb\\graphics\\ttdb_graphics.ttpf presente e com o tamanho certo.')
         : ttdb.size === null
-          ? 'Falta data\\ttdb\\graphics\\ttdb_graphics.ttpf na pasta do jogo: o jogo fecha depois da tela de título (-2147483645). Refaça a cópia do jogo.'
-          : `ttdb_graphics.ttpf tem ${ttdb.size} bytes; o esperado é ${TTDB_SIZE}. A cópia do jogo parece incompleta.`,
-      actions: ttdb.ok ? [] : [{ id: 'open-game-folder', label: 'Abrir a pasta do jogo', description: 'Para conferir os arquivos.' }],
+          ? T('Falta data\\ttdb\\graphics\\ttdb_graphics.ttpf na pasta do jogo: o jogo fecha depois da tela de título (-2147483645). Refaça a cópia do jogo.')
+          : T('ttdb_graphics.ttpf tem {v0} bytes; o esperado é {v1}. A cópia do jogo parece incompleta.', { v0: ttdb.size, v1: TTDB_SIZE }),
+      actions: ttdb.ok ? [] : [{ id: 'open-game-folder', label: T('Abrir a pasta do jogo'), description: T('Para conferir os arquivos.') }],
     });
   }
   return checks;

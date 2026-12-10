@@ -81,6 +81,7 @@ const api: ViceStationApi = {
   getRecommendations: () => ipcRenderer.invoke('recommend:get'),
   applyRecommendations: keys => ipcRenderer.invoke('recommend:apply', keys),
   getAchievements: () => ipcRenderer.invoke('achievements:get'),
+  getPlayStats: () => ipcRenderer.invoke('stats:get'),
   unlockAchievement: id => ipcRenderer.invoke('achievements:unlock', id),
   lockAchievement: id => ipcRenderer.invoke('achievements:lock', id),
   assignAchievement: (xboxId, id) => ipcRenderer.invoke('achievements:assign', xboxId, id),

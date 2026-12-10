@@ -9,7 +9,7 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
+import { cleanup, gsTab, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -168,6 +168,7 @@ describe('páginas Controles e Visão geral', () => {
     const { app, page } = await launch(seedUserData(larp), { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
     try {
       await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      await gsTab(page, 'graphics');
       await page.waitForSelector('[data-testid="gs-upscaler"][data-value="fsr"]');
       fs.writeFileSync(ini, '[picture]\nupscaler = dlss\n');
       await page.waitForSelector('[data-testid="gs-live"]', { timeout: 10000 });

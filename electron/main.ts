@@ -30,6 +30,9 @@ import { getLogFile, initLogger, log, readTail } from './logger';
 import { importLegacy, loadSettings, updateSettings } from './settings';
 import { detectSystem } from './system';
 
+import { setMainLocale, T } from './i18n';
+import { readPlayStats, recordSession } from './play-stats';
+import { matchLocale } from '../shared/locale';
 const isDev = process.argv.includes('--dev');
 const DEV_URL = 'http://localhost:5173';
 
@@ -75,7 +78,7 @@ function handle<A extends unknown[], R>(channel: string, fn: (event: IpcMainInvo
   ipcMain.handle(channel, async (event, ...args) => {
     if (!isTrustedSender(event)) {
       log('warn', `IPC ${channel} recusado: origem não confiável`, event.senderFrame?.url);
-      throw new Error('Origem não autorizada');
+      throw new Error(T('Origem não autorizada'));
     }
     try {
       return await fn(event, ...(args as A));
@@ -97,6 +100,7 @@ function registerIpc(): void {
   }));
 
   handle('settings:get', () => loadSettings());
+  handle('stats:get', () => readPlayStats(app.getPath('userData')));
   handle('settings:update', (_e, patch: SettingsPatch) => {
     const next = updateSettings(patch ?? {});
     if (patch?.themeMode) applyThemeMode(next.themeMode);
@@ -165,13 +169,13 @@ function registerIpc(): void {
     return { dir, freeBytes: await freeBytes(dir) };
   });
   handle('larp:install', async (event, req: InstallRequest): Promise<InstallResult> => {
-    if (isInstalling()) return { ok: false, message: 'Já existe uma instalação em andamento.' };
-    if (!req || typeof req.parentDir !== 'string' || !path.isAbsolute(req.parentDir)) return { ok: false, message: 'Pasta de instalação inválida.' };
+    if (isInstalling()) return { ok: false, message: T('Já existe uma instalação em andamento.') };
+    if (!req || typeof req.parentDir !== 'string' || !path.isAbsolute(req.parentDir)) return { ok: false, message: T('Pasta de instalação inválida.') };
     // A release e o pacote são buscados de novo aqui: o renderer só informa qual escolheu.
     const releases = await fetchReleases(releasesCache());
     const release = releases.releases.find(r => r.tag === req.tag);
     const asset = release?.assets.find(a => a.name === req.assetName && a.kind === 'FULL');
-    if (!release || !asset) return { ok: false, message: releases.error ? `Não foi possível consultar o GitHub: ${releases.error}` : 'Build FULL não encontrada na release escolhida.' };
+    if (!release || !asset) return { ok: false, message: releases.error ? T('Não foi possível consultar o GitHub: {v0}', { v0: releases.error }) : T('Build FULL não encontrada na release escolhida.') };
     // Atualização na pasta atual: a versão nova entra no lugar da instalada, e os saves vêm sempre junto.
     const current = loadSettings().larpDir;
     const targetDir = req.replaceCurrent && current && fs.existsSync(path.join(current, 'BUILD.txt')) ? current : null;
@@ -205,7 +209,7 @@ function registerIpc(): void {
   handle('larp:choose-dir', async (event): Promise<LarpInfo | null> => {
     const win = BrowserWindow.fromWebContents(event.sender);
     const current = loadSettings().larpDir;
-    const options: Electron.OpenDialogOptions = { title: 'Selecione a pasta do LARP City (a que contém BUILD.txt)', properties: ['openDirectory'], defaultPath: current ?? undefined };
+    const options: Electron.OpenDialogOptions = { title: T('Selecione a pasta do LARP City (a que contém BUILD.txt)'), properties: ['openDirectory'], defaultPath: current ?? undefined };
     // Gancho exclusivo dos testes automatizados (o diálogo nativo não é automatizável).
     const picked = process.env.VICE_STATION_TEST_PICK_LARP
       ? process.env.VICE_STATION_TEST_PICK_LARP
@@ -217,12 +221,12 @@ function registerIpc(): void {
     return info;
   });
   handle('larp:inspect', (_e, dir: unknown) => {
-    if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new Error('Caminho inválido.');
+    if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new Error(T('Caminho inválido.'));
     return inspectLarp(dir, gpuVendor());
   });
   handle('larp:write-options', async (_e, patch: Partial<Record<LarpOptionKey, string>>) => {
     const dir = loadSettings().larpDir;
-    if (!dir) throw new Error('A pasta do LARP City não está configurada.');
+    if (!dir) throw new Error(T('A pasta do LARP City não está configurada.'));
     await writeOptions(dir, patch ?? {});
     log('info', 'options.ini atualizado:', patch);
     return inspectLarp(dir, gpuVendor());
@@ -235,11 +239,11 @@ function registerIpc(): void {
   /** Garante que game-dir.txt aponta para a pasta do executável escolhido; roda configure.ps1 se preciso. */
   async function ensureGameDir(force: boolean): Promise<LaunchResult> {
     const s = loadSettings();
-    if (!s.larpDir) return { ok: false, message: 'Selecione a pasta do LARP City em Meu jogo.' };
-    if (!s.gameExePath || !fs.existsSync(s.gameExePath)) return { ok: false, message: 'O executável do jogo (Game_Scarlett_Master.exe) não foi encontrado. Selecione-o em Meu jogo.' };
+    if (!s.larpDir) return { ok: false, message: T('Selecione a pasta do LARP City em Meu jogo.') };
+    if (!s.gameExePath || !fs.existsSync(s.gameExePath)) return { ok: false, message: T('O executável do jogo (Game_Scarlett_Master.exe) não foi encontrado. Selecione-o em Meu jogo.') };
     const gameDir = path.dirname(s.gameExePath);
     const info = await inspectLarp(s.larpDir, gpuVendor());
-    if (!force && info.gameDir && path.resolve(info.gameDir).toLowerCase() === gameDir.toLowerCase()) return { ok: true, message: 'game-dir.txt já está correto.' };
+    if (!force && info.gameDir && path.resolve(info.gameDir).toLowerCase() === gameDir.toLowerCase()) return { ok: true, message: T('game-dir.txt já está correto.') };
     return configureGameDir(info.dir, gameDir);
   }
 
@@ -250,8 +254,8 @@ function registerIpc(): void {
   });
   handle('game:launch', async (_e, opts: { ignoreVendorMismatch?: boolean } | undefined): Promise<LaunchResult> => {
     const s = loadSettings();
-    if (!s.larpDir) return { ok: false, message: 'Selecione a pasta do LARP City em Meu jogo.' };
-    if (isInstalling()) return { ok: false, message: 'O LARP City está sendo atualizado. Espere terminar para jogar.' };
+    if (!s.larpDir) return { ok: false, message: T('Selecione a pasta do LARP City em Meu jogo.') };
+    if (isInstalling()) return { ok: false, message: T('O LARP City está sendo atualizado. Espere terminar para jogar.') };
     const info = await inspectLarp(s.larpDir, gpuVendor());
     if (!info.ok) return { ok: false, message: info.problems.join(' ') };
     const vendor = gpuVendor();
@@ -267,7 +271,7 @@ function registerIpc(): void {
         await autoBackupBeforeLaunch({ dir: backupDir(), larpDir: info.dir, larpVersion: info.build?.version ?? null, containers: listSaves(info.dir).containers.length, keep: s.autoBackupKeep });
       } catch (error) {
         log('warn', 'Backup automático antes de jogar falhou:', error);
-        backupNote = ` Atenção: o backup automático dos saves falhou (${error instanceof Error ? error.message : String(error)}).`;
+        backupNote = T(' Atenção: o backup automático dos saves falhou ({v0}).', { v0: error instanceof Error ? error.message : String(error) });
       }
     }
     // Sai da frente do jogo assim que ele é disparado; volta se ele falhar logo no início.
@@ -287,12 +291,12 @@ function registerIpc(): void {
   const backupsInfo = () => listBackups(backupDir(), !loadSettings().backupDir);
   const larpContext = async () => {
     const s = loadSettings();
-    if (!s.larpDir) throw new Error('Configure a pasta do LARP City em Meu jogo.');
+    if (!s.larpDir) throw new Error(T('Configure a pasta do LARP City em Meu jogo.'));
     const info = await inspectLarp(s.larpDir, gpuVendor());
     return { dir: info.dir, version: info.build?.version ?? null };
   };
   const ensureGameClosed = async () => {
-    if ((await getStatus()).running) throw new Error('Feche o jogo antes: os saves podem estar sendo gravados.');
+    if ((await getStatus()).running) throw new Error(T('Feche o jogo antes: os saves podem estar sendo gravados.'));
   };
   const result = async <T>(fn: () => Promise<T>) => {
     try {
@@ -326,7 +330,7 @@ function registerIpc(): void {
   handle('backups:delete', (_e, id: unknown) => result(() => deleteBackup(backupDir(), String(id))));
   handle('backups:choose-dir', async event => {
     const win = BrowserWindow.fromWebContents(event.sender);
-    const options: Electron.OpenDialogOptions = { title: 'Pasta dos backups de saves', properties: ['openDirectory', 'createDirectory'], defaultPath: backupDir() };
+    const options: Electron.OpenDialogOptions = { title: T('Pasta dos backups de saves'), properties: ['openDirectory', 'createDirectory'], defaultPath: backupDir() };
     const picked = process.env.VICE_STATION_TEST_PICK_BACKUP_DIR || (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths[0];
     if (!picked) return null;
     // Escolher a pasta padrão de novo volta ao modo padrão.
@@ -434,7 +438,7 @@ function registerIpc(): void {
   handle('transfer:export-settings', event =>
     result(async () => {
       const ctx = await larpContext();
-      const dest = await pickSave(event, 'Exportar configurações do LARP City', SETTINGS_EXPORT_NAME, { name: 'Configurações do LARP (.ini)', extensions: ['ini'] });
+      const dest = await pickSave(event, T('Exportar configurações do LARP City'), SETTINGS_EXPORT_NAME, { name: T('Configurações do LARP (.ini)'), extensions: ['ini'] });
       if (!dest) return null;
       await exportSettingsTo(ctx.dir, dest);
       return dest;
@@ -444,7 +448,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
-      const file = await pickOpen(event, 'Importar configurações do LARP City', ['openFile'], [{ name: 'Configurações do LARP (.ini)', extensions: ['ini', 'txt'] }]);
+      const file = await pickOpen(event, T('Importar configurações do LARP City'), ['openFile'], [{ name: T('Configurações do LARP (.ini)'), extensions: ['ini', 'txt'] }]);
       if (!file) return null;
       return importSettingsFrom(ctx.dir, file);
     }),
@@ -453,7 +457,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
-      const dest = await pickSave(event, 'Exportar saves do LARP City', `LARP-saves-${stamp()}.zip`, { name: 'Saves (.zip)', extensions: ['zip'] });
+      const dest = await pickSave(event, T('Exportar saves do LARP City'), `LARP-saves-${stamp()}.zip`, { name: 'Saves (.zip)', extensions: ['zip'] });
       if (!dest) return null;
       await exportSaves(ctx.dir, dest);
       return dest;
@@ -465,7 +469,7 @@ function registerIpc(): void {
       const ctx = await larpContext();
       const source =
         kind === 'folder'
-          ? await pickOpen(event, 'Importar saves: escolha a pasta (7952987A, saves ou a que contém as duas)', ['openDirectory'])
+          ? await pickOpen(event, T('Importar saves: escolha a pasta (7952987A, saves ou a que contém as duas)'), ['openDirectory'])
           : await pickOpen(event, 'Importar saves (.zip)', ['openFile'], [{ name: 'Saves (.zip)', extensions: ['zip'] }]);
       if (!source) return null;
       const r = await importSaves({ larpDir: ctx.dir, source, backupsDir: backupDir(), larpVersion: ctx.version, containers: listSaves(ctx.dir).containers.length });
@@ -517,7 +521,7 @@ function registerIpc(): void {
   handle('recommend:apply', (_e, keys: unknown) =>
     result(async () => {
       await ensureGameClosed();
-      if (!Array.isArray(keys) || !keys.every(k => typeof k === 'string')) throw new Error('Seleção inválida.');
+      if (!Array.isArray(keys) || !keys.every(k => typeof k === 'string')) throw new Error(T('Seleção inválida.'));
       const ctx = await larpContext();
       // Recalcula aqui: o renderer só diz quais itens quer.
       const { items } = await recommendations();
@@ -581,25 +585,25 @@ function registerIpc(): void {
           await ensureGameClosed();
           const mb = id === 'stream-budget-2500' ? '2500' : '2000';
           await writeOptions(ctx.dir, { stream_budget: mb });
-          return `stream_budget = ${mb} gravado no options.ini.`;
+          return T('stream_budget = {v0} gravado no options.ini.', { v0: mb });
         }
         case 'reset-resolution':
           await ensureGameClosed();
           await writeGameSettings(ctx.dir, { resolution: 'default' });
-          return 'Resolução de volta ao padrão do jogo.';
+          return T('Resolução de volta ao padrão do jogo.');
         case 'clear-cache': {
           await ensureGameClosed();
           const cache = path.join(ctx.dir, 'cache');
-          if (path.dirname(cache) !== ctx.dir) throw new Error('Pasta de cache inválida.');
-          if (!fs.existsSync(cache)) return 'Não havia cache de shaders para limpar.';
+          if (path.dirname(cache) !== ctx.dir) throw new Error(T('Pasta de cache inválida.'));
+          if (!fs.existsSync(cache)) return T('Não havia cache de shaders para limpar.');
           await fs.promises.rm(cache, { recursive: true, force: true });
           log('info', `Cache de shaders apagado a pedido do usuário: ${cache}`);
-          return 'Cache de shaders apagado. A próxima abertura monta o cache de novo.';
+          return T('Cache de shaders apagado. A próxima abertura monta o cache de novo.');
         }
         case 'gpu-high-performance':
           await setGpuHighPerformance(exe);
           log('info', `Preferência de GPU de alto desempenho gravada para ${exe}`);
-          return 'O Windows vai usar a GPU de alto desempenho para o larp.exe.';
+          return T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
         case 'nv-profile': {
           const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === 'NVIDIA');
           if (!gpu) throw new Error('Nenhuma placa NVIDIA detectada.');
@@ -611,11 +615,11 @@ function registerIpc(): void {
         case 'zip-logs': {
           const zip = await runZipLogs(exe, ctx.dir);
           if (zip) shell.showItemInFolder(zip);
-          return zip ? `Pacote de logs criado: ${zip}` : 'O larp.exe zip-logs terminou, mas o pacote não foi encontrado.';
+          return zip ? T('Pacote de logs criado: {v0}', { v0: zip }) : T('O larp.exe zip-logs terminou, mas o pacote não foi encontrado.');
         }
         case 'enable-test-builds':
           updateSettings({ includePrereleases: true });
-          return 'Builds de teste ativadas.';
+          return T('Builds de teste ativadas.');
         case 'open-logs': {
           const dir = larpPaths(ctx.dir).logsDir;
           if (fs.existsSync(dir)) await shell.openPath(dir);
@@ -625,7 +629,7 @@ function registerIpc(): void {
           if (s.gameExePath) await shell.openPath(path.dirname(s.gameExePath));
           return '';
         default:
-          throw new Error('Ação desconhecida.');
+          throw new Error(T('Ação desconhecida.'));
       }
     }),
   );
@@ -743,6 +747,11 @@ if (!app.requestSingleInstanceLock()) {
     initLogger();
     log('info', `VIceStation ${APP_VERSION} iniciado · Electron ${process.versions.electron} · ${os.release()} · ${isDev ? 'dev' : 'produção'}`);
     applyThemeMode(loadSettings().themeMode);
+    {
+      // Idioma das mensagens do processo principal (app.getLocale só é confiável depois do ready).
+      const s = loadSettings();
+      setMainLocale(s.languageChosen ? s.language : matchLocale(app.getLocale()));
+    }
     nativeTheme.on('updated', () => mainWindow?.webContents.send('theme:changed', effectiveTheme()));
     onStatusChange(status => {
       mainWindow?.webContents.send('game:status', status);
@@ -754,6 +763,13 @@ if (!app.requestSingleInstanceLock()) {
           fs.writeFileSync(path.join(app.getPath('userData'), 'last-session.json'), JSON.stringify(session), 'utf8');
         } catch (error) {
           log('warn', 'Não foi possível guardar a última sessão:', error);
+        }
+      }
+      if (!status.running && status.lastExit) {
+        try {
+          recordSession(app.getPath('userData'), status.lastExit.at, status.lastExit.durationSec);
+        } catch (error) {
+          log('warn', 'Não foi possível guardar o tempo de jogo:', error);
         }
       }
       // Fim da sessão: volta a mostrar o VIceStation com o resultado (e o diagnóstico, se houve erro).

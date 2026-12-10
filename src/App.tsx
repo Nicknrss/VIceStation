@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import type { AppInfo, LegacyLocalData, Settings } from '../shared/types';
 import { api, errorMessage } from './api';
+import { createT, matchLocale } from './i18n';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Dashboard } from './dashboard/Dashboard';
 import { Onboarding } from './onboarding/Onboarding';
@@ -57,13 +58,15 @@ export function App() {
 
   if (boot.status === 'loading') return <div className="boot-screen" aria-busy="true" />;
   if (boot.status === 'error') {
+    // Sem as configurações: segue o idioma do Windows.
+    const t = createT(matchLocale(navigator.language));
     return (
       <div className="boot-screen">
         <div className="settings-card">
-          <h2>Não foi possível iniciar o VIceStation</h2>
+          <h2>{t('bootError')}</h2>
           <p>{boot.message}</p>
           <button className="button primary" onClick={() => location.reload()}>
-            Recarregar
+            {t('reload')}
           </button>
         </div>
       </div>

@@ -10,7 +10,11 @@
  *  - detalhe das texturas um ou dois níveis abaixo nas placas de 8 GB ou menos;
  *  - NVIDIA Reflex ligado nas NVIDIA;
  *  - keep_graphics_pipelines só com 64 GB de RAM ou mais (o LARP diz isso);
- *  - perfil Series S e stream_budget no options.ini nas placas de até 12 GB (crashes.txt).
+ *  - perfil Series S e stream_budget no options.ini nas placas de até 12 GB (crashes.txt);
+ *  - opções avançadas que gastam memória de vídeo (limites de textura, streaming, ray tracing,
+ *    veículos em alto detalhe, reflexo da água) um degrau abaixo por faixa de VRAM, só nas placas
+ *    de até 12 GB. Acima disso o padrão do jogo fica. O LARP marca essas opções como não testadas,
+ *    então elas vêm desmarcadas e o usuário escolhe.
  * Nada é gravado aqui: a lista vai para a tela, e o usuário escolhe aplicar.
  */
 import type { Profile, Recommendation, RecommendationInput } from '../shared/types';
@@ -34,8 +38,8 @@ export function recommend(input: RecommendationInput): Recommendation[] {
   const cur = input.settings;
   const add = (r: Omit<Recommendation, 'current' | 'done'> & { current: string }) =>
     out.push({ ...r, done: r.current === r.value || (r.current === 'default' && DEFAULTS[r.key] === r.value) });
-  const setting = (key: string, value: string, reason: Recommendation['reason'], vars: Record<string, string | number> = {}) =>
-    add({ target: 'settings', key, value, current: cur[key] ?? 'default', reason, vars });
+  const setting = (key: string, value: string, reason: Recommendation['reason'], vars: Record<string, string | number> = {}, advanced = false) =>
+    add({ target: 'settings', key, value, current: cur[key] ?? 'default', reason, vars, ...(advanced ? { advanced } : {}) });
 
   const vram = input.vramGB;
   const vendor = input.gpuVendor;
@@ -85,6 +89,21 @@ export function recommend(input: RecommendationInput): Recommendation[] {
     if (vram <= 12) {
       const budget = vram <= 6 ? '2000' : '2500';
       add({ target: 'options', key: 'stream_budget', value: budget, current: input.options.stream_budget ?? 'default', reason: 'streamBudget', vars: { vram, mb: budget } });
+    }
+  }
+  // Avançadas: só onde a VRAM é curta (até 12 GB). Cada faixa desce um degrau.
+  if (vram !== null && vram <= 12) {
+    const level = vram <= 6 ? 'low' : vram <= 8 ? 'medium' : 'high';
+    const adv = (key: string, value: string, reason: Recommendation['reason'], vars: Record<string, string | number> = {}) =>
+      setting(key, value, reason, { vram, ...vars }, true);
+    for (const key of ['texture_streaming_quality', 'people_texture_limit', 'people_props_texture_limit', 'vehicle_texture_limit', 'weapon_texture_limit', 'hair_gpu_memory_budget'])
+      adv(key, level, 'advTextures');
+    for (const key of ['bvh_quality', 'rt_directional_shadows', 'rt_local_shadows']) adv(key, vram <= 8 ? 'low' : 'medium', 'advRt');
+    if (vram <= 8) adv('rt_dynamic_shadows', 'off', 'advRt');
+    adv('vehicle_hd_count', vram <= 6 ? '2' : vram <= 8 ? '3' : '4', 'advVehicles');
+    if (vram <= 8) {
+      adv('water_reflection_res_x', '512', 'advWater');
+      adv('water_reflection_res_y', '256', 'advWater');
     }
   }
   return out;

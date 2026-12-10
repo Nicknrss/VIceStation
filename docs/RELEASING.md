@@ -1,8 +1,8 @@
 # Como publicar uma versão
 
 O VIceStation se atualiza pelas **GitHub Releases** deste repositório (`Nicknrss/VIceStation`).
-O app instalado lê o `latest.yml` da release mais recente; por isso toda release precisa ter os três arquivos
-gerados pelo `electron-builder`: `VIceStation-Setup.exe`, `VIceStation-Setup.exe.blockmap` e `latest.yml`.
+O app instalado lê o `latest.yml` da release mais recente; por isso toda release precisa ter estes dois arquivos
+gerados pelo `electron-builder`: `VIceStation-Setup.exe` e `latest.yml` (o `.blockmap` não é publicado: sem ele, a atualização baixa o instalador inteiro).
 
 ## Primeira vez
 
@@ -36,7 +36,7 @@ Se o repositório tiver outro nome, troque em dois lugares: `build.publish` no `
 
 ```powershell
 npm run dist
-gh release create v0.6.0 dist/VIceStation-Setup.exe dist/VIceStation-Setup.exe.blockmap dist/latest.yml --title "VIceStation 0.6.0" --notes-file notas.md
+gh release create v0.6.0 dist/VIceStation-Setup.exe dist/latest.yml --title "VIceStation 0.6.0" --notes-file notas.md
 ```
 Evite `npm run release` (`--publish always`): ele pode criar uma segunda release para a mesma tag quando o workflow também roda.
 
