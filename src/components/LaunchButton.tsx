@@ -1,3 +1,4 @@
+import { gpuSupport, primaryGpu } from '../../shared/gpu';
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { useApp } from '../state/AppContext';
@@ -48,6 +49,16 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
     try {
       // Sem perfil salvo, grava o mesmo que a interface mostra (recomendado pela VRAM ou Series X).
       if (!settings.profile) await update({ profile: recommendedProfile(settings.systemInfo) ?? 'series-x' });
+      // Placa de uma família sem suporte no LARP: avisa uma vez por sessão (não impede de jogar).
+      const main = primaryGpu(settings.systemInfo?.gpuDetails);
+      const support = gpuSupport(main);
+      if (!ignoreVendorMismatch && main && support.status === 'unsupported' && !sessionStorage.getItem('vicestation.unsupportedAsked')) {
+        sessionStorage.setItem('vicestation.unsupportedAsked', '1');
+        if (!window.confirm(t('unsupportedGpuConfirm', { gpu: main.name, family: support.family ?? '' }))) {
+          setBusy(false);
+          return;
+        }
+      }
       if (!ignoreVendorMismatch) await nvidiaPreflight();
       const r = await api.launchGame({ ignoreVendorMismatch });
       const mismatch = /^vendor-mismatch:(\w+):(\w+)$/.exec(r.message);

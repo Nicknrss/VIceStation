@@ -1,8 +1,22 @@
 import { primaryGpu } from '../../shared/gpu';
 import { useCallback, useEffect, useState } from 'react';
-import type { GameStatus, LarpAutoUpdateState, LarpInfo, LarpVariant, Profile, SystemInfo } from '../../shared/types';
+import type { GameArt, GameStatus, LarpAutoUpdateState, LarpInfo, LarpVariant, Profile, SystemInfo } from '../../shared/types';
 import { api } from '../api';
 import { useApp } from './AppContext';
+
+/** Capa do jogo instalado (lida da pasta do jogo); recarrega quando o executável muda. */
+export function useGameArt(): GameArt | null {
+  const { settings } = useApp();
+  const [art, setArt] = useState<GameArt | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void api.getGameArt().then(a => alive && setArt(a)).catch(() => alive && setArt(null));
+    return () => {
+      alive = false;
+    };
+  }, [settings.gameExePath]);
+  return art;
+}
 
 /** Inspeciona a pasta do LARP salva (BUILD.txt, integridade, options.ini, game-dir.txt). */
 export function useLarpInfo() {

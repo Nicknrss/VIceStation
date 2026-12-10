@@ -2,7 +2,7 @@
  * Assistente de primeira execução. Cada escolha é gravada no settings.json assim que é feita;
  * "Abrir VIceStation" grava onboarding.completed e só então o App troca para o painel.
  */
-import { primaryGpu } from '../../shared/gpu';
+import { gpuSupport, primaryGpu } from '../../shared/gpu';
 import { useEffect, useRef, useState } from 'react';
 import { LOCALES, type Locale } from '../../shared/types';
 import { api, errorMessage } from '../api';
@@ -132,6 +132,7 @@ export function Onboarding() {
                 <LogoMark size={44} />
               </div>
               <div className="welcome-brand">VIceStation</div>
+              <div className="welcome-credit" data-testid="welcome-credit">{t('madeByShort')}</div>
               <div className="eyebrow">{t('welcomeEyebrow')}</div>
               <h1>
                 <Lines text={t('welcomeTitle')} />
@@ -278,6 +279,11 @@ export function Onboarding() {
                 </div>
                 {primaryGpu(settings.systemInfo?.gpuDetails) && <span className="detected-badge">{primaryGpu(settings.systemInfo?.gpuDetails)!.name}</span>}
               </div>
+              {gpuSupport(primaryGpu(settings.systemInfo?.gpuDetails)).status === 'unsupported' && (
+                <div className="inline-result error" data-testid="gpu-unsupported">
+                  {t('gpuUnsupported', { gpu: primaryGpu(settings.systemInfo?.gpuDetails)!.name, family: gpuSupport(primaryGpu(settings.systemInfo?.gpuDetails)).family ?? '' })}
+                </div>
+              )}
               <div className="larp-question" data-testid="larp-question">
                 <h2 id="larp-question-title">{t('larpQuestion')}</h2>
                 <p className="muted-note">{t('larpQuestionText')}</p>

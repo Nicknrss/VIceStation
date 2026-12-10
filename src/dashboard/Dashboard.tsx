@@ -213,7 +213,7 @@ export function Dashboard() {
     <UnsavedContext.Provider value={registry}>
     <div className="app-shell" data-testid="dashboard">
       <header className="topbar">
-        <Brand />
+        <Brand credit={t('madeByShort')} />
         <nav className="top-nav" aria-label={t('mainNav')}>
           {NAV.map(n => (
             <button

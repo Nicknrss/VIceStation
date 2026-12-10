@@ -8,14 +8,17 @@
  * A lógica (páginas, alterações não salvas, avisos) continua no Dashboard; aqui é só a apresentação.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { ACHIEVEMENTS, ACHIEVEMENTS_TOTAL_G } from '../../shared/achievements';
+import { achievementName } from '../../shared/achievement-texts';
+import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID, ACHIEVEMENTS_TOTAL_G } from '../../shared/achievements';
+import { AchievementIcon } from '../components/AchievementIcon';
+import { padKind, type PadKind } from '../gamepad/GamepadNav';
 import type { AchievementsState, PlayStats } from '../../shared/types';
 import { api } from '../api';
 import { LaunchButton } from '../components/LaunchButton';
 import { LogoMark } from '../components/Logo';
 import type { StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
-import { useGameStatus, useLarpInfo } from '../state/useGame';
+import { formatDuration, useGameArt, useGameStatus, useLarpInfo } from '../state/useGame';
 import type { PageId } from '../dashboard/Dashboard';
 
 const path = (d: string) => <path d={d} />;
@@ -52,10 +55,32 @@ function Clock() {
   return <span className="bp-clock">{now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>;
 }
 
+/** O controle conectado agora (o primeiro), pelo evento do navegador e por uma checagem leve. */
+function usePad(): { kind: PadKind; name: string } | null {
+  const [pad, setPad] = useState<{ kind: PadKind; name: string } | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const p = Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
+      setPad(prev => (p ? (prev?.name === p.id ? prev : { kind: padKind(p.id), name: p.id }) : null));
+    };
+    read();
+    const id = setInterval(read, 2000);
+    window.addEventListener('gamepadconnected', read);
+    window.addEventListener('gamepaddisconnected', read);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('gamepadconnected', read);
+      window.removeEventListener('gamepaddisconnected', read);
+    };
+  }, []);
+  return pad;
+}
+
 function TopBar({ title, onBack }: { title?: string; onBack?(): void }) {
   const { t } = useApp();
   const status = useGameStatus();
   const running = !!status?.running;
+  const pad = usePad();
   return (
     <header className="bp-top">
       {onBack ? (
@@ -65,11 +90,21 @@ function TopBar({ title, onBack }: { title?: string; onBack?(): void }) {
       ) : (
         <div className="bp-brand">
           <LogoMark size={34} />
-          <span>VIceStation</span>
+          <span>
+            VIceStation <small className="bp-credit">{t('madeByShort')}</small>
+          </span>
         </div>
       )}
       {title && <h1 className="bp-title" data-testid="page-title">{title}</h1>}
       <div className="bp-status">
+        {pad && (
+          <span className="bp-pad" data-testid="bp-pad" data-kind={pad.kind} title={pad.name}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 9h10a5 5 0 0 1 0 10c-2 0-3-2-5-2s-3 2-5 2A5 5 0 0 1 7 9z" />
+            </svg>
+            {t(pad.kind === 'playstation' ? 'bpPadPlaystation' : 'bpPadXbox')}
+          </span>
+        )}
         <span className={`bp-game-dot${running ? ' on' : ''}`} data-testid="game-indicator" data-running={running}>
           {running ? t('gameRunning') : t('systemReady')}
         </span>
@@ -86,29 +121,62 @@ export interface Tile {
   dot?: boolean;
 }
 
+/** Tempo desta sessão de jogo, atualizado a cada segundo. */
+function useElapsed(startedAt: string | null | undefined): number | null {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!startedAt) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [startedAt]);
+  return startedAt ? Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000)) : null;
+}
+
 function Home({ tiles, onOpen, onExit }: { tiles: Tile[]; onOpen(id: PageId): void; onExit(): void }) {
-  const { t, locale } = useApp();
+  const { t, locale, settings } = useApp();
   const { info } = useLarpInfo();
+  const art = useGameArt();
+  const status = useGameStatus();
+  const running = !!status?.running;
+  const elapsed = useElapsed(running ? status?.startedAt : null);
   const [stats, setStats] = useState<PlayStats | null>(null);
   const [ach, setAch] = useState<AchievementsState | null>(null);
   useEffect(() => {
     void api.getPlayStats().then(setStats);
     void api.getAchievements().then(setAch);
+  }, [running]);
+  useEffect(() => api.onAchievementsDetected(() => void api.getAchievements().then(setAch)), []);
+  useEffect(() => {
     // O Jogar é o primeiro foco, como num console.
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.bp-hero [data-testid="play"]:not([disabled])')?.focus({ preventScroll: true }));
   }, []);
   const unlocked = ach ? ACHIEVEMENTS.filter(a => ach.unlocked[a.id]) : [];
   const g = unlocked.reduce((n, a) => n + a.gamerscore, 0);
+  const recent = ach
+    ? Object.entries(ach.unlocked)
+        .filter(([id]) => ACHIEVEMENTS_BY_ID.has(id))
+        .sort((a, b) => b[1].at.localeCompare(a[1].at))
+        .slice(0, 4)
+        .map(([id, u]) => ({ def: ACHIEVEMENTS_BY_ID.get(id)!, at: u.at }))
+    : [];
   const hours = stats ? Math.floor(stats.totalSec / 3600) : 0;
   const minutes = stats ? Math.floor((stats.totalSec % 3600) / 60) : 0;
   const num = (n: number) => n.toLocaleString(locale);
+  const profile = settings.profile === 'series-s' ? 'Series S' : settings.profile === 'series-x' ? 'Series X' : null;
   return (
     <main className="bp-home" data-testid="bp-home">
-      <section className="bp-hero">
+      <section className={`bp-hero${art?.square ? ' with-cover' : ''}${running ? ' playing' : ''}`}>
+        {art?.square && <img className="bp-cover" src={art.square} alt={t('ovCoverAlt')} data-testid="bp-cover" draggable={false} />}
         <div className="bp-hero-text">
           <span className="bp-kicker">LARP City {info?.build?.version ? `v${info.build.version}` : ''}</span>
-          <h2>{t('bpHeroTitle')}</h2>
-          <p>{stats?.lastPlayedAt ? t('bpHeroLast', { when: new Date(stats.lastPlayedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }) : t('bpHeroFirst')}</p>
+          <h2>{running ? t('bpInGame') : t('bpHeroTitle')}</h2>
+          <p data-testid="bp-hero-line">
+            {running && elapsed !== null
+              ? t('bpInGameFor', { time: formatDuration(elapsed) })
+              : stats?.lastPlayedAt
+                ? t('bpHeroLast', { when: new Date(stats.lastPlayedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) })
+                : t('bpHeroFirst')}
+          </p>
           <LaunchButton large />
         </div>
         <dl className="bp-stats">
@@ -126,18 +194,42 @@ function Home({ tiles, onOpen, onExit }: { tiles: Tile[]; onOpen(id: PageId): vo
             <dt>{t('bpSessions')}</dt>
             <dd>{num(stats?.sessions ?? 0)}</dd>
           </div>
+          {profile && (
+            <div>
+              <dt>{t('bpProfile')}</dt>
+              <dd data-testid="bp-profile">{profile}</dd>
+            </div>
+          )}
         </dl>
       </section>
+      <section className="bp-recent" aria-labelledby="bp-recent-title">
+        <h3 id="bp-recent-title">{t('bpRecent')}</h3>
+        {recent.length ? (
+          <div className="bp-recent-row" data-testid="bp-recent">
+            {recent.map(({ def }) => (
+              <button key={def.id} className="bp-recent-item" onClick={() => onOpen('achievements')} data-id={def.id}>
+                <AchievementIcon id={def.id} size={40} />
+                <span>
+                  <strong>{achievementName(def.id, def.name, locale)}</strong>
+                  <small>{def.gamerscore} G</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="bp-recent-none">{t('bpRecentNone')}</p>
+        )}
+      </section>
       <nav className="bp-tiles" aria-label={t('mainNav')}>
-        {tiles.map(tile => (
-          <button key={tile.id} className="bp-tile" data-page={tile.id} onClick={() => onOpen(tile.id)}>
+        {tiles.map((tile, i) => (
+          <button key={tile.id} className="bp-tile" data-page={tile.id} onClick={() => onOpen(tile.id)} style={{ animationDelay: `${i * 35}ms` }}>
             <TileIcon id={tile.id} />
             <strong>{t(tile.label)}</strong>
             <small>{t(tile.subtitle)}</small>
             {tile.dot && <i className="bp-tile-dot" aria-hidden="true" />}
           </button>
         ))}
-        <button className="bp-tile bp-tile-exit" onClick={onExit} data-testid="bp-exit">
+        <button className="bp-tile bp-tile-exit" onClick={onExit} data-testid="bp-exit" style={{ animationDelay: `${tiles.length * 35}ms` }}>
           <TileIcon id="exit" />
           <strong>{t('padHintExitBig')}</strong>
           <small>{t('bpExitHint')}</small>
@@ -157,9 +249,11 @@ export function BigPictureLayout(props: {
   overlays: ReactNode;
 }) {
   const home = props.page === 'overview';
+  const art = useGameArt();
   return (
     <div className="bp-shell" data-testid="dashboard" data-big-layout="on">
       <div className="bp-backdrop" aria-hidden="true" />
+      {art?.wide && <div className={`bp-art${home ? '' : ' dim'}`} style={{ backgroundImage: `url("${art.wide}")` }} data-testid="bp-art" aria-hidden="true" />}
       <TopBar title={home ? undefined : props.title} onBack={home ? undefined : () => props.go('overview')} />
       {home ? (
         <Home tiles={props.tiles} onOpen={props.go} onExit={props.onExit} />

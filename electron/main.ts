@@ -24,6 +24,15 @@ import { isHybrid, primaryGpu } from '../shared/gpu';
 import { backupConfig, decideAutoTune, entryFor, readAutoTune, restoreConfig, writeAutoTune, type SessionEnd } from './auto-tune';
 import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlockAchievement } from './achievements';
 import { startAchievementWatch } from './achievement-watch';
+import { readGameArt } from './game-art';
+import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
+
+/** Monitor da janela do VIceStation (a posição normal, mesmo minimizada), em pixels reais. */
+function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
+  const display = screen.getDisplayMatching(win.isFullScreen() || win.isMaximized() ? win.getBounds() : win.getNormalBounds());
+  const physical = (r: Rect): Rect => (process.platform === 'win32' ? screen.dipToScreenRect(null, r) : r);
+  return { monitor: physical(display.bounds), work: physical(display.workArea) };
+}
 import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
@@ -128,6 +137,7 @@ function registerIpc(): void {
 
   handle('theme:effective', () => effectiveTheme());
 
+  handle('game:art', () => readGameArt(loadSettings().gameExePath));
   handle('game:choose-exe', (event) => chooseGameExe(BrowserWindow.fromWebContents(event.sender), loadSettings().gameExePath));
   handle('game:inspect-exe', (_e, file: unknown) => inspectGameExe(file));
 
@@ -295,6 +305,8 @@ function registerIpc(): void {
     }
     // Integrada + dedicada: garante que o Windows rode o jogo na dedicada (preferência por usuário).
     if (s.preferDedicatedGpu && isHybrid(s.systemInfo?.gpuDetails)) await ensureDedicatedGpu([larpPaths(info.dir).larpExe, s.gameExePath]);
+    // O monitor do VIceStation, anotado antes de minimizar: o jogo abre nele (pixels reais do Windows).
+    const placement = s.gameOnAppMonitor && mainWindow && !mainWindow.isDestroyed() ? appMonitor(mainWindow) : null;
     // Sai da frente do jogo assim que ele é disparado; volta se ele falhar logo no início.
     const minimize = s.minimizeOnLaunch && !!mainWindow && !mainWindow.isDestroyed();
     if (minimize) {
@@ -303,6 +315,7 @@ function registerIpc(): void {
     }
     const result = await launch(info.dir, s.profile ?? 'series-x');
     if (minimize && !result.ok) restoreAfterGame();
+    if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: ['larp.exe'] });
     return backupNote && result.ok ? { ...result, message: result.message + backupNote } : result;
   });
 
@@ -658,6 +671,13 @@ function registerIpc(): void {
           await ensureGameClosed();
           await writeGameSettings(ctx.dir, { rt_local_shadows: 'low' });
           return T('rt_local_shadows = low gravado no settings.ini. Reinicie o jogo para valer.');
+        case 'stream-budget-default':
+          await writeOptions(ctx.dir, { stream_budget: 'default' });
+          return T('stream_budget = default gravado no options.ini.');
+        case 'upscaler-mode-default':
+          await ensureGameClosed();
+          await writeGameSettings(ctx.dir, { upscaler_mode: 'default' });
+          return T('Modo do upscaler de volta ao padrão do jogo.');
         case 'reset-resolution':
           await ensureGameClosed();
           await writeGameSettings(ctx.dir, { resolution: 'default' });
@@ -872,6 +892,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     onStatusChange(status => {
       gameIsRunning = status.running;
+      if (!status.running) stopWindowPlacement();
       if (!status.running) setTimeout(() => achievementWatch?.scanNow(), 1500);
     });
     registerIpc();

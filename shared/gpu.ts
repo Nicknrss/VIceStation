@@ -34,3 +34,32 @@ export function isHybrid(gpus: GpuDetails[] | null | undefined): boolean {
   const list = gpus ?? [];
   return list.some(isIntegrated) && list.some(g => (g.vendor === 'NVIDIA' || g.vendor === 'AMD' || g.vendor === 'Intel') && !isIntegrated(g));
 }
+
+/**
+ * A placa tem o que o LARP exige? O LARP pede DirectX 12 Ultimate: mesh shaders e shader model 6.6
+ * (SV_Barycentrics), ray tracing (DXR) e "enhanced barriers". A mensagem do próprio LARP cita como sem
+ * suporte "GTX 10-series, RX 5000 / RDNA 1, Vega, many integrated GPUs"; o guia, GTX 10 e GTX 16; e uma
+ * RX 580 é recusada por falta de enhanced barriers (log real). Pelo nome só se afirma o que é certo:
+ * famílias sem DirectX 12 Ultimate. O resto é 'ok' (DX12 Ultimate) ou 'unknown'.
+ */
+export type GpuSupport = { status: 'ok' | 'unsupported' | 'unknown'; family: string | null };
+
+const UNSUPPORTED: Array<[RegExp, string]> = [
+  [/\bGeForce\s+GTX\s*16\d{2}/i, 'NVIDIA GeForce GTX 16'],
+  [/\bGeForce\s+GTX\s*10\d{2}/i, 'NVIDIA GeForce GTX 10'],
+  [/\bGeForce\s+(GTX|GT)\s*\d/i, 'NVIDIA GeForce GTX/GT'],
+  [/\bTITAN\s*(X|XP|V)\b/i, 'NVIDIA TITAN (Pascal/Volta)'],
+  [/\bQuadro\s+[KMP]\d/i, 'NVIDIA Quadro K/M/P'],
+  [/\bRX\s*(4[5-9]0|5[0-9]0)\b/i, 'AMD Radeon RX 400/500 (Polaris)'],
+  [/\bRX\s*5[3-7]\d{2}\b|\bPro\s+W5\d{3}\b|\bPro\s+5\d{3}M\b/i, 'AMD Radeon RX 5000 (RDNA 1)'],
+  [/\bVega\b|\bRadeon\s+VII\b/i, 'AMD Radeon Vega'],
+  [/\bR[579]\s*\d{3}\b|\bRadeon\s+HD\s*\d{4}\b/i, 'AMD Radeon R5/R7/R9/HD'],
+  [/\b(UHD|HD|Iris)(\(R\))?\s*(Xe\s*)?Graphics\b/i, 'Intel UHD/Iris'],
+];
+const SUPPORTED = /\bRTX\b|\bRX\s*(6\d{3}|7\d{3}|9\d{3})\b|\bRadeon\s+(6[0-9]0M|7[0-9]0M|8[0-9]0[MS])\b|\bArc\b/i;
+
+export function gpuSupport(g: Pick<GpuDetails, 'name'> | null | undefined): GpuSupport {
+  if (!g?.name) return { status: 'unknown', family: null };
+  for (const [re, family] of UNSUPPORTED) if (re.test(g.name)) return { status: 'unsupported', family };
+  return { status: SUPPORTED.test(g.name) ? 'ok' : 'unknown', family: null };
+}

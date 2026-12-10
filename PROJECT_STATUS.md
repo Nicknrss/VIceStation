@@ -1,7 +1,21 @@
-# VIceStation — status 1.2.5
+# VIceStation — status 1.2.6
 
 ## Resumo
-A 1.2.5 traz:
+A 1.2.6 traz:
+- **Jogo no monitor do VIceStation** (`electron/window-place.ts`): o LARP não tem opção nem variável para escolher o monitor; no modo sem borda a janela "cobre o monitor dela". Por isso, logo depois de abrir o jogo, um script PowerShell fixo (Add-Type com EnumWindows/SetWindowPos, sem comando externo) procura a janela do `larp.exe` e a leva ao monitor em que o VIceStation estava. Em tela cheia sem borda, ela passa a cobrir o monitor de destino; janela comum fica centralizada na área de trabalho. Move no máximo 3 vezes e para quando o jogo fecha. Opção `gameOnAppMonitor`, ligada por padrão. Não mexe em arquivos do jogo.
+- **Placas sem suporte** (`gpuSupport` em `shared/gpu.ts`): só afirma pelo nome o que é certo, ou seja, famílias sem DirectX 12 Ultimate (GTX 10/16, GTX/GT antigas, RX 400/500, RX 5000, Vega, R5/R7/R9/HD, Intel UHD/Iris). Aparece no Diagnóstico (verificação `gpu-support`), no assistente e numa confirmação antes de jogar (uma vez por sessão do app).
+- **Diagnóstico com os logs reais dos usuários:**
+  - nova regra `unsupported-gpu` ("unsupported GPU", "skipping adapter without enhanced barriers" ou código 78), antes das outras, porque o log da RX 580 termina num WaterTarget que não é a causa;
+  - `+0x2279daa` → `stream-budget-low` e `+0x2219650` → `series-s-native`, com as correções `stream-budget-default` e `upscaler-mode-default`;
+  - breakpoint fora do guia com `stream_budget` numérico: sugere `default`, como dica;
+  - o `play.log` agora é lido no começo (192 KB) e no fim, sem códigos ANSI.
+- **Capa do jogo** (`electron/game-art.ts`): lê `SplashScreenImage` e o maior `*Logo` do `MicrosoftGame.Config` da cópia do usuário. Só aceita nome de arquivo dentro da pasta do jogo, até 12 MB, e entrega como data URL. Aparece na Visão geral e no Big Picture.
+- **Big Picture:** capa ao lado do Jogar, tempo da sessão ao vivo, as 4 conquistas mais recentes, perfil, controle conectado e animações (respeitando "reduzir movimento").
+- **Crédito "por Nicknrss"** na barra de cima, nas boas-vindas do assistente, no Big Picture, em Configurações → Sobre (com link para o repositório) e no README.
+- **Logo novo:** o V em dois tons (a dobra) e o C com brilho; o ícone do app foi refeito (`npm run icon`).
+- **Correção:** no tema claro sem paleta, `--accent` era resolvido no `:root` com o branco do tema escuro. Agora é resolvido também no `body`.
+
+Resumo da 1.2.5:
 - **Big Picture novo:** layout próprio de console (`src/bigpicture/BigPicture.tsx`). A tela inicial tem o jogo em destaque, o Jogar grande já em foco, a jornada, o relógio e blocos para cada área. As páginas abrem numa moldura em tela cheia, com "Voltar".
 - **Assistente pergunta antes:** na etapa do LARP, antes de selecionar ou baixar, aparece "Você já tem o LARP City neste PC?", sem nada pré-escolhido. *Sim* mostra a seleção da pasta e *Não* mostra o download. Se já houver uma pasta configurada, vem marcado *Sim*.
 - **Nomes das conquistas no idioma do usuário:** antes só as descrições eram traduzidas. `ACHIEVEMENT_NAMES` e `achievementName()` em `shared/achievement-texts.ts` cobrem os 13 idiomas além do inglês, que usa o original. Valem na página Conquistas, na Visão geral e na notificação. A busca acha pelo nome traduzido e pelo original.
@@ -40,7 +54,7 @@ electron/   main process (CommonJS compilado por tsc → build/electron)
   game-settings.ts   settings.ini do LARP (ajustes do F10): leitura e edição linha a linha, como o próprio LARP
   controls.ts        controls.ini e menu_style.ini do LARP; launch-vicestation.ps1 quando a escolha de ícones exige
   transfer.ts        importar/exportar configurações (formato do F10) e saves (.zip com saves e storage)
-  (shared/gpu.ts      placa principal em PC com integrada e dedicada)
+  (shared/gpu.ts      placa principal em PC com integrada e dedicada; placas sem DirectX 12 Ultimate)
   recommend.ts       configuração recomendada: nível da placa, meta de 60 FPS, medição do play.log
   perf.ts            FPS e uso da placa medidos pelo LARP (linhas larp_gpu::host do play.log)
   auto-tune.ts       ajuste automático opcional ao fechar o jogo, com cópia e desfazer
@@ -49,6 +63,8 @@ electron/   main process (CommonJS compilado por tsc → build/electron)
   achievement-watch.ts leitura do play.log e do achievements.txt do LARP
   play-stats.ts      tempo de jogo das sessões abertas pelo VIceStation
   i18n.ts, i18n-main/ mensagens do processo principal nos 14 idiomas
+  window-place.ts    leva a janela do jogo ao monitor do VIceStation (script PowerShell fixo)
+  game-art.ts        capa e arte do jogo pelo MicrosoftGame.Config da cópia do usuário
   diagnose.ts        diagnóstico de fechamentos (código + play.log + crashes.log), verificações preventivas e correções
   backups.ts         backup, restauração com backup de segurança, backup automático antes de jogar
   app-updater.ts     atualização do VIceStation (electron-updater, GitHub Releases)
@@ -107,13 +123,22 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 
 ## Plano das próximas versões
 - Conquistas automáticas de fato dependem da PR larpcity/larp#3313: ela foi aprovada, mas ainda não foi incluída numa versão do LARP. O VIceStation já lê o formato dela. Não abrimos uma PR própria, porque concorreria com essa (regras do `AGENTS.md` §3 do LARP).
-- A atualização do app 1.2.0 → 1.2.5 pelo próprio VIceStation só pode ser conferida de ponta a ponta depois de publicar a 1.2.5. A release não tem o `.blockmap`: o electron-updater cai para o download completo.
+- A atualização do app 1.2.5 → 1.2.6 pelo próprio VIceStation só pode ser conferida de ponta a ponta depois de publicar a 1.2.6. A release não tem o `.blockmap`: o electron-updater cai para o download completo.
+- Mover a janela do jogo foi testado com uma janela de teste e com o segundo monitor real deste PC; com o jogo de verdade, ainda falta conferir numa sessão.
 - A recomendação e o ajuste automático foram testados com sessões simuladas; o ganho real de FPS no jogo depende de quem jogar e medir (a configuração foi aplicada no PC de teste, RX 9070 XT, e aguarda uma sessão).
 - Importar backups de outra pasta e exportar um save isolado.
 
 ## Verificação desta entrega
-Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
-- `npm test`: **136 de 136 passando**. Novos na 1.2.5:
+Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT, dois monitores):
+- `npm test`: **152 de 152 passando**. Novos na 1.2.6:
+  - **monitor:** com uma janela de teste, janela comum centralizada no outro monitor, tela cheia sem borda cobrindo o monitor de destino, janela já no lugar não é movida, e o segundo monitor real deste PC;
+  - **placas:** 12 nomes sem suporte (RX 580, RX 5500 XT, RX 5700 XT, Vega, GTX 1060/1660/970, UHD 630, Iris Xe, R9 390…), 7 com suporte (RTX, RX 6000/7000/9000, Arc, 780M) e desconhecida sem afirmação;
+  - **diagnóstico:** "unsupported GPU" com o nome da placa; enhanced barriers ganha do WaterTarget; `+0x2279daa` e `+0x2219650`; breakpoint desconhecido com e sem `stream_budget` manual; verificação `gpu-support` problema/ok/omitida;
+  - **capa:** leitura do `MicrosoftGame.Config` com os nomes reais, recusa de caminho fora da pasta, Visão geral e Big Picture;
+  - **Big Picture e crédito:** capa, perfil, crédito, conquistas recentes na ordem certa e abrindo a página Conquistas; crédito na barra de cima.
+- Os 3 logs reais recebidos (RX 5500 XT, RX 580 e RTX 3060), conferidos fora do repositório: os dois primeiros dão `unsupported-gpu`; o da RTX 3060 (`+0x1330a44`, fora do guia) dá desconhecido com a dica do `stream_budget` 2500 → `default`.
+- Conferido visualmente: Big Picture escuro e claro (com e sem conquistas, em inglês), barra de cima, Sobre e boas-vindas com o crédito, ícone novo.
+- Na 1.2.5: **136 de 136**. Novos na 1.2.5:
   - **placa principal:** Ryzen integrada + RTX (NVIDIA mesmo com a AMD primeiro na lista), Core Ultra + RTX, UHD + Arc A770, Ryzen 7000 + RX 7800 XT, Radeon 780M integrada, placa única não é híbrido;
   - **híbrido no app:** a build NVIDIA é aceita sem aviso de fabricante; a Visão geral e o Recomendado mostram a RTX, com o aviso de PC híbrido, e DLSS; ao jogar grava a preferência para os dois executáveis (numa chave de teste, não na real); a opção desligada não grava; PC com uma placa não mostra a opção;
   - **conquistas:** os 13 idiomas têm os 55 nomes; em português, a notificação e a lista mostram "Isca no anzol", e a busca acha pelo nome traduzido e pelo original em inglês;

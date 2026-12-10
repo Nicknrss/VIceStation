@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.2.6 (2026-12-10)
+
+### Added
+- **The game opens on VIceStation's monitor.** With more than one monitor, the game now starts on the screen VIceStation is on: move VIceStation to monitor 2 and the next session opens there. LARP has no option to pick a monitor, so VIceStation moves the game window right after it appears (borderless full screen covers the new monitor; a regular window is centered on it). It never touches the game files. On by default; you can turn it off in Settings.
+- **Unsupported graphics cards are recognized.** LARP City needs DirectX 12 Ultimate (mesh shaders, shader model 6.6, ray tracing and enhanced barriers). NVIDIA GTX 10/16, AMD RX 400/500 (Polaris), RX 5000 (RDNA 1), RX Vega and most integrated graphics don't have it, and no setting can change that. VIceStation now says so:
+  - in the Troubleshooter, as a check before you play and as the diagnosis when LARP turns the card down in `play.log`;
+  - in the setup assistant, next to the detected card;
+  - once per session, before Play, with the option to open the game anyway.
+- **New Troubleshooter rules from real crash logs:**
+  - a game stall at `+0x2279daa` points to a manual `stream_budget` that is too low, with a one-click fix back to `default`;
+  - a stall at `+0x2219650` points to the Series S profile with native 1920x1080 DLAA, with a one-click fix for the upscaler mode;
+  - for other game stalls with a manual `stream_budget`, it suggests trying `default` (as a hint, not as the confirmed cause).
+- **Game cover.** The Overview and Big Picture show the cover and artwork from your own copy of the game (read from its `MicrosoftGame.Config`, never copied or sent anywhere).
+- **Big Picture:** the game cover next to Play, a live timer while the game is open, your four latest achievements (select one to open the Achievements page), the active profile, the connected controller (Xbox or PlayStation) and smoother page transitions.
+- Credit to the author, **Nicknrss**, in the top bar, the setup welcome screen, Big Picture and **Settings → About**.
+
+### Changed
+- **New logo.** The VC mark now has a folded, two-tone V and a brushed silver C, closer to the original artwork; the app icon was redrawn to match.
+
+### Fixed
+- The Troubleshooter blamed the wrong thing on cards LARP turns down: a RX 580 log ends with a `WaterTarget` error, which is only a consequence. The card is now named as the cause.
+- The Troubleshooter now also reads the start of `play.log`, where LARP writes which graphics card it picked; before, only the end of long logs was read.
+- In the light theme without a palette, Big Picture icons and some highlights were drawn in white and almost invisible.
+
 ## 1.2.5 (2026-12-10)
 
 ### Changed

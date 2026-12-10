@@ -4,6 +4,8 @@
 
 <h1 align="center">VIceStation</h1>
 
+<p align="center"><sub>Made by <a href="https://github.com/Nicknrss">Nicknrss</a></sub></p>
+
 <p align="center">
   <b>The easy way to install, tune and play <a href="https://github.com/larpcity/larp">LARP City</a> on Windows.</b><br>
   One app to get the right build for your graphics card, aim for 60 FPS, protect your saves and play with a controller from the couch.
@@ -29,6 +31,7 @@
 ## Contents
 
 - [Get started](#get-started)
+- [New in 1.2.6](#new-in-126)
 - [New in 1.2.0](#new-in-120)
 - [Install and update LARP City](#install-and-update-larp-city)
 - [Aim for 60 FPS](#aim-for-60-fps)
@@ -50,7 +53,19 @@
 2. **Follow the setup assistant.** Pick your language, point to `Game_Scarlett_Master.exe` from your copy of the game, and let VIceStation download LARP City for your graphics card (or select a folder where you already have it).
 3. **Press Play.** The first launch of each LARP version builds the shader cache, which can take 30 to 60 minutes on the start screen. After that, it starts quickly.
 
-**You need:** Windows 10 or 11 (64-bit) and a graphics card supported by LARP City ([requirements](https://github.com/larpcity/larp)).
+**You need:** Windows 10 or 11 (64-bit) and a graphics card with DirectX 12 Ultimate, which LARP City requires: NVIDIA RTX 20 or newer, AMD RX 6000 or newer, or Intel Arc ([requirements](https://github.com/larpcity/larp)). NVIDIA GTX 10/16, AMD RX 400/500, RX Vega, RX 5000 and most integrated graphics are not supported; VIceStation tells you before you play.
+
+## New in 1.2.6
+
+| | |
+| --- | --- |
+| 🖥️ **Game on VIceStation's monitor** | With more than one monitor, the game opens on the screen VIceStation is on. |
+| 🚫 **Unsupported graphics cards** | VIceStation recognizes cards LARP City can't run on (GTX 10/16, RX 400/500, RX 5000, Vega) and says so clearly, in the Troubleshooter, in setup and before you play. |
+| 🩺 **Better crash diagnosis** | New rules from real logs: texture streaming stalls, Series S with native DLAA, and a hint about manual `stream_budget`. |
+| 🎮 **Big Picture refresh** | The game cover, a live session timer, your latest achievements, the profile and the connected controller. |
+| 🖼️ **Game cover** | The Overview and Big Picture show the art from your own copy of the game. |
+| ✨ **New logo** | A sharper silver VC mark, in the app and on the icon. |
+
 
 ## New in 1.2.0
 
@@ -199,7 +214,9 @@ You can do everything with an **Xbox, PlayStation or any other controller Window
 <p align="center"><img src="docs/images/troubleshoot.png" width="760" alt="Troubleshooter (sample data)"></p>
 
 - **Explains crashes.** When the game closes with an error, the **Troubleshooter** reads the exit code and LARP's logs, tells you what happened and offers the fix from LARP's official guide in one click. For example, it can set the NVIDIA shader heap, lower texture streaming or switch to the Series S profile.
+- **Recognizes cards LARP City can't run on.** If the log shows LARP turning the card down (no mesh shaders or no enhanced barriers), it says so plainly instead of blaming whatever error came after.
 - **Catches problems before you play:**
+  - a graphics card without DirectX 12 Ultimate;
   - a missing texture database;
   - the wrong GPU on laptops;
   - VRAM limits;
@@ -222,6 +239,7 @@ You can do everything with an **Xbox, PlayStation or any other controller Window
 - **Five palettes:** Graphite, Vice City, Sunset, Leonida and XBOX, each in light and dark. They're colors only, with no artwork, logos or fonts from the game.
 - **14 languages:** English, Português, Español, Français, Deutsch, Italiano, 日本語, 简体中文, 한국어, Русский, Polski, Türkçe, Nederlands and العربية (right-to-left). This covers every LARP setting and error message, plus the achievement names and descriptions.
 - **Stays out of the way.** It minimizes while you play, comes back when the game closes, and shows a **Stop** button while the game is open.
+- **Opens the game where you are.** With more than one monitor, the game starts on the screen VIceStation is on; move VIceStation to another monitor and the next session opens there. You can turn this off in Settings.
 - **Updates itself.** **Restart and update** downloads the new version, installs it and reopens the app. Nothing is installed without that click.
 
 ## FAQ
@@ -305,6 +323,7 @@ How to publish a version: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Credits and license
 
+- VIceStation is made by [Nicknrss](https://github.com/Nicknrss).
 - [LARP City](https://github.com/larpcity/larp), by the LarpCity team: the compatibility layer that makes all of this possible. VIceStation only downloads, validates and starts the official builds.
 - VIceStation is released under the [GPL-3.0](LICENSE), the same license as LARP City.
 

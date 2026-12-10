@@ -8,7 +8,7 @@ import { AchievementIcon } from '../../components/AchievementIcon';
 import { LaunchButton } from '../../components/LaunchButton';
 import { LogoMark } from '../../components/Logo';
 import { useApp } from '../../state/AppContext';
-import { useGameStatus, useLarpInfo } from '../../state/useGame';
+import { useGameArt, useGameStatus, useLarpInfo } from '../../state/useGame';
 import type { PageId } from '../Dashboard';
 
 const BY_ID = new Map(ACHIEVEMENTS.map(a => [a.id, a]));
@@ -51,6 +51,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
   const gpu = primaryGpu(sys?.gpuDetails);
   const { info: larp } = useLarpInfo();
   const status = useGameStatus();
+  const art = useGameArt();
   const [ach, setAch] = useState<AchievementsState | null>(null);
   const [stats, setStats] = useState<PlayStats | null>(null);
   const [saves, setSaves] = useState<SavesInfo | null>(null);
@@ -80,7 +81,8 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
 
   return (
     <div data-testid="overview">
-      <div className="welcome-card">
+      <div className={`welcome-card${art?.wide || art?.square ? ' has-art' : ''}`}>
+        {art?.wide && <div className="welcome-banner" style={{ backgroundImage: `url("${art.wide}")` }} data-testid="ov-banner" aria-hidden="true" />}
         <div className="welcome-copy">
           <div className="pill">
             <span /> VIceStation
@@ -98,14 +100,20 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
             </button>
           </div>
         </div>
-        <div className="welcome-art" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <LogoMark size={46} />
-          <div className="art-caption">
-            VIceStation <small>LAUNCHER</small>
+        {art?.square ? (
+          <div className="welcome-cover">
+            <img src={art.square} alt={t('ovCoverAlt')} data-testid="ov-cover" draggable={false} />
           </div>
-        </div>
+        ) : (
+          <div className="welcome-art" aria-hidden="true">
+            <div className="orbit orbit-one" />
+            <div className="orbit orbit-two" />
+            <LogoMark size={46} />
+            <div className="art-caption">
+              VIceStation <small>LAUNCHER</small>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="section-title">

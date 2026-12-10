@@ -7,10 +7,13 @@
  *   -1073740791  0xC0000409  "WaterTarget: no host copy": GPU errada ou sem VRAM
  *   -2147483645  0x80000003  +0x3e42541 → ttdb_graphics.ttpf ausente; +0x247af2d → resolução personalizada
  *   play.log "no replacement shaders" → larp.exe fora do pacote completo
+ *   play.log "unsupported GPU" / "skipping adapter without enhanced barriers" / "no mesh shaders", ou saída 78
+ *     → placa sem os recursos que o LARP exige (GTX 10/16, RX 400/500, Vega, RX 5000, muitas integradas)
+ *   0x80000003 +0x2279daa → stream_budget abaixo do automático; +0x2219650 → Series S com DLAA nativo
  *
  * O diagnóstico só lê arquivos. As correções são ações separadas, sempre pedidas pelo usuário.
  */
-import { isHybrid, primaryGpu } from '../shared/gpu';
+import { gpuSupport, isHybrid, primaryGpu } from '../shared/gpu';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,7 +31,24 @@ export const CODES = {
   accessViolation: -1073741819,
   stackOverrun: -1073740791,
   breakpoint: -2147483645,
+  /** Parada do próprio LARP: a placa não tem ray tracing em DirectX (guia, "exit code 78"). */
+  noDxr: 78,
 } as const;
+
+function head(file: string, bytes = 192 * 1024): string {
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buf = Buffer.alloc(Math.min(bytes, fs.fstatSync(fd).size));
+      fs.readSync(fd, buf, 0, buf.length, 0);
+      return buf.toString('utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return '';
+  }
+}
 
 export const TTDB_SIZE = 34_411_776;
 
@@ -108,7 +128,8 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
   const code = signedCode(session.code);
   if (code === 0 || code === null) return null;
   const larpDir = session.larpDir;
-  const playLog = tail(larpPaths(larpDir).playLog);
+  // As linhas da placa de vídeo ficam no começo do play.log; os erros, no fim.
+  const playLog = `${head(larpPaths(larpDir).playLog)}\n${tail(larpPaths(larpDir).playLog)}`.replace(/\x1b\[[0-9;]*m/g, '');
   const crashes = sessionCrashes(larpDir, session);
   const logs = `${playLog}\n${crashes}`;
   let options: Record<string, string> = {};
@@ -160,6 +181,34 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
       cause: T('O larp.exe não encontrou as pastas shader-replace\\, dlss\\ e fsr\\ ao lado dele: a instalação do LARP está incompleta.'),
       steps: [T('Reinstale a build FULL pela página Atualizações (o VIceStation baixa e valida o pacote completo).'), T('Inicie sempre pelo VIceStation, series-x.cmd ou series-s.cmd, nunca abrindo o larp.exe direto.')],
       actions: [{ id: 'open-updates', label: T('Abrir Atualizações'), description: T('Reinstalar a build FULL.') }],
+      evidence,
+    };
+  }
+
+  // Placa sem os recursos que o LARP exige. Vem antes do resto: sem placa, o jogo fecha com erros que
+  // parecem outros (a RX 580 do log real termina em "WaterTarget", que não é a causa).
+  const noMesh = find(/(unsupported GPU|host GPU has no mesh shaders)[^\n]*/i, 'play.log');
+  const noBarriers = !noMesh && find(/skipping adapter without enhanced barriers[^\n]*/i, 'play.log');
+  if (noMesh || noBarriers || code === CODES.noDxr) {
+    const adapter = /adapter=(.+?) vendor=/.exec(playLog)?.[1] ?? /\bgpu\s+(.+?) \(vendor/.exec(playLog)?.[1] ?? ctx.gpuName;
+    const family = gpuSupport(adapter ? { name: adapter } : null).family;
+    const gpu = adapter ?? T('a placa de vídeo');
+    if (family) evidence.push(T('{v0}: família {v1}.', { v0: gpu, v1: family }));
+    return {
+      ...base,
+      id: 'unsupported-gpu',
+      title: T('A placa de vídeo não é compatível com o LARP City'),
+      cause: noMesh
+        ? T('O LARP informou que a {v0} não tem mesh shaders e shader model 6.6 (SV_Barycentrics), recursos do DirectX 12 Ultimate que o jogo exige. Não é defeito nem configuração: o recurso não existe nessa placa.', { v0: gpu })
+        : noBarriers
+          ? T('O LARP recusou a {v0} porque ela não tem "enhanced barriers" do DirectX 12, que ele exige. Sem uma placa compatível, o jogo fecha logo no início; os erros que aparecem depois (como WaterTarget) são consequência disso.', { v0: gpu })
+          : T('O LARP parou porque a {v0} não tem ray tracing em DirectX (DXR), que ele exige.', { v0: gpu }),
+      steps: [
+        T('Não há ajuste que resolva: o LARP City não suporta NVIDIA GTX 10 e GTX 16, AMD RX 400/500 (Polaris), RX Vega, RX 5000 (RDNA 1) e a maioria das placas integradas.'),
+        T('O jogo precisa de uma placa com DirectX 12 Ultimate, como NVIDIA RTX 20 ou mais nova, AMD RX 6000 ou mais nova, ou Intel Arc.'),
+        T('Se a sua placa for uma dessas e o erro aparecer mesmo assim, atualize o driver de vídeo.'),
+      ],
+      actions: [zipLogs, { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') }],
       evidence,
     };
   }
@@ -263,6 +312,37 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
         evidence,
       };
     }
+    if (/\+0x2279daa/i.test(crashes)) {
+      evidence.push('crashes.log: +0x2279daa');
+      if (options.stream_budget) evidence.push(`options.ini: stream_budget = ${options.stream_budget}`);
+      return {
+        ...base,
+        id: 'stream-budget-low',
+        title: T('O jogo travou esperando o streaming de texturas'),
+        cause: T('A verificação de travamento do próprio jogo disparou porque o espaço de streaming ficou pequeno demais. Um stream_budget manual abaixo do automático causa isso.'),
+        steps: [T('Volte o stream_budget para default no options.ini.'), T('Para economizar VRAM, baixe a qualidade das texturas no menu F10, em vez de baixar o stream_budget.')],
+        actions: [
+          { id: 'stream-budget-default', label: 'stream_budget = default', description: T('Grava stream_budget = default no options.ini.'), done: !options.stream_budget || options.stream_budget === 'default' },
+          zipLogs,
+        ],
+        evidence,
+      };
+    }
+    if (/\+0x2219650/i.test(crashes)) {
+      evidence.push('crashes.log: +0x2219650');
+      return {
+        ...base,
+        id: 'series-s-native',
+        title: T('Perfil Series S não aceita DLAA em 1920x1080 nativo'),
+        cause: T('O modo nativo do upscaler (DLAA) em 1920x1080 não é suportado no perfil Series S.'),
+        steps: [T('Volte o modo do upscaler para o padrão do jogo, ou use o perfil Series X.')],
+        actions: [
+          { id: 'upscaler-mode-default', label: T('Modo do upscaler: padrão'), description: T('Grava upscaler_mode = default no settings.ini.'), done: gameSettings.upscaler_mode !== 'native' },
+          zipLogs,
+        ],
+        evidence,
+      };
+    }
     if (/\+0x247af2d/i.test(crashes)) {
       evidence.push('crashes.log: +0x247af2d');
       return {
@@ -280,13 +360,25 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     }
   }
 
+  // Parada do jogo (int3) num ponto que o guia não lista: com stream_budget manual, vale testar o automático,
+  // porque o guia liga budgets baixos a paradas do próprio jogo. É uma sugestão, não a causa confirmada.
+  const manualBudget = code === CODES.breakpoint && /^\d+$/.test(options.stream_budget ?? '');
+  if (manualBudget) evidence.push(`options.ini: stream_budget = ${options.stream_budget}`);
   return {
     ...base,
     id: 'unknown',
     title: T('O jogo fechou com o código {v0} ({v1})', { v0: code, v1: hex(code) }),
     cause: T('Este erro não está no guia de erros comuns. O play.log e o crashes.log costumam ter os detalhes.'),
-    steps: [T('Veja o play.log em Meu jogo.'), T('Gere o pacote de logs e relate em github.com/larpcity/larp/issues, conferindo antes se não há dados pessoais.')],
-    actions: [zipLogs, { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') }],
+    steps: [
+      ...(manualBudget ? [T('O options.ini tem stream_budget = {v0}. O guia do LARP liga valores manuais abaixo do automático a paradas do próprio jogo: vale testar com default.', { v0: options.stream_budget })] : []),
+      T('Veja o play.log em Meu jogo.'),
+      T('Gere o pacote de logs e relate em github.com/larpcity/larp/issues, conferindo antes se não há dados pessoais.'),
+    ],
+    actions: [
+      ...(manualBudget ? [{ id: 'stream-budget-default' as const, label: 'stream_budget = default', description: T('Grava stream_budget = default no options.ini.') }] : []),
+      zipLogs,
+      { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },
+    ],
     evidence,
   };
 }
@@ -381,6 +473,21 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
   const nvidia = ctx.gpus.find(g => g.vendor === 'NVIDIA');
   const main = primaryGpu(ctx.gpus);
   const vram = main?.vramGB ?? null;
+
+  // A placa tem o que o LARP exige? Só afirma pelo nome o que é certo (família sem DirectX 12 Ultimate).
+  const support = gpuSupport(main);
+  if (main && support.status !== 'unknown') {
+    checks.push({
+      id: 'gpu-support',
+      status: support.status === 'ok' ? 'ok' : 'problem',
+      title: T('Placa de vídeo ({v0})', { v0: main.name }),
+      detail:
+        support.status === 'ok'
+          ? T('Placa com DirectX 12 Ultimate, que o LARP exige (mesh shaders, shader model 6.6 e ray tracing).')
+          : T('A {v0} é da família {v1}, que não tem os recursos do DirectX 12 Ultimate que o LARP exige (mesh shaders, shader model 6.6, ray tracing, enhanced barriers). O jogo fecha logo ao abrir, e nenhum ajuste resolve. É preciso uma placa como NVIDIA RTX 20 ou mais nova, AMD RX 6000 ou mais nova, ou Intel Arc.', { v0: main.name, v1: support.family }),
+      actions: [],
+    });
+  }
 
   if (nvidia) {
     const want = recommendedHeapMb(nvidia.vramGB);

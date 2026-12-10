@@ -3,7 +3,7 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '1.2.5';
+export const APP_VERSION = '1.2.6';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -77,6 +77,8 @@ export interface Settings {
   autoBackupKeep: number;
   /** Minimizar o VIceStation ao iniciar o jogo e restaurar quando ele fechar. */
   minimizeOnLaunch: boolean;
+  /** Abrir o jogo no monitor em que o VIceStation está (move a janela do larp.exe quando ela aparece). */
+  gameOnAppMonitor: boolean;
   /** Navegar pelo VIceStation com o controle. */
   gamepadNav: boolean;
   /** Modo Big Picture: tela cheia, interface maior, feita para o controle. */
@@ -407,6 +409,8 @@ export interface GameSettingsInfo {
 
 export type DiagnosisActionId =
   | 'series-s'
+  | 'stream-budget-default'
+  | 'upscaler-mode-default'
   | 'stream-budget-2500'
   | 'stream-budget-2000'
   | 'reset-resolution'
@@ -455,7 +459,7 @@ export interface ControlsPatch {
 }
 
 export interface TroubleshootCheck {
-  id: 'nv-heap' | 'vram' | 'hybrid-gpu' | 'ttdb' | 'rt-local-shadows';
+  id: 'nv-heap' | 'vram' | 'hybrid-gpu' | 'ttdb' | 'rt-local-shadows' | 'gpu-support';
   status: 'ok' | 'warn' | 'problem' | 'info';
   title: string;
   detail: string;
@@ -579,6 +583,8 @@ export interface ViceStationApi {
   onAutoTuneApplied(cb: (entry: AutoTuneEntry) => void): () => void;
   getAchievements(): Promise<AchievementsState>;
   getPlayStats(): Promise<PlayStats>;
+  /** Capa do jogo lida da pasta do jogo instalado (data URLs), ou null sem imagem. */
+  getGameArt(): Promise<GameArt>;
   /** newly: ids desbloqueados agora (a Mítica pode vir junto, por último). */
   unlockAchievement(id: string): Promise<IpcResult<{ state: AchievementsState; newly: string[] }>>;
   lockAchievement(id: string): Promise<IpcResult<AchievementsState>>;
@@ -627,4 +633,10 @@ export interface PlayStats {
 export interface AchievementPending {
   xboxId: string;
   at: string;
+}
+
+/** Imagens do próprio jogo instalado: a arte larga (SplashScreenImage) e a capa quadrada (Logo). */
+export interface GameArt {
+  wide: string | null;
+  square: string | null;
 }

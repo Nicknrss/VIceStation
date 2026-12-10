@@ -125,6 +125,13 @@ export function SettingsPage() {
             <small>{t('minimizeOnLaunchHint')}</small>
           </span>
         </label>
+        <label className="check-row">
+          <input type="checkbox" checked={settings.gameOnAppMonitor} onChange={e => void update({ gameOnAppMonitor: e.target.checked })} data-testid="game-on-app-monitor" />
+          <span>
+            <strong>{t('gameOnAppMonitor')}</strong>
+            <small>{t('gameOnAppMonitorHint')}</small>
+          </span>
+        </label>
         {isHybrid(settings.systemInfo?.gpuDetails) && (
           <label className="check-row">
             <input type="checkbox" checked={settings.preferDedicatedGpu} onChange={e => void update({ preferDedicatedGpu: e.target.checked })} data-testid="prefer-dedicated-gpu" />
@@ -183,6 +190,13 @@ export function SettingsPage() {
 
       <article className="settings-card">
         <h2>{t('aboutSection')}</h2>
+        <p className="made-by" data-testid="made-by">
+          {t('madeBy')}{' '}
+          <button className="link-button" onClick={() => void api.openExternal(`https://github.com/${APP_REPO.owner}/${APP_REPO.repo}`)}>
+            Nicknrss
+          </button>
+        </p>
+        <p className="muted-note">{t('madeByNote')}</p>
         <p>
           {t('versionLabel')}: {info.version}
         </p>
