@@ -670,4 +670,8 @@ export const ja: Record<StringKey, string> = {
   buildChoiceIntegrated: "内蔵グラフィックス: {gpu}",
   buildSwitchStatus: "インストール済みのビルドは {installed}、選択中は {chosen} です",
   buildSwitchHint: "{vendor} ビルドは今のフォルダーの隣にある専用フォルダーにインストールされます。セーブ、操作設定、オプションも引き継がれ、今のインストールは削除されません。",
+  installThisVersion: "このバージョンをダウンロード",
+  olderVersionHint: "{version} は最新より古いバージョンです。インストール後は「アップデートを再開」を押すまで、VIceStation は確認も自動更新もしません。今のバージョンは「Larp backups」にバックアップされ、セーブも引き継がれます。",
+  larpHoldNote: "{version} にとどまる設定です。LARP の更新の確認と自動更新は止まっています。",
+  larpHoldRelease: "アップデートを再開",
 };

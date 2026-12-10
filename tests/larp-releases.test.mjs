@@ -1,5 +1,5 @@
 // Consulta das releases do LARP sem a API do GitHub (que limita a 60 consultas por hora):
-// releases/latest, releases.atom e releases/expanded_assets/<tag> do github.com, com cache por tag.
+// releases/latest, releases?page=1..3 e releases/expanded_assets/<tag> do github.com, com cache por tag.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -42,14 +42,14 @@ describe('releases do LARP', () => {
     ]);
   });
 
-  test('sem a API: estável pela /latest (mesmo fora do feed), testes pelo feed; Linux de fora; depois só 2 pedidos', async () => {
+  test('sem a API: estável pela /latest, testes pelas 3 primeiras páginas; Linux de fora; depois só /latest e as páginas', async () => {
     ALL = [
       rel('v1.3.0', false, '2026-12-01T00:00:00Z', '## Novidades\n- Correções'),
       rel('v1.3.1-rc.3', true, '2026-12-08T00:00:00Z'),
       rel('v1.3.1-linux-rc.3', true, '2026-12-08T01:00:00Z'),
       rel('v1.3.1-rc.2', true, '2026-12-07T00:00:00Z'),
     ];
-    opts = { feedLimit: 3 }; // a v1.3.0 não cabe no feed
+    opts = {};
     hits.length = 0;
     const cache = path.join(tempDir('rel'), 'c.json');
     const r = await fetchReleases(cache);
@@ -67,15 +67,40 @@ describe('releases do LARP', () => {
     hits.length = 0;
     const again = await fetchReleases(cache);
     assert.deepEqual(again.releases.map(x => x.tag), r.releases.map(x => x.tag));
-    assert.deepEqual(hits.sort(), ['/releases.atom', '/releases/latest']);
+    assert.deepEqual(hits.sort(), ['/releases/latest', '/releases?page=1', '/releases?page=2', '/releases?page=3']);
 
-    // Release nova no feed: só ela é lida.
+    // Release nova: só os arquivos dela são lidos.
     ALL.push(rel('v1.3.1-rc.4', true, '2026-12-09T00:00:00Z'));
     hits.length = 0;
     const third = await fetchReleases(cache);
     assert.equal(third.releases[0].tag, 'v1.3.1-rc.4');
     assert.deepEqual(hits.filter(h => h.includes('expanded_assets')), ['/releases/expanded_assets/v1.3.1-rc.4']);
-    assert.ok(third.releases.some(x => x.tag === 'v1.3.1-rc.2'), 'a que saiu do feed continua pelo cache');
+    assert.ok(third.releases.some(x => x.tag === 'v1.3.1-rc.2'));
+    fs.rmSync(path.dirname(cache), { recursive: true, force: true });
+  });
+
+  test('a build de teste mais recente de um fabricante na página 2 ou 3 (fora das 10 últimas) é encontrada', async () => {
+    // Como no GitHub real em 12/2026: as 10 últimas são rc da 1.3.1 de NVIDIA, Arc e Linux; a da AMD está na página 2.
+    const amdRc = rel('v1.3.1-amd-rc.3', true, '2026-12-08T00:00:00Z');
+    const others = [];
+    for (let i = 0; i < 10; i++) {
+      const tag = `v1.3.1-${['', 'arc-', 'linux-'][i % 3]}rc.${10 + i}`;
+      others.push({ ...rel(tag, true, `2026-12-09T${String(10 + i).padStart(2, '0')}:00:00Z`), assets: [{ name: `larp-${tag}-windows-FULL.zip`, size: 1, browser_download_url: `https://github.com/larpcity/larp/releases/download/${tag}/larp-${tag}-windows-FULL.zip`, digest: `sha256:${'b'.repeat(64)}` }] });
+    }
+    const old = [];
+    for (let i = 0; i < 20; i++) old.push(rel(`v1.2.${i}`, false, `2026-10-${String(1 + i).padStart(2, '0')}T00:00:00Z`));
+    // Ordem: 10 rc (página 1), rc AMD, v1.3.0 e v1.2.19…v1.2.12 (página 2), v1.2.11…v1.2.2 (página 3); v1.2.1, v1.2.0 e v1.1.0 na 4.
+    ALL = [...others, amdRc, rel('v1.3.0', false, '2026-12-01T00:00:00Z'), ...old, rel('v1.1.0', false, '2026-09-01T00:00:00Z')];
+    opts = {};
+    const cache = path.join(tempDir('rel'), 'c.json');
+    const r = await fetchReleases(cache);
+    assert.equal(r.error, undefined);
+    const amd = r.releases.find(x => x.tag === 'v1.3.1-amd-rc.3');
+    assert.ok(amd, 'achou a rc da AMD na página 2');
+    assert.equal(amd.prerelease, true, 'selo Pre-release da página');
+    assert.ok(r.releases.some(x => x.tag === 'v1.2.2'), 'página 3');
+    assert.ok(!r.releases.some(x => x.tag === 'v1.2.1' || x.tag === 'v1.1.0'), 'página 4 não é lida');
+    assert.ok(!r.releases.some(x => /linux/.test(x.tag)));
     fs.rmSync(path.dirname(cache), { recursive: true, force: true });
   });
 

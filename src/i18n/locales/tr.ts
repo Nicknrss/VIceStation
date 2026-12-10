@@ -670,4 +670,8 @@ export const tr: Record<StringKey, string> = {
   buildChoiceIntegrated: "Tümleşik grafik: {gpu}",
   buildSwitchStatus: "Kurulu derleme {installed}; seçilen {chosen}",
   buildSwitchHint: "{vendor} derlemesi mevcut klasörün yanındaki kendi klasörüne kurulur. Kayıtlar, kontroller ve seçenekler taşınır; mevcut kurulum silinmez.",
+  installThisVersion: "Bu sürümü indir",
+  olderVersionHint: "{version} en yeni sürümden eski. Kurduktan sonra \"Güncellemeleri sürdür\"e tıklayana kadar VIceStation sormaz ve kendiliğinden güncellemez. Mevcut sürüm \"Larp backups\" içinde yedek olur ve kayıtlar taşınır.",
+  larpHoldNote: "{version} sürümünde kalmayı seçtiniz: LARP güncelleme bildirimleri ve otomatik güncellemeler duraklatıldı.",
+  larpHoldRelease: "Güncellemeleri sürdür",
 };

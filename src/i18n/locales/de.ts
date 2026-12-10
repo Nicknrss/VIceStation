@@ -670,4 +670,8 @@ export const de: Record<StringKey, string> = {
   buildChoiceIntegrated: "Integrierte Grafik: {gpu}",
   buildSwitchStatus: "Installiert ist der {installed}-Build; gewählt ist {chosen}",
   buildSwitchHint: "Der {vendor}-Build kommt in einen eigenen Ordner neben dem aktuellen. Spielstände, Steuerung und Optionen werden übernommen; die aktuelle Installation wird nicht gelöscht.",
+  installThisVersion: "Diese Version herunterladen",
+  olderVersionHint: "{version} ist älter als die neueste. Nach der Installation fragt VIceStation nicht und aktualisiert nicht selbst, bis du auf „Updates wieder erhalten“ klickst. Die aktuelle Version wird eine Sicherung in „Larp backups“, die Spielstände werden übernommen.",
+  larpHoldNote: "Du bleibst auf {version}: LARP-Update-Hinweise und automatische Updates sind pausiert.",
+  larpHoldRelease: "Updates wieder erhalten",
 };

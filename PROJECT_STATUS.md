@@ -11,6 +11,13 @@ A 1.5.1 traz:
   - A escolha vale para baixar, instalar, a validação do BUILD.txt e o aviso de build trocada ao jogar.
   - Trocar de fabricante instala a build nova na pasta dela ("Larp AMD"…), ao lado da atual, levando saves, controles e opções; a atual não é tocada.
   - Mesmo fabricante (ex.: Ryzen 5600G + RX 9060 XT) ou uma placa só: não há escolha.
+- **Releases pelas 3 primeiras páginas** (`parseReleasesPage`, `RELEASE_PAGES = 3`): o feed releases.atom só traz as 10 últimas, e em 12/2026 eram todas rc da 1.3.1 de NVIDIA, Arc e Linux; a v1.3.1-amd-rc.* estava na página 2 e não aparecia. Cada consulta faz 4 pedidos: /latest e as páginas 1 a 3. O selo "Pre-release" vem da página, e os arquivos de cada tag continuam em cache. Conferido com as páginas reais do GitHub, que não são guardadas no repositório.
+- **Versões anteriores:** o histórico de Atualizações lista todas as releases lidas da placa, com "Baixar esta versão" (o InstallLarp abre embaixo dela). Instalar uma versão mais velha que a mais recente grava `larpHoldVersion`. Enquanto a instalada for essa, `runAutoUpdate` fica em `held`, sem pergunta e sem instalação; "Voltar a receber atualizações" (`larp:release-hold`) limpa e procura de novo.
+- **DLL do jogo ausente** (log real de 10/12, RX 7600 no Windows 10): o play.log tinha "bound game_scarlett_master.exe: … 4 missing" e "missing amd_fidelityfx_loader_xbox.dll!ffxCreateContext…", e o jogo caía com 0x80000003 dois segundos depois. Nos logs que funcionam esse DLL aparece em "bound" e o exe tem "0 missing". Novo diagnóstico `game-files-incomplete`: vem antes das regras do 0x80000003 e não oferece reinstalar o LARP, porque o arquivo é do jogo.
+- **Pasta do jogo com [ ]** (print de usuário: "no game_scarlett_master.exe in D:\…[…]\…"): o configure.ps1 e o launch.ps1 do LARP usam Test-Path sem -LiteralPath, e o PowerShell lê os colchetes como curinga. Reproduzido: Test-Path dá False e -LiteralPath dá True.
+  - Com `[`, `]`, `*` ou `?` no caminho, o VIceStation grava o game-dir.txt ele mesmo (UTF-8 com BOM, como o script).
+  - O launch-vicestation.ps1 (a cópia que já existia) troca "Test-Path $title" por "Test-Path -LiteralPath $title".
+  - Os arquivos do LARP não são alterados. A pasta do próprio LARP com colchetes não foi tratada.
 - **Falhas de instalação vão para o log.** Um log de usuário (1.2.5) mostrava vários "Baixando…" sem resultado nenhum. Agora antivírus é reconhecido de duas formas: pela mensagem do tar.exe ("virus"/"potentially unwanted") e pelo bin\larp.exe que some logo depois de extraído. Nos dois casos aparece uma mensagem que aponta para o Histórico de proteção.
 
 Resumo da 1.5.0:
@@ -160,7 +167,11 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT, dois monitores):
-- `npm test`: **165 de 165 passando**. Novos ou alterados na 1.5.1:
+- `npm test`: **169 de 169 passando**. Novos ou alterados na 1.5.1:
+  - **releases:** a rc da AMD na página 2 é encontrada, com o selo de teste; a página 4 não é lida; consultas seguintes fazem só /latest + 3 páginas;
+  - **versão anterior:** com "Atualizar sozinho", "Baixar esta versão" na v9.8.0 instala com os saves, a v9.9.9 vira cópia, as atualizações ficam paradas (nem pergunta nem reinstala); "Voltar a receber atualizações" volta para a v9.9.9;
+  - **DLL do jogo ausente:** log real reduzido → `game-files-incomplete` com o nome do DLL, sem `reinstall-larp`; com "0 missing" vale a regra geral;
+  - **pasta com [ ]:** o configure.ps1 do pacote recusa (bug reproduzido); pelo VIceStation o jogo abre, game-dir.txt com BOM, launch-vicestation.ps1 com -LiteralPath e launch.ps1 original intacto;
   - **reinstalação limpa:** BUILD.txt de novo; saves e storage ficaram; settings.ini do F10, controls.ini e cache sumiram; options.ini do pacote; cópia em "Larp backups" com os controles antigos; pasta "(vX anterior)" só com a data\ antiga;
   - **diagnóstico:** 0x80000003 sempre com `reinstall-larp` primeiro (com confirmação); outros códigos sem ela;
   - **antivírus:** pacote sem bin\larp.exe recusado com a mensagem de quarentena, sem deixar nada na pasta;

@@ -670,4 +670,8 @@ export const ar: Record<StringKey, string> = {
   buildChoiceIntegrated: "الرسوميات المدمجة: {gpu}",
   buildSwitchStatus: "النسخة المثبتة هي {installed}، والمختارة هي {chosen}",
   buildSwitchHint: "تُثبَّت نسخة {vendor} في مجلد خاص بها بجانب المجلد الحالي. تنتقل الحفظات والتحكم والخيارات معها، ولا يُحذف التثبيت الحالي.",
+  installThisVersion: "تنزيل هذا الإصدار",
+  olderVersionHint: "{version} أقدم من الأحدث. بعد التثبيت لن يسأل VIceStation ولن يحدّث تلقائيًا حتى تنقر \"استئناف التحديثات\". يصبح الإصدار الحالي نسخة احتياطية في \"Larp backups\" وتنتقل الحفظات معه.",
+  larpHoldNote: "اخترت البقاء على {version}: تنبيهات LARP وتحديثاته التلقائية متوقفة.",
+  larpHoldRelease: "استئناف التحديثات",
 };

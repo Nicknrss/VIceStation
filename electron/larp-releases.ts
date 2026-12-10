@@ -154,6 +154,42 @@ export function parseFeed(xml: string): FeedEntry[] {
   return out;
 }
 
+/** Quantas páginas de github.com/<repo>/releases são lidas (10 releases cada). */
+export const RELEASE_PAGES = 3;
+
+/** Conteúdo de um <div ...> até o </div> que o fecha (as notas podem ter divs dentro). */
+function divContent(html: string, start: number): string {
+  const open = html.indexOf('>', start) + 1;
+  const re = /<div\b|<\/div>/gi;
+  re.lastIndex = open;
+  let depth = 1;
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    depth += m[0].toLowerCase() === '</div>' ? -1 : 1;
+    if (depth === 0) return html.slice(open, m.index);
+  }
+  return html.slice(open);
+}
+
+/**
+ * Uma página de github.com/<repo>/releases?page=N: cada release vem numa <section id="release-<tag>">,
+ * com título, data, o selo "Pre-release" e as notas. O feed releases.atom só traz as 10 últimas; com
+ * várias builds de teste por fabricante, a mais recente de uma placa pode estar na página 2 ou 3.
+ */
+export function parseReleasesPage(html: string): (FeedEntry & { prerelease: boolean })[] {
+  const out: (FeedEntry & { prerelease: boolean })[] = [];
+  const parts = html.split(/<section\s+id="release-/i).slice(1);
+  for (const part of parts) {
+    const tag = /data-release-anchor="release-([^"]+)"/.exec(part)?.[1] ?? /^([^"]+)"/.exec(part)?.[1];
+    if (!tag) continue;
+    const title = unescapeHtml(/<h2 class="sr-only"[^>]*>([\s\S]*?)<\/h2>/i.exec(part)?.[1] ?? tag).trim();
+    const updated = /<relative-time[^>]*datetime="([^"]+)"/i.exec(part)?.[1] ?? '';
+    const md = /<div[^>]*class="markdown-body[^"]*"/i.exec(part);
+    const notes = md ? htmlToNotes(divContent(part, md.index)) : '';
+    out.push({ tag: unescapeHtml(tag), title, updated, notes, prerelease: /Label--warning[^>]*>\s*Pre-release/i.test(part) });
+  }
+  return out;
+}
+
 const UNITS: Record<string, number> = { BYTES: 1, BYTE: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3, TB: 1024 ** 4 };
 
 /** Arquivos de uma release, da página releases/expanded_assets/<tag>: nome, endereço, sha256 e tamanho. */
@@ -223,11 +259,11 @@ const isTest = (tag: string, title: string) => /-rc\b|-rc\.|test/i.test(tag) || 
 /**
  * Busca as releases pelas páginas comuns do github.com, sem a API:
  *   releases/latest                    redireciona para a tag da versão estável mais nova
- *   releases.atom                      as 10 releases mais recentes (título, data, notas)
+ *   releases?page=1..3                 as 30 releases mais recentes (título, data, selo de teste, notas)
  *   releases/expanded_assets/<tag>     os arquivos de cada release, com o sha256 publicado
  *   releases/tag/<tag>                 título, data e notas da estável, se ela não estiver no feed
- * Cada release lida fica guardada; nas consultas seguintes só as duas primeiras páginas são pedidas,
- * mais as releases novas ou alteradas. Em caso de falha de rede devolve o último resultado salvo.
+ * Cada release lida fica guardada; nas consultas seguintes só a /latest e as 3 páginas são pedidas,
+ * mais os arquivos das releases novas ou alteradas. Em caso de falha de rede devolve o último resultado salvo.
  */
 export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResult> {
   const webFile = path.join(path.dirname(cacheFile), 'larp-releases-web.json');
@@ -239,8 +275,12 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   }
   try {
     const base = repoBase();
-    const [stable, feedXml] = await Promise.all([latestTag(base), getText(`${base}/releases.atom`)]);
-    const feed = parseFeed(feedXml ?? '');
+    const pages = Array.from({ length: RELEASE_PAGES }, (_, i) => getText(`${base}/releases?page=${i + 1}`, true));
+    const [stable, ...pageHtml] = await Promise.all([latestTag(base), ...pages]);
+    // Uma tag repetida entre páginas (release publicada durante a leitura) conta uma vez só.
+    const seen = new Set<string>();
+    const feed = pageHtml.flatMap(h => parseReleasesPage(h ?? '')).filter(e => !seen.has(e.tag) && seen.add(e.tag));
+    const preTag = new Map(feed.map(e => [e.tag, e.prerelease]));
     // Linux fica de fora: o VIceStation é para Windows.
     const wanted = new Map<string, FeedEntry | null>();
     for (const e of feed) if (!/linux/i.test(e.tag)) wanted.set(e.tag, e);
@@ -268,7 +308,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
         tag_name: tag,
         name: title || tag,
         draft: false,
-        prerelease: tag !== stable && isTest(tag, title ?? ''),
+        prerelease: tag !== stable && (preTag.get(tag) ?? isTest(tag, title ?? '')),
         published_at: published,
         body: notes,
         html_url: `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}/releases/tag/${encodeURIComponent(tag)}`,

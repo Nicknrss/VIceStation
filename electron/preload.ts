@@ -74,6 +74,7 @@ const api: ViceStationApi = {
     return () => ipcRenderer.removeListener('larp:auto-update', listener);
   },
   larpUpdateNow: () => ipcRenderer.invoke('larp:update-now'),
+  releaseLarpHold: () => ipcRenderer.invoke('larp:release-hold'),
   listLarpBackups: () => ipcRenderer.invoke('larp-backups:list'),
   restoreLarpBackup: id => ipcRenderer.invoke('larp-backups:restore', id),
   deleteLarpBackup: id => ipcRenderer.invoke('larp-backups:delete', id),

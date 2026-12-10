@@ -46,6 +46,7 @@ import { detectSystem } from './system';
 import { setMainLocale, T } from './i18n';
 import { readPlayStats, recordSession } from './play-stats';
 import { matchLocale } from '../shared/locale';
+import { compareVersions, pickFull } from '../shared/versions';
 const isDev = process.argv.includes('--dev');
 const DEV_URL = 'http://localhost:5173';
 
@@ -235,10 +236,24 @@ function registerIpc(): void {
       detectedVendor: gpuVendor(),
       onProgress: p => event.sender.send('larp:install-progress', p),
     });
-    if (result.ok && result.larpDir) updateSettings({ larpDir: result.larpDir });
+    if (result.ok && result.larpDir) {
+      // Versão anterior à mais recente (Atualizações → Baixar esta versão): as atualizações ficam paradas nela.
+      const s = loadSettings();
+      const newest = pickFull(releases.releases, asset.variant, s.includePrereleases);
+      const older = !!newest && compareVersions(newest.release.tag, release.tag) > 0;
+      updateSettings({ larpDir: result.larpDir, larpHoldVersion: older ? release.tag : null });
+      if (older) log('info', `Versão anterior do LARP instalada a pedido (${release.tag}); atualizações paradas nela até o usuário liberar.`);
+      if (larpUpdateDeps) void runAutoUpdate(larpUpdateDeps);
+    }
     return result;
   });
   handle('larp:install-cancel', () => cancelInstall());
+  handle('larp:release-hold', async () => {
+    updateSettings({ larpHoldVersion: null });
+    log('info', 'Atualizações do LARP liberadas de novo.');
+    if (larpUpdateDeps) void runAutoUpdate(larpUpdateDeps);
+    return loadSettings();
+  });
   handle('larp:auto-update-state', () => getAutoUpdateState());
   handle('larp:update-now', async () => (larpUpdateDeps ? approveAndRun(larpUpdateDeps) : getAutoUpdateState()));
   handle('larp-backups:list', () => larpBackups.listBackups(loadSettings().larpDir));

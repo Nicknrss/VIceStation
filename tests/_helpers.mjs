@@ -88,7 +88,7 @@ export function makeFakeLarp(dir, { vendor = 'AMD', version = '9.9.9-amd', kind 
   );
   fs.writeFileSync(
     path.join(dir, 'bin', 'launch.ps1'),
-    `param([switch]$Intro, [switch]$SeriesS)\n$ErrorActionPreference = 'Stop'\n$here = Split-Path -Parent $PSScriptRoot\n$gameDir = (Get-Content (Join-Path $here 'game-dir.txt') -TotalCount 1).Trim()\nNew-Item -ItemType Directory -Force (Join-Path $here 'logs') | Out-Null\n"fake run $gameDir series-$(if ($SeriesS) {'s'} else {'x'})" | Set-Content (Join-Path $here 'logs\\play.log')\nWrite-Host "game: $gameDir"\nStart-Sleep -Seconds 8\nexit 0\n`,
+    `param([switch]$Intro, [switch]$SeriesS)\n$ErrorActionPreference = 'Stop'\n$here = Split-Path -Parent $PSScriptRoot\n$gameDir = (Get-Content (Join-Path $here 'game-dir.txt') -TotalCount 1).Trim()\n$title = Join-Path $gameDir 'game_scarlett_master.exe'\nif (-not (Test-Path $title)) { throw "no game at $title" }\nNew-Item -ItemType Directory -Force (Join-Path $here 'logs') | Out-Null\n"fake run $gameDir series-$(if ($SeriesS) {'s'} else {'x'})" | Set-Content (Join-Path $here 'logs\\play.log')\nWrite-Host "game: $gameDir"\nStart-Sleep -Seconds 8\nexit 0\n`,
   );
   for (const f of ['series-x.cmd', 'series-s.cmd', 'configure.cmd']) fs.writeFileSync(path.join(dir, f), '@echo off\r\n');
   return dir;
@@ -140,6 +140,19 @@ export function serveGithubWeb(req, res, releases, { feedLimit = 10, noLatest = 
     const stable = list.find(r => !r.prerelease);
     if (!stable || noLatest) return res.writeHead(404).end(), true;
     return res.writeHead(302, { Location: `https://github.com/larpcity/larp/releases/tag/${encodeURIComponent(stable.tag_name)}` }).end(), true;
+  }
+  // github.com/<repo>/releases?page=N: 10 releases por página, no formato das seções do GitHub.
+  if (url === '/releases') {
+    const page = Number(/[?&]page=(\d+)/.exec(req.url)?.[1] ?? 1);
+    const sections = list.slice((page - 1) * 10, page * 10).map(r =>
+      `<section id="release-${esc(r.tag_name)}" aria-labelledby="hd" data-release-anchor="release-${esc(r.tag_name)}">` +
+      `<h2 class="sr-only" id="hd">${esc(r.name ?? r.tag_name)}</h2><div class="Box"><div class="Box-body">` +
+      `<a href="/larpcity/larp/releases/tag/${esc(r.tag_name)}" class="Link--primary Link">${esc(r.name ?? r.tag_name)}</a>` +
+      (r.prerelease ? '<span data-view-component="true" class="Label Label--warning Label--large">Pre-release</span>' : '') +
+      `<relative-time class="no-wrap" prefix="" datetime="${r.published_at}"></relative-time>` +
+      `<div data-pjax="true" data-test-selector="body-content" class="markdown-body tmp-my-3"><p>${lines(r.body)}</p><div class="highlight"><pre>x</pre></div></div>` +
+      `<include-fragment src="https://github.com/larpcity/larp/releases/expanded_assets/${esc(r.tag_name)}"></include-fragment></div></div></section>`).join('\n');
+    return res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<html><body>${sections}</body></html>`), true;
   }
   if (url === '/releases.atom') {
     const entries = list.slice(0, feedLimit).map(r =>

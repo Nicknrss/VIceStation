@@ -670,4 +670,8 @@ export const ko: Record<StringKey, string> = {
   buildChoiceIntegrated: "내장 그래픽: {gpu}",
   buildSwitchStatus: "설치된 빌드는 {installed}, 선택한 빌드는 {chosen}입니다",
   buildSwitchHint: "{vendor} 빌드는 현재 폴더 옆의 별도 폴더에 설치됩니다. 세이브, 조작, 옵션도 함께 옮겨지며 현재 설치는 삭제되지 않습니다.",
+  installThisVersion: "이 버전 받기",
+  olderVersionHint: "{version}은(는) 최신보다 이전 버전입니다. 설치 후에는 \"업데이트 다시 받기\"를 누를 때까지 VIceStation이 묻거나 자동으로 업데이트하지 않습니다. 현재 버전은 \"Larp backups\"에 백업되고 세이브도 함께 옮겨집니다.",
+  larpHoldNote: "{version}에 머무르기로 했습니다: LARP 업데이트 알림과 자동 업데이트가 멈춰 있습니다.",
+  larpHoldRelease: "업데이트 다시 받기",
 };

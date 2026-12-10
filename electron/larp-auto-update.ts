@@ -21,7 +21,7 @@ import { log } from './logger';
 
 import { T } from './i18n';
 export interface AutoUpdateDeps {
-  settings(): { larpDir: string | null; autoUpdateLarp: boolean; askBeforeUpdate: boolean; includePrereleases: boolean };
+  settings(): { larpDir: string | null; autoUpdateLarp: boolean; askBeforeUpdate: boolean; includePrereleases: boolean; larpHoldVersion?: string | null };
   releasesCache: string;
   detectedVendor(): LarpVariant | null;
   gameRunning(): Promise<boolean>;
@@ -68,6 +68,11 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     const pick = pickFull(releases.releases, vendor, s.includePrereleases);
     if (!pick || compareVersions(pick.release.tag, installed) <= 0) {
       set(deps, { status: 'up-to-date', version: null, message: null });
+      return state;
+    }
+    // Versão anterior escolhida pelo usuário: nada de aviso nem instalação até ele liberar em Atualizações.
+    if (s.larpHoldVersion && coreVersion(s.larpHoldVersion) === coreVersion(installed)) {
+      set(deps, { status: 'held', version: pick.release.tag, message: null });
       return state;
     }
     // Perguntando antes (ou com a atualização automática desligada): só avisa; instala depois do "Atualizar".

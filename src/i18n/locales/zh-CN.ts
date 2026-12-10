@@ -670,4 +670,8 @@ export const zhCN: Record<StringKey, string> = {
   buildChoiceIntegrated: "集成显卡:{gpu}",
   buildSwitchStatus: "已安装的是 {installed} 版本;选择的是 {chosen}",
   buildSwitchHint: "{vendor} 版本会安装到当前文件夹旁边的单独文件夹中。存档、按键和选项会一起带过去;当前安装不会被删除。",
+  installThisVersion: "下载此版本",
+  olderVersionHint: "{version} 比最新版本旧。安装后,在你点击\"恢复更新\"之前,VIceStation 不会询问也不会自动更新。当前版本会成为\"Larp backups\"中的备份,存档也会一起带过去。",
+  larpHoldNote: "你选择停留在 {version}:LARP 的更新提示和自动更新已暂停。",
+  larpHoldRelease: "恢复更新",
 };

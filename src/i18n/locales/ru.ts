@@ -670,4 +670,8 @@ export const ru: Record<StringKey, string> = {
   buildChoiceIntegrated: "Встроенная графика: {gpu}",
   buildSwitchStatus: "Установлена сборка {installed}; выбрана {chosen}",
   buildSwitchHint: "Сборка {vendor} устанавливается в отдельную папку рядом с текущей. Сохранения, управление и параметры переносятся; текущая установка не удаляется.",
+  installThisVersion: "Скачать эту версию",
+  olderVersionHint: "{version} старше последней. После установки VIceStation не будет спрашивать и обновлять сам, пока вы не нажмёте «Снова получать обновления». Текущая версия станет копией в «Larp backups», сохранения перенесутся.",
+  larpHoldNote: "Вы решили остаться на {version}: уведомления и автообновления LARP приостановлены.",
+  larpHoldRelease: "Снова получать обновления",
 };

@@ -670,4 +670,8 @@ export const nl: Record<StringKey, string> = {
   buildChoiceIntegrated: "Geïntegreerde graphics: {gpu}",
   buildSwitchStatus: "De geïnstalleerde build is {installed}; gekozen is {chosen}",
   buildSwitchHint: "De {vendor}-build komt in een eigen map, naast de huidige. Saves, besturing en opties gaan mee; de huidige installatie wordt niet verwijderd.",
+  installThisVersion: "Deze versie downloaden",
+  olderVersionHint: "{version} is ouder dan de nieuwste. Na installatie vraagt VIceStation niets en werkt het niet zelf bij tot je op \"Updates hervatten\" klikt. De huidige versie wordt een kopie in \"Larp backups\" en je saves gaan mee.",
+  larpHoldNote: "Je blijft op {version}: LARP-updatemeldingen en automatische updates zijn gepauzeerd.",
+  larpHoldRelease: "Updates hervatten",
 };

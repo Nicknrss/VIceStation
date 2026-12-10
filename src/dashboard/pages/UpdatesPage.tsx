@@ -11,13 +11,15 @@ import { useLarpAutoUpdate, useLarpInfo } from '../../state/useGame';
 import { formatBytes, useReleases } from '../../state/useReleases';
 
 export function UpdatesPage() {
-  const { t, settings, update, locale } = useApp();
+  const { t, settings, setSettings, update, locale } = useApp();
   const larp = useLarpInfo();
   const { data, loading, refresh, vendor, recommended } = useReleases();
   const [showInstall, setShowInstall] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [moveTo, setMoveTo] = useState<InstallDirChoice | null>(null);
+  // Versão do histórico escolhida em "Baixar esta versão" (inclusive anteriores).
+  const [picked, setPicked] = useState<string | null>(null);
   const auto = useLarpAutoUpdate();
   const autoRunning = auto?.status === 'installing';
 
@@ -35,7 +37,7 @@ export function UpdatesPage() {
   const switchBuild = !!installed && !!installedVendor && !!vendor && installedVendor !== vendor;
   const flowVisible = !autoRunning && (!installed || newer || showInstall || switchBuild);
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale) : '?');
-  const history = (data?.releases ?? []).filter(r => (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.variant === vendor))).slice(0, 10);
+  const history = (data?.releases ?? []).filter(r => (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.variant === vendor)));
 
   return (
     <div data-testid="updates-page">
@@ -66,6 +68,18 @@ export function UpdatesPage() {
         )}
         {!vendor && <div className="inline-result error">{t('vendorNoGpu')}</div>}
         {vendor && data && !recommended && !data.error && <div className="inline-result error">{t('noBuildForGpu', { vendor })}</div>}
+        {settings.larpHoldVersion && installed && coreVersion(settings.larpHoldVersion) === coreVersion(installed) && (
+          <div className="inline-result ok" data-testid="larp-hold">
+            {t('larpHoldNote', { version: settings.larpHoldVersion })}{' '}
+            <button
+              className="button text"
+              data-testid="larp-hold-release"
+              onClick={() => void api.releaseLarpHold().then(setSettings)}
+            >
+              {t('larpHoldRelease')}
+            </button>
+          </div>
+        )}
         <BuildChoice />
 
         {recommended && (
@@ -172,8 +186,10 @@ export function UpdatesPage() {
         <ul className="release-list">
           {history.map(r => {
             const asset = r.assets.find(a => a.kind === 'FULL' && (!vendor || a.variant === vendor));
+            const isInstalled = !!installed && coreVersion(r.tag) === coreVersion(installed) && (!installedVendor || asset?.variant === installedVendor);
+            const older = !!latest && compareVersions(latest, r.tag) > 0;
             return (
-              <li key={r.tag}>
+              <li key={r.tag} data-testid="release-item" data-tag={r.tag}>
                 <div>
                   <strong>{r.tag}</strong>
                   {r.prerelease && <span className="badge">{t('testBuild')}</span>}
@@ -182,9 +198,31 @@ export function UpdatesPage() {
                 <span>
                   {date(r.publishedAt)} · {asset ? `${asset.variant} · ${formatBytes(asset.size)}` : ''}
                 </span>
-                <button className="button text" onClick={() => void api.openExternal(r.htmlUrl)}>
-                  {t('viewOnGitHub')} ↗
-                </button>
+                <div className="button-row">
+                  {asset && !isInstalled && !autoRunning && (
+                    <button className="button secondary" onClick={() => setPicked(picked === r.tag ? null : r.tag)} data-testid="release-install">
+                      {t('installThisVersion')}
+                    </button>
+                  )}
+                  <button className="button text" onClick={() => void api.openExternal(r.htmlUrl)}>
+                    {t('viewOnGitHub')} ↗
+                  </button>
+                </div>
+                {picked === r.tag && asset && (
+                  <div className="release-install" data-testid="release-install-flow">
+                    {older && <div className="muted-note" data-testid="older-version-hint">{t('olderVersionHint', { version: r.tag })}</div>}
+                    <InstallLarp
+                      key={r.tag}
+                      release={r}
+                      asset={asset}
+                      onInstalled={(_dir, message) => {
+                        setDone(message);
+                        setPicked(null);
+                        void larp.refresh();
+                      }}
+                    />
+                  </div>
+                )}
               </li>
             );
           })}

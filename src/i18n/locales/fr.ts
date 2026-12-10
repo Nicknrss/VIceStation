@@ -670,4 +670,8 @@ export const fr: Record<StringKey, string> = {
   buildChoiceIntegrated: "GPU intégré : {gpu}",
   buildSwitchStatus: "La build installée est {installed} ; celle choisie est {chosen}",
   buildSwitchHint: "La build {vendor} s'installe dans son propre dossier, à côté de l'actuel. Sauvegardes, commandes et options suivent ; l'installation actuelle n'est pas supprimée.",
+  installThisVersion: "Télécharger cette version",
+  olderVersionHint: "{version} est plus ancienne que la dernière. Après l'installation, VIceStation ne demandera rien et ne mettra pas à jour tout seul tant que vous ne cliquez pas sur « Reprendre les mises à jour ». La version actuelle devient une copie dans « Larp backups », et les sauvegardes suivent.",
+  larpHoldNote: "Vous avez choisi de rester sur {version} : les avis et mises à jour automatiques de LARP sont en pause.",
+  larpHoldRelease: "Reprendre les mises à jour",
 };

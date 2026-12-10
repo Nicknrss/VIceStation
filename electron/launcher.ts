@@ -10,7 +10,8 @@ import { spawn, execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { GameStatus, LaunchResult, Profile } from '../shared/types';
-import { launchScriptFor } from './controls';
+import { launchScriptFor, PS_WILDCARD } from './controls';
+import fs from 'node:fs';
 import { larpPaths } from './larp';
 import { log } from './logger';
 
@@ -90,6 +91,21 @@ export async function stopGame(): Promise<LaunchResult> {
 }
 
 export async function configureGameDir(larpDir: string, gameDir: string): Promise<LaunchResult> {
+  // O configure.ps1 confere o jogo com Test-Path sem -LiteralPath: numa pasta com [ ] (ex.: "Jogo [GRUPO]")
+  // os colchetes viram curinga e ele diz "no game_scarlett_master.exe" mesmo com o arquivo lá. Nesse caso o
+  // VIceStation confere o arquivo e grava o game-dir.txt como o script faria (UTF-8 com BOM, uma linha).
+  if (PS_WILDCARD.test(gameDir)) {
+    if (!fs.existsSync(path.join(gameDir, 'game_scarlett_master.exe')) && !fs.existsSync(path.join(gameDir, 'Game_Scarlett_Master.exe'))) {
+      return { ok: false, message: T('O game_scarlett_master.exe não está em {v0}.', { v0: gameDir }) };
+    }
+    try {
+      fs.writeFileSync(larpPaths(larpDir).gameDirTxt, `\uFEFF${gameDir}\r\n`, 'utf8');
+    } catch (error) {
+      return { ok: false, message: T('Não foi possível gravar o game-dir.txt: {v0}', { v0: error instanceof Error ? error.message : String(error) }) };
+    }
+    log('info', `game-dir.txt gravado pelo VIceStation (pasta com [ ], que o configure.ps1 não aceita): ${gameDir}`);
+    return { ok: true, message: T('Pasta do jogo registrada no LARP: {v0}', { v0: gameDir }) };
+  }
   const script = larpPaths(larpDir).configurePs1;
   log('info', 'Executando configure.ps1 -GameDir', gameDir);
   try {

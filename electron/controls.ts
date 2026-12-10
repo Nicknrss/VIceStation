@@ -312,17 +312,37 @@ function launchOverrides(menu: Record<string, string>): RegExp[] {
   return out;
 }
 
+/** Caracteres que o PowerShell trata como curinga em -Path ("[CYBERLEEK]" vira um conjunto de letras). */
+export const PS_WILDCARD = /[[\]*?]/;
+
+/** Pasta do jogo gravada no game-dir.txt (primeira linha, sem BOM). */
+function gameDirOf(larpDir: string): string | null {
+  try {
+    return fs.readFileSync(larpPaths(larpDir).gameDirTxt, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)[0].trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Linha do launch.ps1 que confere o jogo com Test-Path sem -LiteralPath. */
+const TITLE_TEST = /Test-Path \$title\b/;
+
 /**
- * O script de abertura: o launch.ps1 oficial, ou uma cópia dele sem as linhas que anulariam as
- * escolhas do menu_style.ini. Se alguma linha esperada não existir (outra versão do LARP), usa o
- * original e avisa no log.
+ * O script de abertura: o launch.ps1 oficial, ou uma cópia dele (launch-vicestation.ps1) com dois tipos
+ * de ajuste, sem mexer no original:
+ *  - sem as linhas que anulariam as escolhas do menu_style.ini;
+ *  - com a pasta do jogo cheia de [ ] (ex.: "Jogo [GRUPO]"), "Test-Path $title" vira "Test-Path -LiteralPath $title":
+ *    sem isso o PowerShell lê os colchetes como curinga e diz que o jogo não está lá.
+ * Se alguma linha esperada não existir (outra versão do LARP), usa o original e avisa no log.
  */
 export async function launchScriptFor(larpDir: string): Promise<{ script: string; note: string | null }> {
   const original = larpPaths(larpDir).launchPs1;
   const menu: Record<string, string> = Object.fromEntries(readMenu(larpDir));
   const overrides = launchOverrides(menu);
+  const gameDir = gameDirOf(larpDir);
+  const literal = !!gameDir && PS_WILDCARD.test(gameDir);
   const derived = path.join(path.dirname(original), 'launch-vicestation.ps1');
-  if (!overrides.length) {
+  if (!overrides.length && !literal) {
     await fsp.rm(derived, { force: true });
     return { script: original, note: null };
   }
@@ -335,7 +355,14 @@ export async function launchScriptFor(larpDir: string): Promise<{ script: string
     }
     text = text.replace(re, '# (VIceStation: linha removida para valer a escolha do menu_style.ini)');
   }
+  if (literal) {
+    if (!TITLE_TEST.test(text)) {
+      log('warn', 'launch.ps1 sem a linha "Test-Path $title"; usando o original.');
+      return { script: original, note: null };
+    }
+    text = text.replace(TITLE_TEST, 'Test-Path -LiteralPath $title');
+  }
   await fsp.writeFile(derived, text, 'latin1');
-  log('info', `Abrindo por launch-vicestation.ps1 (cópia do launch.ps1 sem ${overrides.length} linha(s) de ambiente).`);
+  log('info', `Abrindo por launch-vicestation.ps1 (cópia do launch.ps1: ${overrides.length} linha(s) de ambiente removida(s)${literal ? '; pasta do jogo com [ ] lida literalmente' : ''}).`);
   return { script: derived, note: null };
 }

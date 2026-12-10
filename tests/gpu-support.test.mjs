@@ -122,6 +122,32 @@ describe('diagnóstico: logs reais', () => {
     assert.ok(!dg.diagnose(ctx(-1)).actions.some(a => a.id === 'reinstall-larp'));
   });
 
+  test('DLL do jogo ausente (log real: amd_fidelityfx_loader_xbox.dll): diz qual, sem oferecer reinstalar o LARP', () => {
+    const head = [
+      'larp           build v1.3.0-amd (AMD build), commit 5abf5e339654',
+      'title dll      xboxbvhbuilder.dll at 0x7fffa3500000',
+      'bound          xboxbvhbuilder.dll: 9 hle, 48 host, 0 title, 0 missing',
+      'bound          game_scarlett_master.exe: 96 hle, 419 host, 68 title, 4 missing',
+      '  missing      amd_fidelityfx_loader_xbox.dll!ffxCreateContext',
+      '  missing      amd_fidelityfx_loader_xbox.dll!ffxDestroyContext',
+      '  missing      amd_fidelityfx_loader_xbox.dll!ffxDispatch',
+      '  missing      amd_fidelityfx_loader_xbox.dll!ffxQuery',
+      'larp: unhandled exception 0x80000003 at larp-image-b99f876b74d4a77f.dll+0x2237178',
+    ].join('\n');
+    write(head + '\n', 'breakpoint at game_scarlett_master.exe+0x2237178\n');
+    const d = dg.diagnose(ctx(-2147483645));
+    assert.equal(d.id, 'game-files-incomplete');
+    assert.match(d.cause, /amd_fidelityfx_loader_xbox\.dll/);
+    assert.match(d.cause, /reinstalar o LARP não resolve/);
+    assert.deepEqual(d.actions.map(a => a.id), ['open-game-folder', 'open-logs']);
+    assert.ok(d.evidence.some(e => /4 missing/.test(e)));
+    // Log que funciona: o DLL aparece em "bound" e o exe tem 0 missing; aí vale a regra geral do 0x80000003.
+    write('bound          amd_fidelityfx_loader_xbox.dll: 4 hle, 18 host, 0 title, 0 missing\nbound          game_scarlett_master.exe: 96 hle, 419 host, 72 title, 0 missing\n', 'breakpoint at game_scarlett_master.exe+0x2237178\n');
+    const ok = dg.diagnose(ctx(-2147483645));
+    assert.equal(ok.id, 'unknown');
+    assert.equal(ok.actions[0].id, 'reinstall-larp');
+  });
+
   test('verificação preventiva da placa', async () => {
     const bad = await dg.systemChecks({ larpDir: larp, gpus: [{ name: 'AMD Radeon RX 580 2048SP', vendor: 'AMD', vramGB: 8 }], profile: null, gameExePath: null });
     assert.equal(bad.find(c => c.id === 'gpu-support').status, 'problem');

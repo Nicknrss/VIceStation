@@ -10,6 +10,8 @@
  *   play.log "unsupported GPU" / "skipping adapter without enhanced barriers" / "no mesh shaders", ou saída 78
  *     → placa sem os recursos que o LARP exige (GTX 10/16, RX 400/500, Vega, RX 5000, muitas integradas)
  *   0x80000003 +0x2279daa → stream_budget abaixo do automático; +0x2219650 → Series S com DLAA nativo
+ *   play.log "bound game_scarlett_master.exe: … N missing" (N > 0) → falta um DLL do próprio jogo na pasta dele
+ *     (log real: amd_fidelityfx_loader_xbox.dll ausente, 0x80000003 dois segundos depois de abrir)
  *
  * O diagnóstico só lê arquivos. As correções são ações separadas, sempre pedidas pelo usuário.
  */
@@ -218,6 +220,33 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
         T('Se a sua placa for uma dessas e o erro aparecer mesmo assim, atualize o driver de vídeo.'),
       ],
       actions: [zipLogs, { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') }],
+      evidence,
+    };
+  }
+
+  // Pasta do jogo sem um DLL que o próprio game_scarlett_master.exe importa (nos logs que funcionam, "0 missing"
+  // e o DLL aparece em "bound"). O jogo cai logo no início, em geral com 0x80000003; reinstalar o LARP não resolve.
+  const exeMissing = /^bound\s+game_scarlett_master\.exe:[^\n]*?(\d+) missing/im.exec(playLog);
+  if (exeMissing && Number(exeMissing[1]) > 0) {
+    const imports = [...playLog.matchAll(/^\s+missing\s+([^\s!]+\.dll)!(\S+)/gim)];
+    const dlls = [...new Set(imports.map(m => m[1]))];
+    evidence.push(`play.log: ${exeMissing[0].trim()}`);
+    for (const m of imports.slice(0, 6)) evidence.push(`play.log: missing ${m[1]}!${m[2]}`);
+    const list = dlls.length ? dlls.join(', ') : T('um ou mais DLLs');
+    return {
+      ...base,
+      id: 'game-files-incomplete',
+      title: T('Falta um arquivo do jogo na pasta dele'),
+      cause: T('O game_scarlett_master.exe precisa de {v0}, que não está na pasta do jogo. Sem ele, o jogo fecha logo ao abrir. O arquivo é do jogo, não do LARP: reinstalar o LARP não resolve.', { v0: list }),
+      steps: [
+        T('Confira se {v0} está na pasta do jogo, ao lado do game_scarlett_master.exe.', { v0: list }),
+        T('Se faltar, refaça a cópia do jogo a partir da sua mídia original.'),
+        T('Antivírus às vezes apagam DLLs: veja também em Segurança do Windows → Proteção contra vírus e ameaças → Histórico de proteção.'),
+      ],
+      actions: [
+        { id: 'open-game-folder', label: T('Abrir a pasta do jogo'), description: T('Para conferir os arquivos.') },
+        { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },
+      ],
       evidence,
     };
   }

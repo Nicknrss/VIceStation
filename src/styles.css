@@ -1972,3 +1972,4 @@ body[data-big-picture] .pad-glyph { min-width: 28px; height: 28px; font-size: 13
 .update-mode legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
 .update-prompt p { white-space: pre-line; }
 .update-mode .badge { margin-left: 8px; }
+.release-list li > .release-install { grid-column: 1 / -1; flex-direction: column; align-items: stretch; gap: 8px; }

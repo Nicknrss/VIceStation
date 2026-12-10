@@ -45,6 +45,7 @@ before(async () => {
   const nv999 = makeFakeLarpZip(path.join(z, 'n.zip'), { vendor: 'NVIDIA', version: '9.9.9' });
   const amdRc = makeFakeLarpZip(path.join(z, 'r.zip'), { vendor: 'AMD', version: '10.0.0-amd-rc.1' });
   const amdUpd = makeFakeLarpZip(path.join(z, 'u.zip'), { vendor: 'AMD', version: '9.9.9-amd', kind: 'UPDATE' });
+  const amd980 = makeFakeLarpZip(path.join(z, 'o.zip'), { vendor: 'AMD', version: '9.8.0-amd' });
   releasesData = [
     {
       tag_name: 'v10.0.0-amd-rc.1', name: 'LarpCity v10.0.0-amd-rc.1 - Windows AMD [Test]', draft: false, prerelease: true,
@@ -55,6 +56,11 @@ before(async () => {
       tag_name: 'v9.9.9', name: 'LarpCity v9.9.9 - NVIDIA, AMD', draft: false, prerelease: false,
       published_at: '2026-12-01T10:00:00Z', html_url: 'https://github.com/larpcity/larp/releases/tag/v9.9.9', body: '## Novidades\n- Correções de teste',
       assets: [asset('larp-v9.9.9-windows-FULL.zip', nv999), asset('larp-v9.9.9-amd-windows-amd-FULL.zip', amd999), asset('larp-v9.9.9-amd-windows-amd-UPDATE.zip', amdUpd)],
+    },
+    {
+      tag_name: 'v9.8.0', name: 'LarpCity v9.8.0 - AMD', draft: false, prerelease: false,
+      published_at: '2026-11-01T10:00:00Z', html_url: 'https://github.com/larpcity/larp/releases/tag/v9.8.0', body: 'Versão antiga',
+      assets: [asset('larp-v9.8.0-amd-windows-amd-FULL.zip', amd980)],
     },
   ];
 });
@@ -383,7 +389,16 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await page.waitForSelector('[data-testid="update-status"]:has-text("instalada é NVIDIA; a escolhida é AMD")');
       assert.equal(readSettings(ud).larpBuildVendor, 'AMD');
       await page.waitForSelector('[data-testid="install-dir-hint"]:has-text("pasta própria")');
-      await page.click('[data-testid="start-install"]');
+      // Com a máquina ocupada, a tela ainda pode estar trocando de estado: só clica no botão pronto e confere que começou.
+      for (let i = 0; i < 3 && !fs.existsSync(path.join(dest, 'Larp AMD')); i++) {
+        await page.click('[data-testid="start-install"]:not([disabled])');
+        try {
+          await page.waitForSelector('[data-testid="install-progress"], [data-testid="installed-version"]:has-text("v9.9.9-amd")', { timeout: 10000 });
+          break;
+        } catch {
+          /* tenta de novo */
+        }
+      }
       await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.9-amd")', { timeout: 60000 });
       const amd = path.join(dest, 'Larp AMD');
       assert.equal(readSettings(ud).larpDir, amd);
@@ -407,6 +422,46 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await navigate(page, 'updates', 'Atualizações');
       await page.waitForSelector('[data-testid="latest-version"]:has-text("v9.9.9")');
       assert.equal(await page.locator('[data-testid="build-choice"]').count(), 0);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('versão anterior: "Baixar esta versão" no histórico instala a v9.8.0 e segura as atualizações até liberar', { timeout: 150000 }, async () => {
+    const ud = prepared('older');
+    const home = tempDir('older-home');
+    const current = makeFakeLarp(path.join(home, 'Larp AMD'), { vendor: 'AMD', version: '9.9.9-amd' });
+    fs.mkdirSync(path.join(current, 'data', '7952987A', 'saves'), { recursive: true });
+    fs.writeFileSync(path.join(current, 'data', '7952987A', 'saves', 'blob'), 'meu save');
+    const s = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
+    // "Atualizar sozinho": sem a trava, a v9.9.9 voltaria na hora.
+    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ ...s, larpDir: current, askBeforeUpdate: false, autoUpdateLarp: true }));
+    const { app, page, errors } = await launch(ud, { VICE_STATION_LARP_API: base, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '300' });
+    try {
+      await navigate(page, 'updates', 'Atualizações');
+      const item = page.locator('[data-testid="release-item"][data-tag="v9.8.0"]');
+      await item.waitFor();
+      // A instalada não tem o botão.
+      assert.equal(await page.locator('[data-testid="release-item"][data-tag="v9.9.9"] [data-testid="release-install"]').count(), 0);
+      await item.locator('[data-testid="release-install"]').click();
+      await item.locator('[data-testid="older-version-hint"]').waitFor();
+      await item.locator('[data-testid="start-install"]:not([disabled])').click();
+      await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.8.0-amd")', { timeout: 60000 });
+      assert.match(fs.readFileSync(path.join(current, 'BUILD.txt'), 'utf8'), /v9\.8\.0-amd/);
+      assert.equal(fs.readFileSync(path.join(current, 'data', '7952987A', 'saves', 'blob'), 'utf8'), 'meu save');
+      assert.match(fs.readdirSync(path.join(home, 'Larp backups'))[0], /^Larp AMD v9\.9\.9 \(/, 'a v9.9.9 virou cópia');
+      assert.equal(readSettings(ud).larpHoldVersion, 'v9.8.0');
+      await page.waitForSelector('[data-testid="larp-hold"]:has-text("v9.8.0")');
+      // Nada de reinstalar a v9.9.9 nem perguntar.
+      await page.waitForTimeout(3000);
+      assert.match(fs.readFileSync(path.join(current, 'BUILD.txt'), 'utf8'), /v9\.8\.0-amd/, 'continua na v9.8.0');
+      assert.equal(await page.locator('[data-testid="update-prompt"]').count(), 0);
+      // Liberar: o modo "Atualizar sozinho" volta a valer.
+      await page.click('[data-testid="larp-hold-release"]');
+      await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.9-amd")', { timeout: 60000 });
+      assert.equal(readSettings(ud).larpHoldVersion, null);
+      assert.equal(await page.locator('[data-testid="larp-hold"]').count(), 0);
+      assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
     } finally {
       await safeClose(app);
     }

@@ -28,8 +28,30 @@
 
 ---
 
+## What is VIceStation?
+
+**VIceStation is a desktop launcher for [LARP City](https://github.com/larpcity/larp) on Windows.**
+
+LARP City is an open-source project that runs the Xbox Series version of the game on a Windows PC. On its own, it comes as a zip file with command-line scripts (`configure.cmd`, `series-x.cmd`, `series-s.cmd`) and text settings files (`options.ini`, `controls.ini`, `settings.ini`). There is a separate build for each graphics card vendor, a new version every few days, and a list of error codes to look up when the game closes.
+
+VIceStation puts all of that in one app with buttons instead of scripts:
+
+- **Installs LARP City for you.** It detects your graphics card, downloads the matching build from the official releases, checks it, and keeps it up to date. It asks before each update and keeps a backup so you can go back.
+- **Starts the game.** One **Play** button, with the Series X or Series S profile, on the same monitor as VIceStation, and a **Stop** button while it runs.
+- **Handles the settings.** In-game settings, LARP's options and the controls in plain menus, with recommendations for your PC.
+- **Looks after your saves.** Automatic backups before playing, export and import.
+- **Explains crashes.** When the game closes with an error, it reads LARP's logs and tells you what happened and how to fix it.
+- **Extras.** Achievements, play time, controller navigation and a Big Picture mode for the TV.
+
+What it is **not**:
+
+- **Not the game.** You need your own copy of the game; VIceStation doesn't include or download any game files.
+- **Not LARP City.** It doesn't change LARP City's program files: it downloads the official releases as they are and works through the settings files and scripts that come with them.
+- **Not official.** It's an independent project by [Nicknrss](https://github.com/Nicknrss), not made or endorsed by the LARP City team.
+
 ## Contents
 
+- [What is VIceStation?](#what-is-vicestation)
 - [Get started](#get-started)
 - [New in 1.5.1](#new-in-151)
 - [New in 1.5.0](#new-in-150)
@@ -63,7 +85,10 @@
 | --- | --- |
 | 🧹 **Clean reinstall for 0x80000003** | When the game stops with -2147483645, the Troubleshooter offers to reinstall LARP from scratch keeping only your saves. The old version is kept as a backup. |
 | 🎛️ **Pick the build on hybrid PCs** | With integrated and dedicated graphics from different vendors, **Updates** asks which build to download and recommends the dedicated card's. |
-| 🛡️ **Clearer install errors** | Failed installs are logged, and antivirus blocks are explained. |
+| ⏪ **Previous versions** | **Updates** lists LARP's releases and lets you download an older one. Updates pause on it until you resume them. |
+| 🔎 **Newest build, always** | Reads the first three pages of LARP's releases, so a vendor's newest build isn't missed. |
+| 🗂️ **Folders with [brackets]** | Game folders like `Game [v1.0]` work. |
+| 🛡️ **Clearer errors** | Failed installs are logged, antivirus blocks are explained, and a missing game DLL is named. |
 
 ## New in 1.5.0
 
@@ -115,6 +140,7 @@ Full list in the [changelog](CHANGELOG.md).
   - When a new LARP version comes out, VIceStation asks **"Do you want to update?"**. You can also let it update on its own, or only show a dot on the Updates menu.
   - New versions are downloaded, validated and installed over your current folder. Your saves, controls and options move along.
   - If the game is open, VIceStation waits for it to close.
+- **Any previous version.** The release history in **Updates** has **Download this version** for each release of your card. After installing an older one, updates pause on it until you click **Resume updates**.
 - **Go back if an update breaks something.** The version you had is kept in a `Larp backups` folder next to your LARP folder, and **Updates → Restore this version** puts it back.
   - Only the `bin` folder and the files are kept (about 250 MB): no shader cache (several GB, rebuilt by LARP) and no saves (they stay in your installation).
   - At most 2 backups; each one is deleted after 30 days. VIceStation only deletes folders it created itself.

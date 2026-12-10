@@ -74,6 +74,11 @@ export interface Settings {
    * em Atualizações. null = a recomendada (a da placa dedicada).
    */
   larpBuildVendor: LarpVariant | null;
+  /**
+   * Versão anterior do LARP que o usuário escolheu instalar em Atualizações (tag). Enquanto a instalada for
+   * essa, não há aviso nem atualização automática; "Voltar a receber atualizações" limpa. null = normal.
+   */
+  larpHoldVersion: string | null;
   /** Última pasta escolhida para instalar o LARP City. */
   installParentDir: string | null;
   /** Pasta dos backups de saves; null = %APPDATA%\vice-station\backups. */
@@ -323,7 +328,8 @@ export interface LarpBackup {
 
 export interface LarpAutoUpdateState {
   /** available: há versão nova, mas a atualização automática está desligada (só avisa). */
-  status: 'idle' | 'checking' | 'up-to-date' | 'available' | 'waiting-game' | 'installing' | 'done' | 'error';
+  /** held: o usuário instalou uma versão anterior e as atualizações ficam paradas nela até ele liberar. */
+  status: 'idle' | 'checking' | 'up-to-date' | 'available' | 'held' | 'waiting-game' | 'installing' | 'done' | 'error';
   /** Versão sendo instalada ou instalada. */
   version: string | null;
   /** O que está sendo instalado: atualização (padrão) ou reinstalação limpa pelo Diagnóstico. */
@@ -595,6 +601,8 @@ export interface ViceStationApi {
   onLarpAutoUpdate(cb: (s: LarpAutoUpdateState) => void): () => void;
   /** O usuário aceitou a versão nova do LARP: instala agora (ou quando o jogo fechar). */
   larpUpdateNow(): Promise<LarpAutoUpdateState>;
+  /** Volta a receber atualizações do LARP depois de instalar uma versão anterior. */
+  releaseLarpHold(): Promise<Settings>;
   listLarpBackups(): Promise<LarpBackup[]>;
   restoreLarpBackup(id: string): Promise<IpcResult<string>>;
   deleteLarpBackup(id: string): Promise<IpcResult<null>>;
