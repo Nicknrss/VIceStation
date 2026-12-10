@@ -1,3 +1,4 @@
+import { isHybrid, primaryGpu } from '../../../shared/gpu';
 import { useCallback, useEffect, useState } from 'react';
 import { APP_REPO, PALETTES, type AppUpdateState, type Palette, type ThemeMode } from '../../../shared/types';
 import { ReleaseNotes } from '../../components/ReleaseNotes';
@@ -124,6 +125,15 @@ export function SettingsPage() {
             <small>{t('minimizeOnLaunchHint')}</small>
           </span>
         </label>
+        {isHybrid(settings.systemInfo?.gpuDetails) && (
+          <label className="check-row">
+            <input type="checkbox" checked={settings.preferDedicatedGpu} onChange={e => void update({ preferDedicatedGpu: e.target.checked })} data-testid="prefer-dedicated-gpu" />
+            <span>
+              <strong>{t('preferDedicatedGpu', { gpu: primaryGpu(settings.systemInfo?.gpuDetails)?.name ?? '' })}</strong>
+              <small>{t('preferDedicatedGpuHint')}</small>
+            </span>
+          </label>
+        )}
       </article>
 
       <article className="settings-card" data-testid="gamepad-card">

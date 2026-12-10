@@ -43,7 +43,7 @@ async function fakePad(page, id = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)
 }
 async function until(fn, ms = 5000) {
   const end = Date.now() + ms;
-  while (!fn()) {
+  while (!(await fn())) {
     if (Date.now() > end) throw new Error('tempo esgotado: ' + fn);
     await new Promise(r => setTimeout(r, 50));
   }
@@ -115,6 +115,40 @@ describe('controle', () => {
         pad.buttons[8] = pad.buttons[9] = { pressed: true, touched: true, value: 1 };
       });
       await page.waitForSelector('[data-gamepad-capture="off"]');
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('Big Picture: layout próprio sempre em tela cheia; Jogar em foco, blocos abrem páginas, B volta, Sair volta à janela', { timeout: 90000 }, async () => {
+    const userData = seed({ bigPicture: true });
+    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
+    const fullScreen = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
+    try {
+      // Abre direto no Big Picture (estava ligado), em tela cheia e sem o menu de cima da janela normal.
+      await page.waitForSelector('[data-testid="bp-home"]');
+      await until(async () => await fullScreen());
+      assert.equal(await page.locator('.top-nav').count(), 0);
+      await page.waitForSelector('.bp-tile[data-page="achievements"]');
+      await fakePad(page);
+      await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'play');
+      // Direcional desce até os blocos; A abre a página na moldura do Big Picture.
+      await page.locator('.bp-tile[data-page="controls"]').focus();
+      await press(page, B.a);
+      await page.waitForSelector('[data-testid="bp-page"]'); await page.waitForSelector('.bp-title:has-text("Controles")');
+      await press(page, B.rb);
+      await page.waitForSelector('[data-testid="page-title"]:has-text("Diagnóstico")');
+      await press(page, B.b);
+      await page.waitForSelector('[data-testid="bp-home"]');
+      // Tirar da tela cheia por fora (F11, Win+Seta): ela volta sozinha.
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(false));
+      await until(async () => await fullScreen(), 8000);
+      // Sair do Big Picture: volta ao layout normal, fora da tela cheia.
+      await page.click('[data-testid="bp-exit"]');
+      await page.waitForSelector('.top-nav');
+      await until(async () => !(await fullScreen()), 8000);
+      await until(() => readSettings(userData).bigPicture === false);
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);

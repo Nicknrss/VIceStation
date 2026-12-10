@@ -18,6 +18,7 @@ import { AchievementsPage } from './pages/AchievementsPage';
 import { SavesPage } from './pages/SavesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { UpdatesPage } from './pages/UpdatesPage';
+import { BigPictureLayout } from '../bigpicture/BigPicture';
 
 export type PageId = 'overview' | 'game' | 'gameSettings' | 'controls' | 'troubleshoot' | 'updates' | 'achievements' | 'backups' | 'saves' | 'settings';
 
@@ -54,7 +55,8 @@ function GameIndicator() {
 }
 
 export function Dashboard() {
-  const { t, update, theme, info } = useApp();
+  const { t, update, theme, info, settings } = useApp();
+  const big = settings.bigPicture;
   const [page, setPage] = useState<PageId>('overview');
   const [registry] = useState(() => new Map<string, UnsavedGuard>());
   const [leaving, setLeaving] = useState<{ to: PageId; count: number } | null>(null);
@@ -110,7 +112,9 @@ export function Dashboard() {
       const step = (e as CustomEvent<number>).detail;
       const i = NAV.findIndex(n => n.id === pageRef.current);
       goRef.current(NAV[(i + step + NAV.length) % NAV.length].id);
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('.nav-item.active')?.focus({ preventScroll: true }));
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('.nav-item.active, .bp-page-inner button:not([disabled]), .bp-page-inner [role="tab"], .bp-tile')?.focus({ preventScroll: true }),
+      );
     };
     const onBack = () => {
       if (pageRef.current !== 'overview') goRef.current('overview');
@@ -125,7 +129,7 @@ export function Dashboard() {
   const status = useGameStatus();
   const exitAt = status?.lastExit?.at ?? null;
   const seenExit = useRef<string | null | undefined>(undefined);
-  // O jogo fechou com erro nesta execução do VIceStation: abre o Solucionador com o diagnóstico.
+  // O jogo fechou com erro nesta execução do VIceStation: abre o Diagnóstico com o diagnóstico.
   useEffect(() => {
     if (status === null) return;
     if (seenExit.current === undefined) {
@@ -137,6 +141,73 @@ export function Dashboard() {
       if (status.lastExit && status.lastExit.code !== 0 && !status.lastExit.stoppedByUser) setPage('troubleshoot');
     }
   }, [exitAt, status]);
+
+  const pageBody = (
+    <div className="page-body" key={page}>
+      {page === 'overview' && <OverviewPage onNavigate={go} />}
+      {page === 'game' && <GamePage />}
+      {page === 'gameSettings' && <GameSettingsPage />}
+      {page === 'controls' && <ControlsPage />}
+      {page === 'troubleshoot' && <TroubleshootPage onNavigate={setPage} />}
+      {page === 'settings' && <SettingsPage />}
+      {page === 'updates' && <UpdatesPage />}
+      {page === 'backups' && <BackupsPage />}
+      {page === 'saves' && <SavesPage onBackups={() => setPage('backups')} />}
+      {page === 'achievements' && <AchievementsPage />}
+    </div>
+  );
+  const leavingDialog = leaving && (
+    <div className="modal-backdrop" role="presentation">
+      <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" data-testid="unsaved-dialog">
+        <h2 id="unsaved-title">{t('unsavedTitle')}</h2>
+        <p>{t('unsavedText', { n: leaving.count, page: t(current.label) })}</p>
+        <div className="button-row">
+          <button className="button primary" autoFocus onClick={() => void leave('save')} data-testid="unsaved-save">
+            {t('unsavedSave')}
+          </button>
+          <button className="button secondary" onClick={() => void leave('discard')} data-testid="unsaved-discard">
+            {t('unsavedDiscard')}
+          </button>
+          <button className="button text" onClick={() => setLeaving(null)} data-testid="unsaved-stay" data-gamepad-cancel>
+            {t('unsavedStay')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (big) {
+    const tiles = NAV.filter(n => n.id !== 'overview').map(n => ({
+      id: n.id,
+      label: n.label,
+      subtitle: n.subtitle,
+      dot: (n.id === 'updates' && larpDot) || (n.id === 'settings' && appDot) || (n.id === 'achievements' && achPending > 0),
+    }));
+    return (
+      <UnsavedContext.Provider value={registry}>
+        <BigPictureLayout
+          page={page}
+          title={t(current.label)}
+          tiles={tiles}
+          go={go}
+          onExit={() => void update({ bigPicture: false })}
+          overlays={
+            <>
+              <div className="bp-banners">
+                {page !== 'updates' && <AutoUpdateBanner onOpen={() => go('updates')} />}
+                {page !== 'settings' && <AppUpdateBanner state={appUpdate} onOpen={() => go('settings')} />}
+              </div>
+              {achToasts.length > 0 && <AchievementToast queue={achToasts} onDone={clearAchToasts} />}
+              <AutoTuneBanner onDetails={() => go('gameSettings')} />
+              {leavingDialog}
+            </>
+          }
+        >
+          {pageBody}
+        </BigPictureLayout>
+      </UnsavedContext.Provider>
+    );
+  }
 
   return (
     <UnsavedContext.Provider value={registry}>
@@ -182,43 +253,14 @@ export function Dashboard() {
         </div>
         {page !== 'updates' && <AutoUpdateBanner onOpen={() => go('updates')} />}
         {page !== 'settings' && <AppUpdateBanner state={appUpdate} onOpen={() => go('settings')} />}
-        <div className="page-body" key={page}>
-          {page === 'overview' && <OverviewPage onNavigate={go} />}
-          {page === 'game' && <GamePage />}
-          {page === 'gameSettings' && <GameSettingsPage />}
-          {page === 'controls' && <ControlsPage />}
-          {page === 'troubleshoot' && <TroubleshootPage onNavigate={setPage} />}
-          {page === 'settings' && <SettingsPage />}
-          {page === 'updates' && <UpdatesPage />}
-          {page === 'backups' && <BackupsPage />}
-          {page === 'saves' && <SavesPage onBackups={() => setPage('backups')} />}
-          {page === 'achievements' && <AchievementsPage />}
-        </div>
+        {pageBody}
         {achToasts.length > 0 && <AchievementToast queue={achToasts} onDone={clearAchToasts} />}
         <AutoTuneBanner onDetails={() => go('gameSettings')} />
         <footer>
           VIceStation <span>•</span> {info.version}
         </footer>
       </section>
-      {leaving && (
-        <div className="modal-backdrop" role="presentation">
-          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" data-testid="unsaved-dialog">
-            <h2 id="unsaved-title">{t('unsavedTitle')}</h2>
-            <p>{t('unsavedText', { n: leaving.count, page: t(current.label) })}</p>
-            <div className="button-row">
-              <button className="button primary" autoFocus onClick={() => void leave('save')} data-testid="unsaved-save">
-                {t('unsavedSave')}
-              </button>
-              <button className="button secondary" onClick={() => void leave('discard')} data-testid="unsaved-discard">
-                {t('unsavedDiscard')}
-              </button>
-              <button className="button text" onClick={() => setLeaving(null)} data-testid="unsaved-stay" data-gamepad-cancel>
-                {t('unsavedStay')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {leavingDialog}
     </div>
     </UnsavedContext.Provider>
   );

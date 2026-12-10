@@ -2,6 +2,7 @@
  * Assistente de primeira execução. Cada escolha é gravada no settings.json assim que é feita;
  * "Abrir VIceStation" grava onboarding.completed e só então o App troca para o painel.
  */
+import { primaryGpu } from '../../shared/gpu';
 import { useEffect, useRef, useState } from 'react';
 import { LOCALES, type Locale } from '../../shared/types';
 import { api, errorMessage } from '../api';
@@ -34,7 +35,8 @@ export function Onboarding() {
   const detectStarted = useRef(false);
   const larp = useLarpInfo();
   const releases = useReleases();
-  const [larpMode, setLarpMode] = useState<'download' | 'existing'>(settings.larpDir ? 'existing' : 'download');
+  // Antes de baixar ou selecionar, a pergunta: o usuário já tem o LARP? (null = ainda não respondeu)
+  const [larpMode, setLarpMode] = useState<'download' | 'existing' | null>(settings.larpDir ? 'existing' : null);
 
   const go = (n: number) => setStep(Math.max(0, Math.min(STEPS.length - 1, n)));
 
@@ -274,20 +276,29 @@ export function Onboarding() {
                     {releases.recommended ? ` · ${releases.recommended.release.tag}` : ''}
                   </strong>
                 </div>
-                {settings.systemInfo?.gpuDetails[0] && <span className="detected-badge">{settings.systemInfo.gpuDetails[0].name}</span>}
+                {primaryGpu(settings.systemInfo?.gpuDetails) && <span className="detected-badge">{primaryGpu(settings.systemInfo?.gpuDetails)!.name}</span>}
               </div>
-              <div className="segmented" role="tablist">
-                <button role="tab" aria-selected={larpMode === 'download'} className={larpMode === 'download' ? 'active' : ''} onClick={() => setLarpMode('download')} data-testid="mode-download">
-                  <strong>{t('installAuto')}</strong>
-                  <span>{t('installAutoText')}</span>
-                </button>
-                <button role="tab" aria-selected={larpMode === 'existing'} className={larpMode === 'existing' ? 'active' : ''} onClick={() => setLarpMode('existing')} data-testid="mode-existing">
-                  <strong>{t('installHave')}</strong>
-                  <span>{t('installHaveText')}</span>
-                </button>
+              <div className="larp-question" data-testid="larp-question">
+                <h2 id="larp-question-title">{t('larpQuestion')}</h2>
+                <p className="muted-note">{t('larpQuestionText')}</p>
+                <div className="larp-answers" role="radiogroup" aria-labelledby="larp-question-title">
+                  <button role="radio" aria-checked={larpMode === 'existing'} className={`larp-answer${larpMode === 'existing' ? ' active' : ''}`} onClick={() => setLarpMode('existing')} data-testid="mode-existing">
+                    <span className="larp-answer-icon" aria-hidden="true">📁</span>
+                    <strong>{t('larpYes')}</strong>
+                    <span>{t('larpYesText')}</span>
+                  </button>
+                  <button role="radio" aria-checked={larpMode === 'download'} className={`larp-answer${larpMode === 'download' ? ' active' : ''}`} onClick={() => setLarpMode('download')} data-testid="mode-download">
+                    <span className="larp-answer-icon" aria-hidden="true">⬇</span>
+                    <strong>{t('larpNo')}</strong>
+                    <span>{t('installAutoText')}</span>
+                  </button>
+                </div>
               </div>
-              {larpMode === 'existing' ? (
-                <LarpPicker info={larp.info} onInfo={larp.setInfo} />
+              {larpMode === null ? null : larpMode === 'existing' ? (
+                <>
+                  <h3 className="larp-step-title">{t('larpPickTitle')}</h3>
+                  <LarpPicker info={larp.info} onInfo={larp.setInfo} />
+                </>
               ) : releases.recommended ? (
                 <InstallLarp release={releases.recommended.release} asset={releases.recommended.asset} onInstalled={() => void larp.refresh()} />
               ) : (

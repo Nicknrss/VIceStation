@@ -5,7 +5,7 @@ import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
 
 /**
- * Solucionador: lê o último fechamento (código de saída + play.log + crashes.log) e confere no PC os
+ * Diagnóstico: lê o último fechamento (código de saída + play.log + crashes.log) e confere no PC os
  * problemas conhecidos do guia do LARP City. Cada correção é um botão; nada é alterado sem clique.
  */
 export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates') => void }) {

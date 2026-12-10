@@ -187,7 +187,7 @@ describe('páginas Controles e Visão geral', () => {
     }
   })();
 
-  test('Parar: fecha o jogo, sem tratar como erro nem abrir o Solucionador', { timeout: 90000, skip: realLarpOpen && 'há um larp.exe aberto nesta máquina' }, async () => {
+  test('Parar: fecha o jogo, sem tratar como erro nem abrir o Diagnóstico', { timeout: 90000, skip: realLarpOpen && 'há um larp.exe aberto nesta máquina' }, async () => {
     const larp = larpWith(undefined);
     // "Jogo" falso: uma cópia do PING.EXE chamada larp.exe, que fica rodando até ser fechada.
     const fakeExe = path.join(larp, 'bin', 'larp.exe');
@@ -213,7 +213,7 @@ describe('páginas Controles e Visão geral', () => {
       assert.match(await page.locator('[data-testid="launch-result"]').innerText(), /Jogo fechado|à força/);
       await page.waitForSelector('[data-testid="stop"]', { state: 'detached', timeout: 15000 });
       await page.waitForTimeout(1500);
-      assert.equal(await page.locator('[data-testid="troubleshoot-page"]').count(), 0, 'Solucionador não abriu');
+      assert.equal(await page.locator('[data-testid="troubleshoot-page"]').count(), 0, 'Diagnóstico não abriu');
       assert.equal(fs.existsSync(path.join(userData, 'last-session.json')), false, 'fechamento pelo Parar não vira diagnóstico');
       const st = await page.evaluate(() => window.viceStation.getGameStatus());
       assert.equal(st.running, false);

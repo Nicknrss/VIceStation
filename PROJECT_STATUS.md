@@ -1,6 +1,18 @@
-# VIceStation — status 1.2.0
+# VIceStation — status 1.2.5
 
 ## Resumo
+A 1.2.5 traz:
+- **Big Picture novo:** layout próprio de console (`src/bigpicture/BigPicture.tsx`). A tela inicial tem o jogo em destaque, o Jogar grande já em foco, a jornada, o relógio e blocos para cada área. As páginas abrem numa moldura em tela cheia, com "Voltar".
+- **Assistente pergunta antes:** na etapa do LARP, antes de selecionar ou baixar, aparece "Você já tem o LARP City neste PC?", sem nada pré-escolhido. *Sim* mostra a seleção da pasta e *Não* mostra o download. Se já houver uma pasta configurada, vem marcado *Sim*.
+- **Nomes das conquistas no idioma do usuário:** antes só as descrições eram traduzidas. `ACHIEVEMENT_NAMES` e `achievementName()` em `shared/achievement-texts.ts` cobrem os 13 idiomas além do inglês, que usa o original. Valem na página Conquistas, na Visão geral e na notificação. A busca acha pelo nome traduzido e pelo original.
+- **Solucionador virou Diagnóstico** (em português e espanhol; os outros idiomas já usavam termos equivalentes). Por dentro, o id da página continua `troubleshoot`.
+- **Big Picture sempre em tela cheia:** o processo principal devolve a janela à tela cheia em `leave-full-screen`, `restore`, `show` e `focus`. Só sai saindo do Big Picture.
+- **PCs com placa integrada e dedicada:** a regra única `shared/gpu.ts` (`primaryGpu`, `isIntegrated`, `isHybrid`) passou a valer para a build, a recomendação, o diagnóstico, a Visão geral e o assistente.
+  - Corrige a build AMD escolhida em notebooks com Ryzen + RTX.
+  - Corrige a integrada do Core Ultra ("Intel Arc Graphics"), que era tomada por uma Arc dedicada.
+  - A preferência de alto desempenho do Windows passa a ser gravada antes de jogar, para o `larp.exe` e o `Game_Scarlett_Master.exe`. É a opção `preferDedicatedGpu`, ligada por padrão e visível só em PC híbrido.
+
+Resumo da 1.2.0:
 A 1.2.0 foca em rodar o jogo bem e em usar o VIceStation pelo controle:
 - **Recomendação por nível da placa** (fraca = Baixo, média = Médio, forte = Alto, nunca Ultra; as opções mais pesadas um degrau abaixo), com **meta de 60 FPS na tela** (frame_rate 30 + geração de quadros 2x; DLSS nas RTX 40/50, FSR nas outras).
 - **Medição real:** lê as linhas de FPS do `play.log` (mediana da última sessão) e sobe ou desce um nível conforme o resultado.
@@ -28,6 +40,7 @@ electron/   main process (CommonJS compilado por tsc → build/electron)
   game-settings.ts   settings.ini do LARP (ajustes do F10): leitura e edição linha a linha, como o próprio LARP
   controls.ts        controls.ini e menu_style.ini do LARP; launch-vicestation.ps1 quando a escolha de ícones exige
   transfer.ts        importar/exportar configurações (formato do F10) e saves (.zip com saves e storage)
+  (shared/gpu.ts      placa principal em PC com integrada e dedicada)
   recommend.ts       configuração recomendada: nível da placa, meta de 60 FPS, medição do play.log
   perf.ts            FPS e uso da placa medidos pelo LARP (linhas larp_gpu::host do play.log)
   auto-tune.ts       ajuste automático opcional ao fechar o jogo, com cópia e desfazer
@@ -94,13 +107,19 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 
 ## Plano das próximas versões
 - Conquistas automáticas de fato dependem da PR larpcity/larp#3313: ela foi aprovada, mas ainda não foi incluída numa versão do LARP. O VIceStation já lê o formato dela. Não abrimos uma PR própria, porque concorreria com essa (regras do `AGENTS.md` §3 do LARP).
-- A atualização do app 1.1.0 → 1.2.0 pelo próprio VIceStation só pode ser conferida de ponta a ponta depois de publicar a 1.2.0. A release não tem o `.blockmap`: o electron-updater cai para o download completo.
+- A atualização do app 1.2.0 → 1.2.5 pelo próprio VIceStation só pode ser conferida de ponta a ponta depois de publicar a 1.2.5. A release não tem o `.blockmap`: o electron-updater cai para o download completo.
 - A recomendação e o ajuste automático foram testados com sessões simuladas; o ganho real de FPS no jogo depende de quem jogar e medir (a configuração foi aplicada no PC de teste, RX 9070 XT, e aguarda uma sessão).
 - Importar backups de outra pasta e exportar um save isolado.
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
-- `npm test`: **129 de 129 passando**. Novos ou alterados na 1.2.0:
+- `npm test`: **136 de 136 passando**. Novos na 1.2.5:
+  - **placa principal:** Ryzen integrada + RTX (NVIDIA mesmo com a AMD primeiro na lista), Core Ultra + RTX, UHD + Arc A770, Ryzen 7000 + RX 7800 XT, Radeon 780M integrada, placa única não é híbrido;
+  - **híbrido no app:** a build NVIDIA é aceita sem aviso de fabricante; a Visão geral e o Recomendado mostram a RTX, com o aviso de PC híbrido, e DLSS; ao jogar grava a preferência para os dois executáveis (numa chave de teste, não na real); a opção desligada não grava; PC com uma placa não mostra a opção;
+  - **conquistas:** os 13 idiomas têm os 55 nomes; em português, a notificação e a lista mostram "Isca no anzol", e a busca acha pelo nome traduzido e pelo original em inglês;
+  - **assistente:** a pergunta aparece sem resposta escolhida e sem seleção nem download; *Não* mostra o download; *Sim* mostra a seleção da pasta;
+  - **Big Picture:** abre direto no layout próprio em tela cheia, sem o menu da janela normal; Jogar em foco; bloco + A abre a página na moldura; RB troca de página; B volta ao início; tirado da tela cheia por fora, volta sozinho; "Sair do Big Picture" volta à janela normal.
+- Na 1.2.0: **129 de 129**. Novos ou alterados na 1.2.0:
   - **recomendação:** nível da placa pelo modelo e pela VRAM; RTX 4060 de 8 GB tudo em Baixo com DLSS FG; RX 9070 XT em Alto com as pesadas em Médio, nunca Ultra, `rt_local_shadows` em Baixo; 60 reais dispensam a geração; desce com 22 FPS e placa cheia só com o recomendado aplicado; sobe com folga; leitura da mediana do `play.log`;
   - **ajuste automático:** desligado não muda nada; ligado, ao fechar uma sessão simulada grava, avisa e o Desfazer restaura os arquivos e desliga; não mexe com erro, sessão curta, medição antiga ou depois de descer;
   - **releases sem API:** estável pela /latest (fora do feed), testes pelo feed, Linux ignorado, cache por tag (2 pedidos na segunda consulta, só a nova na terceira), offline pelo cache; HTML das notas e da lista de arquivos;
@@ -108,7 +127,7 @@ Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
   - **Solucionador:** aviso e correção de `rt_local_shadows`;
   - **controle:** controle simulado troca páginas (RB/LB), abas (RT/LT), foco pelo direcional, A aciona, B volta; PlayStation mostra ✕ ○ △; Start liga e desliga o Big Picture em tela cheia; o teste de botões pausa a navegação e Back+Start encerra; desligar a navegação nas Configurações; paleta XBOX.
 - Conferido contra o GitHub real: a consulta sem API achou a v1.3.0 estável e as rc de NVIDIA e Intel Arc, todas com sha256; segunda consulta com 2 pedidos.
-- Conferido visualmente (capturas do README): Recomendado com nível e medição, Avançado com presets, Big Picture com a barra do controle Xbox, Visão geral na paleta XBOX.
+- Conferido visualmente (capturas do README): Recomendado com nível e medição, Avançado com presets, Visão geral na paleta XBOX; na 1.2.5, a tela inicial e uma página do Big Picture novo.
 - Na 1.1.0: **118 de 118**. Novos ou alterados na 1.1.0:
   - **tradução do processo principal:** toda mensagem `T('…')` do código existe nas 13 tabelas, com os mesmos marcadores e quebras de linha; `T` troca de idioma e cai no português sem tradução;
   - **conquistas:** as 55 têm ícone próprio e descrição nos 13 idiomas; a página mostra a descrição traduzida;

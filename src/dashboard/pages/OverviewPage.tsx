@@ -1,3 +1,5 @@
+import { achievementName } from '../../../shared/achievement-texts';
+import { primaryGpu } from '../../../shared/gpu';
 import { useEffect, useState } from 'react';
 import { ACHIEVEMENTS, ACHIEVEMENTS_TOTAL_G } from '../../../shared/achievements';
 import type { AchievementsState, BackupsInfo, PlayStats, SavesInfo } from '../../../shared/types';
@@ -46,7 +48,7 @@ function Ring({ value }: { value: number }) {
 export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void }) {
   const { t, settings, locale } = useApp();
   const sys = settings.systemInfo;
-  const gpu = sys?.gpuDetails[0];
+  const gpu = primaryGpu(sys?.gpuDetails);
   const { info: larp } = useLarpInfo();
   const status = useGameStatus();
   const [ach, setAch] = useState<AchievementsState | null>(null);
@@ -142,7 +144,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
                   <li key={id}>
                     <AchievementIcon id={id} size={30} />
                     <div>
-                      <strong>{a.name}</strong>
+                      <strong>{achievementName(a.id, a.name, locale)}</strong>
                       <small>
                         {relative(u.at, locale)} · {a.gamerscore} G
                       </small>

@@ -1,3 +1,4 @@
+import { achievementName } from '../../shared/achievement-texts';
 import { useEffect, useRef, useState } from 'react';
 import { AchievementIcon } from './AchievementIcon';
 import { ACHIEVEMENTS_BY_ID } from '../../shared/achievements';
@@ -36,7 +37,7 @@ const SHOW_MS = 5200;
  * Recebe uma fila de ids e mostra um por vez.
  */
 export function AchievementToast({ queue, onDone }: { queue: string[]; onDone: () => void }) {
-  const { t } = useApp();
+  const { t, locale } = useApp();
   const [index, setIndex] = useState(0);
   const played = useRef(-1);
   const id = queue[index];
@@ -69,7 +70,7 @@ export function AchievementToast({ queue, onDone }: { queue: string[]; onDone: (
         <span className="ach-toast-name">
           {def.gamerscore > 0 && <b>{def.gamerscore} G</b>}
           {def.gamerscore > 0 && ' – '}
-          {def.name}
+          {achievementName(def.id, def.name, locale)}
         </span>
       </div>
     </div>

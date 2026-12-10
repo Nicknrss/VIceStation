@@ -5,7 +5,7 @@
  * configuração recomendada e grava o que mudou. Antes, guarda uma cópia do settings.ini, do options.ini
  * e do perfil, para o usuário desfazer com um clique.
  *
- * Não mexe quando: o jogo fechou com erro (o Solucionador cuida disso), a sessão foi curta demais para
+ * Não mexe quando: o jogo fechou com erro (o Diagnóstico cuida disso), a sessão foi curta demais para
  * medir, não há medição desta sessão, ou nada mudou (a meta já foi atingida). Para não ficar
  * alternando, depois de descer um nível ele não sobe de novo sozinho.
  */

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.5 (2026-12-10)
+
+### Changed
+- **A brand-new Big Picture mode.** It is now its own console-style layout instead of the regular window made bigger:
+  - a home screen with the game up front, a large **Play** button that has focus from the start, your play time, achievements and sessions, a clock and the game status;
+  - large tiles for every area of VIceStation, plus **Exit Big Picture**;
+  - each page opens in a full-screen frame with its title and a **Back** button (B on the controller).
+- **Setup asks first whether you already have LARP City.** Before selecting a folder or downloading anything, the setup asks "Do you already have LARP City on this PC?". *Yes* shows the folder picker, *No* shows the download. Nothing is preselected.
+- **Achievement names in your language.** Until now only the descriptions were translated. The names now follow the app language too, in all 14 languages, on the Achievements page, the Overview and the unlock notification. Search finds an achievement by its translated name or its original English name.
+- In Portuguese and Spanish, the **Solucionador** page is now called **Diagnóstico**.
+- **Big Picture always stays in full screen.** If something takes the window out of full screen (F11, Win+arrow keys, coming back after the game), it goes back on its own. You leave full screen only by leaving Big Picture.
+
+### Fixed
+- **PCs with an integrated and a dedicated graphics card** (laptops, Ryzen processors with graphics, Intel Core Ultra):
+  - VIceStation could pick the integrated card and download the wrong LARP build. For example, on a laptop with Ryzen graphics and an RTX card it asked for the AMD build. The dedicated card now always wins: for the build, the recommendation, the Troubleshooter and what the Overview shows.
+  - The integrated graphics of Intel Core Ultra processors ("Intel Arc Graphics") were mistaken for a dedicated Arc card.
+  - Before each session, VIceStation now sets the Windows high-performance graphics preference for the game (`larp.exe` and `Game_Scarlett_Master.exe`), so it doesn't run on the integrated card. Before, this only happened if you clicked it in the Troubleshooter. You can turn this off in Settings; the option only appears on PCs with both kinds of card.
+  - The Recommended tab says which card the recommendation is for.
+
 ## 1.2.0 (2026-12-10)
 
 ### Added

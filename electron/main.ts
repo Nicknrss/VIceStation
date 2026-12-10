@@ -20,6 +20,7 @@ import { readGameSettings, settingsFile, validatePatch, writeGameSettings } from
 import { ensureSavesFolder, exportSaves, exportSettingsTo, importSaves, importSettingsFrom, SETTINGS_EXPORT_NAME } from './transfer';
 import { recommendFull } from './recommend';
 import { readPerf } from './perf';
+import { isHybrid, primaryGpu } from '../shared/gpu';
 import { backupConfig, decideAutoTune, entryFor, readAutoTune, restoreConfig, writeAutoTune, type SessionEnd } from './auto-tune';
 import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlockAchievement } from './achievements';
 import { startAchievementWatch } from './achievement-watch';
@@ -140,7 +141,8 @@ function registerIpc(): void {
   });
 
   const gpuVendor = (): LarpVariant | null => {
-    const v = loadSettings().systemInfo?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA')?.vendor ?? loadSettings().systemInfo?.gpuDetails.find(g => g.vendor === 'Intel')?.vendor;
+    // A dedicada, mesmo quando a integrada aparece antes na lista (notebooks, Ryzen com gráfico).
+    const v = primaryGpu(loadSettings().systemInfo?.gpuDetails)?.vendor;
     return v === 'AMD' || v === 'NVIDIA' || v === 'Intel' ? v : null;
   };
   const releasesCache = () => path.join(app.getPath('userData'), 'larp-releases.json');
@@ -256,6 +258,19 @@ function registerIpc(): void {
     restoreAfterGame();
     return stopGame();
   });
+  /** Grava "alto desempenho" na preferência de GPU do Windows para cada executável que ainda não tem. */
+  const ensureDedicatedGpu = async (exes: (string | null | undefined)[]) => {
+    for (const exe of exes) {
+      if (!exe || !fs.existsSync(exe)) continue;
+      try {
+        if (await gpuHighPerformance(exe)) continue;
+        await setGpuHighPerformance(exe);
+        log('info', `Preferência de GPU de alto desempenho gravada para ${exe} (PC com placa integrada e dedicada).`);
+      } catch (error) {
+        log('warn', `Não foi possível gravar a preferência de GPU para ${exe}:`, error);
+      }
+    }
+  };
   handle('game:launch', async (_e, opts: { ignoreVendorMismatch?: boolean } | undefined): Promise<LaunchResult> => {
     const s = loadSettings();
     if (!s.larpDir) return { ok: false, message: T('Selecione a pasta do LARP City em Meu jogo.') };
@@ -278,6 +293,8 @@ function registerIpc(): void {
         backupNote = T(' Atenção: o backup automático dos saves falhou ({v0}).', { v0: error instanceof Error ? error.message : String(error) });
       }
     }
+    // Integrada + dedicada: garante que o Windows rode o jogo na dedicada (preferência por usuário).
+    if (s.preferDedicatedGpu && isHybrid(s.systemInfo?.gpuDetails)) await ensureDedicatedGpu([larpPaths(info.dir).larpExe, s.gameExePath]);
     // Sai da frente do jogo assim que ele é disparado; volta se ele falhar logo no início.
     const minimize = s.minimizeOnLaunch && !!mainWindow && !mainWindow.isDestroyed();
     if (minimize) {
@@ -492,10 +509,8 @@ function registerIpc(): void {
     const s = loadSettings();
     const ctx = await larpContext();
     const info = await inspectLarp(ctx.dir, gpuVendor());
-    // A placa principal: a dedicada (NVIDIA/AMD) com mais VRAM; senão a Intel.
-    const gpus = s.systemInfo?.gpuDetails ?? [];
-    const gpu =
-      [...gpus].filter(g => g.vendor === 'NVIDIA' || g.vendor === 'AMD').sort((a, b) => (b.vramGB ?? 0) - (a.vramGB ?? 0))[0] ?? gpus.find(g => g.vendor === 'Intel') ?? null;
+    // A placa principal: a dedicada com mais VRAM (a integrada nunca conta, se houver dedicada).
+    const gpu = primaryGpu(s.systemInfo?.gpuDetails);
     const d = screen.getPrimaryDisplay();
     const width = Math.round(d.size.width * d.scaleFactor);
     const height = Math.round(d.size.height * d.scaleFactor);
@@ -603,7 +618,7 @@ function registerIpc(): void {
     const session = lastSession();
     if (!session || !fs.existsSync(session.larpDir)) return null;
     const s = loadSettings();
-    const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === gpuVendor()) ?? s.systemInfo?.gpuDetails[0];
+    const gpu = primaryGpu(s.systemInfo?.gpuDetails);
     const info = await inspectLarp(session.larpDir, gpuVendor());
     return diagnose({
       session,
@@ -657,8 +672,7 @@ function registerIpc(): void {
           return T('Cache de shaders apagado. A próxima abertura monta o cache de novo.');
         }
         case 'gpu-high-performance':
-          await setGpuHighPerformance(exe);
-          log('info', `Preferência de GPU de alto desempenho gravada para ${exe}`);
+          await ensureDedicatedGpu([exe, s.gameExePath]);
           return T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
         case 'nv-profile': {
           const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === 'NVIDIA');
@@ -748,6 +762,17 @@ function createWindow(): void {
     mainWindow?.show();
     if (loadSettings().bigPicture) mainWindow?.setFullScreen(true);
   });
+  // Big Picture fica sempre em tela cheia: se algo tirar a janela dela (F11, Win+Seta, voltar de
+  // minimizado depois do jogo), ela volta. Só sai do Big Picture pelo próprio app.
+  const keepFullScreen = () => {
+    const w = mainWindow;
+    if (!w || w.isDestroyed() || w.isMinimized() || !loadSettings().bigPicture) return;
+    if (!w.isFullScreen()) setTimeout(() => !w.isDestroyed() && !w.isMinimized() && loadSettings().bigPicture && w.setFullScreen(true), 150);
+  };
+  mainWindow.on('leave-full-screen', keepFullScreen);
+  mainWindow.on('restore', keepFullScreen);
+  mainWindow.on('show', keepFullScreen);
+  mainWindow.on('focus', keepFullScreen);
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
@@ -786,7 +811,7 @@ if (!app.requestSingleInstanceLock()) {
       releasesCache: path.join(app.getPath('userData'), 'larp-releases.json'),
       detectedVendor: () => {
         const s = loadSettings();
-        const v = s.systemInfo?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA')?.vendor ?? s.systemInfo?.gpuDetails.find(g => g.vendor === 'Intel')?.vendor;
+        const v = primaryGpu(s.systemInfo?.gpuDetails)?.vendor;
         return v === 'AMD' || v === 'NVIDIA' || v === 'Intel' ? v : null;
       },
       gameRunning: async () => (await getStatus()).running,

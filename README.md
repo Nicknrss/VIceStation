@@ -59,7 +59,7 @@
 | 🎯 **60 FPS target** | A setup built for your card, with frame generation, that learns from the frame rate of your last session. |
 | 🔁 **Optional auto-tuning** | When you turn it on, VIceStation adjusts the setup by itself after each session. A copy is kept first, and Undo is one click away. |
 | 🎮 **Controller mode** | Use the whole app with an Xbox, PlayStation or any other controller. |
-| 🖥️ **Big Picture** | Full screen with a larger interface, for the TV or the couch. |
+| 🖥️ **Big Picture** | Its own console-style layout, always in full screen, for the TV or the couch. |
 | 🎚️ **Presets** | Low, Medium, High or Ultra for every advanced option at once, plus a search box. |
 | 🟩 **XBOX palette** | Green and black. |
 | 🧱 **Blocky shadows fix** | The Troubleshooter spots the setting behind the square shadows and fixes it. |
@@ -69,9 +69,11 @@ Full list in the [changelog](CHANGELOG.md).
 
 ## Install and update LARP City
 
-<p align="center"><img src="docs/images/onboarding-download.png" width="760" alt="Guided LARP City install"></p>
+<p align="center"><img src="docs/images/onboarding-question.png" width="760" alt="Setup asks whether you already have LARP City"></p>
 
-- **The right build, automatically.** VIceStation detects your graphics card (NVIDIA, AMD or Intel Arc) and downloads the matching **FULL** build from the official releases. Before it starts, it shows the free and needed disk space.
+- **Already have it? Just point to it.** During setup, VIceStation first asks whether LARP City is already on your PC. If it is, you select its folder and VIceStation checks it. If not, it downloads it for you.
+
+- **The right build, automatically.** VIceStation detects your graphics card (NVIDIA, AMD or Intel Arc) and downloads the matching **FULL** build from the official releases. On laptops and PCs with both integrated and dedicated graphics, it always goes by the dedicated card. Before it starts, it shows the free and needed disk space.
 - **Nothing unchecked gets installed.**
   - Each download is verified against the SHA-256 that GitHub publishes.
   - After extracting, `BUILD.txt` must confirm the build type and vendor, and that `larp.exe` is unchanged.
@@ -125,7 +127,16 @@ It leaves your settings alone after a crash, after a very short session, or once
 
 ## Play with a controller
 
-<p align="center"><img src="docs/images/big-picture.png" width="760" alt="Big Picture mode with Xbox button hints"></p>
+<table>
+  <tr>
+    <td><img src="docs/images/big-picture.png" alt="Big Picture home screen"></td>
+    <td><img src="docs/images/big-picture-page.png" alt="A page inside Big Picture"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Big Picture home: Play, your journey and a tile for every area</sub></td>
+    <td align="center"><sub>Pages open full screen, with Back on B</sub></td>
+  </tr>
+</table>
 
 You can do everything with an **Xbox, PlayStation or any other controller Windows recognizes**: switch pages, change tabs, pick options and play. A bar at the bottom shows the buttons of the controller you're holding.
 
@@ -140,7 +151,7 @@ You can do everything with an **Xbox, PlayStation or any other controller Window
 | Start | Options | Big Picture on / off |
 | Right stick | Right stick | Scroll |
 
-**Big Picture** opens VIceStation in full screen with a larger interface, made for the TV. You can also open it from **Settings → Controller**, and turn controller navigation off there.
+**Big Picture** is a console-style layout made for the TV. Its home screen puts the game and a large **Play** button up front, shows your play time and achievements, and has a tile for every area. Pages open in full screen with a **Back** button. It always stays in full screen until you leave Big Picture, with Start, the *Exit Big Picture* tile or **Settings → Controller**. You can also turn controller navigation off in Settings.
 
 ## Game settings and controls
 
@@ -209,7 +220,7 @@ You can do everything with an **Xbox, PlayStation or any other controller Window
 </table>
 
 - **Five palettes:** Graphite, Vice City, Sunset, Leonida and XBOX, each in light and dark. They're colors only, with no artwork, logos or fonts from the game.
-- **14 languages:** English, Português, Español, Français, Deutsch, Italiano, 日本語, 简体中文, 한국어, Русский, Polski, Türkçe, Nederlands and العربية (right-to-left). This covers every LARP setting and error message, plus the achievement descriptions.
+- **14 languages:** English, Português, Español, Français, Deutsch, Italiano, 日本語, 简体中文, 한국어, Русский, Polski, Türkçe, Nederlands and العربية (right-to-left). This covers every LARP setting and error message, plus the achievement names and descriptions.
 - **Stays out of the way.** It minimizes while you play, comes back when the game closes, and shows a **Stop** button while the game is open.
 - **Updates itself.** **Restart and update** downloads the new version, installs it and reopens the app. Nothing is installed without that click.
 
@@ -243,6 +254,12 @@ Only if you turn on *Adjust automatically after each session*. It's off by defau
 <summary><b>I see square blocks in the shadows indoors.</b></summary>
 
 That's `rt_local_shadows` above Low, a known LARP issue ([#2806](https://github.com/larpcity/larp/issues/2806)). Open the Troubleshooter and click **Use Low for rt_local_shadows**, then restart the game.
+</details>
+
+<details>
+<summary><b>My laptop has two graphics cards. Which one does the game use?</b></summary>
+
+The dedicated one. VIceStation picks the build, the recommendation and the diagnosis for the dedicated card, and before each session it sets the Windows high-performance preference for the game, so it doesn't run on the integrated graphics. You can turn that off in **Settings**; the option only shows up on PCs with both kinds of card.
 </details>
 
 <details>

@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url);
 const store = require(path.join(ROOT, 'build/electron/achievements.js'));
 const watch = require(path.join(ROOT, 'build/electron/achievement-watch.js'));
 const { ACHIEVEMENTS } = await import('../shared/achievements.ts');
+const { ACHIEVEMENT_NAMES, ACHIEVEMENT_DESCRIPTIONS } = await import('../shared/achievement-texts.ts');
 
 after(cleanup);
 
@@ -25,6 +26,15 @@ describe('base de conquistas', () => {
     assert.equal(new Set(ACHIEVEMENTS.map(a => a.id)).size, 55);
     assert.equal(ACHIEVEMENTS.filter(a => a.mythic).length, 1);
     assert.equal(MYTHIC.name, 'Vice Got a Price!');
+  });
+  test('nomes no idioma do usuário: os 13 idiomas traduzidos têm os 55 nomes, sem vazio', () => {
+    const langs = Object.keys(ACHIEVEMENT_DESCRIPTIONS).sort();
+    assert.deepEqual(Object.keys(ACHIEVEMENT_NAMES).sort(), langs);
+    assert.equal(langs.length, 13);
+    for (const lang of langs) {
+      for (const a of ACHIEVEMENTS) assert.ok(ACHIEVEMENT_NAMES[lang][a.id]?.trim(), `${lang}: ${a.id}`);
+      assert.equal(Object.keys(ACHIEVEMENT_NAMES[lang]).length, ACHIEVEMENTS.length, lang);
+    }
   });
 });
 
@@ -96,9 +106,17 @@ describe('interface', () => {
       await page.click('[data-testid="ach-sound"]'); // sem som no teste
       await page.click('[data-testid="ach-unlock-baited-my-tackle"]');
       await page.waitForSelector('[data-testid="ach-toast"]:has-text("Conquista desbloqueada")');
-      await page.waitForSelector('[data-testid="ach-toast"]:has-text("10 G – Baited My Tackle")');
+      await page.waitForSelector('[data-testid="ach-toast"]:has-text("10 G – Isca no anzol")');
       await page.waitForSelector('[data-testid="ach-score"]:has-text("10 / 1000 G")');
       await page.waitForSelector('[data-testid="ach-count"]:has-text("1 de 55 conquistas")');
+      // Na lista, o nome traduzido; a busca acha pelo traduzido e pelo original em inglês.
+      await page.waitForSelector('[data-testid="ach-baited-my-tackle"]:has-text("Isca no anzol")');
+      for (const q of ['isca no anzol', 'baited my tackle']) {
+        await page.fill('[data-testid="ach-search"]', q);
+        await page.waitForFunction(() => document.querySelectorAll('[data-testid="ach-list"] > li').length === 1);
+        await page.waitForSelector('[data-testid="ach-baited-my-tackle"]');
+      }
+      await page.fill('[data-testid="ach-search"]', '');
       assert.equal(JSON.parse(fs.readFileSync(path.join(userData, 'achievements.json'), 'utf8')).unlocked['baited-my-tackle'].source, 'manual');
       await page.waitForSelector('[data-testid="ach-toast"]', { state: 'detached', timeout: 10000 });
       assert.deepEqual(errors, []);
@@ -233,7 +251,7 @@ describe('detecção automática (play.log)', () => {
       await page.waitForSelector('[data-testid="ach-pending-12"]:has-text("Conquista nº 12 do jogo")');
       await page.selectOption('[data-testid="ach-pending-select-12"]', 'baited-my-tackle');
       await page.click('[data-testid="ach-pending-assign-12"]');
-      await page.waitForSelector('[data-testid="ach-toast"]:has-text("10 G – Baited My Tackle")');
+      await page.waitForSelector('[data-testid="ach-toast"]:has-text("10 G – Isca no anzol")');
       await page.waitForSelector('[data-testid="ach-auto-baited-my-tackle"]:has-text("Automática")');
       await page.waitForSelector('[data-testid="ach-pending"]', { state: 'detached' });
       await page.waitForSelector('[data-testid="ach-auto-status"]:has-text("1 conquista")');
@@ -246,7 +264,7 @@ describe('detecção automática (play.log)', () => {
       fs.appendFileSync(playLog, '\n' + logLine('2026-12-09T19:00:00Z', '12', 100));
       await navigate(page, 'overview', 'Visão geral');
       await navigate(page, 'achievements', 'Conquistas');
-      await page.waitForSelector('[data-testid="ach-toast"]:has-text("Baited My Tackle")');
+      await page.waitForSelector('[data-testid="ach-toast"]:has-text("Isca no anzol")');
       await page.waitForSelector('[data-testid="ach-score"]:has-text("10 / 1000 G")');
       assert.equal(await page.locator('[data-testid="ach-pending"]').count(), 0);
       assert.deepEqual(errors, []);

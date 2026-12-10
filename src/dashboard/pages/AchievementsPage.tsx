@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ACHIEVEMENTS, ACHIEVEMENTS_TOTAL_G, type AchievementDef } from '../../../shared/achievements';
-import { achievementDescription } from '../../../shared/achievement-texts';
+import { achievementDescription, achievementName } from '../../../shared/achievement-texts';
 import type { AchievementsState } from '../../../shared/types';
 import { api, errorMessage } from '../../api';
 import { ACH_SOUND_KEY, AchievementToast, TrophyIcon } from '../../components/AchievementToast';
@@ -43,7 +43,7 @@ export function AchievementsPage() {
       if (filter === 'locked' && isUnlocked) return false;
       if (!q) return true;
       const visible = !a.hidden || isUnlocked || revealed.has(a.id);
-      return a.name.toLowerCase().includes(q) || (visible && (a.description.toLowerCase().includes(q) || achievementDescription(a.id, a.description, locale).toLowerCase().includes(q)));
+      return a.name.toLowerCase().includes(q) || achievementName(a.id, a.name, locale).toLowerCase().includes(q) || (visible && (a.description.toLowerCase().includes(q) || achievementDescription(a.id, a.description, locale).toLowerCase().includes(q)));
     }).sort((a, b) => {
       // Mítica primeiro; depois desbloqueadas (mais recentes antes) e então a ordem da lista.
       if (a.mythic !== b.mythic) return a.mythic ? -1 : 1;
@@ -73,7 +73,7 @@ export function AchievementsPage() {
   }
 
   async function relock(a: AchievementDef) {
-    if (!window.confirm(t('achRelockConfirm', { name: a.name }))) return;
+    if (!window.confirm(t('achRelockConfirm', { name: achievementName(a.id, a.name, locale) }))) return;
     setBusy(a.id);
     setError(null);
     try {
@@ -187,7 +187,7 @@ export function AchievementsPage() {
               </div>
               <div className="ach-body">
                 <div className="ach-name">
-                  {secret ? t('achSecret') : a.name}
+                  {secret ? t('achSecret') : achievementName(a.id, a.name, locale)}
                   {a.mythic && <span className="ach-tag">{t('achMythic')}</span>}
                 </div>
                 <div className="ach-desc">{secret ? t('achSecretHint') : achievementDescription(a.id, a.description, locale)}</div>
@@ -249,7 +249,7 @@ function PendingRow(props: { xboxId: string; at: string; state: AchievementsStat
         <option value="">{t('achPendingChoose')}</option>
         {options.map(a => (
           <option key={a.id} value={a.id}>
-            {a.name} ({a.gamerscore} G){props.state.unlocked[a.id] ? ' ✓' : ''}
+            {achievementName(a.id, a.name, locale)} ({a.gamerscore} G){props.state.unlocked[a.id] ? ' ✓' : ''}
           </option>
         ))}
       </select>

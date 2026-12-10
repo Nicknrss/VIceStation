@@ -1,3 +1,4 @@
+import { primaryGpu } from '../../shared/gpu';
 import { useCallback, useEffect, useState } from 'react';
 import type { GameStatus, LarpAutoUpdateState, LarpInfo, LarpVariant, Profile, SystemInfo } from '../../shared/types';
 import { api } from '../api';
@@ -67,7 +68,7 @@ export function useGameStatus(): GameStatus | null {
 
 /** Fabricante usado para escolher a build: placa dedicada AMD/NVIDIA primeiro; Intel (Arc) se for a única. */
 export function gpuVendor(sys: SystemInfo | null): LarpVariant | null {
-  const v = sys?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA')?.vendor ?? sys?.gpuDetails.find(g => g.vendor === 'Intel')?.vendor;
+  const v = primaryGpu(sys?.gpuDetails)?.vendor;
   return v === 'AMD' || v === 'NVIDIA' || v === 'Intel' ? v : null;
 }
 
@@ -76,7 +77,7 @@ export function gpuVendor(sys: SystemInfo | null): LarpVariant | null {
  * Sem VRAM conhecida, não há recomendação.
  */
 export function recommendedProfile(sys: SystemInfo | null): Profile | null {
-  const gpu = sys?.gpuDetails.find(g => g.vendor === 'AMD' || g.vendor === 'NVIDIA') ?? sys?.gpuDetails[0];
+  const gpu = primaryGpu(sys?.gpuDetails);
   if (!gpu || gpu.vramGB == null || gpu.vramSource !== 'registry') return null;
   return gpu.vramGB > 12 ? 'series-x' : 'series-s';
 }

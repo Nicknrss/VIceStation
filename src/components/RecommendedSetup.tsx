@@ -1,3 +1,4 @@
+import { isHybrid } from '../../shared/gpu';
 import { useState } from 'react';
 import type { Recommendation, RecommendationsInfo } from '../../shared/types';
 import { api, errorMessage } from '../api';
@@ -14,7 +15,7 @@ const id = (r: Recommendation) => `${r.target}:${r.key}`;
  * tela; aqui o usuário vê o valor atual, o recomendado e o motivo, e escolhe o que aplicar.
  */
 export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
-  const { t, locale, setSettings } = useApp();
+  const { t, locale, settings, setSettings } = useApp();
   const status = useGameStatus();
   const running = !!status?.running;
   const [info, setInfo] = useState<RecommendationsInfo | null>(null);
@@ -118,6 +119,11 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
           ]
             .filter(Boolean)
             .join(' · ')}
+        </p>
+      )}
+      {isHybrid(settings.systemInfo?.gpuDetails) && input?.gpuName && (
+        <p className="muted-note" data-testid="rec-hybrid">
+          {t('recHybrid', { gpu: input.gpuName })}
         </p>
       )}
       {info?.tier && (

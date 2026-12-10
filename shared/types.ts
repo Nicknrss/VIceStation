@@ -3,7 +3,7 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.2.5';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -81,6 +81,8 @@ export interface Settings {
   gamepadNav: boolean;
   /** Modo Big Picture: tela cheia, interface maior, feita para o controle. */
   bigPicture: boolean;
+  /** PC com integrada e dedicada: gravar a preferência do Windows para o jogo usar a dedicada ao jogar. */
+  preferDedicatedGpu: boolean;
   /** Ajustar a configuração sozinho ao fechar o jogo, pelo FPS medido. Desligado por padrão. */
   autoTune: boolean;
   systemInfo: SystemInfo | null;

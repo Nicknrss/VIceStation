@@ -10,6 +10,7 @@
  *
  * O diagnóstico só lê arquivos. As correções são ações separadas, sempre pedidas pelo usuário.
  */
+import { isHybrid, primaryGpu } from '../shared/gpu';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -291,7 +292,7 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
 }
 
 /** Preferência de GPU do Windows para um executável (HKCU, por usuário). */
-const GPU_PREF_KEY = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences';
+const GPU_PREF_KEY = process.env.VICE_STATION_TEST_GPU_PREF_KEY ?? 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences';
 
 export async function gpuHighPerformance(exe: string): Promise<boolean> {
   try {
@@ -378,7 +379,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     /* sem options.ini */
   }
   const nvidia = ctx.gpus.find(g => g.vendor === 'NVIDIA');
-  const main = nvidia ?? ctx.gpus.find(g => g.vendor === 'AMD') ?? ctx.gpus[0];
+  const main = primaryGpu(ctx.gpus);
   const vram = main?.vramGB ?? null;
 
   if (nvidia) {
@@ -428,16 +429,16 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     });
   }
 
-  const integrated = ctx.gpus.some(g => g.vendor === 'Intel' && !/arc/i.test(g.name)) || ctx.gpus.some(g => /radeon\(tm\) graphics|vega \d+ graphics|radeon graphics/i.test(g.name));
-  if (ctx.gpus.length > 1 && integrated) {
+  if (isHybrid(ctx.gpus)) {
     const hp = await gpuHighPerformance(exe);
+    const dedicated = primaryGpu(ctx.gpus)?.name ?? '';
     checks.push({
       id: 'hybrid-gpu',
       status: hp ? 'ok' : 'warn',
       title: T('Placa de vídeo usada pelo jogo'),
       detail: hp
-        ? T('O Windows está configurado para rodar o larp.exe na GPU de alto desempenho.')
-        : T('Este PC tem mais de uma placa de vídeo. Sem a preferência de alto desempenho, o jogo pode rodar na integrada e fechar com -1073740791 (WaterTarget).'),
+        ? T('O Windows está configurado para rodar o jogo na placa dedicada ({v0}).', { v0: dedicated })
+        : T('Este PC tem placa integrada e dedicada ({v0}). Sem a preferência de alto desempenho, o jogo pode rodar na integrada, ficar lento ou fechar com -1073740791 (WaterTarget). O VIceStation grava essa preferência sozinho ao jogar, se a opção estiver ligada em Configurações.', { v0: dedicated }),
       actions: [{ id: 'gpu-high-performance', label: T('Usar a GPU de alto desempenho'), description: T('Grava a preferência do Windows para o larp.exe.'), done: hp }],
     });
   }

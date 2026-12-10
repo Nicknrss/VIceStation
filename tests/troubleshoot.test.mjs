@@ -1,5 +1,5 @@
 /**
- * settings.ini do LARP (ajustes do F10) e o diagnóstico de fechamentos (Solucionador).
+ * settings.ini do LARP (ajustes do F10) e o diagnóstico de fechamentos (Diagnóstico).
  * Unidade sobre o código compilado em build/ + e2e das páginas novas.
  */
 import assert from 'node:assert/strict';
@@ -154,7 +154,7 @@ describe('diagnóstico (crashes.txt)', () => {
   });
 });
 
-describe('páginas Ajustes do jogo e Solucionador', () => {
+describe('páginas Ajustes do jogo e Diagnóstico', () => {
   test('edita o settings.ini pela interface e diagnostica o último fechamento', { timeout: 90000 }, async () => {
     const userData = tempDir('ud-ts');
     const larp = makeFakeLarp(tempDir('larp-ts'));
@@ -194,7 +194,7 @@ describe('páginas Ajustes do jogo e Solucionador', () => {
       assert.match(text, /^frame_generation = 2x ; meu comentário\r$/m);
       assert.equal(fs.readFileSync(path.join(title, 'settings.ini.bak'), 'utf8'), SAMPLE, 'cópia anterior');
 
-      await navigate(page, 'troubleshoot', 'Solucionador');
+      await navigate(page, 'troubleshoot', 'Diagnóstico');
       await page.waitForSelector('[data-diagnosis="water-target"]');
       await page.click('[data-testid="ts-action-stream-budget-2000"]');
       await page.waitForSelector('[data-testid="ts-result"]:has-text("stream_budget = 2000")');
@@ -217,7 +217,7 @@ describe('páginas Ajustes do jogo e Solucionador', () => {
 });
 
 describe('ao jogar', () => {
-  test('minimiza ao iniciar, volta quando o jogo fecha e abre o Solucionador se fechou com erro', { timeout: 90000 }, async () => {
+  test('minimiza ao iniciar, volta quando o jogo fecha e abre o Diagnóstico se fechou com erro', { timeout: 90000 }, async () => {
     const userData = tempDir('ud-min');
     const larp = makeFakeLarp(tempDir('larp-min'));
     const game = tempDir('jogo-min');

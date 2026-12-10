@@ -126,9 +126,18 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
 
       // Etapa de compatibilidade: a pasta-mãe é aceita e a build dentro dela é encontrada e validada.
       await page.waitForSelector('[data-testid="step-compat"]');
-      // Sem instalação configurada, o padrão é "Baixar e instalar"; aqui usamos uma pasta já existente.
-      assert.equal(await page.locator('[data-testid="mode-download"]').getAttribute('aria-selected'), 'true');
+      // Antes de selecionar ou baixar, a pergunta "Você já tem o LARP City?", sem resposta escolhida.
+      await page.waitForSelector('[data-testid="larp-question"]:has-text("Você já tem o LARP City neste PC?")');
+      assert.equal(await page.locator('[data-testid="mode-existing"]').getAttribute('aria-checked'), 'false');
+      assert.equal(await page.locator('[data-testid="mode-download"]').getAttribute('aria-checked'), 'false');
+      assert.equal(await page.locator('[data-testid="choose-larp"], [data-testid="install-flow"]').count(), 0);
+      // "Não": aparece o download. "Sim": aparece a seleção da pasta.
+      await page.click('[data-testid="mode-download"]');
+      await page.waitForSelector('[data-testid="install-flow"], .inline-result.error');
       await page.click('[data-testid="mode-existing"]');
+      assert.equal(await page.locator('[data-testid="mode-existing"]').getAttribute('aria-checked'), 'true');
+      await page.waitForSelector('text=Selecione a pasta do LARP City');
+      assert.equal(await page.locator('[data-testid="install-flow"]').count(), 0);
       await page.click('[data-testid="choose-larp"]');
       await page.waitForSelector('[data-testid="larp-checks"] li.ok', { timeout: 10000 });
       assert.match(await page.locator('[data-testid="larp-checks"]').innerText(), /SHA-256 confere/);

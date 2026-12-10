@@ -34,6 +34,7 @@ const DEFAULTS: Settings = {
   gamepadNav: true,
   bigPicture: false,
   autoTune: false,
+  preferDedicatedGpu: true,
   systemInfo: null,
   onboarding: { completed: false, completedAt: null, appVersion: null },
   legacyImported: false,
@@ -120,6 +121,7 @@ function normalize(raw: unknown): Settings {
     gamepadNav: r.gamepadNav !== false,
     bigPicture: r.bigPicture === true,
     autoTune: r.autoTune === true,
+    preferDedicatedGpu: r.preferDedicatedGpu !== false,
     autoBackupKeep: Number.isInteger(r.autoBackupKeep) && (r.autoBackupKeep as number) >= 1 && (r.autoBackupKeep as number) <= 100 ? (r.autoBackupKeep as number) : 10,
     systemInfo: normalizeSystemInfo(r.systemInfo),
     onboarding: {
