@@ -113,7 +113,9 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await page.waitForSelector('[data-testid="reinstall"]');
       // A pasta das próximas atualizações aparece e é a própria instalação atual.
       assert.equal(await page.locator('[data-testid="install-dir-line"] strong').innerText(), path.join(parent, 'Larp AMD'));
-      await page.waitForSelector('[data-testid="auto-update-larp"]:checked');
+      // Padrão desde a 1.5.0: perguntar antes de atualizar.
+      await page.waitForSelector('[data-testid="larp-update-ask"]:checked');
+      await page.waitForSelector('[data-testid="larp-backups-empty"]');
       await page.click('[data-testid="reinstall"]');
       await page.waitForSelector('[data-testid="install-dir-hint"]:has-text("entra na pasta atual")');
       assert.equal(await page.locator('[data-testid="start-install"]').isDisabled(), false, 'instalar sem escolher pasta');
@@ -129,10 +131,14 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     }
   });
 
-  test('builds de teste: atualiza para a rc em "Larp AMD" sem perguntar a pasta, trazendo os saves e guardando a anterior', { timeout: 90000 }, async () => {
+  test('builds de teste: atualiza para a rc em "Larp AMD" sem perguntar a pasta, trazendo os saves e guardando a anterior como cópia leve', { timeout: 90000 }, async () => {
     const old = path.join(parent, 'Larp AMD');
     fs.mkdirSync(path.join(old, 'data'), { recursive: true });
     fs.writeFileSync(path.join(old, 'data', 'save.sav'), 'meu save');
+    fs.mkdirSync(path.join(old, 'cache', 'shaders'), { recursive: true });
+    fs.writeFileSync(path.join(old, 'cache', 'shaders', 'big.bin'), Buffer.alloc(1024));
+    fs.mkdirSync(path.join(old, 'logs'), { recursive: true });
+    fs.writeFileSync(path.join(old, 'logs', 'play.log'), 'log antigo');
     fs.writeFileSync(path.join(old, 'options.ini'), fs.readFileSync(path.join(old, 'options.ini'), 'utf8').replace('frame_rate = 60', 'frame_rate = 40'));
     const { app, page } = await launch(userData, env());
     try {
@@ -148,37 +154,47 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await page.click('[data-testid="start-install"]');
       await page.waitForSelector('[data-testid="install-result"]', { timeout: 60000 });
 
-      assert.match(await page.locator('[data-testid="install-result"]').innerText(), /anterior foi mantida em "Larp AMD \(v9\.9\.9 anterior\)"/);
+      assert.match(await page.locator('[data-testid="install-result"]').innerText(), /anterior foi guardada em "Larp backups\\Larp AMD v9\.9\.9 \(\d{4}-\d\d-\d\d\)" \(só bin e arquivos\)/);
       const fresh = path.join(parent, 'Larp AMD');
-      const kept = path.join(parent, 'Larp AMD (v9.9.9 anterior)');
+      const backups = path.join(parent, 'Larp backups');
+      const [copy] = fs.readdirSync(backups);
+      const kept = path.join(backups, copy);
       assert.equal(readSettings(userData).larpDir, fresh);
       assert.match(fs.readFileSync(path.join(fresh, 'BUILD.txt'), 'utf8'), /v10\.0\.0-amd-rc\.1/);
       assert.equal(fs.readFileSync(path.join(fresh, 'data', 'save.sav'), 'utf8'), 'meu save', 'save copiado');
       assert.match(fs.readFileSync(path.join(fresh, 'options.ini'), 'utf8'), /^frame_rate = 40$/m, 'opção preservada');
-      assert.equal(fs.readFileSync(path.join(kept, 'data', 'save.sav'), 'utf8'), 'meu save', 'instalação anterior intacta, só renomeada');
-      assert.deepEqual(fs.readdirSync(parent).sort(), ['Larp AMD', 'Larp AMD (v9.9.9 anterior)']);
+      // A cópia: só bin e os arquivos da raiz, sem cache, saves e logs; a pasta antiga inteira some (os saves estão na nova).
+      assert.deepEqual(fs.readdirSync(kept).sort(), ['BUILD.txt', 'bin', 'configure.cmd', 'options.ini', 'series-s.cmd', 'series-x.cmd', 'vicestation-backup.json']);
+      assert.match(fs.readFileSync(path.join(kept, 'BUILD.txt'), 'utf8'), /v9\.9\.9-amd/);
+      assert.ok(fs.existsSync(path.join(kept, 'bin', 'larp.exe')));
+      assert.deepEqual(fs.readdirSync(parent).sort(), ['Larp AMD', 'Larp backups']);
+      assert.ok(!fs.existsSync(path.join(fresh, 'cache')), 'cache antigo não vai para a nova');
+      // A cópia aparece na página, com Restaurar.
+      await page.waitForSelector('[data-testid="larp-backup"] strong:has-text("v9.9.9")');
     } finally {
       await safeClose(app);
     }
   });
 
-  test('atualização automática: instala a versão nova na própria pasta atual, com os saves, sem clicar em nada', { timeout: 90000 }, async () => {
+  test('"Atualizar sozinho": instala a versão nova na própria pasta atual, com os saves, sem perguntar', { timeout: 90000 }, async () => {
     const ud = prepared('auto');
     const home = tempDir('auto-home');
     const current = makeFakeLarp(path.join(home, 'Meu LARP'), { vendor: 'AMD', version: '9.9.0-amd' });
     fs.mkdirSync(path.join(current, 'data', '7952987A', 'saves'), { recursive: true });
     fs.writeFileSync(path.join(current, 'data', '7952987A', 'saves', 'blob'), 'meu save');
     const s = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
-    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ ...s, larpDir: current }));
+    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ ...s, larpDir: current, askBeforeUpdate: false }));
     const { app, page, errors } = await launch(ud, { VICE_STATION_LARP_API: base, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '300' });
     try {
       // Na Visão geral, o aviso aparece sozinho.
-      await page.waitForSelector('[data-testid="auto-update-banner"]:has-text("atualizado automaticamente para v9.9.9")', { timeout: 60000 });
+      await page.waitForSelector('[data-testid="auto-update-banner"]:has-text("atualizado para v9.9.9")', { timeout: 60000 });
+      assert.equal(await page.locator('[data-testid="update-prompt"]').count(), 0, 'sem pergunta');
       assert.match(fs.readFileSync(path.join(current, 'BUILD.txt'), 'utf8'), /v9\.9\.9-amd/, 'versão nova na mesma pasta');
       assert.equal(fs.readFileSync(path.join(current, 'data', '7952987A', 'saves', 'blob'), 'utf8'), 'meu save', 'saves vieram junto');
-      const kept = path.join(home, 'Meu LARP (v9.9.0 anterior)');
-      assert.match(fs.readFileSync(path.join(kept, 'BUILD.txt'), 'utf8'), /v9\.9\.0-amd/, 'anterior mantida, só renomeada');
-      assert.deepEqual(fs.readdirSync(home).sort(), ['Meu LARP', 'Meu LARP (v9.9.0 anterior)'], 'sem temporários');
+      const [copy] = fs.readdirSync(path.join(home, 'Larp backups'));
+      assert.match(copy, /^Meu LARP v9\.9\.0 \(/);
+      assert.match(fs.readFileSync(path.join(home, 'Larp backups', copy, 'BUILD.txt'), 'utf8'), /v9\.9\.0-amd/, 'anterior guardada como cópia');
+      assert.deepEqual(fs.readdirSync(home).sort(), ['Larp backups', 'Meu LARP'], 'sem temporários');
       assert.equal(readSettings(ud).larpDir, current);
       await page.click('[data-testid="auto-update-banner"]');
       await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.9-amd")');
@@ -189,11 +205,11 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     }
   });
 
-  test('atualização automática desligada: avisa, mas nada é baixado; a versão nova fica para o botão', { timeout: 90000 }, async () => {
+  test('"Só avisar": mostra o aviso no topo, sem pergunta e sem baixar nada; a versão nova fica para o botão', { timeout: 90000 }, async () => {
     const ud = prepared('auto-off');
     const current = makeFakeLarp(path.join(tempDir('auto-off-home'), 'Larp AMD'), { vendor: 'AMD', version: '9.9.0-amd' });
     const s = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
-    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ ...s, larpDir: current, autoUpdateLarp: false }));
+    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ ...s, larpDir: current, autoUpdateLarp: false, askBeforeUpdate: false }));
     const { app, page } = await launch(ud, { VICE_STATION_LARP_API: base, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '300' });
     try {
       // Desligada, ainda avisa que há versão nova (na Visão geral e no menu).
@@ -201,13 +217,58 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await page.waitForSelector('[data-testid="nav-dot-updates"]');
       await navigate(page, 'updates', 'Atualizações');
       await page.waitForSelector('[data-testid="update-status"]:has-text("Nova versão disponível")');
-      await page.waitForSelector('[data-testid="auto-update-larp"]:not(:checked)');
+      await page.waitForSelector('[data-testid="larp-update-notify"]:checked');
       await page.waitForTimeout(3000);
+      assert.equal(await page.locator('[data-testid="update-prompt"]').count(), 0, 'sem pergunta');
       assert.match(fs.readFileSync(path.join(current, 'BUILD.txt'), 'utf8'), /v9\.9\.0-amd/);
       assert.equal(await page.locator('[data-testid="auto-update-progress"]').count(), 0);
       assert.equal(await page.locator('[data-testid="install-dir-hint"]').innerText().then(t => /entra na pasta atual/.test(t)), true);
     } finally {
       await safeClose(app);
+    }
+  });
+
+  test('padrão: pergunta "deseja atualizar?"; "Agora não" não instala; "Atualizar agora" instala com cópia', { timeout: 120000 }, async () => {
+    const ud = prepared('ask');
+    const home = tempDir('ask-home');
+    const current = makeFakeLarp(path.join(home, 'Larp AMD'), { vendor: 'AMD', version: '9.9.0-amd' });
+    fs.mkdirSync(path.join(current, 'data'), { recursive: true });
+    fs.writeFileSync(path.join(current, 'data', 'save.sav'), 'meu save');
+    const s = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
+    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ ...s, larpDir: current }));
+    const env = { VICE_STATION_LARP_API: base, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '300' };
+    let run = await launch(ud, env);
+    try {
+      await run.page.waitForSelector('[data-testid="update-prompt"][data-kind="larp"]', { timeout: 30000 });
+      assert.match(await run.page.locator('[data-testid="update-prompt"]').innerText(), /Nova atualização do LARP City encontrada[\s\S]*v9\.9\.9[\s\S]*Deseja atualizar agora\?/);
+      await run.page.click('[data-testid="update-prompt-no"]');
+      await run.page.waitForSelector('[data-testid="update-prompt"]', { state: 'detached' });
+      await run.page.waitForTimeout(2000);
+      assert.match(fs.readFileSync(path.join(current, 'BUILD.txt'), 'utf8'), /v9\.9\.0-amd/, '"Agora não" não instala');
+      assert.equal(await run.page.locator('[data-testid="update-prompt"]').count(), 0, 'não pergunta de novo na mesma sessão');
+    } finally {
+      await safeClose(run.app);
+    }
+    // Ao abrir de novo, pergunta outra vez; agora aceita.
+    run = await launch(ud, env);
+    try {
+      await run.page.waitForSelector('[data-testid="update-prompt"][data-kind="larp"]', { timeout: 30000 });
+      await run.page.click('[data-testid="update-prompt-yes"]');
+      await run.page.waitForSelector('[data-testid="auto-update-banner"]:has-text("atualizado para v9.9.9")', { timeout: 60000 });
+      assert.match(fs.readFileSync(path.join(current, 'BUILD.txt'), 'utf8'), /v9\.9\.9-amd/);
+      assert.equal(fs.readFileSync(path.join(current, 'data', 'save.sav'), 'utf8'), 'meu save');
+      assert.deepEqual(fs.readdirSync(home).sort(), ['Larp AMD', 'Larp backups']);
+      // Restaurar a cópia pela página: volta a v9.9.0 e a v9.9.9 vira cópia.
+      await navigate(run.page, 'updates', 'Atualizações');
+      run.page.once('dialog', d => void d.accept());
+      await run.page.click('[data-testid="larp-backup"] [data-testid="larp-backup-restore"]');
+      await run.page.waitForSelector('[data-testid="larp-backup-result"]:has-text("de volta à v9.9.0")');
+      assert.match(fs.readFileSync(path.join(current, 'BUILD.txt'), 'utf8'), /v9\.9\.0-amd/);
+      assert.equal(fs.readFileSync(path.join(current, 'data', 'save.sav'), 'utf8'), 'meu save', 'saves não mudam ao restaurar');
+      await run.page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.0-amd")');
+      await run.page.waitForSelector('[data-testid="larp-backup"] strong:has-text("v9.9.9")');
+    } finally {
+      await safeClose(run.app);
     }
   });
 

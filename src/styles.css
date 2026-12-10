@@ -1964,3 +1964,10 @@ body[data-big-picture] .pad-glyph { min-width: 28px; height: 28px; font-size: 13
 @keyframes bp-fade { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .bp-tile, .bp-page-inner, .bp-hero.playing .bp-kicker::before { animation: none; } }
 @media (max-width: 1300px) { .bp-hero.with-cover { grid-template-columns: auto 1fr; } .bp-hero.with-cover .bp-stats { grid-column: 1 / -1; grid-template-columns: repeat(4, 1fr); } .bp-recent-row { grid-template-columns: repeat(2, 1fr); } }
+
+/* Atualizações (1.5.0): pergunta, modo de atualização do LARP e cópias */
+.update-prompt { max-width: 520px; }
+.update-prompt .progress-track { margin: 6px 0 4px; }
+.update-mode { border: 0; padding: 0; margin: 18px 0 0; display: grid; gap: 4px; }
+.update-mode legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
+.update-prompt p { white-space: pre-line; }

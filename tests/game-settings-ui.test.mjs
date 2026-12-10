@@ -183,6 +183,11 @@ describe('avisos de atualização', () => {
     const { userData } = seed();
     const { app, page, errors } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
     try {
+      // 1.5.0: primeiro a pergunta; "Agora não" deixa só o aviso no topo.
+      await page.waitForSelector('[data-testid="update-prompt"][data-kind="app"]:has-text("Nova atualização do VIceStation encontrada")');
+      assert.match(await page.locator('[data-testid="update-prompt"]').innerText(), /9\.9\.9[\s\S]*Deseja atualizar agora\?/);
+      await page.click('[data-testid="update-prompt-no"]');
+      await page.waitForSelector('[data-testid="update-prompt"]', { state: 'detached' });
       await page.waitForSelector('[data-testid="app-update-banner"]:has-text("Nova versão do VIceStation disponível: 9.9.9")');
       await page.waitForSelector('[data-testid="nav-dot-settings"]');
       await navigate(page, 'saves', 'Saves');
@@ -197,10 +202,41 @@ describe('avisos de atualização', () => {
   });
   const appLog = userData => fs.readFileSync(path.join(userData, 'logs', 'vice-station.log'), 'utf8');
 
+  test('"Atualizar agora" na pergunta: baixa e reinicia', { timeout: 90000 }, async () => {
+    const { userData } = seed();
+    const { app, page, errors } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
+    try {
+      await page.click('[data-testid="update-prompt"][data-kind="app"] [data-testid="update-prompt-yes"]');
+      await page.waitForSelector('[data-testid="update-prompt-progress"]:has-text("Reiniciando para instalar")', { timeout: 10000 });
+      await new Promise(r => setTimeout(r, 2000));
+      assert.match(appLog(userData), /Reiniciando para instalar o VIceStation 9\.9\.9/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('"Perguntar antes de atualizar" desligado: sem pergunta, só o aviso no topo', { timeout: 90000 }, async () => {
+    const { userData } = seed();
+    const sf = path.join(userData, 'settings.json');
+    fs.writeFileSync(sf, JSON.stringify({ ...JSON.parse(fs.readFileSync(sf, 'utf8')), askBeforeUpdate: false }));
+    const { app, page } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
+    try {
+      await page.waitForSelector('[data-testid="app-update-banner"]');
+      await page.waitForTimeout(1000);
+      assert.equal(await page.locator('[data-testid="update-prompt"]').count(), 0);
+      await navigate(page, 'settings', 'Configurações');
+      await page.waitForSelector('[data-testid="ask-before-update"]:not(:checked)');
+    } finally {
+      await safeClose(app);
+    }
+  });
+
   test('Atualizar e reiniciar: um clique baixa e reinicia sozinho', { timeout: 90000 }, async () => {
     const { userData } = seed();
     const { app, page, errors } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
     try {
+      await page.click('[data-testid="update-prompt-no"]');
       await navigate(page, 'settings', 'Configurações');
       await page.click('[data-testid="app-update-restart"]');
       await page.waitForSelector('[data-testid="app-update-status"]:has-text("Reiniciando para instalar a versão 9.9.9")', { timeout: 10000 });
@@ -218,6 +254,7 @@ describe('avisos de atualização', () => {
     const { app, page, errors } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
     page.on('dialog', d => void d.accept());
     try {
+      await page.click('[data-testid="update-prompt-no"]');
       await page.click('[data-testid="play"]');
       await page.waitForSelector('[data-testid="game-indicator"].running', { timeout: 20000 });
       await navigate(page, 'settings', 'Configurações');

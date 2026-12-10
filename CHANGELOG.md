@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0 (2026-12-10)
+
+### Added
+- **"New update found, do you want to update?"** When VIceStation finds a new version of LARP City or of VIceStation itself, it now asks with a prompt: **Update now**, **See what's new** or **Not now**. "Not now" lasts until VIceStation is opened again. If VIceStation is minimized or in the background (for example, while you play), Windows also shows a notification.
+  - For LARP City, the Updates page now lets you choose what happens when a new version comes out: **Ask before updating** (the default), **Update on its own** or **Only let me know**.
+  - For VIceStation, **Settings → Ask before updating** turns the prompt on or off.
+- **Backups of previous LARP versions.** Every LARP update keeps the version that was installed in a `Larp backups` folder next to your LARP folder, so you can go back if the update breaks something that used to work.
+  - Only the `bin` folder and the files are kept (about 250 MB each). The shader cache (several GB, rebuilt by LARP) and the saves are left out.
+  - At most 2 backups are kept, and each one is deleted after 30 days. VIceStation only deletes folders it created itself.
+  - **Updates → Restore this version** puts a backup back in place. Saves, shader cache, controls and options stay; the version you are leaving becomes a backup, so you can switch back.
+
+### Changed
+- An update no longer keeps the whole previous installation as `Larp … (vX anterior)`, which included the shader cache and could take many GB. If some saves from the previous version are not in the new one, that folder is kept with only those saves, and it is never deleted automatically. Folders like that from older VIceStation versions are not touched.
+
 ## 1.2.6 (2026-12-10)
 
 ### Added

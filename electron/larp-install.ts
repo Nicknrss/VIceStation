@@ -22,6 +22,7 @@ import { promisify } from 'node:util';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { InstallProgress, InstallResult, LarpReleaseAsset, LarpVariant } from '../shared/types';
 import { applyOptions, inspectLarp, larpPaths, parseOptions } from './larp';
+import { pruneBackups, slimPrevious, BACKUPS_DIR } from './larp-backups';
 import { coreVersion, USER_AGENT } from './larp-releases';
 import { log } from './logger';
 
@@ -263,9 +264,21 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     }
     await fsp.rm(staging, { recursive: true, force: true });
 
-    const extra =
-      (migrated.length ? T(' Copiado da instalação anterior: {v0}.', { v0: migrated.join(', ') }) : '') +
-      (keptAs ? T(' A versão anterior foi mantida em "{v0}".', { v0: path.basename(keptAs) }) : '');
+    // A versão anterior vira uma cópia leve (bin\ e arquivos; sem shaders, saves e logs) em "Larp backups".
+    let backupNote = '';
+    if (keptAs) {
+      try {
+        const slim = await slimPrevious(keptAs, finalDir, path.basename(finalDir));
+        backupNote =
+          (slim.backup ? T(' A versão anterior foi guardada em "{v0}" (só bin e arquivos).', { v0: `${BACKUPS_DIR}\\${path.basename(slim.backup)}` }) : '') +
+          (slim.keptData ? T(' Saves da versão anterior que não estavam na nova ficaram em "{v0}".', { v0: path.basename(slim.keptData) }) : '');
+        await pruneBackups(finalDir);
+      } catch (error) {
+        log('warn', 'Não foi possível criar a cópia leve da versão anterior; ela ficou inteira:', error);
+        backupNote = T(' A versão anterior foi mantida em "{v0}".', { v0: path.basename(keptAs) });
+      }
+    }
+    const extra = (migrated.length ? T(' Copiado da instalação anterior: {v0}.', { v0: migrated.join(', ') }) : '') + backupNote;
     log('info', `LARP City instalado em ${finalDir}.${extra}`);
     onProgress({ phase: 'done', message: finalDir });
     return { ok: true, larpDir: finalDir, message: T('{v0} instalado em {v1}.{v2}', { v0: info.build.title, v1: finalDir, v2: extra }) };

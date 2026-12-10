@@ -273,6 +273,13 @@ function AppUpdateCard() {
           <strong>{t('autoCheck')}</strong>
         </span>
       </label>
+      <label className="check-row">
+        <input type="checkbox" checked={settings.askBeforeUpdate} onChange={e => void update({ askBeforeUpdate: e.target.checked })} data-testid="ask-before-update" />
+        <span>
+          <strong>{t('askBeforeUpdate')}</strong>
+          <small>{t('askBeforeUpdateHint')}</small>
+        </span>
+      </label>
     </article>
   );
 }

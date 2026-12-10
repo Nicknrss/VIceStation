@@ -4,7 +4,7 @@
  * Segurança do renderer: contextIsolation, sandbox, sem nodeIntegration, navegação externa bloqueada
  * e cada handler IPC valida a origem da chamada.
  */
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, screen, shell, type IpcMainInvokeEvent } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -36,7 +36,8 @@ function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
 import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
-import { getAutoUpdateState, runAutoUpdate, type AutoUpdateDeps } from './larp-auto-update';
+import { approveAndRun, getAutoUpdateState, runAutoUpdate, type AutoUpdateDeps } from './larp-auto-update';
+import * as larpBackups from './larp-backups';
 import { configureGameDir, getStatus, launch, onStatusChange, stopGame } from './launcher';
 import { getLogFile, initLogger, log, readTail } from './logger';
 import { importLegacy, loadSettings, updateSettings } from './settings';
@@ -79,6 +80,28 @@ function applyThemeMode(mode: ThemeMode): void {
 }
 
 let achievementWatch: { scanNow: () => void; stop: () => void } | null = null;
+/** Dependências da atualização do LARP, para o "Atualizar" do aviso. */
+let larpUpdateDeps: AutoUpdateDeps | null = null;
+const notified = new Set<string>();
+
+/**
+ * Aviso do Windows quando há versão nova e o VIceStation não está à vista (minimizado, atrás de outra
+ * janela ou durante o jogo). Só no app instalado. Uma vez por versão. Clicar traz o VIceStation, que
+ * mostra a pergunta "deseja atualizar?".
+ */
+function notifyUpdate(key: string, title: string, body: string): void {
+  if (notified.has(key)) return;
+  notified.add(key);
+  if (!app.isPackaged || !Notification.isSupported() || (mainWindow?.isFocused() && mainWindow.isVisible() && !mainWindow.isMinimized())) return;
+  const n = new Notification({ title, body, icon: path.join(__dirname, '..', '..', 'assets', 'icon-256.png') });
+  n.on('click', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+  n.show();
+}
 
 function isTrustedSender(event: IpcMainInvokeEvent | Electron.IpcMainEvent): boolean {
   const url = event.senderFrame?.url ?? '';
@@ -210,6 +233,19 @@ function registerIpc(): void {
   });
   handle('larp:install-cancel', () => cancelInstall());
   handle('larp:auto-update-state', () => getAutoUpdateState());
+  handle('larp:update-now', async () => (larpUpdateDeps ? approveAndRun(larpUpdateDeps) : getAutoUpdateState()));
+  handle('larp-backups:list', () => larpBackups.listBackups(loadSettings().larpDir));
+  handle('larp-backups:delete', (_e, id: unknown) => result(async () => (await larpBackups.deleteBackup(loadSettings().larpDir, id), null)));
+  handle('larp-backups:restore', (_e, id: unknown) =>
+    result(async () => {
+      const dir = loadSettings().larpDir;
+      if (!dir || !fs.existsSync(path.join(dir, 'BUILD.txt'))) throw new Error(T('Nenhuma instalação do LARP City configurada.'));
+      if (isInstalling() || getAutoUpdateState().status === 'installing') throw new Error(T('Já existe uma instalação em andamento.'));
+      if ((await getStatus()).running) throw new Error(T('Feche o jogo antes de restaurar outra versão do LARP City.'));
+      const r = await larpBackups.restoreBackup(dir, id);
+      return r.version ?? '?';
+    }),
+  );
 
   handle('app-update:state', () => getUpdateState());
   handle('app-update:check', () => checkForUpdate());
@@ -836,9 +872,13 @@ if (!app.requestSingleInstanceLock()) {
       },
       gameRunning: async () => (await getStatus()).running,
       onInstalled: larpDir => updateSettings({ larpDir }),
-      onState: s => mainWindow?.webContents.send('larp:auto-update', s),
+      onState: s => {
+        mainWindow?.webContents.send('larp:auto-update', s);
+        if (s.status === 'available' && s.version) notifyUpdate(`larp:${s.version}`, T('Nova atualização do LARP City encontrada'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: s.version }));
+      },
       onProgress: p => mainWindow?.webContents.send('larp:install-progress', p),
     };
+    larpUpdateDeps = deps;
     const delay = Number(process.env.VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS ?? 8000);
     setTimeout(() => void runAutoUpdate(deps), Number.isFinite(delay) ? delay : 8000);
     setInterval(() => void runAutoUpdate(deps), 6 * 60 * 60 * 1000);
@@ -849,6 +889,8 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     initLogger();
+    // Necessário para os avisos do Windows saírem com o nome e o ícone do VIceStation (mesmo appId do instalador).
+    if (process.platform === 'win32') app.setAppUserModelId('com.vicestation.desktop');
     log('info', `VIceStation ${APP_VERSION} iniciado · Electron ${process.versions.electron} · ${os.release()} · ${isDev ? 'dev' : 'produção'}`);
     applyThemeMode(loadSettings().themeMode);
     {
@@ -880,7 +922,10 @@ if (!app.requestSingleInstanceLock()) {
       if (!status.running && status.lastExit) restoreAfterGame();
       if (!status.running) gameClosed();
     });
-    onUpdateState(state => mainWindow?.webContents.send('app-update:state', state));
+    onUpdateState(state => {
+      mainWindow?.webContents.send('app-update:state', state);
+      if (state.status === 'available' && state.version) notifyUpdate(`app:${state.version}`, T('Nova atualização do VIceStation encontrada'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: state.version }));
+    });
     // Conquistas automáticas: lê o play.log enquanto o jogo roda, ao fechar e ao abrir o app.
     let gameIsRunning = false;
     achievementWatch = startAchievementWatch({
@@ -900,6 +945,8 @@ if (!app.requestSingleInstanceLock()) {
     // Procura atualização do VIceStation alguns segundos depois de abrir (só no app instalado e se permitido).
     if (loadSettings().autoCheckAppUpdates) setTimeout(() => void checkForUpdate(), 6000);
     startLarpAutoUpdate();
+    // Cópias do LARP vencidas (mais de 30 dias) ou além das 2 mais novas.
+    void larpBackups.pruneBackups(loadSettings().larpDir).catch(error => log('warn', 'Limpeza das cópias do LARP falhou:', error));
     // O que o jogo reportou desde a última vez que o VIceStation esteve aberto.
     setTimeout(() => achievementWatch?.scanNow(), 3000);
     app.on('activate', () => {

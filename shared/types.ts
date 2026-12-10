@@ -3,7 +3,7 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '1.2.6';
+export const APP_VERSION = '1.5.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -67,6 +67,8 @@ export interface Settings {
   autoCheckAppUpdates: boolean;
   /** Baixar e instalar sozinho as versões novas do LARP City, na pasta da instalação atual. */
   autoUpdateLarp: boolean;
+  /** Antes de instalar uma versão nova (do LARP ou do VIceStation), perguntar. Padrão: sim. */
+  askBeforeUpdate: boolean;
   /** Última pasta escolhida para instalar o LARP City. */
   installParentDir: string | null;
   /** Pasta dos backups de saves; null = %APPDATA%\vice-station\backups. */
@@ -300,6 +302,20 @@ export interface InstallRequest {
 }
 
 /** Atualização automática do LARP City, feita pelo VIceStation em segundo plano. */
+/** Cópia leve de uma versão anterior do LARP (bin\ e arquivos da raiz), em "<pasta-mãe>\Larp backups". */
+export interface LarpBackup {
+  id: string;
+  version: string | null;
+  vendor: LarpVariant | null;
+  createdAt: string;
+  expiresAt: string;
+  sizeBytes: number;
+  path: string;
+  expired: boolean;
+  /** Tem data\ (saves): nunca é apagada sozinha. */
+  hasSaves: boolean;
+}
+
 export interface LarpAutoUpdateState {
   /** available: há versão nova, mas a atualização automática está desligada (só avisa). */
   status: 'idle' | 'checking' | 'up-to-date' | 'available' | 'waiting-game' | 'installing' | 'done' | 'error';
@@ -569,6 +585,11 @@ export interface ViceStationApi {
   getInstallDir(): Promise<InstallDirChoice | null>;
   getLarpAutoUpdate(): Promise<LarpAutoUpdateState>;
   onLarpAutoUpdate(cb: (s: LarpAutoUpdateState) => void): () => void;
+  /** O usuário aceitou a versão nova do LARP: instala agora (ou quando o jogo fechar). */
+  larpUpdateNow(): Promise<LarpAutoUpdateState>;
+  listLarpBackups(): Promise<LarpBackup[]>;
+  restoreLarpBackup(id: string): Promise<IpcResult<string>>;
+  deleteLarpBackup(id: string): Promise<IpcResult<null>>;
   /** null em data quando o usuário cancela o diálogo. */
   exportSettings(): Promise<IpcResult<string | null>>;
   importSettings(): Promise<IpcResult<ImportReport | null>>;

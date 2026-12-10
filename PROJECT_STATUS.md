@@ -1,7 +1,21 @@
-# VIceStation — status 1.2.6
+# VIceStation — status 1.5.0
 
 ## Resumo
-A 1.2.6 traz:
+A 1.5.0 traz:
+- **Pergunta "nova atualização encontrada, deseja atualizar?"** (`src/components/UpdatePrompt.tsx`), para o LARP City e para o VIceStation. As opções são Atualizar agora, Ver novidades e Agora não; o "Agora não" vale por versão até o app ser aberto de novo. O LARP vem primeiro.
+  - LARP: `runAutoUpdate` só instala sozinho se `autoUpdateLarp` estiver ligado e `askBeforeUpdate` desligado. Senão fica em `available`, e o "Atualizar agora" chama `larp:update-now` → `approveAndRun()`, que instala aquela versão (ou espera o jogo fechar).
+  - A página Atualizações tem três modos: Perguntar (padrão), Atualizar sozinho e Só avisar.
+  - App: "Atualizar agora" chama `updateAndRestart`; a janela mostra o download e o reinício.
+  - Configurações → "Perguntar antes de atualizar" controla `askBeforeUpdate`.
+  - Aviso do Windows (`Notification`) quando o VIceStation não está à vista. Só no app instalado, uma vez por versão; `setAppUserModelId('com.vicestation.desktop')`.
+- **Cópias das versões anteriores do LARP** (`electron/larp-backups.ts`):
+  - na atualização, a versão anterior vira `<pasta-mãe>\Larp backups\<pasta> vX (AAAA-MM-DD)`, só com bin\ e os arquivos da raiz, mais o marcador `vicestation-backup.json`. cache\, data\ e logs\ ficam de fora;
+  - a pasta antiga é apagada só se todos os arquivos de data\ estiverem na nova com o mesmo tamanho. Senão fica como "(vX anterior)" só com data\, e nunca é apagada;
+  - no máximo 2 cópias por pasta do LARP, cada uma por 30 dias; a limpeza roda ao abrir e depois de instalar ou restaurar. Só apaga pastas com o marcador e nunca uma cópia com data\;
+  - Restaurar: a versão atual vira cópia antes; cache, data e logs ficam; controls.ini e game-dir.txt seguem e os valores do options.ini são reaplicados. Se der erro, desfaz.
+- As pastas "(vX anterior)" de versões antigas do VIceStation não são tocadas.
+
+Resumo da 1.2.6:
 - **Jogo no monitor do VIceStation** (`electron/window-place.ts`): o LARP não tem opção nem variável para escolher o monitor; no modo sem borda a janela "cobre o monitor dela". Por isso, logo depois de abrir o jogo, um script PowerShell fixo (Add-Type com EnumWindows/SetWindowPos, sem comando externo) procura a janela do `larp.exe` e a leva ao monitor em que o VIceStation estava. Em tela cheia sem borda, ela passa a cobrir o monitor de destino; janela comum fica centralizada na área de trabalho. Move no máximo 3 vezes e para quando o jogo fecha. Opção `gameOnAppMonitor`, ligada por padrão. Não mexe em arquivos do jogo.
 - **Placas sem suporte** (`gpuSupport` em `shared/gpu.ts`): só afirma pelo nome o que é certo, ou seja, famílias sem DirectX 12 Ultimate (GTX 10/16, GTX/GT antigas, RX 400/500, RX 5000, Vega, R5/R7/R9/HD, Intel UHD/Iris). Aparece no Diagnóstico (verificação `gpu-support`), no assistente e numa confirmação antes de jogar (uma vez por sessão do app).
 - **Diagnóstico com os logs reais dos usuários:**
@@ -63,6 +77,7 @@ electron/   main process (CommonJS compilado por tsc → build/electron)
   achievement-watch.ts leitura do play.log e do achievements.txt do LARP
   play-stats.ts      tempo de jogo das sessões abertas pelo VIceStation
   i18n.ts, i18n-main/ mensagens do processo principal nos 14 idiomas
+  larp-backups.ts    cópias leves das versões anteriores do LARP (bin + arquivos), limite 2 / 30 dias, restaurar
   window-place.ts    leva a janela do jogo ao monitor do VIceStation (script PowerShell fixo)
   game-art.ts        capa e arte do jogo pelo MicrosoftGame.Config da cópia do usuário
   diagnose.ts        diagnóstico de fechamentos (código + play.log + crashes.log), verificações preventivas e correções
@@ -123,14 +138,21 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 
 ## Plano das próximas versões
 - Conquistas automáticas de fato dependem da PR larpcity/larp#3313: ela foi aprovada, mas ainda não foi incluída numa versão do LARP. O VIceStation já lê o formato dela. Não abrimos uma PR própria, porque concorreria com essa (regras do `AGENTS.md` §3 do LARP).
-- A atualização do app 1.2.5 → 1.2.6 pelo próprio VIceStation só pode ser conferida de ponta a ponta depois de publicar a 1.2.6. A release não tem o `.blockmap`: o electron-updater cai para o download completo.
+- A atualização do app 1.2.6 → 1.5.0 pelo próprio VIceStation (com a pergunta nova) só pode ser conferida de ponta a ponta depois de publicar a 1.5.0.
+- O aviso do Windows só aparece no app instalado; não é coberto pelos testes automáticos. A release não tem o `.blockmap`: o electron-updater cai para o download completo.
 - Mover a janela do jogo foi testado com uma janela de teste e com o segundo monitor real deste PC; com o jogo de verdade, ainda falta conferir numa sessão.
 - A recomendação e o ajuste automático foram testados com sessões simuladas; o ganho real de FPS no jogo depende de quem jogar e medir (a configuração foi aplicada no PC de teste, RX 9070 XT, e aguarda uma sessão).
 - Importar backups de outra pasta e exportar um save isolado.
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT, dois monitores):
-- `npm test`: **152 de 152 passando**. Novos na 1.2.6:
+- `npm test`: **159 de 159 passando**. Novos ou alterados na 1.5.0:
+  - **pergunta do LARP:** aparece sozinha; "Agora não" não instala nem pergunta de novo na sessão; ao reabrir, pergunta outra vez; "Atualizar agora" instala com os saves e cria a cópia; Restaurar pela página volta à versão anterior sem mexer nos saves, e a versão deixada vira cópia;
+  - **modos do LARP:** "Atualizar sozinho" instala sem pergunta; "Só avisar" mostra só o aviso e não baixa nada;
+  - **pergunta do app:** "Agora não" deixa o aviso do topo; "Atualizar agora" baixa e reinicia; com "Perguntar antes" desligado, não há pergunta;
+  - **cópias:** só bin e arquivos; cache, logs e a pasta antiga somem quando os saves já estão na nova; saves ausentes ou com tamanho diferente mantêm a pasta antiga só com data\; limite de 2 e 30 dias; pastas sem marcador, de outra instalação ou com saves nunca são apagadas; apagar recusa id fora da lista; restaurar mantém saves, cache, controls.ini e valores do options.ini, e dá para voltar.
+- Conferido visualmente: pergunta do VIceStation (tema escuro), Atualizações com os três modos e a lista de cópias (tema claro).
+- Na 1.2.6: **152 de 152**. Novos na 1.2.6:
   - **monitor:** com uma janela de teste, janela comum centralizada no outro monitor, tela cheia sem borda cobrindo o monitor de destino, janela já no lugar não é movida, e o segundo monitor real deste PC;
   - **placas:** 12 nomes sem suporte (RX 580, RX 5500 XT, RX 5700 XT, Vega, GTX 1060/1660/970, UHD 630, Iris Xe, R9 390…), 7 com suporte (RTX, RX 6000/7000/9000, Arc, 780M) e desconhecida sem afirmação;
   - **diagnóstico:** "unsupported GPU" com o nome da placa; enhanced barriers ganha do WaterTarget; `+0x2279daa` e `+0x2219650`; breakpoint desconhecido com e sem `stream_budget` manual; verificação `gpu-support` problema/ok/omitida;

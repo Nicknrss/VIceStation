@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { InstallDirChoice, InstallProgress, LarpAutoUpdateState } from '../../../shared/types';
+import type { InstallDirChoice, InstallProgress, LarpAutoUpdateState, LarpBackup } from '../../../shared/types';
 import { compareVersions, coreVersion } from '../../../shared/versions';
 import { LARP_REPO } from '../../../shared/types';
 import { api } from '../../api';
@@ -116,18 +116,35 @@ export function UpdatesPage() {
                 </div>
               </>
             )}
-            {installed && (
-              <label className="check-row">
-                <input type="checkbox" checked={settings.autoUpdateLarp} onChange={e => void update({ autoUpdateLarp: e.target.checked })} data-testid="auto-update-larp" />
-                <span>
-                  <strong>{t('larpAutoUpdate')}</strong>
-                  <small>{t('larpAutoUpdateHint')}</small>
-                </span>
-              </label>
-            )}
+
           </>
         )}
+        {installed && (
+          <fieldset className="update-mode" data-testid="larp-update-mode">
+            <legend>{t('larpUpdateMode')}</legend>
+            {(
+              [
+                ['ask', { askBeforeUpdate: true, autoUpdateLarp: true }, 'larpUpdateAsk', 'larpUpdateAskHint'],
+                ['auto', { askBeforeUpdate: false, autoUpdateLarp: true }, 'larpUpdateAuto', 'larpUpdateAutoHint'],
+                ['notify', { askBeforeUpdate: false, autoUpdateLarp: false }, 'larpUpdateNotify', 'larpUpdateNotifyHint'],
+              ] as const
+            ).map(([id, patch, label, hint]) => {
+              const mode = settings.askBeforeUpdate ? 'ask' : settings.autoUpdateLarp ? 'auto' : 'notify';
+              return (
+                <label key={id} className="check-row">
+                  <input type="radio" name="larp-update-mode" checked={mode === id} onChange={() => void update(patch)} data-testid={`larp-update-${id}`} />
+                  <span>
+                    <strong>{t(label)}</strong>
+                    <small>{t(hint)}</small>
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
       </article>
+
+      {installed && <LarpBackupsCard version={installed} onRestored={() => void larp.refresh()} />}
 
       {recommended?.release.body && (
         <article className="settings-card">
@@ -233,5 +250,74 @@ function InstallDirLine({ onMove }: { onMove(choice: InstallDirChoice): void }) 
         {t('changeInstallFolder')}
       </button>
     </div>
+  );
+}
+
+/** Cópias das versões anteriores do LARP (bin\ e arquivos, sem shaders nem saves): restaurar ou apagar. */
+function LarpBackupsCard({ version, onRestored }: { version: string; onRestored(): void }) {
+  const { t, locale } = useApp();
+  const [list, setList] = useState<LarpBackup[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const auto = useLarpAutoUpdate();
+  const load = () => void api.listLarpBackups().then(setList);
+  useEffect(load, [auto?.status, version]);
+  const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+
+  async function restore(b: LarpBackup) {
+    if (!window.confirm(t('larpBackupRestoreConfirm', { version: b.version ?? '?' }))) return;
+    setBusy(b.id);
+    setMsg(null);
+    const r = await api.restoreLarpBackup(b.id);
+    setBusy(null);
+    setMsg(r.ok ? { ok: true, text: t('larpBackupRestored', { version: r.data ?? '?' }) } : { ok: false, text: r.error ?? '' });
+    if (r.ok) onRestored();
+    load();
+  }
+  async function remove(b: LarpBackup) {
+    if (!window.confirm(t('larpBackupDeleteConfirm', { version: b.version ?? '?' }))) return;
+    setBusy(b.id);
+    const r = await api.deleteLarpBackup(b.id);
+    setBusy(null);
+    setMsg(r.ok ? null : { ok: false, text: r.error ?? '' });
+    load();
+  }
+
+  return (
+    <article className="settings-card" data-testid="larp-backups">
+      <h2>{t('larpBackupsTitle')}</h2>
+      <p className="muted-note">{t('larpBackupsHint')}</p>
+      {list && list.length === 0 && <p className="muted-note" data-testid="larp-backups-empty">{t('larpBackupsEmpty')}</p>}
+      {list && list.length > 0 && (
+        <ul className="release-list">
+          {list.map(b => (
+            <li key={b.id} data-testid="larp-backup" data-id={b.id}>
+              <div>
+                <strong>{b.version ? `v${b.version}` : '?'}</strong>
+                {b.vendor && <span className="badge">{b.vendor}</span>}
+              </div>
+              <span>
+                {t('larpBackupMeta', { date: day(b.createdAt), size: formatBytes(b.sizeBytes), expires: day(b.expiresAt) })}
+              </span>
+              <span className="button-row">
+                <button className="button secondary" disabled={!!busy} onClick={() => void restore(b)} data-testid="larp-backup-restore">
+                  {busy === b.id ? t('larpBackupWorking') : t('larpBackupRestore')}
+                </button>
+                {!b.hasSaves && (
+                  <button className="button text" disabled={!!busy} onClick={() => void remove(b)} data-testid="larp-backup-delete">
+                    {t('larpBackupDelete')}
+                  </button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {msg && (
+        <div className={`inline-result ${msg.ok ? 'ok' : 'error'}`} data-testid="larp-backup-result">
+          {msg.text}
+        </div>
+      )}
+    </article>
   );
 }

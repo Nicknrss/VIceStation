@@ -3,9 +3,12 @@
  *
  * Ao abrir o VIceStation (e a cada 6 horas), procura uma versão FULL mais nova para o fabricante da
  * build instalada e a instala na própria pasta da instalação atual, com os saves e as opções. Passa
- * pelas mesmas verificações da instalação manual (SHA-256, BUILD.txt); a versão anterior é renomeada
- * para "<pasta> (vX anterior)", nunca apagada. Com o jogo aberto, espera ele fechar. Desligada, só
- * avisa que há versão nova.
+ * pelas mesmas verificações da instalação manual (SHA-256, BUILD.txt); a versão anterior vira uma
+ * cópia leve em "Larp backups" (larp-backups.ts). Com o jogo aberto, espera ele fechar.
+ *
+ * Desde a 1.5.0, com "perguntar antes" (padrão), só avisa ('available') e a interface pergunta se quer
+ * atualizar; o "Atualizar" chama approveAndRun(), que instala aquela versão. Sem perguntar, instala
+ * sozinho se autoUpdateLarp estiver ligado, como antes.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +21,7 @@ import { log } from './logger';
 
 import { T } from './i18n';
 export interface AutoUpdateDeps {
-  settings(): { larpDir: string | null; autoUpdateLarp: boolean; includePrereleases: boolean };
+  settings(): { larpDir: string | null; autoUpdateLarp: boolean; askBeforeUpdate: boolean; includePrereleases: boolean };
   releasesCache: string;
   detectedVendor(): LarpVariant | null;
   gameRunning(): Promise<boolean>;
@@ -29,6 +32,8 @@ export interface AutoUpdateDeps {
 
 let state: LarpAutoUpdateState = { status: 'idle', version: null, message: null, at: null };
 let busy = false;
+/** Versão que o usuário aceitou instalar pelo aviso. */
+let approved: string | null = null;
 
 export function getAutoUpdateState(): LarpAutoUpdateState {
   return state;
@@ -65,8 +70,9 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
       set(deps, { status: 'up-to-date', version: null, message: null });
       return state;
     }
-    // Desligada: só avisa que há versão nova; a instalação fica para o botão em Atualizações.
-    if (!s.autoUpdateLarp) {
+    // Perguntando antes (ou com a atualização automática desligada): só avisa; instala depois do "Atualizar".
+    const allowed = approved === pick.release.tag || (s.autoUpdateLarp && !s.askBeforeUpdate);
+    if (!allowed) {
       set(deps, { status: 'available', version: pick.release.tag, message: null });
       return state;
     }
@@ -85,6 +91,7 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
       detectedVendor: deps.detectedVendor(),
       onProgress: deps.onProgress,
     });
+    approved = null;
     if (result.ok && result.larpDir) {
       deps.onInstalled(result.larpDir);
       set(deps, { status: 'done', message: result.message });
@@ -101,8 +108,16 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
   }
 }
 
+/** O usuário aceitou a versão anunciada: instala agora, ou quando o jogo fechar. */
+export async function approveAndRun(deps: AutoUpdateDeps): Promise<LarpAutoUpdateState> {
+  if (state.status !== 'available' || !state.version) return state;
+  approved = state.version;
+  return runAutoUpdate(deps);
+}
+
 /** Apenas para testes. */
 export function resetAutoUpdateState(): void {
   state = { status: 'idle', version: null, message: null, at: null };
   busy = false;
+  approved = null;
 }

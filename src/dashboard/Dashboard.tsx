@@ -5,6 +5,7 @@ import { AutoTuneBanner } from '../components/AutoTune';
 import { pendingGuards, UnsavedContext, type UnsavedGuard } from '../state/unsaved';
 import { Brand } from '../components/Logo';
 import { AchievementToast } from '../components/AchievementToast';
+import { UpdatePrompt } from '../components/UpdatePrompt';
 import type { StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { useGameStatus, useLarpAutoUpdate } from '../state/useGame';
@@ -176,6 +177,8 @@ export function Dashboard() {
     </div>
   );
 
+  const updatePrompt = !leaving && <UpdatePrompt larp={larpUpdate} app={appUpdate} onOpenLarp={() => go('updates')} onOpenApp={() => go('settings')} />;
+
   if (big) {
     const tiles = NAV.filter(n => n.id !== 'overview').map(n => ({
       id: n.id,
@@ -200,6 +203,7 @@ export function Dashboard() {
               {achToasts.length > 0 && <AchievementToast queue={achToasts} onDone={clearAchToasts} />}
               <AutoTuneBanner onDetails={() => go('gameSettings')} />
               {leavingDialog}
+              {updatePrompt}
             </>
           }
         >
@@ -261,6 +265,7 @@ export function Dashboard() {
         </footer>
       </section>
       {leavingDialog}
+      {updatePrompt}
     </div>
     </UnsavedContext.Provider>
   );

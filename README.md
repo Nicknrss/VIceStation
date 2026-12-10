@@ -31,6 +31,7 @@
 ## Contents
 
 - [Get started](#get-started)
+- [New in 1.5.0](#new-in-150)
 - [New in 1.2.6](#new-in-126)
 - [New in 1.2.0](#new-in-120)
 - [Install and update LARP City](#install-and-update-larp-city)
@@ -54,6 +55,13 @@
 3. **Press Play.** The first launch of each LARP version builds the shader cache, which can take 30 to 60 minutes on the start screen. After that, it starts quickly.
 
 **You need:** Windows 10 or 11 (64-bit) and a graphics card with DirectX 12 Ultimate, which LARP City requires: NVIDIA RTX 20 or newer, AMD RX 6000 or newer, or Intel Arc ([requirements](https://github.com/larpcity/larp)). NVIDIA GTX 10/16, AMD RX 400/500, RX Vega, RX 5000 and most integrated graphics are not supported; VIceStation tells you before you play.
+
+## New in 1.5.0
+
+| | |
+| --- | --- |
+| 🔔 **"Do you want to update?"** | When a new version of LARP City or VIceStation comes out, VIceStation asks before installing it. If the window is in the background, Windows shows a notification. |
+| 🗂️ **Backups of previous LARP versions** | Every update keeps the version you had, so you can go back in one click if something stops working. Only `bin` and the files (about 250 MB), no shaders and no saves; at most 2, each kept for 30 days. |
 
 ## New in 1.2.6
 
@@ -95,10 +103,13 @@ Full list in the [changelog](CHANGELOG.md).
   - If any check fails, nothing is left behind.
 - **Folders you can find.** Installs go to `Larp AMD`, `Larp NVIDIA` or `Larp Intel Arc`, inside the folder you choose.
 - **Updates without losing anything.**
-  - New LARP versions are downloaded, validated and installed over your current folder.
-  - The previous one is kept as `Larp AMD (v1.3.0 previous)`.
-  - Your saves, controls and options move along.
-  - If the game is open, VIceStation waits for it to close. You can turn automatic updates off.
+  - When a new LARP version comes out, VIceStation asks **"Do you want to update?"**. You can also let it update on its own, or only show a dot on the Updates menu.
+  - New versions are downloaded, validated and installed over your current folder. Your saves, controls and options move along.
+  - If the game is open, VIceStation waits for it to close.
+- **Go back if an update breaks something.** The version you had is kept in a `Larp backups` folder next to your LARP folder, and **Updates → Restore this version** puts it back.
+  - Only the `bin` folder and the files are kept (about 250 MB): no shader cache (several GB, rebuilt by LARP) and no saves (they stay in your installation).
+  - At most 2 backups; each one is deleted after 30 days. VIceStation only deletes folders it created itself.
+  - Restoring keeps your saves, shader cache, controls and options. The version you are leaving becomes a backup, so you can switch back.
 - **Already have LARP?** Select its folder. It goes through the same checks.
 
 <p align="center"><img src="docs/images/updates.png" width="760" alt="Updates page"></p>
@@ -240,7 +251,7 @@ You can do everything with an **Xbox, PlayStation or any other controller Window
 - **14 languages:** English, Português, Español, Français, Deutsch, Italiano, 日本語, 简体中文, 한국어, Русский, Polski, Türkçe, Nederlands and العربية (right-to-left). This covers every LARP setting and error message, plus the achievement names and descriptions.
 - **Stays out of the way.** It minimizes while you play, comes back when the game closes, and shows a **Stop** button while the game is open.
 - **Opens the game where you are.** With more than one monitor, the game starts on the screen VIceStation is on; move VIceStation to another monitor and the next session opens there. You can turn this off in Settings.
-- **Updates itself.** **Restart and update** downloads the new version, installs it and reopens the app. Nothing is installed without that click.
+- **Updates itself.** When a new version comes out, VIceStation asks whether you want to update; **Update now** downloads it, installs it and reopens the app. Nothing is installed without that click.
 
 ## FAQ
 
