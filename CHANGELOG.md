@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.0 (2026-12-10)
+
+### Added
+- **A recommended setup for your PC, with a 60 FPS target.**
+  - VIceStation rates the graphics card by model (or by video memory when the model is unknown): entry level puts every quality option on Low, mid-range on Medium and high-end on High. It never picks Ultra, which costs too much for what it gives. The heaviest options (ray tracing, global illumination, volumetrics, soft shadows, simulations) go one step lower, and texture limits also follow the video memory.
+  - **60 frames on screen:** the game runs at 30 and 2x frame generation fills in the rest (DLSS frame generation on RTX 40/50, FSR on other cards). If your last session already ran at 60 for real, it stays at 60 without frame generation.
+  - **It learns from your sessions:** LARP writes the frame rate and how busy the card was to `play.log`. VIceStation reads it and shows it in the Recommended tab. If the recommended setup is already applied and the game still ran below 30 FPS with the card full, the recommendation goes down one level; with headroom to spare, it goes up one.
+  - All 40+ advanced quality options are now part of the recommendation and start checked, folded into one group so the list stays short.
+- **Optional automatic adjustment after each session** (off by default, in the Recommended tab). When the game closes normally, VIceStation reads that session's frame rate, recalculates and writes only what changed. It keeps a copy first and shows a notice with **Undo** on any page; Undo restores the previous files and turns the option off. It does nothing after a crash, after a session too short to measure, or when the target is already met, and after going down a level on its own it does not go back up on its own.
+- **Advanced tab:** its own search box, presets that change every quality option at once (Low, Medium, High, Ultra, Game default) and a "Recommended for this PC" button. Nothing is written until you save.
+- **Controller mode.** Use VIceStation with only an Xbox, PlayStation or any other controller Windows recognizes: the D-pad or left stick moves between items, A selects, B goes back, LB/RB switch pages, LT/RT switch tabs, Y plays, the right stick scrolls, and left/right change values in lists and sliders. A bar at the bottom shows the right buttons for the controller you are holding (A/B/Y or ✕/○/△). It pauses when the window is not in focus and while you test buttons on the Controls page (Back + Start together stops that test).
+- **Big Picture mode:** Start (or the button in Settings) opens VIceStation in full screen with a larger interface made for the controller.
+- **XBOX color palette:** green and black. Only colors, no logo or artwork.
+- **Troubleshooter check for blocky shadows.** Above Low, `rt_local_shadows` makes LARP draw square blocks in shadows near lamps, indoors and at night (larpcity/larp#2806, still open). The Troubleshooter warns about it and sets it back to Low with one click, and the recommendation always keeps it on Low.
+
+### Changed
+- **No more GitHub API.** Without signing in, the GitHub API allows only 60 requests an hour, and every LARP release check used up to 8. VIceStation now reads the regular github.com pages instead (the latest-release link, the releases feed and each release's file list, which includes the SHA-256 used to validate downloads). Each release that was already read is kept, so after the first check only 2 pages are requested.
+- The 1.1.0 recommendation suggested Medium for `rt_local_shadows` on 10 to 12 GB cards, which brings back the blocky shadows. That was wrong and is fixed.
+
+### Fixed
+- A few Troubleshooter actions and the install folder dialog title were still in Portuguese in every language.
+
 ## 1.1.0 (2026-12-10)
 
 > Release notes are in English from this version on. Earlier entries stay in Portuguese.

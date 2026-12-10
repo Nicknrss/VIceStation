@@ -43,6 +43,7 @@ export function SettingsPage() {
     'vice-city': { name: 'Vice City', desc: 'paletteViceDesc', swatch: 'linear-gradient(135deg, #ff4fa3, #7b3fe4 55%, #22d3ee)' },
     sunset: { name: 'Sunset', desc: 'paletteSunsetDesc', swatch: 'linear-gradient(135deg, #ffc15e, #ff8a3d 40%, #d04ad8)' },
     leonida: { name: 'Leonida', desc: 'paletteLeonidaDesc', swatch: 'linear-gradient(135deg, #2cc5b0, #7fd8c8 50%, #f2b54a)' },
+    xbox: { name: 'XBOX', desc: 'paletteXboxDesc', swatch: 'linear-gradient(135deg, #0e0e0e, #107c10 55%, #9bf00b)' },
   };
 
   const themes: { id: ThemeMode; label: 'light' | 'dark' | 'system' }[] = [
@@ -123,6 +124,23 @@ export function SettingsPage() {
             <small>{t('minimizeOnLaunchHint')}</small>
           </span>
         </label>
+      </article>
+
+      <article className="settings-card" data-testid="gamepad-card">
+        <h2>{t('padSection')}</h2>
+        <p className="muted-note">{t('padSectionText')}</p>
+        <label className="check-row">
+          <input type="checkbox" checked={settings.gamepadNav} onChange={e => void update({ gamepadNav: e.target.checked })} data-testid="gamepad-nav" />
+          <span>
+            <strong>{t('padNav')}</strong>
+            <small>{t('padNavHint')}</small>
+          </span>
+        </label>
+        <div className="button-row">
+          <button className="button primary" onClick={() => void update({ bigPicture: true })} data-testid="big-enter">
+            {t('padHintBig')}
+          </button>
+        </div>
       </article>
 
       <article className="settings-card">

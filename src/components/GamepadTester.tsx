@@ -42,12 +42,15 @@ export function GamepadTester() {
   const [selected, setSelected] = useState(0);
   const [seen, setSeen] = useState<Record<string, Set<number>>>({});
   const [rumble, setRumble] = useState<string | null>(null);
+  // Gravando os botões: a navegação pelo controle fica pausada. Back + Start juntos encerram.
+  const [capture, setCapture] = useState(false);
   const raf = useRef(0);
 
   useEffect(() => {
     const loop = () => {
       const now = read();
       setPads(now);
+      if (now.some(p => (p.buttons[8] ?? 0) > 0.5 && (p.buttons[9] ?? 0) > 0.5)) setCapture(false);
       setSeen(prev => {
         let next = prev;
         for (const p of now) {
@@ -114,7 +117,7 @@ export function GamepadTester() {
   );
 
   return (
-    <div className="pad-tester" data-testid="pad-tester">
+    <div className="pad-tester" data-testid="pad-tester" data-gamepad-capture={capture ? 'on' : 'off'}>
       {pads.length > 1 && (
         <select value={pad.index} onChange={e => setSelected(Number(e.target.value))}>
           {pads.map(p => (
@@ -152,6 +155,9 @@ export function GamepadTester() {
       )}
       {tested === total && <div className="inline-result ok">{t('padAllOk')}</div>}
       <div className="button-row">
+        <button className={`button ${capture ? 'primary' : 'secondary'}`} onClick={() => setCapture(c => !c)} data-testid="pad-capture">
+          {capture ? t('padCaptureStop') : t('padCaptureStart')}
+        </button>
         <button className="button secondary" onClick={() => void testRumble()} data-testid="pad-rumble">
           {t('padRumble')}
         </button>
@@ -159,6 +165,7 @@ export function GamepadTester() {
           {t('padReset')}
         </button>
       </div>
+      {capture && <div className="muted-note" data-testid="pad-capture-note">{t('padCaptureNote')}</div>}
       {rumble && <div className="muted-note">{rumble}</div>}
     </div>
   );

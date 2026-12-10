@@ -1,14 +1,16 @@
-# VIceStation — status 1.1.0
+# VIceStation — status 1.2.0
 
 ## Resumo
-A 1.1.0 inclui a correção que seria a 1.0.1 (que não chegou a ser publicada): volta a achar as releases do LARP, cuja lista no GitHub passou a vir vazia, e lê as conquistas no formato da proposta larpcity/larp#3313. Além disso:
-- **Tradução completa de verdade:** as 201 mensagens do processo principal (erros, verificações do Solucionador, resultados) passaram para os 14 idiomas, e as descrições das 55 conquistas para 13 idiomas (o inglês é o original).
-- **Ajustes do jogo em abas** (Recomendado, Tela, Gráficos, Interface, Sistema, Avançado, Importar e exportar), com as 81 Opções avançadas em 7 grupos.
-- **Configuração recomendada com Opções avançadas** pela VRAM (até 12 GB), desmarcadas por padrão.
-- **Visão geral nova:** progresso nas conquistas, últimas conquistas, tempo de jogo, último save e último backup.
-- **Paletas de cores:** Grafite, Vice City, Sunset e Leonida, cada uma clara e escura.
-- **Ícones próprios para as 55 conquistas.**
-- README e notas de release em inglês; a release publica só o `VIceStation-Setup.exe` e o `latest.yml`.
+A 1.2.0 foca em rodar o jogo bem e em usar o VIceStation pelo controle:
+- **Recomendação por nível da placa** (fraca = Baixo, média = Médio, forte = Alto, nunca Ultra; as opções mais pesadas um degrau abaixo), com **meta de 60 FPS na tela** (frame_rate 30 + geração de quadros 2x; DLSS nas RTX 40/50, FSR nas outras).
+- **Medição real:** lê as linhas de FPS do `play.log` (mediana da última sessão) e sobe ou desce um nível conforme o resultado.
+- **Ajuste automático ao fechar o jogo, opcional** (desligado por padrão), com cópia dos arquivos antes e **Desfazer** (que também desliga o ajuste).
+- **Aba Avançado:** busca própria e predefinições Baixo/Médio/Alto/Ultra/Padrão/Recomendado.
+- **Modo controle** (Xbox, PlayStation, qualquer controle pela Gamepad API) e **Big Picture** em tela cheia.
+- **Paleta XBOX.**
+- **Solucionador:** verificação de `rt_local_shadows` acima de Baixo (sombras quadriculadas, larpcity/larp#2806). A recomendação da 1.1.0 sugeria Médio nessa opção em placas de 10 a 12 GB; corrigido.
+- **Sem a API do GitHub:** as releases do LARP vêm das páginas comuns do github.com (`releases/latest`, `releases.atom`, `releases/expanded_assets/<tag>`, `releases/tag/<tag>`), com cache por tag. Depois da primeira consulta são só 2 pedidos.
+- README reescrito do zero (em inglês).
 
 ## Arquitetura
 ```
@@ -19,14 +21,16 @@ electron/   main process (CommonJS compilado por tsc → build/electron)
   system.ts          detecção de Windows, CPU, RAM e GPU (VRAM pelo registro)
   game.ts            seleção e verificação do Game_Scarlett_Master.exe
   larp.ts            BUILD.txt, SHA-256 do larp.exe, options.ini e game-dir.txt
-  larp-releases.ts   API de releases do larpcity/larp, variantes por nome de pacote, cache offline
+  larp-releases.ts   releases do larpcity/larp pelas páginas do github.com (sem API), variantes por nome de pacote, cache por tag e offline
   larp-install.ts    download, SHA-256, extração (tar.exe), validação, migração e instalação
   launcher.ts        configure.ps1 / launch.ps1, estado do jogo e detecção de jogo aberto
   saves.ts           leitura dos saves no formato XGameSave do LARP (somente leitura)
   game-settings.ts   settings.ini do LARP (ajustes do F10): leitura e edição linha a linha, como o próprio LARP
   controls.ts        controls.ini e menu_style.ini do LARP; launch-vicestation.ps1 quando a escolha de ícones exige
   transfer.ts        importar/exportar configurações (formato do F10) e saves (.zip com saves e storage)
-  recommend.ts       configuração recomendada a partir de GPU, VRAM, RAM e tela
+  recommend.ts       configuração recomendada: nível da placa, meta de 60 FPS, medição do play.log
+  perf.ts            FPS e uso da placa medidos pelo LARP (linhas larp_gpu::host do play.log)
+  auto-tune.ts       ajuste automático opcional ao fechar o jogo, com cópia e desfazer
   larp-auto-update.ts atualização automática do LARP City na pasta atual
   achievements.ts    conquistas locais (achievements.json): desbloquear, desmarcar, Mítica automática
   achievement-watch.ts leitura do play.log e do achievements.txt do LARP
@@ -50,7 +54,7 @@ src/        interface React (Vite → build/renderer)
   dashboard/         barra superior e páginas
   i18n/              14 idiomas completos: locales/<lang>.ts (interface) e locales/larp-<lang>.ts (catálogo do LARP), tipados
 scripts/render-icon.cjs  gera assets/icon.png (npm run icon)
-tests/      node:test + Playwright/Electron; servidor local no lugar da API do GitHub
+tests/      node:test + Playwright/Electron; servidor local no lugar das páginas de release do github.com
 .github/    CI, release por tag e modelos de issue
 ```
 Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.json`, `achievements.json`, `play-stats.json`, `logs/`, `backups/`).
@@ -90,12 +94,22 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 
 ## Plano das próximas versões
 - Conquistas automáticas de fato dependem da PR larpcity/larp#3313: ela foi aprovada, mas ainda não foi incluída numa versão do LARP. O VIceStation já lê o formato dela. Não abrimos uma PR própria, porque concorreria com essa (regras do `AGENTS.md` §3 do LARP).
-- A instalação silenciosa da atualização do app (1.0.0 → 1.1.0) só pode ser conferida de ponta a ponta depois de publicar a 1.1.0. A release não tem mais o `.blockmap`: o electron-updater cai para o download completo.
+- A atualização do app 1.1.0 → 1.2.0 pelo próprio VIceStation só pode ser conferida de ponta a ponta depois de publicar a 1.2.0. A release não tem o `.blockmap`: o electron-updater cai para o download completo.
+- A recomendação e o ajuste automático foram testados com sessões simuladas; o ganho real de FPS no jogo depende de quem jogar e medir (a configuração foi aplicada no PC de teste, RX 9070 XT, e aguarda uma sessão).
 - Importar backups de outra pasta e exportar um save isolado.
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT):
-- `npm test`: **118 de 118 passando**. Novos ou alterados na 1.1.0:
+- `npm test`: **129 de 129 passando**. Novos ou alterados na 1.2.0:
+  - **recomendação:** nível da placa pelo modelo e pela VRAM; RTX 4060 de 8 GB tudo em Baixo com DLSS FG; RX 9070 XT em Alto com as pesadas em Médio, nunca Ultra, `rt_local_shadows` em Baixo; 60 reais dispensam a geração; desce com 22 FPS e placa cheia só com o recomendado aplicado; sobe com folga; leitura da mediana do `play.log`;
+  - **ajuste automático:** desligado não muda nada; ligado, ao fechar uma sessão simulada grava, avisa e o Desfazer restaura os arquivos e desliga; não mexe com erro, sessão curta, medição antiga ou depois de descer;
+  - **releases sem API:** estável pela /latest (fora do feed), testes pelo feed, Linux ignorado, cache por tag (2 pedidos na segunda consulta, só a nova na terceira), offline pelo cache; HTML das notas e da lista de arquivos;
+  - **Avançado:** busca própria, presets Ultra/Baixo/Padrão gravando no `settings.ini` com `rt_local_shadows` em Baixo e sem chaves que o jogo não lê;
+  - **Solucionador:** aviso e correção de `rt_local_shadows`;
+  - **controle:** controle simulado troca páginas (RB/LB), abas (RT/LT), foco pelo direcional, A aciona, B volta; PlayStation mostra ✕ ○ △; Start liga e desliga o Big Picture em tela cheia; o teste de botões pausa a navegação e Back+Start encerra; desligar a navegação nas Configurações; paleta XBOX.
+- Conferido contra o GitHub real: a consulta sem API achou a v1.3.0 estável e as rc de NVIDIA e Intel Arc, todas com sha256; segunda consulta com 2 pedidos.
+- Conferido visualmente (capturas do README): Recomendado com nível e medição, Avançado com presets, Big Picture com a barra do controle Xbox, Visão geral na paleta XBOX.
+- Na 1.1.0: **118 de 118**. Novos ou alterados na 1.1.0:
   - **tradução do processo principal:** toda mensagem `T('…')` do código existe nas 13 tabelas, com os mesmos marcadores e quebras de linha; `T` troca de idioma e cai no português sem tradução;
   - **conquistas:** as 55 têm ícone próprio e descrição nos 13 idiomas; a página mostra a descrição traduzida;
   - **recomendação:** opções avançadas para 6, 8 e 12 GB (nenhuma com 16 GB), todas válidas no catálogo do LARP; na tela vêm desmarcadas, "Marcar as avançadas" marca e aplicar grava no `settings.ini`;

@@ -1,5 +1,6 @@
 /**
- * Consulta e interpretação das releases oficiais do LARP City no GitHub (larpcity/larp).
+ * Consulta e interpretação das releases oficiais do LARP City no GitHub (larpcity/larp), pelas páginas
+ * comuns do github.com (sem a API, que limita a 60 consultas por hora).
  *
  * Nomes dos pacotes observados nas releases (dez/2026):
  *   larp-v1.3.0-windows-FULL.zip                NVIDIA (build "padrão", sem sufixo de fabricante)
@@ -46,7 +47,7 @@ export function parseAsset(a: GhAsset): LarpReleaseAsset | null {
 }
 
 export function parseReleases(raw: unknown): LarpRelease[] {
-  if (!Array.isArray(raw)) throw new Error(T('Resposta inesperada da API do GitHub.'));
+  if (!Array.isArray(raw)) throw new Error(T('Resposta inesperada do GitHub.'));
   return (raw as GhRelease[])
     .filter(r => r && !r.draft && typeof r.tag_name === 'string')
     .map(r => ({
@@ -62,21 +63,138 @@ export function parseReleases(raw: unknown): LarpRelease[] {
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
-/** Base da API: pode ser trocada nos testes automatizados por um servidor local. */
-export function apiBase(): string {
-  return process.env.VICE_STATION_LARP_API ?? `https://api.github.com/repos/${LARP_REPO.owner}/${LARP_REPO.repo}`;
+/**
+ * Endereço do repositório no github.com. Pode ser trocado nos testes automatizados por um servidor local.
+ * Não usamos a API (api.github.com): sem login ela aceita só 60 consultas por hora por IP, e cada
+ * atualização da lista gastava várias. As páginas comuns do github.com não têm esse limite.
+ */
+export function repoBase(): string {
+  return (process.env.VICE_STATION_LARP_API ?? `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`).replace(/\/+$/, '');
 }
 
 export const USER_AGENT = `VIceStation/${APP_VERSION}`;
 
-const HEADERS = { Accept: 'application/vnd.github+json', 'User-Agent': USER_AGENT, 'X-GitHub-Api-Version': '2022-11-28' };
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+export const unescapeHtml = (s: string) =>
+  s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
+    e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (ENTITIES[e.toLowerCase()] ?? m),
+  );
 
-async function getJson(url: string, allow404 = false): Promise<unknown> {
-  const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
-  if (res.status === 403 || res.status === 429) throw new Error(T('Limite de consultas da API do GitHub atingido. Tente novamente em alguns minutos.'));
+async function getText(url: string, allow404 = false): Promise<string | null> {
+  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/atom+xml' }, signal: AbortSignal.timeout(20000) });
+  if (res.status === 429) throw new Error(T('O GitHub pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'));
   if (allow404 && res.status === 404) return null;
-  if (!res.ok) throw new Error(`GitHub respondeu ${res.status}.`);
-  return res.json();
+  if (!res.ok) throw new Error(T('O GitHub respondeu {v0}.', { v0: res.status }));
+  return res.text();
+}
+
+/** Tag da versão estável mais nova: github.com/.../releases/latest redireciona para a página dela. */
+async function latestTag(base: string): Promise<string | null> {
+  const res = await fetch(`${base}/releases/latest`, { headers: { 'User-Agent': USER_AGENT }, redirect: 'manual', signal: AbortSignal.timeout(20000) });
+  const loc = res.headers.get('location');
+  const m = loc ? /\/releases\/tag\/([^/?#]+)/.exec(loc) : null;
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+/** Converte o HTML das notas para o markdown simples que a tela mostra (nada de HTML chega à página). */
+export function htmlToNotes(html: string): string {
+  const out = html
+    .replace(/\r?\n/g, ' ')
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, text: string) => `[${text}](${href})`)
+    .replace(/<\/?(strong|b)\b[^>]*>/gi, '**')
+    .replace(/<\/?code\b[^>]*>/gi, '`')
+    .replace(/<h[1-6]\b[^>]*>/gi, '\n## ')
+    .replace(/<\/h[1-6]>/gi, '\n')
+    .replace(/<\/?(ul|ol)\b[^>]*>/gi, '\n')
+    .replace(/<li\b[^>]*>/gi, '\n- ')
+    .replace(/<blockquote\b[^>]*>/gi, '\n\u0001')
+    .replace(/<\/blockquote>/gi, '\u0002\n')
+    .replace(/<br\s*\/?>|<\/?(p|div|tr|pre)\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, '');
+  // Citações: cada linha dentro ganha "> ".
+  const quoted = out.replace(/\u0001([\s\S]*?)\u0002/g, (_m, inner: string) =>
+    inner
+      .split('\n')
+      .filter(l => l.trim())
+      .map(l => `> ${l.trim()}`)
+      .join('\n'),
+  );
+  return unescapeHtml(quoted)
+    .split('\n')
+    .map(l => l.replace(/[ \t]+/g, ' ').trimEnd())
+    .map(l => l.replace(/^ (?=\S)/, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+interface FeedEntry {
+  tag: string;
+  title: string;
+  updated: string;
+  notes: string;
+}
+
+/** Feed releases.atom: as releases mais recentes (o GitHub manda as 10 últimas), com título e notas. */
+export function parseFeed(xml: string): FeedEntry[] {
+  const out: FeedEntry[] = [];
+  for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+    const e = m[1];
+    const tag = /<link[^>]*href="[^"]*\/releases\/tag\/([^"/?#]+)"/.exec(e)?.[1] ?? /<id>[^<]*\/([^/<]+)<\/id>/.exec(e)?.[1];
+    if (!tag) continue;
+    const content = /<content[^>]*>([\s\S]*?)<\/content>/.exec(e)?.[1] ?? '';
+    out.push({
+      tag: decodeURIComponent(tag),
+      title: unescapeHtml(/<title>([\s\S]*?)<\/title>/.exec(e)?.[1] ?? tag).trim(),
+      updated: /<updated>([^<]+)<\/updated>/.exec(e)?.[1] ?? '',
+      notes: htmlToNotes(unescapeHtml(content)),
+    });
+  }
+  return out;
+}
+
+const UNITS: Record<string, number> = { BYTES: 1, BYTE: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3, TB: 1024 ** 4 };
+
+/** Arquivos de uma release, da página releases/expanded_assets/<tag>: nome, endereço, sha256 e tamanho. */
+export function parseExpandedAssets(html: string, base: string): GhAsset[] {
+  const out: GhAsset[] = [];
+  for (const m of html.matchAll(/<li\b[\s\S]*?<\/li>/gi)) {
+    const li = m[0];
+    const href = /href="([^"]*\/releases\/download\/[^"]+)"/.exec(li)?.[1];
+    if (!href) continue;
+    const url = new URL(unescapeHtml(href), base + '/').toString();
+    const name = decodeURIComponent(url.split('/').pop() ?? '');
+    const digest = /sha256:([0-9a-f]{64})/i.exec(li)?.[0] ?? null;
+    const sz = />\s*([\d.,]+)\s*(Bytes?|KB|MB|GB|TB)\s*</i.exec(li);
+    const size = sz ? Math.round(Number(sz[1].replace(/,/g, '')) * UNITS[sz[2].toUpperCase()]) : 0;
+    out.push({ name, size, browser_download_url: url, digest });
+  }
+  return out;
+}
+
+/** Título e data da página da release (para a estável, que pode não estar no feed). */
+export function parseTagPage(html: string): { title: string | null; published: string | null; notes: string } {
+  const title = /<title>\s*Release ([\s\S]*?) · /.exec(html)?.[1] ?? null;
+  const published = /<relative-time[^>]*datetime="([^"]+)"/.exec(html)?.[1] ?? null;
+  let notes = '';
+  const start = html.search(/<div[^>]*class="markdown-body[^"]*"[^>]*>/);
+  if (start >= 0) {
+    // Recorta a div das notas contando as divs internas.
+    const re = /<\/?div\b[^>]*>/gi;
+    re.lastIndex = start;
+    let depth = 0;
+    let end = html.length;
+    for (let t = re.exec(html); t; t = re.exec(html)) {
+      depth += t[0][1] === '/' ? -1 : 1;
+      if (depth === 0) {
+        end = t.index;
+        break;
+      }
+    }
+    notes = htmlToNotes(html.slice(html.indexOf('>', start) + 1, end));
+  }
+  return { title: title ? unescapeHtml(title).trim() : null, published, notes };
 }
 
 /** Tags de versão (v1.3.0, v1.3.1-rc.3), da mais nova para a mais antiga. Outras tags são ignoradas. */
@@ -95,33 +213,75 @@ export function versionTags(names: string[]): string[] {
     .map(x => x.n);
 }
 
-/** Quantas releases buscar uma a uma pelas tags quando a lista vem vazia. */
-const TAG_LOOKUPS = 5;
+/** Releases já lidas, por tag. Os arquivos de uma release não mudam; o feed avisa quando ela muda. */
+interface WebCache {
+  [tag: string]: { updated: string; release: GhRelease };
+}
+
+const isTest = (tag: string, title: string) => /-rc\b|-rc\.|test/i.test(tag) || /\[test/i.test(title);
 
 /**
- * Busca as releases (até 50). Em caso de falha de rede devolve o último resultado salvo em cache,
- * para que as informações continuem acessíveis offline.
- *
- * Desde dez/2026 a lista /releases do larpcity/larp volta vazia, embora as releases continuem
- * publicadas (a página da tag e /releases/latest funcionam). Por isso também consulta
- * /releases/latest e, com a lista vazia, as tags de versão mais recentes, uma a uma.
+ * Busca as releases pelas páginas comuns do github.com, sem a API:
+ *   releases/latest                    redireciona para a tag da versão estável mais nova
+ *   releases.atom                      as 10 releases mais recentes (título, data, notas)
+ *   releases/expanded_assets/<tag>     os arquivos de cada release, com o sha256 publicado
+ *   releases/tag/<tag>                 título, data e notas da estável, se ela não estiver no feed
+ * Cada release lida fica guardada; nas consultas seguintes só as duas primeiras páginas são pedidas,
+ * mais as releases novas ou alteradas. Em caso de falha de rede devolve o último resultado salvo.
  */
 export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResult> {
+  const webFile = path.join(path.dirname(cacheFile), 'larp-releases-web.json');
+  let web: WebCache = {};
   try {
-    const base = apiBase();
+    web = JSON.parse(fs.readFileSync(webFile, 'utf8')) as WebCache;
+  } catch {
+    /* sem cache ainda */
+  }
+  try {
+    const base = repoBase();
+    const [stable, feedXml] = await Promise.all([latestTag(base), getText(`${base}/releases.atom`)]);
+    const feed = parseFeed(feedXml ?? '');
+    // Linux fica de fora: o VIceStation é para Windows.
+    const wanted = new Map<string, FeedEntry | null>();
+    for (const e of feed) if (!/linux/i.test(e.tag)) wanted.set(e.tag, e);
+    if (stable && !wanted.has(stable)) wanted.set(stable, null);
+
+    const next: WebCache = {};
     const raw: GhRelease[] = [];
-    const listed = await getJson(`${base}/releases?per_page=50`);
-    if (!Array.isArray(listed)) throw new Error(T('Resposta inesperada da API do GitHub.'));
-    raw.push(...(listed as GhRelease[]));
-    const have = () => new Set(raw.map(r => r?.tag_name));
-    const latest = (await getJson(`${base}/releases/latest`, true)) as GhRelease | null;
-    if (latest && typeof latest.tag_name === 'string' && !have().has(latest.tag_name)) raw.push(latest);
-    if (listed.length === 0) {
-      const tags = (await getJson(`${base}/tags?per_page=50`, true)) as { name?: unknown }[] | null;
-      const names = Array.isArray(tags) ? tags.map(t => t?.name).filter((n): n is string => typeof n === 'string') : [];
-      for (const tag of versionTags(names).filter(t => !have().has(t)).slice(0, TAG_LOOKUPS)) {
-        const r = (await getJson(`${base}/releases/tags/${encodeURIComponent(tag)}`, true)) as GhRelease | null;
-        if (r && typeof r.tag_name === 'string') raw.push(r);
+    for (const [tag, entry] of wanted) {
+      const cached = web[tag];
+      if (cached && (!entry || cached.updated === entry.updated)) {
+        next[tag] = cached;
+        raw.push({ ...cached.release, prerelease: tag !== stable && cached.release.prerelease });
+        continue;
+      }
+      const assetsHtml = await getText(`${base}/releases/expanded_assets/${encodeURIComponent(tag)}`, true);
+      if (assetsHtml === null) continue;
+      let title = entry?.title ?? null;
+      let published = entry?.updated ?? null;
+      let notes = entry?.notes ?? '';
+      if (!entry) {
+        const page = await getText(`${base}/releases/tag/${encodeURIComponent(tag)}`, true);
+        if (page) ({ title, published, notes } = { ...parseTagPage(page) });
+      }
+      const release: GhRelease = {
+        tag_name: tag,
+        name: title || tag,
+        draft: false,
+        prerelease: tag !== stable && isTest(tag, title ?? ''),
+        published_at: published,
+        body: notes,
+        html_url: `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}/releases/tag/${encodeURIComponent(tag)}`,
+        assets: parseExpandedAssets(assetsHtml, base),
+      };
+      next[tag] = { updated: entry?.updated ?? published ?? '', release };
+      raw.push(release);
+    }
+    // Releases antigas que saíram do feed continuam disponíveis pelo que já foi lido.
+    for (const [tag, c] of Object.entries(web)) {
+      if (!next[tag] && !/linux/i.test(tag)) {
+        next[tag] = c;
+        raw.push({ ...c.release, prerelease: tag !== stable && isTest(tag, c.release.name ?? '') });
       }
     }
     const releases = parseReleases(raw);
@@ -129,6 +289,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     try {
       fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
       fs.writeFileSync(cacheFile, JSON.stringify(result), 'utf8');
+      fs.writeFileSync(webFile, JSON.stringify(next), 'utf8');
     } catch {
       /* cache é opcional */
     }

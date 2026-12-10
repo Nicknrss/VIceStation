@@ -3,6 +3,7 @@ import type { Recommendation, RecommendationsInfo } from '../../shared/types';
 import { api, errorMessage } from '../api';
 import { choiceLabel, settingLabel } from '../i18n/larpSettings';
 import type { StringKey } from '../i18n';
+import { AutoTuneSettings } from './AutoTune';
 import { useApp } from '../state/AppContext';
 import { useGameStatus } from '../state/useGame';
 
@@ -23,7 +24,7 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
 
   function show(data: RecommendationsInfo) {
     setInfo(data);
-    setChosen(new Set(data.items.filter(i => !i.done && !i.advanced).map(id)));
+    setChosen(new Set(data.items.filter(i => !i.done).map(id)));
   }
 
   async function detect() {
@@ -62,11 +63,13 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
   const name = (r: Recommendation) =>
     r.target === 'settings' ? settingLabel(r.key, locale) : r.target === 'profile' ? t('profileLabel') : `${r.key} (options.ini)`;
   const val = (r: Recommendation, v: string) =>
-    r.target === 'settings' ? (v === 'default' ? t('gsDefault') : choiceLabel(r.key, v, locale)) : r.target === 'profile' ? (v === 'series-s' ? 'Series S' : 'Series X') : v === 'default' ? t('gsDefault') : `${v} MB`;
+    r.target === 'settings' ? (v === 'default' ? t('gsDefault') : choiceLabel(r.key, v, locale)) : r.target === 'profile' ? (v === 'series-s' ? 'Series S' : 'Series X') : v === 'default' ? t('gsDefault') : r.key === 'frame_rate' ? `${v} FPS` : `${v} MB`;
   const pending = info?.items.filter(i => !i.done) ?? [];
   const basic = info?.items.filter(i => !i.advanced) ?? [];
   const advanced = info?.items.filter(i => i.advanced) ?? [];
   const advPending = advanced.filter(i => !i.done && !chosen.has(id(i)));
+  const advChosen = advanced.filter(i => !i.done && chosen.has(id(i)));
+  const advDone = advanced.filter(i => i.done).length;
   const row = (r: Recommendation) => (
     <label key={id(r)} className={`gs-row rec-row${r.done ? ' done' : ''}`} data-testid={`rec-${r.key}`}>
       <div className="gs-text">
@@ -117,6 +120,19 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
             .join(' · ')}
         </p>
       )}
+      {info?.tier && (
+        <div className="rec-tier" data-testid="rec-tier" data-tier={info.tier}>
+          <strong>{t('recTier', { tier: t(`recTier_${info.tier}` as StringKey) })}</strong>
+          {input?.perf ? (
+            <span data-testid="rec-perf">{t('recPerf', { fps: input.perf.fps.toLocaleString(locale), busy: input.perf.busy })}</span>
+          ) : (
+            <span>{t('recNoPerf')}</span>
+          )}
+          {info.tierShift && <b className="warn-text">{t(info.tierShift === 'down' ? 'recShiftDown' : 'recShiftUp')}</b>}
+          <small>{t('recTarget')}</small>
+        </div>
+      )}
+      <AutoTuneSettings />
       {basic.length > 0 && (
         <div className="gs-list" data-testid="rec-list">
           {basic.map(row)}
@@ -126,17 +142,32 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
         <div className="rec-advanced" data-testid="rec-advanced">
           <h3>{t('recAdvTitle')}</h3>
           <p className="muted-note">{t('recAdvText')}</p>
-          {advPending.length > 0 && (
-            <button
-              className="button secondary small"
-              disabled={busy || running}
-              onClick={() => setChosen(s => new Set([...s, ...advPending.map(id)]))}
-              data-testid="rec-adv-all"
-            >
-              {t('recAdvAll', { n: advPending.length })}
-            </button>
-          )}
-          <div className="gs-list">{advanced.map(row)}</div>
+          <div className="button-row">
+            {advPending.length > 0 && (
+              <button
+                className="button secondary small"
+                disabled={busy || running}
+                onClick={() => setChosen(s => new Set([...s, ...advPending.map(id)]))}
+                data-testid="rec-adv-all"
+              >
+                {t('recAdvAll', { n: advPending.length })}
+              </button>
+            )}
+            {advChosen.length > 0 && (
+              <button
+                className="button text small"
+                disabled={busy || running}
+                onClick={() => setChosen(s => new Set([...s].filter(k => !advChosen.some(i => id(i) === k))))}
+                data-testid="rec-adv-none"
+              >
+                {t('recAdvNone')}
+              </button>
+            )}
+          </div>
+          <details className="rec-adv-details" data-testid="rec-adv-details">
+            <summary>{t('recAdvShow', { n: advanced.length, done: advDone })}</summary>
+            <div className="gs-list">{advanced.map(row)}</div>
+          </details>
         </div>
       )}
       {info && info.items.length === 0 && <p className="muted-note">{t('recNothing')}</p>}

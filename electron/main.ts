@@ -9,16 +9,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, type AppInfo, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, type AppInfo, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
 import { inspectLarp, larpPaths, readPlayLog, writeOptions } from './larp';
 import { listSaves, titleDir } from './saves';
 import { readControls, validateControlsPatch, writeControls } from './controls';
-import { readGameSettings, validatePatch, writeGameSettings } from './game-settings';
+import { readGameSettings, settingsFile, validatePatch, writeGameSettings } from './game-settings';
 import { ensureSavesFolder, exportSaves, exportSettingsTo, importSaves, importSettingsFrom, SETTINGS_EXPORT_NAME } from './transfer';
-import { recommend } from './recommend';
+import { recommendFull } from './recommend';
+import { readPerf } from './perf';
+import { backupConfig, decideAutoTune, entryFor, readAutoTune, restoreConfig, writeAutoTune, type SessionEnd } from './auto-tune';
 import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlockAchievement } from './achievements';
 import { startAchievementWatch } from './achievement-watch';
 import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
@@ -104,6 +106,8 @@ function registerIpc(): void {
   handle('settings:update', (_e, patch: SettingsPatch) => {
     const next = updateSettings(patch ?? {});
     if (patch?.themeMode) applyThemeMode(next.themeMode);
+    // Big Picture: tela cheia; ao sair, volta à janela.
+    if (patch && 'bigPicture' in patch) mainWindow?.setFullScreen(next.bigPicture);
     return next;
   });
   handle('settings:import-legacy', (_e, data: LegacyLocalData) => {
@@ -149,7 +153,7 @@ function registerIpc(): void {
     const win = BrowserWindow.fromWebContents(event.sender);
     const s = loadSettings();
     const options: Electron.OpenDialogOptions = {
-      title: 'Escolha onde instalar o LARP City',
+      title: T('Escolha onde instalar o LARP City'),
       properties: ['openDirectory', 'createDirectory'],
       defaultPath: s.installParentDir ?? (s.larpDir ? path.dirname(s.larpDir) : undefined),
     };
@@ -505,8 +509,9 @@ function registerIpc(): void {
       settings: readGameSettings(ctx.dir, ctx.version).values,
       options: info.options ?? {},
       profile: s.profile,
+      perf: readPerf(ctx.dir),
     };
-    return { input, items: recommend(input) };
+    return { input, ...recommendFull(input) };
   };
   handle('recommend:get', () => result(recommendations));
   handle('achievements:get', () => readAchievements(app.getPath('userData')));
@@ -518,6 +523,17 @@ function registerIpc(): void {
     achievementWatch?.scanNow();
     return readAchievements(app.getPath('userData'));
   });
+  const applyItems = async (dir: string, chosen: Recommendation[]) => {
+    const settingsPatch: Record<string, string> = {};
+    const optionsPatch: Record<string, string> = {};
+    for (const i of chosen) {
+      if (i.target === 'settings') settingsPatch[i.key] = i.value;
+      else if (i.target === 'options') optionsPatch[i.key] = i.value;
+      else if (i.target === 'profile') updateSettings({ profile: i.value as 'series-x' | 'series-s' });
+    }
+    if (Object.keys(optionsPatch).length) await writeOptions(dir, optionsPatch);
+    if (Object.keys(settingsPatch).length) await writeGameSettings(dir, validatePatch(settingsPatch));
+  };
   handle('recommend:apply', (_e, keys: unknown) =>
     result(async () => {
       await ensureGameClosed();
@@ -526,15 +542,51 @@ function registerIpc(): void {
       // Recalcula aqui: o renderer só diz quais itens quer.
       const { items } = await recommendations();
       const chosen = items.filter(i => keys.includes(`${i.target}:${i.key}`) && !i.done);
-      const settingsPatch: Record<string, string> = {};
-      for (const i of chosen) {
-        if (i.target === 'settings') settingsPatch[i.key] = i.value;
-        else if (i.target === 'options') await writeOptions(ctx.dir, { [i.key]: i.value });
-        else if (i.target === 'profile') updateSettings({ profile: i.value as 'series-x' | 'series-s' });
-      }
-      if (Object.keys(settingsPatch).length) await writeGameSettings(ctx.dir, validatePatch(settingsPatch));
+      await applyItems(ctx.dir, chosen);
       log('info', `Configuração recomendada aplicada: ${chosen.map(i => `${i.key}=${i.value}`).join(', ') || 'nada'}.`);
       return recommendations();
+    }),
+  );
+
+  // ---------- Ajuste automático ao fechar o jogo (opcional) ----------
+  const userData = app.getPath('userData');
+  const autoTune = async (exit: SessionEnd) => {
+    if (!loadSettings().autoTune || (await getStatus()).running) return;
+    try {
+      const info = await recommendations();
+      const state = readAutoTune(userData);
+      const d = decideAutoTune(info, exit, state);
+      if ('skip' in d) {
+        log('info', `Ajuste automático: nada mudou (${d.skip}).`);
+        return;
+      }
+      const ctx = await larpContext();
+      const backup = backupConfig(userData, { settings: settingsFile(ctx.dir), options: larpPaths(ctx.dir).options }, loadSettings().profile);
+      await applyItems(ctx.dir, d.items);
+      const entry = entryFor(info, d.items, backup);
+      writeAutoTune(userData, { last: entry, lastShift: info.tierShift ?? state.lastShift });
+      log('info', `Ajuste automático (${entry.fps} FPS, placa ${entry.busy}%): ${entry.changes.map(c => `${c.key}=${c.to}`).join(', ')}. Cópia: ${backup}.`);
+      mainWindow?.webContents.send('autotune:applied', entry);
+    } catch (error) {
+      log('warn', 'Ajuste automático falhou:', error);
+    }
+  };
+  onStatusChange(status => {
+    const exit = status.lastExit;
+    if (!status.running && exit) setTimeout(() => void autoTune({ at: exit.at, durationSec: exit.durationSec, code: exit.code, stoppedByUser: exit.stoppedByUser }), 1500);
+  });
+  handle('autotune:get', () => readAutoTune(userData));
+  handle('autotune:undo', () =>
+    result(async () => {
+      await ensureGameClosed();
+      const state = readAutoTune(userData);
+      if (!state.last || state.last.undone) throw new Error(T('Não há ajuste automático para desfazer.'));
+      const profile = restoreConfig(userData, state.last.backup);
+      updateSettings({ autoTune: false, ...(profile ? { profile } : {}) });
+      const next: AutoTuneState = { last: { ...state.last, undone: true }, lastShift: null };
+      writeAutoTune(userData, next);
+      log('info', `Ajuste automático desfeito (cópia ${state.last.backup}); ajuste automático desligado.`);
+      return next;
     }),
   );
 
@@ -587,6 +639,10 @@ function registerIpc(): void {
           await writeOptions(ctx.dir, { stream_budget: mb });
           return T('stream_budget = {v0} gravado no options.ini.', { v0: mb });
         }
+        case 'rt-local-low':
+          await ensureGameClosed();
+          await writeGameSettings(ctx.dir, { rt_local_shadows: 'low' });
+          return T('rt_local_shadows = low gravado no settings.ini. Reinicie o jogo para valer.');
         case 'reset-resolution':
           await ensureGameClosed();
           await writeGameSettings(ctx.dir, { resolution: 'default' });
@@ -688,7 +744,10 @@ function createWindow(): void {
     },
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show();
+    if (loadSettings().bigPicture) mainWindow?.setFullScreen(true);
+  });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
     return { action: 'deny' };

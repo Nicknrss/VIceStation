@@ -199,6 +199,16 @@ describe('páginas Ajustes do jogo e Solucionador', () => {
       await page.click('[data-testid="ts-action-stream-budget-2000"]');
       await page.waitForSelector('[data-testid="ts-result"]:has-text("stream_budget = 2000")');
       assert.match(fs.readFileSync(path.join(larp, 'options.ini'), 'utf8'), /^stream_budget = 2000$/m);
+
+      // Sombras locais com ray tracing acima de Baixo: blocos quadrados (larpcity/larp#2806). Uma ação volta para Baixo.
+      await page.waitForSelector('[data-testid="ts-check-rt-local-shadows"][data-status="ok"]');
+      fs.appendFileSync(path.join(title, 'settings.ini'), 'rt_local_shadows = high\r\n');
+      await page.click('[data-testid="ts-recheck"]');
+      await page.waitForSelector('[data-testid="ts-check-rt-local-shadows"][data-status="problem"]:has-text("high")');
+      await page.click('[data-testid="ts-action-rt-local-low"]');
+      await page.waitForSelector('[data-testid="ts-result"]:has-text("rt_local_shadows = low")');
+      assert.match(fs.readFileSync(path.join(title, 'settings.ini'), 'utf8'), /^rt_local_shadows = low\r?$/m);
+      await page.waitForSelector('[data-testid="ts-check-rt-local-shadows"][data-status="ok"]');
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
     } finally {
       await safeClose(app);

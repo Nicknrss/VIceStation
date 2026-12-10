@@ -15,6 +15,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Dashboard } from './dashboard/Dashboard';
 import { Onboarding } from './onboarding/Onboarding';
 import { AppProvider, useApp } from './state/AppContext';
+import { GamepadNav } from './gamepad/GamepadNav';
 
 type Boot = { status: 'loading' } | { status: 'ready'; info: AppInfo; settings: Settings } | { status: 'error'; message: string };
 
@@ -83,5 +84,10 @@ export function App() {
 
 function Root() {
   const { settings } = useApp();
-  return settings.onboarding.completed ? <Dashboard /> : <Onboarding />;
+  return (
+    <>
+      {settings.onboarding.completed ? <Dashboard /> : <Onboarding />}
+      <GamepadNav />
+    </>
+  );
 }

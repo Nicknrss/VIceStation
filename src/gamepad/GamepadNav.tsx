@@ -1,0 +1,261 @@
+/**
+ * Controlar o VIceStation só com o controle (Xbox, PlayStation ou qualquer controle que o Windows
+ * reconheça, pela Gamepad API do Chromium).
+ *
+ *   direcional / analógico esquerdo  move o foco para o item mais próximo naquela direção
+ *                                     (em listas e controles deslizantes, esquerda/direita mudam o valor)
+ *   A / ✕                             aciona o item em foco
+ *   B / ○                             volta: fecha o diálogo ou volta para a Visão geral
+ *   LB / RB  (L1 / R1)                página anterior / próxima
+ *   LT / RT  (L2 / R2)                aba anterior / próxima dentro da página
+ *   Y / △                             Jogar
+ *   Start / Options                   liga e desliga o modo Big Picture
+ *   analógico direito                 rola a página
+ *
+ * Fica parado quando a janela não está em foco (o jogo aberto na frente, por exemplo) e enquanto o
+ * teste de controle da página Controles está gravando os botões ([data-gamepad-capture]).
+ */
+import { useEffect, useRef, useState } from 'react';
+import { useApp } from '../state/AppContext';
+
+const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+const FIRST_DELAY = 380;
+const REPEAT = 120;
+const DEAD = 0.5;
+
+type Dir = 'up' | 'down' | 'left' | 'right';
+export type PadKind = 'xbox' | 'playstation';
+
+export const padKind = (id: string): PadKind => (/054c|dualshock|dualsense|wireless controller|playstation/i.test(id) ? 'playstation' : 'xbox');
+
+function visible(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return false;
+  const style = getComputedStyle(el);
+  return style.visibility !== 'hidden' && style.display !== 'none' && !el.closest('[inert], details:not([open]) > :not(summary)');
+}
+
+/** Onde procurar: dentro do diálogo aberto, se houver; senão a página toda. */
+function scope(): ParentNode {
+  const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].filter(visible);
+  return dialogs[dialogs.length - 1] ?? document;
+}
+
+function candidates(): HTMLElement[] {
+  return [...scope().querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible);
+}
+
+const center = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, r };
+};
+
+/** O item mais próximo na direção: distância na direção + o dobro do desvio para o lado. */
+export function nextInDirection(from: HTMLElement | null, dir: Dir, list: HTMLElement[]): HTMLElement | null {
+  if (!from || !list.includes(from)) return list.find(el => el.closest('main, .content, .wizard-page')) ?? list[0] ?? null;
+  const a = center(from);
+  let best: HTMLElement | null = null;
+  let score = Infinity;
+  for (const el of list) {
+    if (el === from || el.contains(from) || from.contains(el)) continue;
+    const b = center(el);
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    let main: number;
+    let side: number;
+    if (dir === 'up') [main, side] = [a.r.top - b.r.bottom, Math.abs(dx)];
+    else if (dir === 'down') [main, side] = [b.r.top - a.r.bottom, Math.abs(dx)];
+    else if (dir === 'left') [main, side] = [a.r.left - b.r.right, Math.abs(dy)];
+    else [main, side] = [b.r.left - a.r.right, Math.abs(dy)];
+    // Tolerância: itens que se sobrepõem um pouco ainda contam.
+    const along = dir === 'up' ? -dy : dir === 'down' ? dy : dir === 'left' ? -dx : dx;
+    if (along <= 4 || main < -8) continue;
+    const s = Math.max(main, 0) + side * 2;
+    if (s < score) {
+      score = s;
+      best = el;
+    }
+  }
+  return best;
+}
+
+/** Muda o valor de uma lista ou de um controle deslizante como se o usuário tivesse mexido. */
+function nudge(el: HTMLElement, step: 1 | -1): boolean {
+  if (el instanceof HTMLSelectElement) {
+    const i = Math.min(el.options.length - 1, Math.max(0, el.selectedIndex + step));
+    if (i === el.selectedIndex) return true;
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!;
+    setter.call(el, el.options[i].value);
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+  if (el instanceof HTMLInputElement && el.type === 'range') {
+    if (step > 0) el.stepUp();
+    else el.stepDown();
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setter.call(el, el.value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+  return false;
+}
+
+function focus(el: HTMLElement | null) {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+}
+
+/** Aba anterior/próxima dentro da página (qualquer [role=tablist] visível). */
+function switchTab(step: 1 | -1) {
+  const list = [...document.querySelectorAll('[role="tablist"]')].find(visible);
+  if (!list) return;
+  const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')].filter(t => !t.hasAttribute('disabled'));
+  const i = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+  const next = tabs[(i + step + tabs.length) % tabs.length];
+  next?.click();
+  focus(next ?? null);
+}
+
+function back() {
+  const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].filter(visible);
+  const dialog = dialogs[dialogs.length - 1];
+  if (dialog) {
+    dialog.querySelector<HTMLElement>('[data-gamepad-cancel]')?.click();
+    return;
+  }
+  window.dispatchEvent(new CustomEvent('vice:gamepad-back'));
+}
+
+const BUTTON = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 } as const;
+
+export function GamepadNav() {
+  const { settings, update } = useApp();
+  const [kind, setKind] = useState<PadKind | null>(null);
+  const [active, setActive] = useState(false);
+  const state = useRef({ prev: [] as boolean[], held: null as Dir | null, since: 0, last: 0 });
+  const big = settings.bigPicture;
+  const enabled = settings.gamepadNav;
+  const bigRef = useRef(big);
+  bigRef.current = big;
+
+  // Mouse ou teclado de volta: esconde o destaque do controle.
+  useEffect(() => {
+    const off = () => setActive(false);
+    window.addEventListener('mousemove', off);
+    window.addEventListener('mousedown', off);
+    return () => {
+      window.removeEventListener('mousemove', off);
+      window.removeEventListener('mousedown', off);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle('pad-active', active || big);
+  }, [active, big]);
+
+  useEffect(() => {
+    document.body.toggleAttribute('data-big-picture', big);
+  }, [big]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let raf = 0;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const pads = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter((p): p is Gamepad => !!p && p.connected);
+      const pad = pads[0];
+      if (!pad) {
+        if (kind) setKind(null);
+        return;
+      }
+      const k = padKind(pad.id);
+      if (k !== kind) setKind(k);
+      if (document.hidden || !document.hasFocus() || document.querySelector('[data-gamepad-capture="on"]')) {
+        state.current.prev = pad.buttons.map(b => b.pressed);
+        return;
+      }
+      const s = state.current;
+      const pressed = pad.buttons.map(b => b.pressed || b.value > 0.5);
+      const down = (i: number) => pressed[i] && !s.prev[i];
+      const ax = pad.axes[0] ?? 0;
+      const ay = pad.axes[1] ?? 0;
+      const dir: Dir | null =
+        pressed[BUTTON.up] || ay < -DEAD ? 'up' : pressed[BUTTON.down] || ay > DEAD ? 'down' : pressed[BUTTON.left] || ax < -DEAD ? 'left' : pressed[BUTTON.right] || ax > DEAD ? 'right' : null;
+      const any = pressed.some(Boolean) || dir !== null || Math.abs(pad.axes[3] ?? 0) > DEAD;
+      if (any && !active) setActive(true);
+
+      // Direção com repetição ao segurar.
+      let fire = false;
+      if (dir !== s.held) {
+        s.held = dir;
+        s.since = now;
+        s.last = now;
+        fire = dir !== null;
+      } else if (dir && now - s.since > FIRST_DELAY && now - s.last > REPEAT) {
+        s.last = now;
+        fire = true;
+      }
+      if (fire && dir) {
+        const el = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+        if (!(el && (dir === 'left' || dir === 'right') && nudge(el, dir === 'right' ? 1 : -1))) focus(nextInDirection(el, dir, candidates()));
+      }
+
+      if (down(BUTTON.a)) {
+        const el = document.activeElement as HTMLElement | null;
+        if (el && el !== document.body) el.click();
+        else focus(nextInDirection(null, 'down', candidates()));
+      }
+      if (down(BUTTON.b)) back();
+      if (down(BUTTON.lb)) window.dispatchEvent(new CustomEvent('vice:gamepad-page', { detail: -1 }));
+      if (down(BUTTON.rb)) window.dispatchEvent(new CustomEvent('vice:gamepad-page', { detail: 1 }));
+      if (down(BUTTON.lt)) switchTab(-1);
+      if (down(BUTTON.rt)) switchTab(1);
+      if (down(BUTTON.y)) document.querySelector<HTMLButtonElement>('[data-testid="play"]:not([disabled])')?.click();
+      if (down(BUTTON.start)) void update({ bigPicture: !bigRef.current });
+
+      // Analógico direito: rola a página.
+      const ry = pad.axes[3] ?? 0;
+      if (Math.abs(ry) > 0.2) (document.querySelector('.content') ?? document.scrollingElement)?.scrollBy({ top: ry * 18 });
+
+      s.prev = pressed;
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [enabled, kind, active, update]);
+
+  if (!enabled || !kind || !(active || big)) return null;
+  return <GamepadHints kind={kind} big={big} onExit={() => void update({ bigPicture: false })} />;
+}
+
+function GamepadHints({ kind, big, onExit }: { kind: PadKind; big: boolean; onExit(): void }) {
+  const { t } = useApp();
+  const g =
+    kind === 'playstation'
+      ? { a: '✕', b: '○', y: '△', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', start: 'OPTIONS' }
+      : { a: 'A', b: 'B', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', start: 'START' };
+  const item = (key: string, label: string, cls = '') => (
+    <span className="pad-hint">
+      <b className={`pad-glyph ${cls}`}>{key}</b>
+      {label}
+    </span>
+  );
+  return (
+    <div className="pad-hints" role="note" data-testid="pad-hints" data-kind={kind}>
+      {item(g.a, t('padHintSelect'), `g-a ${kind}`)}
+      {item(g.b, t('padHintBack'), `g-b ${kind}`)}
+      {item(`${g.lb} ${g.rb}`, t('padHintPages'), 'g-shoulder')}
+      {item(`${g.lt} ${g.rt}`, t('padHintTabs'), 'g-shoulder')}
+      {item(g.y, t('padHintPlay'), `g-y ${kind}`)}
+      {big ? (
+        <button type="button" className="pad-hint pad-hint-button" onClick={onExit} data-testid="big-exit">
+          <b className="pad-glyph g-shoulder">{g.start}</b>
+          {t('padHintExitBig')}
+        </button>
+      ) : (
+        item(g.start, t('padHintBig'), 'g-shoulder')
+      )}
+    </div>
+  );
+}

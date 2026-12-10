@@ -80,6 +80,13 @@ const api: ViceStationApi = {
   createSavesFolder: () => ipcRenderer.invoke('transfer:create-saves-folder'),
   getRecommendations: () => ipcRenderer.invoke('recommend:get'),
   applyRecommendations: keys => ipcRenderer.invoke('recommend:apply', keys),
+  getAutoTune: () => ipcRenderer.invoke('autotune:get'),
+  undoAutoTune: () => ipcRenderer.invoke('autotune:undo'),
+  onAutoTuneApplied: cb => {
+    const fn = (_e: IpcRendererEvent, entry: Parameters<typeof cb>[0]) => cb(entry);
+    ipcRenderer.on('autotune:applied', fn);
+    return () => ipcRenderer.removeListener('autotune:applied', fn);
+  },
   getAchievements: () => ipcRenderer.invoke('achievements:get'),
   getPlayStats: () => ipcRenderer.invoke('stats:get'),
   unlockAchievement: id => ipcRenderer.invoke('achievements:unlock', id),

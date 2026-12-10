@@ -14,7 +14,8 @@ const { LARP_SETTINGS_BY_KEY } = await import('../shared/larp/catalog.ts');
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tr = require(path.join(ROOT, 'build/electron/transfer.js'));
-const { recommend } = require(path.join(ROOT, 'build/electron/recommend.js'));
+const { recommend, recommendFull, gpuTier } = require(path.join(ROOT, 'build/electron/recommend.js'));
+const { parsePerf } = require(path.join(ROOT, 'build/electron/perf.js'));
 const TAR = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
 
 after(cleanup);
@@ -158,41 +159,97 @@ describe('saves', () => {
 describe('configuração recomendada', () => {
   const base = { gpuName: null, ramGB: 32, display: { width: 2560, height: 1440 }, settings: {}, options: {}, profile: 'series-x' };
   const byKey = items => Object.fromEntries(items.map(i => [i.key, i.value]));
-
-  test('NVIDIA de 8 GB em 1080p: DLSS, texturas um nível abaixo, Reflex, Series S e stream_budget 2500', () => {
-    const items = recommend({ ...base, gpuVendor: 'NVIDIA', vramGB: 8, display: { width: 1920, height: 1080 } });
-    assert.deepEqual(byKey(items.filter(i => !i.advanced)), { upscaler: 'dlss', resolution: '1920x1080', upscaler_mode: 'balanced', texture_detail: '1 level down', reflex: 'on', profile: 'series-s', stream_budget: '2500' });
-    // Opções avançadas: um degrau abaixo para 8 GB, todas no settings.ini e todas válidas no catálogo do LARP.
-    const adv = items.filter(i => i.advanced);
-    assert.deepEqual(byKey(adv), {
-      texture_streaming_quality: 'medium', people_texture_limit: 'medium', people_props_texture_limit: 'medium', vehicle_texture_limit: 'medium',
-      weapon_texture_limit: 'medium', hair_gpu_memory_budget: 'medium', bvh_quality: 'low', rt_directional_shadows: 'low', rt_local_shadows: 'low',
-      rt_dynamic_shadows: 'off', vehicle_hd_count: '3', water_reflection_res_x: '512', water_reflection_res_y: '256',
-    });
-    for (const i of adv) {
-      assert.equal(i.target, 'settings');
-      assert.equal(LARP_SETTINGS_BY_KEY[i.key]?.section, 'untested', i.key);
+  const adv = items => byKey(items.filter(i => i.advanced));
+  const assertValid = items => {
+    for (const i of items.filter(x => x.target === 'settings')) {
+      assert.ok(LARP_SETTINGS_BY_KEY[i.key], i.key);
       assert.ok(LARP_SETTINGS_BY_KEY[i.key].choices.includes(i.value), `${i.key}=${i.value}`);
     }
+  };
+
+  test('nível da placa: pelo modelo, pela VRAM quando o modelo é desconhecido, e a VRAM limita', () => {
+    assert.equal(gpuTier('AMD Radeon RX 9070 XT', 16), 'strong');
+    assert.equal(gpuTier('NVIDIA GeForce RTX 4070 Ti SUPER', 16), 'strong');
+    assert.equal(gpuTier('NVIDIA GeForce RTX 4070', 12), 'medium');
+    assert.equal(gpuTier('NVIDIA GeForce RTX 4060', 8), 'weak');
+    assert.equal(gpuTier('AMD Radeon RX 7600 XT', 16), 'medium');
+    assert.equal(gpuTier('Intel(R) UHD Graphics', 2), 'weak');
+    assert.equal(gpuTier('Placa X', 16), 'strong');
+    assert.equal(gpuTier('Placa X', 10), 'medium');
+    assert.equal(gpuTier('NVIDIA GeForce RTX 4080 Laptop', 6), 'weak', '6 GB: fraca, seja qual for o modelo');
+    assert.equal(gpuTier(null, null), null);
   });
 
-  test('opções avançadas: 6 GB desce mais; 12 GB só um pouco; 16 GB deixa o padrão do jogo', () => {
-    const six = byKey(recommend({ ...base, gpuVendor: 'AMD', vramGB: 6 }).filter(i => i.advanced));
-    assert.equal(six.texture_streaming_quality, 'low');
-    assert.equal(six.vehicle_hd_count, '2');
-    const twelve = byKey(recommend({ ...base, gpuVendor: 'NVIDIA', vramGB: 12 }).filter(i => i.advanced));
-    assert.equal(twelve.texture_streaming_quality, 'high');
-    assert.equal(twelve.bvh_quality, 'medium');
-    assert.equal(twelve.water_reflection_res_x, undefined);
-    assert.equal(recommend({ ...base, gpuVendor: 'AMD', vramGB: 16 }).filter(i => i.advanced).length, 0);
+  test('NVIDIA RTX 4060 de 8 GB em 1080p: DLSS, Reflex, Series S, 60 na tela com geração do DLSS, tudo em Baixo', () => {
+    const items = recommend({ ...base, gpuName: 'NVIDIA GeForce RTX 4060', gpuVendor: 'NVIDIA', vramGB: 8, display: { width: 1920, height: 1080 } });
+    assert.deepEqual(byKey(items.filter(i => !i.advanced)), {
+      upscaler: 'dlss', resolution: '1920x1080', upscaler_mode: 'balanced', texture_detail: '1 level down',
+      frame_rate: '30', frame_generation: '2x', frame_generator: 'dlss', reflex: 'on', profile: 'series-s', stream_budget: '2500',
+    });
+    const a = adv(items);
+    assert.equal(a.lighting_quality, 'low');
+    assert.equal(a.texture_streaming_quality, 'low');
+    assert.equal(a.rt_local_shadows, 'low');
+    assert.equal(a.rt_dynamic_shadows, 'off');
+    assert.equal(a.vehicle_hd_count, '3');
+    assert.equal(a.water_reflection_res_x, '512');
+    assert.ok(Object.values(a).every(v => v !== 'ultra'));
+    assertValid(items);
   });
 
-  test('RX 9070 XT de 16 GB em 1440p: FSR qualidade, texturas completas, Series X, sem stream_budget', () => {
-    const items = recommend({ ...base, gpuVendor: 'AMD', vramGB: 16, settings: { upscaler: 'fsr' } });
-    const r = byKey(items);
-    assert.deepEqual(r, { upscaler: 'fsr', resolution: '2560x1440', upscaler_mode: 'quality', texture_detail: 'full', profile: 'series-x' });
+  test('RX 9070 XT de 16 GB em 1440p: forte = Alto, as pesadas em Médio, nunca Ultra, sombras locais em Baixo', () => {
+    const items = recommend({ ...base, gpuName: 'AMD Radeon RX 9070 XT', gpuVendor: 'AMD', vramGB: 16, settings: { upscaler: 'fsr' } });
+    const r = byKey(items.filter(i => !i.advanced));
+    assert.deepEqual(r, { upscaler: 'fsr', resolution: '2560x1440', upscaler_mode: 'quality', texture_detail: 'full', frame_rate: '30', frame_generation: '2x', frame_generator: 'fsr', profile: 'series-x' });
     assert.equal(items.find(i => i.key === 'upscaler').done, true, 'já está assim');
-    assert.equal(items.find(i => i.key === 'texture_detail').done, true, 'o padrão do LARP já é o completo');
+    const a = adv(items);
+    assert.equal(a.lighting_quality, 'high');
+    assert.equal(a.texture_streaming_quality, 'high');
+    assert.equal(a.rt_directional_shadows, 'medium');
+    assert.equal(a.global_illumination_quality, 'medium');
+    assert.equal(a.rt_local_shadows, 'low', 'larpcity/larp#2806');
+    assert.equal(a.rt_dynamic_shadows, 'on');
+    assert.ok(!Object.values(a).includes('ultra'));
+    assert.equal(a.water_reflection_res_x, undefined, 'com 16 GB fica no padrão');
+    // Nenhuma chave sem leitor no jogo.
+    for (const k of ['desired_fps', 'graphics_quality_preset', 'texture_quality']) assert.equal(a[k], undefined, k);
+    assertValid(items);
+  });
+
+  test('medição: 60 de verdade dispensa a geração; abaixo de 30 com tudo aplicado desce um nível; com folga sobe', () => {
+    const card = { ...base, gpuName: 'AMD Radeon RX 9070 XT', gpuVendor: 'AMD', vramGB: 16 };
+    const fast = byKey(recommend({ ...card, options: { frame_rate: '60' }, perf: { fps: 59.8, busy: 70, samples: 40, at: null } }));
+    assert.equal(fast.frame_rate, '60');
+    assert.equal(fast.frame_generation, 'off');
+    assert.equal(fast.frame_generator, undefined);
+
+    // Os ajustes recomendados já aplicados e mesmo assim 22 FPS com a placa cheia: desce para Médio.
+    const applied = Object.fromEntries(recommend(card).filter(i => i.advanced).map(i => [i.key, i.value]));
+    const slow = recommendFull({ ...card, settings: applied, options: { frame_rate: '30' }, perf: { fps: 22.5, busy: 99, samples: 40, at: null } });
+    assert.equal(slow.tier, 'medium');
+    assert.equal(slow.tierShift, 'down');
+    assert.equal(byKey(slow.items).lighting_quality, 'medium');
+
+    // Ajustes ainda longe do recomendado: a medição não muda o nível (primeiro aplicar).
+    const notYet = recommendFull({ ...card, settings: {}, options: { frame_rate: '30' }, perf: { fps: 22.5, busy: 99, samples: 40, at: null } });
+    assert.equal(notYet.tier, 'strong');
+    assert.equal(notYet.tierShift, null);
+
+    const mid = { ...base, gpuName: 'NVIDIA GeForce RTX 4070', gpuVendor: 'NVIDIA', vramGB: 12 };
+    const midApplied = Object.fromEntries(recommend(mid).filter(i => i.advanced).map(i => [i.key, i.value]));
+    const up = recommendFull({ ...mid, settings: midApplied, options: { frame_rate: '30' }, perf: { fps: 30, busy: 50, samples: 40, at: null } });
+    assert.equal(up.tierShift, 'up');
+    assert.equal(up.tier, 'strong');
+  });
+
+  test('play.log: mediana das linhas de FPS, sem as primeiras (carregamento)', () => {
+    const line = (fps, busy) => `2026-12-10T12:00:00.000Z INFO larp_gpu::host: ${fps} fps, ${(1000 / fps).toFixed(1)} ms/frame (x) the card about ${busy}% busy`;
+    const text = ['outra linha', ...[5, 5, 5, 5, 5, 5].map(f => line(f, 40)), line(22.5, 97), line(23, 99), line(21, 100), line(24, 98)].join('\n');
+    const p = parsePerf(text);
+    assert.equal(p.fps, 22.8);
+    assert.equal(p.busy, 99);
+    assert.equal(p.samples, 4);
+    assert.equal(parsePerf('nada aqui'), null);
   });
 
   test('tela fora da lista usa a maior opção da mesma proporção; 64 GB liga os pipelines; 6 GB usa 2000', () => {
@@ -201,6 +258,7 @@ describe('configuração recomendada', () => {
     assert.equal(r.keep_graphics_pipelines, 'on');
     assert.equal(r.texture_detail, '2 levels down');
     assert.equal(r.stream_budget, '2000');
+    assert.equal(r.vehicle_hd_count, '2');
     const off = byKey(recommend({ ...base, gpuVendor: 'AMD', vramGB: 16, settings: { keep_graphics_pipelines: 'on' } }));
     assert.equal(off.keep_graphics_pipelines, 'off', 'com 32 GB o LARP não recomenda');
   });
@@ -281,8 +339,14 @@ describe('interface', () => {
       await page.click('[data-testid="rec-detect"]');
       await page.waitForSelector('[data-testid="rec-machine"]:has-text("RTX 4060")');
       await page.waitForSelector('[data-testid="rec-stream_budget"]');
-      // RTX 4060 (8 GB): opções avançadas recomendadas, mas desmarcadas até o usuário escolher.
+      // RTX 4060 (8 GB): placa de entrada; sem play.log ainda, pede para jogar e medir.
+      await page.waitForSelector('[data-testid="rec-tier"][data-tier="weak"]');
+      await page.waitForSelector('[data-testid="rec-tier"]:has-text("Ainda sem medição")');
+      // Opções avançadas já marcadas, recolhidas num grupo.
+      await page.click('[data-testid="rec-adv-details"] summary');
       await page.waitForSelector('[data-testid="rec-advanced"] [data-testid="rec-vehicle_hd_count"]:has-text("3")');
+      assert.equal(await page.locator('[data-testid="rec-texture_streaming_quality"] input').isChecked(), true);
+      await page.click('[data-testid="rec-adv-none"]');
       assert.equal(await page.locator('[data-testid="rec-texture_streaming_quality"] input').isChecked(), false);
       await page.click('[data-testid="rec-adv-all"]');
       assert.equal(await page.locator('[data-testid="rec-texture_streaming_quality"] input').isChecked(), true);
@@ -291,9 +355,13 @@ describe('interface', () => {
       const ini = fs.readFileSync(path.join(title(dir), 'settings.ini'), 'utf8');
       assert.match(ini, /^upscaler = dlss$/m);
       assert.match(ini, /^texture_detail = 1 level down$/m);
-      assert.match(ini, /^texture_streaming_quality = medium$/m);
+      assert.match(ini, /^texture_streaming_quality = low$/m);
+      assert.match(ini, /^rt_local_shadows = low$/m);
+      assert.match(ini, /^frame_generation = 2x$/m);
       assert.match(ini, /^vehicle_hd_count = 3$/m);
-      assert.match(fs.readFileSync(path.join(dir, 'options.ini'), 'utf8'), /^stream_budget\s*=\s*2500$/m);
+      const opts = fs.readFileSync(path.join(dir, 'options.ini'), 'utf8');
+      assert.match(opts, /^stream_budget\s*=\s*2500$/m);
+      assert.match(opts, /^frame_rate\s*=\s*30$/m);
       assert.equal(JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).profile, 'series-s');
       await gsTab(page, 'graphics');
       await page.waitForSelector('[data-testid="gs-upscaler"][data-value="dlss"]'); // página atualizada

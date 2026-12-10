@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppUpdateState } from '../../shared/types';
 import { api } from '../api';
+import { AutoTuneBanner } from '../components/AutoTune';
 import { pendingGuards, UnsavedContext, type UnsavedGuard } from '../state/unsaved';
 import { Brand } from '../components/Logo';
 import { AchievementToast } from '../components/AchievementToast';
@@ -99,6 +100,28 @@ export function Dashboard() {
     setLeaving(null);
   }
   const current = NAV.find(n => n.id === page) ?? NAV[0];
+  // Controle: LB/RB trocam de página; B volta para a Visão geral.
+  const goRef = useRef(go);
+  goRef.current = go;
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  useEffect(() => {
+    const onPage = (e: Event) => {
+      const step = (e as CustomEvent<number>).detail;
+      const i = NAV.findIndex(n => n.id === pageRef.current);
+      goRef.current(NAV[(i + step + NAV.length) % NAV.length].id);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.nav-item.active')?.focus({ preventScroll: true }));
+    };
+    const onBack = () => {
+      if (pageRef.current !== 'overview') goRef.current('overview');
+    };
+    window.addEventListener('vice:gamepad-page', onPage);
+    window.addEventListener('vice:gamepad-back', onBack);
+    return () => {
+      window.removeEventListener('vice:gamepad-page', onPage);
+      window.removeEventListener('vice:gamepad-back', onBack);
+    };
+  }, []);
   const status = useGameStatus();
   const exitAt = status?.lastExit?.at ?? null;
   const seenExit = useRef<string | null | undefined>(undefined);
@@ -172,6 +195,7 @@ export function Dashboard() {
           {page === 'achievements' && <AchievementsPage />}
         </div>
         {achToasts.length > 0 && <AchievementToast queue={achToasts} onDone={clearAchToasts} />}
+        <AutoTuneBanner onDetails={() => go('gameSettings')} />
         <footer>
           VIceStation <span>•</span> {info.version}
         </footer>
@@ -188,7 +212,7 @@ export function Dashboard() {
               <button className="button secondary" onClick={() => void leave('discard')} data-testid="unsaved-discard">
                 {t('unsavedDiscard')}
               </button>
-              <button className="button text" onClick={() => setLeaving(null)} data-testid="unsaved-stay">
+              <button className="button text" onClick={() => setLeaving(null)} data-testid="unsaved-stay" data-gamepad-cancel>
                 {t('unsavedStay')}
               </button>
             </div>

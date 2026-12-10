@@ -1,28 +1,66 @@
 /**
  * Configuração recomendada do LARP City para esta máquina.
  *
- * Só usa o que o VIceStation sabe de verdade (placa, VRAM, RAM e resolução da tela) e só mexe em
- * ajustes cujo efeito o próprio LARP descreve (catálogo v1.3.0) ou que o guia de erros
- * (crashes.txt) recomenda contra falta de VRAM:
- *  - upscaler da marca da placa (DLSS na NVIDIA, FSR na AMD e nas outras);
- *  - modo do upscaler pela VRAM e pela resolução de saída;
- *  - resolução nativa da tela, quando o LARP tem essa opção;
- *  - detalhe das texturas um ou dois níveis abaixo nas placas de 8 GB ou menos;
- *  - NVIDIA Reflex ligado nas NVIDIA;
- *  - keep_graphics_pipelines só com 64 GB de RAM ou mais (o LARP diz isso);
- *  - perfil Series S e stream_budget no options.ini nas placas de até 12 GB (crashes.txt);
- *  - opções avançadas que gastam memória de vídeo (limites de textura, streaming, ray tracing,
- *    veículos em alto detalhe, reflexo da água) um degrau abaixo por faixa de VRAM, só nas placas
- *    de até 12 GB. Acima disso o padrão do jogo fica. O LARP marca essas opções como não testadas,
- *    então elas vêm desmarcadas e o usuário escolhe.
+ * Usa o que o VIceStation sabe de verdade: a placa (nome, fabricante, VRAM), a RAM, a tela e,
+ * quando existe, o desempenho medido pelo próprio LARP na última sessão (linhas de FPS do play.log).
+ *
+ * 1. A placa recebe um nível (fraca, média, forte) pelo modelo; sem modelo conhecido, pela VRAM.
+ * 2. Ajustes principais: upscaler da marca, resolução da tela, modo do upscaler pelo nível,
+ *    texturas pela VRAM, Reflex nas NVIDIA, pipelines só com 64 GB de RAM, perfil Series X/S e
+ *    stream_budget pela VRAM (guia de erros).
+ * 3. Meta de 60 quadros na tela: o jogo roda a 30 (frame_rate) e a geração de quadros 2x dobra para
+ *    60. Só se a última sessão mediu 60 de verdade, com folga, o jogo roda a 60 sem geração.
+ * 4. Opções avançadas: todas as de qualidade (Baixo/Médio/Alto/Ultra) vão para o nível da placa:
+ *    fraca = Baixo, média = Médio, forte = Alto. Nunca Ultra. As mais pesadas (ray tracing,
+ *    iluminação global, volumétricos, sombras suaves, simulações) ficam um degrau abaixo. Os limites
+ *    de textura também respeitam a VRAM.
+ * 5. rt_local_shadows fica sempre em Baixo: acima disso o LARP desenha blocos quadrados nas sombras
+ *    das luzes locais (larpcity/larp#2806, aberta).
+ * 6. Medição: se a última sessão rodou abaixo de 27 FPS com a placa acima de 90% e os ajustes já
+ *    estavam no nível recomendado, desce um nível; se sobrou folga (placa abaixo de 65% e a meta
+ *    atingida), sobe um, até Forte.
  * Nada é gravado aqui: a lista vai para a tela, e o usuário escolhe aplicar.
  */
-import type { Profile, Recommendation, RecommendationInput } from '../shared/types';
+import { LARP_SETTINGS } from '../shared/larp/catalog';
+import type { GpuTier, Profile, Recommendation, RecommendationInput, RecommendationsInfo } from '../shared/types';
 
 /** Valores que o LARP usa quando o ajuste está no padrão (descrições do catálogo v1.3.0). */
-const DEFAULTS: Record<string, string> = { texture_detail: 'full', keep_graphics_pipelines: 'off' };
+const DEFAULTS: Record<string, string> = { texture_detail: 'full', keep_graphics_pipelines: 'off', frame_generation: 'off' };
 
 const ORDER = ['3840x2160', '5120x1440', '3440x1440', '2560x1440', '1920x1080', '1664x936', '1280x720'];
+const LEVELS = ['low', 'medium', 'high', 'ultra'] as const;
+type Level = (typeof LEVELS)[number];
+const TIERS: GpuTier[] = ['weak', 'medium', 'strong'];
+const TIER_LEVEL: Record<GpuTier, Level> = { weak: 'low', medium: 'medium', strong: 'high' };
+
+/** Opções avançadas de qualidade (Baixo/Médio/Alto/Ultra) que o jogo de fato lê. */
+export const ADVANCED_QUALITY_KEYS = LARP_SETTINGS.filter(
+  s => s.section === 'untested' && s.choices.join() === LEVELS.join() && !/no reader/i.test(s.about),
+).map(s => s.key);
+
+/** As que mais pesam na placa: um degrau abaixo do nível geral. */
+const HEAVY = /^(rt_directional_shadows|bvh_quality|global_illumination_quality|volumetrics_quality|volumetrics_lighting_quality|shadow_soft_shadows|water_simulation_quality|water_surface_wave_sim_quality|hair_simulation_quality|fur_display_quality|subsurface_scatter_quality)$/;
+/** Limites de textura: além do nível, a VRAM manda. */
+const VRAM_BOUND = /^(texture_streaming_quality|people_texture_limit|people_props_texture_limit|vehicle_texture_limit|weapon_texture_limit|hair_gpu_memory_budget)$/;
+/** Ray tracing de luzes distantes e de objetos em movimento: só nas fortes. */
+const RT_TOGGLES = ['rt_dynamic_shadows', 'rt_lod_light_shadows'];
+
+const down = (l: Level, n = 1): Level => LEVELS[Math.max(0, LEVELS.indexOf(l) - n)];
+const minLevel = (a: Level, b: Level): Level => (LEVELS.indexOf(a) <= LEVELS.indexOf(b) ? a : b);
+
+/** Nível da placa pelo modelo; sem modelo conhecido, pela VRAM. A VRAM também limita. */
+export function gpuTier(name: string | null, vramGB: number | null): GpuTier | null {
+  const n = (name ?? '').toUpperCase();
+  let tier: GpuTier | null = null;
+  if (/RTX\s*(5090|5080|4090|4080|5070\s*TI|4070\s*TI)|RX\s*(9070|7900|7800\s*XT|6950|6900)/.test(n)) tier = 'strong';
+  else if (/RTX\s*(5070|4070|3090|3080|5060\s*TI|4060\s*TI|3070)|RX\s*(9060|7700|7600\s*XT|6800|6750|6700)|ARC\s*(B580|A770)/.test(n)) tier = 'medium';
+  else if (/RTX|GTX|RX\s*\d|ARC/.test(n)) tier = 'weak';
+  else if (vramGB !== null) tier = vramGB >= 16 ? 'strong' : vramGB >= 10 ? 'medium' : 'weak';
+  if (!tier) return null;
+  if (vramGB !== null && vramGB <= 6) return 'weak';
+  if (vramGB !== null && vramGB <= 8 && tier === 'strong') return 'medium';
+  return tier;
+}
 
 function pickResolution(width: number, height: number): string | null {
   const exact = `${width}x${height}`;
@@ -33,7 +71,10 @@ function pickResolution(width: number, height: number): string | null {
   return fit.length ? `${fit[0][0]}x${fit[0][1]}` : null;
 }
 
-export function recommend(input: RecommendationInput): Recommendation[] {
+/** Geração de quadros DLSS só nas RTX 40 e 50; nas outras, a do FSR (funciona com qualquer upscaler). */
+const dlssFg = (name: string | null) => /RTX\s*(40|50)\d\d/i.test(name ?? '');
+
+function build(input: RecommendationInput, tier: GpuTier | null): Recommendation[] {
   const out: Recommendation[] = [];
   const cur = input.settings;
   const add = (r: Omit<Recommendation, 'current' | 'done'> & { current: string }) =>
@@ -43,7 +84,6 @@ export function recommend(input: RecommendationInput): Recommendation[] {
 
   const vram = input.vramGB;
   const vendor = input.gpuVendor;
-  const outHeight = input.display ? input.display.height : null;
 
   // Upscaler da marca.
   if (vendor === 'NVIDIA') setting('upscaler', 'dlss', 'upscalerNvidia');
@@ -56,22 +96,35 @@ export function recommend(input: RecommendationInput): Recommendation[] {
     resolution = pickResolution(input.display.width, input.display.height);
     if (resolution) setting('resolution', resolution, 'resolution', { res: resolution });
   }
-  const height = resolution ? Number(resolution.split('x')[1]) : outHeight;
+  const height = resolution ? Number(resolution.split('x')[1]) : (input.display?.height ?? 1080);
 
-  // Modo do upscaler: mais resolução interna quando sobra VRAM e a saída não é 4K.
-  if (vendor && vram !== null) {
-    const tier = vram >= 16 ? 'high' : vram >= 10 ? 'mid' : 'low';
-    const big = (height ?? 1080) >= 2160;
-    const mid = (height ?? 1080) >= 1440;
-    const mode =
-      tier === 'high' ? (big ? 'balanced' : 'quality') : tier === 'mid' ? (big ? 'performance' : mid ? 'balanced' : 'quality') : big || mid ? 'performance' : 'balanced';
-    setting('upscaler_mode', mode, 'upscalerMode', { vram, height: height ?? 1080 });
+  // Modo do upscaler pelo nível da placa e pela resolução de saída.
+  if (vendor && tier) {
+    const big = height >= 2160;
+    const mid = height >= 1440;
+    const mode = tier === 'strong' ? (big ? 'balanced' : 'quality') : tier === 'medium' ? (big ? 'performance' : mid ? 'balanced' : 'quality') : big || mid ? 'performance' : 'balanced';
+    setting('upscaler_mode', mode, 'upscalerMode', { vram: vram ?? '?', height });
   }
 
   // Texturas: cada nível abaixo tira cerca de 3/4 da memória das texturas mais próximas.
   if (vram !== null) {
     const detail = vram <= 6 ? '2 levels down' : vram <= 8 ? '1 level down' : 'full';
     setting('texture_detail', detail, detail === 'full' ? 'texturesFull' : 'texturesLow', { vram });
+  }
+
+  // 60 quadros na tela.
+  if (vendor) {
+    const perf = input.perf;
+    const native60 = !!perf && perf.fps >= 57 && perf.busy < 85 && input.options.frame_rate === '60';
+    if (native60) {
+      add({ target: 'options', key: 'frame_rate', value: '60', current: input.options.frame_rate ?? 'default', reason: 'fps60native', vars: { fps: perf.fps } });
+      setting('frame_generation', 'off', 'fps60native', { fps: perf.fps });
+    } else {
+      const gen = vendor === 'NVIDIA' && dlssFg(input.gpuName) ? 'dlss' : 'fsr';
+      add({ target: 'options', key: 'frame_rate', value: '30', current: input.options.frame_rate ?? 'default', reason: 'fg60', vars: {} });
+      setting('frame_generation', '2x', 'fg60', {});
+      setting('frame_generator', gen, 'fgGenerator', { gen: gen.toUpperCase() });
+    }
   }
 
   if (vendor === 'NVIDIA') setting('reflex', 'on', 'reflex');
@@ -91,20 +144,55 @@ export function recommend(input: RecommendationInput): Recommendation[] {
       add({ target: 'options', key: 'stream_budget', value: budget, current: input.options.stream_budget ?? 'default', reason: 'streamBudget', vars: { vram, mb: budget } });
     }
   }
-  // Avançadas: só onde a VRAM é curta (até 12 GB). Cada faixa desce um degrau.
-  if (vram !== null && vram <= 12) {
-    const level = vram <= 6 ? 'low' : vram <= 8 ? 'medium' : 'high';
-    const adv = (key: string, value: string, reason: Recommendation['reason'], vars: Record<string, string | number> = {}) =>
-      setting(key, value, reason, { vram, ...vars }, true);
-    for (const key of ['texture_streaming_quality', 'people_texture_limit', 'people_props_texture_limit', 'vehicle_texture_limit', 'weapon_texture_limit', 'hair_gpu_memory_budget'])
-      adv(key, level, 'advTextures');
-    for (const key of ['bvh_quality', 'rt_directional_shadows', 'rt_local_shadows']) adv(key, vram <= 8 ? 'low' : 'medium', 'advRt');
-    if (vram <= 8) adv('rt_dynamic_shadows', 'off', 'advRt');
-    adv('vehicle_hd_count', vram <= 6 ? '2' : vram <= 8 ? '3' : '4', 'advVehicles');
-    if (vram <= 8) {
-      adv('water_reflection_res_x', '512', 'advWater');
-      adv('water_reflection_res_y', '256', 'advWater');
+
+  // Opções avançadas pelo nível da placa.
+  if (tier) {
+    const base = TIER_LEVEL[tier];
+    const vramCap: Level = vram === null ? 'high' : vram <= 6 ? 'low' : vram <= 8 ? 'medium' : 'high';
+    for (const key of ADVANCED_QUALITY_KEYS) {
+      if (key === 'rt_local_shadows') {
+        setting(key, 'low', 'advRtLocalBug', {}, true);
+        continue;
+      }
+      let level = HEAVY.test(key) ? down(base) : base;
+      if (VRAM_BOUND.test(key)) level = minLevel(level, vramCap);
+      const reason = VRAM_BOUND.test(key) && level !== base ? 'advTextures' : HEAVY.test(key) ? 'advHeavy' : 'advTier';
+      setting(key, level, reason, { tier: base, vram: vram ?? '?' }, true);
+    }
+    for (const key of RT_TOGGLES) setting(key, tier === 'strong' ? 'on' : 'off', 'advRt', { vram: vram ?? '?' }, true);
+    if (vram !== null && vram <= 8) {
+      setting('vehicle_hd_count', vram <= 6 ? '2' : '3', 'advVehicles', { vram }, true);
+      setting('water_reflection_res_x', '512', 'advWater', { vram }, true);
+      setting('water_reflection_res_y', '256', 'advWater', { vram }, true);
     }
   }
   return out;
+}
+
+/** Quanto dos ajustes avançados recomendados já está aplicado (0 a 1). */
+function appliedShare(items: Recommendation[]): number {
+  const adv = items.filter(i => i.advanced);
+  return adv.length ? adv.filter(i => i.done).length / adv.length : 0;
+}
+
+export function recommendFull(input: RecommendationInput): Pick<RecommendationsInfo, 'items' | 'tier' | 'tierShift'> {
+  const hwTier = input.gpuVendor || input.vramGB !== null ? gpuTier(input.gpuName, input.vramGB) : null;
+  let items = build(input, hwTier);
+  const perf = input.perf;
+  if (!hwTier || !perf || appliedShare(items) < 0.7) return { items, tier: hwTier, tierShift: null };
+  // Os ajustes recomendados já estão aplicados: a medição diz se dá para subir ou se precisa descer.
+  const i = TIERS.indexOf(hwTier);
+  const cap = Number(input.options.frame_rate ?? 30) || 30;
+  let shift: 'down' | 'up' | null = null;
+  if (perf.busy >= 90 && perf.fps < 0.9 * Math.min(cap, 30) && i > 0) shift = 'down';
+  else if (perf.busy < 65 && perf.fps >= 0.95 * cap && i < TIERS.length - 1) shift = 'up';
+  if (!shift) return { items, tier: hwTier, tierShift: null };
+  const tier = TIERS[i + (shift === 'down' ? -1 : 1)];
+  items = build(input, tier);
+  return { items, tier, tierShift: shift };
+}
+
+/** Só a lista (compatível com os testes e chamadas antigas). */
+export function recommend(input: RecommendationInput): Recommendation[] {
+  return recommendFull(input).items;
 }

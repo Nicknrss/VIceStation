@@ -43,6 +43,14 @@ const ADV_RULES: [AdvCat, RegExp][] = [
   ['world', /lod|distance|tree|grass|imposter|cull|vehicle|fur|hair|deepsurface|tessellation|decal|particle|damage/],
 ];
 const advCat = (key: string): AdvCat => ADV_RULES.find(([, re]) => re.test(key))?.[0] ?? 'other';
+/** Presets das Opções avançadas: valem para as de qualidade (Baixo/Médio/Alto/Ultra) que o jogo lê. */
+type Preset = 'low' | 'medium' | 'high' | 'ultra' | 'default';
+const QUALITY = ['low', 'medium', 'high', 'ultra'];
+const QUALITY_KEYS = LARP_SETTINGS.filter(s => s.section === 'untested' && s.choices.join() === QUALITY.join() && !/no reader/i.test(s.about)).map(s => s.key);
+const RT_TOGGLES = ['rt_dynamic_shadows', 'rt_lod_light_shadows'];
+/** Acima de Baixo, o LARP desenha blocos quadrados nas sombras das luzes locais (larpcity/larp#2806). */
+const RT_LOCAL_CAP = 'low';
+
 const ADV_CATS: { id: AdvCat; label: StringKey }[] = [
   { id: 'textures', label: 'gsAdvTextures' },
   { id: 'shadows', label: 'gsAdvShadows' },
@@ -90,6 +98,8 @@ export function GameSettingsPage() {
   const [live, setLive] = useState(false);
   const [tab, setTabState] = useState<TabId>(lastTab);
   const [adv, setAdv] = useState<AdvCat | 'all'>('all');
+  const [advQuery, setAdvQuery] = useState('');
+  const [presetMsg, setPresetMsg] = useState<string | null>(null);
   const setTab = (id: TabId) => {
     lastTab = id;
     setTabState(id);
@@ -193,6 +203,38 @@ export function GameSettingsPage() {
   const tabChanged = (id: TabId) => defsOf(id).filter(isDirty).length;
   const larpVersion = info?.larpVersion ? coreVersion(info.larpVersion) : null;
   const disabled = busy || running;
+
+  function applyPreset(p: Preset) {
+    const free = (k: string) => !info?.overriddenBy[k];
+    const next: Record<string, string> = {};
+    if (p === 'default') for (const d of advancedAll) next[d.key] = 'default';
+    else {
+      for (const k of QUALITY_KEYS) next[k] = k === 'rt_local_shadows' ? RT_LOCAL_CAP : p;
+      for (const k of RT_TOGGLES) next[k] = p === 'low' || p === 'medium' ? 'off' : 'on';
+    }
+    const keys = Object.keys(next).filter(free);
+    setDraft(d => ({ ...d, ...Object.fromEntries(keys.map(k => [k, next[k]])) }));
+    setPresetMsg(p === 'default' ? t('gsPresetDefaultDone') : t('gsPresetDone', { n: keys.length }));
+  }
+
+  async function applyRecommendedAdvanced() {
+    setPresetMsg(null);
+    try {
+      const r = await api.getRecommendations();
+      if (!r.ok || !r.data) {
+        setPresetMsg(r.error ?? '');
+        return;
+      }
+      const items = r.data.items.filter(i => i.advanced && i.target === 'settings' && !info?.overriddenBy[i.key]);
+      setDraft(d => ({ ...d, ...Object.fromEntries(items.map(i => [i.key, i.value])) }));
+      setPresetMsg(items.length ? t('gsPresetRecDone', { n: items.length }) : t('gsPresetRecNone'));
+    } catch (e) {
+      setPresetMsg(errorMessage(e));
+    }
+  }
+
+  const aq = advQuery.trim().toLowerCase();
+  const advMatches = (d: LarpSettingDef) => !aq || d.key.includes(aq) || d.label.toLowerCase().includes(aq) || settingLabel(d.key, locale).toLowerCase().includes(aq);
 
   const row = (def: LarpSettingDef) => {
     const overridden = info?.overriddenBy[def.key];
@@ -336,9 +378,37 @@ export function GameSettingsPage() {
       {!filtering && tab === 'advanced' && (
         <article className="settings-card" data-testid="gs-panel-advanced">
           <div className="inline-result error">{t('gsUntestedWarn')}</div>
+          <div className="gs-presets" data-testid="gs-presets">
+            <span className="gs-presets-label">{t('gsPresetTitle')}</span>
+            <button type="button" className="button primary small" disabled={disabled} onClick={() => void applyRecommendedAdvanced()} data-testid="gs-preset-recommended">
+              {t('gsPresetRecommended')}
+            </button>
+            {(['low', 'medium', 'high', 'ultra'] as const).map(p => (
+              <button key={p} type="button" className="button secondary small" disabled={disabled} onClick={() => applyPreset(p)} data-testid={`gs-preset-${p}`}>
+                {(l => l.charAt(0).toLocaleUpperCase(locale) + l.slice(1))(choiceLabel('directional_shadow_quality', p, locale))}
+              </button>
+            ))}
+            <button type="button" className="button text small" disabled={disabled} onClick={() => applyPreset('default')} data-testid="gs-preset-default">
+              {t('gsDefault')}
+            </button>
+          </div>
+          <p className="muted-note">{t('gsPresetNote')}</p>
+          {presetMsg && (
+            <div className="inline-result ok" data-testid="gs-preset-result">
+              {presetMsg}
+            </div>
+          )}
+          <input
+            className="text-input gs-adv-search"
+            type="search"
+            placeholder={t('gsAdvSearch')}
+            value={advQuery}
+            onChange={e => setAdvQuery(e.target.value)}
+            data-testid="gs-adv-search"
+          />
           <div className="gs-subtabs" role="radiogroup" aria-label={t('gsUntested')}>
             {[{ id: 'all' as const, label: 'gsAdvAll' as StringKey }, ...ADV_CATS].map(c => {
-              const defs = c.id === 'all' ? advancedAll : advancedAll.filter(d => advCat(d.key) === c.id);
+              const defs = (c.id === 'all' ? advancedAll : advancedAll.filter(d => advCat(d.key) === c.id)).filter(advMatches);
               const n = defs.filter(isDirty).length;
               return (
                 <button
@@ -356,7 +426,10 @@ export function GameSettingsPage() {
               );
             })}
           </div>
-          <div className="gs-list">{advancedAll.filter(d => adv === 'all' || advCat(d.key) === adv).map(row)}</div>
+          <div className="gs-list">{advancedAll.filter(d => (adv === 'all' || advCat(d.key) === adv) && advMatches(d)).map(row)}</div>
+          {advancedAll.filter(d => (adv === 'all' || advCat(d.key) === adv) && advMatches(d)).length === 0 && (
+            <div className="muted-note gs-empty" data-testid="gs-adv-no-match">{t('gsNoMatch')}</div>
+          )}
         </article>
       )}
 

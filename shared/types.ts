@@ -3,7 +3,7 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -16,8 +16,8 @@ export type Locale = (typeof LOCALES)[number];
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 /** Paleta de cores do VIceStation, combinada com o modo claro/escuro. */
-export type Palette = 'graphite' | 'vice-city' | 'sunset' | 'leonida';
-export const PALETTES: Palette[] = ['graphite', 'vice-city', 'sunset', 'leonida'];
+export type Palette = 'graphite' | 'vice-city' | 'sunset' | 'leonida' | 'xbox';
+export const PALETTES: Palette[] = ['graphite', 'vice-city', 'sunset', 'leonida', 'xbox'];
 export type Profile = 'series-x' | 'series-s';
 export type GpuVendor = 'NVIDIA' | 'AMD' | 'Intel' | 'Outro';
 export type EffectiveTheme = 'light' | 'dark';
@@ -77,6 +77,12 @@ export interface Settings {
   autoBackupKeep: number;
   /** Minimizar o VIceStation ao iniciar o jogo e restaurar quando ele fechar. */
   minimizeOnLaunch: boolean;
+  /** Navegar pelo VIceStation com o controle. */
+  gamepadNav: boolean;
+  /** Modo Big Picture: tela cheia, interface maior, feita para o controle. */
+  bigPicture: boolean;
+  /** Ajustar a configuração sozinho ao fechar o jogo, pelo FPS medido. Desligado por padrão. */
+  autoTune: boolean;
   systemInfo: SystemInfo | null;
   onboarding: {
     completed: boolean;
@@ -150,7 +156,13 @@ export type RecommendationReason =
   | 'advTextures'
   | 'advRt'
   | 'advVehicles'
-  | 'advWater';
+  | 'advWater'
+  | 'advTier'
+  | 'advHeavy'
+  | 'advRtLocalBug'
+  | 'fg60'
+  | 'fps60native'
+  | 'fgGenerator';
 
 export interface Recommendation {
   /** settings: settings.ini; options: options.ini; profile: perfil do VIceStation (series-x/series-s). */
@@ -174,11 +186,47 @@ export interface RecommendationInput {
   settings: Record<string, string>;
   options: Partial<Record<LarpOptionKey, string>>;
   profile: Profile | null;
+  /** Desempenho da última sessão, se o play.log tiver as linhas de FPS. */
+  perf?: PerfSample | null;
 }
+
+/** Desempenho medido na última sessão (mediana das linhas de FPS do play.log). */
+export interface PerfSample {
+  fps: number;
+  /** Quanto a placa ficou ocupada, em %. */
+  busy: number;
+  samples: number;
+  at: string | null;
+}
+
+/** Um ajuste automático feito ao fechar o jogo. */
+export interface AutoTuneEntry {
+  at: string;
+  fps: number | null;
+  busy: number | null;
+  tier: GpuTier | null;
+  shift: 'down' | 'up' | null;
+  changes: { target: Recommendation['target']; key: string; from: string; to: string }[];
+  /** Pasta da cópia feita antes (para desfazer). */
+  backup: string;
+  undone: boolean;
+}
+
+export interface AutoTuneState {
+  last: AutoTuneEntry | null;
+  /** Última mudança de nível feita sozinha: depois de descer, não sobe sozinho. */
+  lastShift: 'down' | 'up' | null;
+}
+
+/** Força da placa para o LARP: define o nível geral dos ajustes. */
+export type GpuTier = 'weak' | 'medium' | 'strong';
 
 export interface RecommendationsInfo {
   input: RecommendationInput;
   items: Recommendation[];
+  tier: GpuTier | null;
+  /** Por que o nível mudou em relação ao da placa, pela medição: 'down', 'up' ou null. */
+  tierShift: 'down' | 'up' | null;
 }
 
 export interface IpcResult<T = undefined> {
@@ -367,7 +415,8 @@ export type DiagnosisActionId =
   | 'enable-test-builds'
   | 'open-updates'
   | 'open-logs'
-  | 'open-game-folder';
+  | 'open-game-folder'
+  | 'rt-local-low';
 
 export interface DiagnosisAction {
   id: DiagnosisActionId;
@@ -404,7 +453,7 @@ export interface ControlsPatch {
 }
 
 export interface TroubleshootCheck {
-  id: 'nv-heap' | 'vram' | 'hybrid-gpu' | 'ttdb';
+  id: 'nv-heap' | 'vram' | 'hybrid-gpu' | 'ttdb' | 'rt-local-shadows';
   status: 'ok' | 'warn' | 'problem' | 'info';
   title: string;
   detail: string;
@@ -522,6 +571,10 @@ export interface ViceStationApi {
   createSavesFolder(): Promise<IpcResult<string>>;
   getRecommendations(): Promise<IpcResult<RecommendationsInfo>>;
   applyRecommendations(keys: string[]): Promise<IpcResult<RecommendationsInfo>>;
+  getAutoTune(): Promise<AutoTuneState>;
+  /** Volta a configuração de antes do último ajuste automático e desliga o ajuste automático. */
+  undoAutoTune(): Promise<IpcResult<AutoTuneState>>;
+  onAutoTuneApplied(cb: (entry: AutoTuneEntry) => void): () => void;
   getAchievements(): Promise<AchievementsState>;
   getPlayStats(): Promise<PlayStats>;
   /** newly: ids desbloqueados agora (a Mítica pode vir junto, por último). */

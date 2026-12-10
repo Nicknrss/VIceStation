@@ -127,7 +127,7 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
             <h2>{t('tsChecks')}</h2>
             <div className="muted-note">{t('tsChecksHint')}</div>
           </div>
-          <button className="button secondary" onClick={() => void refresh()} disabled={loading || !!busy}>
+          <button className="button secondary" onClick={() => void refresh()} disabled={loading || !!busy} data-testid="ts-recheck">
             {loading ? t('tsChecking') : t('tsRecheck')}
           </button>
         </div>

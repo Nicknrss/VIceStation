@@ -87,6 +87,43 @@ describe('Ajustes do jogo', () => {
     }
   });
 
+  test('Avançado: busca própria e predefinições Baixo/Ultra/Padrão (sombras locais sempre em Baixo)', { timeout: 90000 }, async () => {
+    const { userData, ini } = seed();
+    const { app, page, errors } = await launch(userData, env);
+    try {
+      await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      await gsTab(page, 'advanced');
+      await page.fill('[data-testid="gs-adv-search"]', 'água');
+      await page.waitForSelector('[data-testid="gs-panel-advanced"] [data-testid="gs-water_quality"]');
+      assert.equal(await page.locator('[data-testid="gs-panel-advanced"] [data-testid="gs-lighting_quality"]').count(), 0);
+      await page.fill('[data-testid="gs-adv-search"]', 'zzzz nada');
+      await page.waitForSelector('[data-testid="gs-adv-no-match"]');
+      await page.fill('[data-testid="gs-adv-search"]', '');
+
+      await page.click('[data-testid="gs-preset-ultra"]');
+      await page.waitForSelector('[data-testid="gs-preset-result"]');
+      await page.waitForSelector('[data-testid="gs-lighting_quality"][data-value="ultra"]');
+      await page.waitForSelector('[data-testid="gs-rt_local_shadows"][data-value="low"]');
+      await page.click('[data-testid="gs-preset-low"]');
+      await page.waitForSelector('[data-testid="gs-lighting_quality"][data-value="low"]');
+      await page.waitForSelector('[data-testid="gs-rt_dynamic_shadows"][data-value="off"]');
+      await page.click('[data-testid="gs-save"]');
+      await page.waitForSelector('[data-testid="gs-result"]:has-text("settings.ini")');
+      const text = fs.readFileSync(ini, 'utf8');
+      assert.match(text, /^lighting_quality = low$/m);
+      assert.match(text, /^water_quality = low$/m);
+      assert.match(text, /^rt_local_shadows = low$/m);
+      assert.match(text, /^gamma = 12$/m, 'o resto do arquivo fica como estava');
+      assert.doesNotMatch(text, /^(desired_fps|graphics_quality_preset|texture_quality) =/m, 'chaves que o jogo não lê ficam de fora');
+
+      await page.click('[data-testid="gs-preset-default"]');
+      await page.waitForSelector('[data-testid="gs-lighting_quality"][data-value="default"]');
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
   test('sair com alterações: continuar editando, cancelar as alterações ou salvar', { timeout: 90000 }, async () => {
     const { userData, ini } = seed();
     const { app, page, errors } = await launch(userData, env);

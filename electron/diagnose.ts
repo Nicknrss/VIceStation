@@ -128,7 +128,7 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
   const midVram = ctx.vramGB === null || ctx.vramGB <= 12;
   const seriesS: DiagnosisAction = {
     id: 'series-s',
-    label: 'Usar o perfil Series S',
+    label: T('Usar o perfil Series S'),
     description: T('Mais leve: o LARP recomenda para placas de 6 a 12 GB de VRAM.'),
     done: ctx.profile === 'series-s',
   };
@@ -158,7 +158,7 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
       title: T('O LARP foi iniciado fora do pacote completo'),
       cause: T('O larp.exe não encontrou as pastas shader-replace\\, dlss\\ e fsr\\ ao lado dele: a instalação do LARP está incompleta.'),
       steps: [T('Reinstale a build FULL pela página Atualizações (o VIceStation baixa e valida o pacote completo).'), T('Inicie sempre pelo VIceStation, series-x.cmd ou series-s.cmd, nunca abrindo o larp.exe direto.')],
-      actions: [{ id: 'open-updates', label: T('Abrir Atualizações'), description: 'Reinstalar a build FULL.' }],
+      actions: [{ id: 'open-updates', label: T('Abrir Atualizações'), description: T('Reinstalar a build FULL.') }],
       evidence,
     };
   }
@@ -285,7 +285,7 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     title: T('O jogo fechou com o código {v0} ({v1})', { v0: code, v1: hex(code) }),
     cause: T('Este erro não está no guia de erros comuns. O play.log e o crashes.log costumam ter os detalhes.'),
     steps: [T('Veja o play.log em Meu jogo.'), T('Gere o pacote de logs e relate em github.com/larpcity/larp/issues, conferindo antes se não há dados pessoais.')],
-    actions: [zipLogs, { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: 'play.log e pacotes gerados.' }],
+    actions: [zipLogs, { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') }],
     evidence,
   };
 }
@@ -422,7 +422,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
           ? T('Perfil Series S e stream_budget = {v0}, como o guia recomenda para placas de 8 a 12 GB.', { v0: options.stream_budget })
           : T('Em placas de 8 a 12 GB o guia recomenda o perfil Series S e stream_budget = 2500 no options.ini, para evitar falta de VRAM e o Device Removed.'),
       actions: [
-        { id: 'series-s', label: 'Usar o perfil Series S', description: 'Perfil mais leve.', done: seriesS },
+        { id: 'series-s', label: T('Usar o perfil Series S'), description: T('Perfil mais leve.'), done: seriesS },
         { id: 'stream-budget-2500', label: 'stream_budget = 2500', description: T('Limita o streaming de texturas a 2500 MB.'), done: budgetOk },
       ],
     });
@@ -441,6 +441,25 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
       actions: [{ id: 'gpu-high-performance', label: T('Usar a GPU de alto desempenho'), description: T('Grava a preferência do Windows para o larp.exe.'), done: hp }],
     });
   }
+
+  // Sombras com ray tracing das luzes locais acima de Baixo: blocos quadrados (larpcity/larp#2806).
+  let picture: Record<string, string> = {};
+  try {
+    picture = parseSettings(fs.readFileSync(settingsFile(ctx.larpDir), 'utf8'));
+  } catch {
+    /* sem settings.ini: o jogo usa o próprio valor, Baixo no Series X */
+  }
+  const rtLocal = picture.rt_local_shadows ?? 'default';
+  const rtLocalOk = rtLocal === 'default' || rtLocal === 'low';
+  checks.push({
+    id: 'rt-local-shadows',
+    status: rtLocalOk ? 'ok' : 'problem',
+    title: T('Sombras com ray tracing das luzes locais'),
+    detail: rtLocalOk
+      ? T('Em Baixo ou no padrão do jogo: sem os blocos quadrados nas sombras.')
+      : T('Está em {v0}. Acima de Baixo, o LARP desenha blocos quadrados nas sombras perto de lâmpadas, em lugares fechados e à noite (larpcity/larp#2806). Volte para Baixo e reinicie o jogo.', { v0: rtLocal }),
+    actions: rtLocalOk ? [] : [{ id: 'rt-local-low', label: T('Usar Baixo em rt_local_shadows'), description: T('Grava rt_local_shadows = low no settings.ini. Vale depois de reiniciar o jogo.') }],
+  });
 
   const ttdb = ttdbStatus(ctx.gameExePath);
   if (ttdb.file) {

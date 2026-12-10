@@ -1750,3 +1750,60 @@ body[data-theme='light'] .ach-glyph.tier-platinum { --tier: #2a78b0; }
 .ach-glyph.locked { filter: grayscale(1); opacity: 0.5; }
 .ach-icon:has(.ach-glyph) { background: none; border: 0; }
 .ach-icon .ach-glyph.locked { opacity: 1; }
+
+/* Recomendação 1.2.0: nível da placa e desempenho medido */
+.rec-tier { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.rec-tier span { color: var(--text-2); font-size: 13px; }
+.rec-tier small { color: var(--text-3); font-size: 11px; }
+.rec-adv-details > summary { cursor: pointer; padding: 8px 0; color: var(--text-2); font-size: 13px; }
+.rec-adv-details[open] > summary { color: var(--text); }
+.gs-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 4px; }
+.gs-presets-label { font-weight: 600; margin-inline-end: 4px; }
+.gs-presets .button.small { padding: 7px 13px; font-size: 12px; }
+.gs-adv-search { width: 100%; margin-top: 10px; }
+
+/* Paleta XBOX (1.2.0): verde e preto, no estilo dos consoles Xbox. Só cores. */
+body[data-palette='xbox'] {
+  --accent: #3dbb3d; --accent-2: #9bf00b; --primary-fg: #06140a;
+  --solid-bg: #101410; --shell: rgba(16, 28, 16, 0.34); --topbar: rgba(18, 30, 18, 0.55);
+  --tint-a: rgba(16, 124, 16, 0.24); --tint-b: rgba(155, 240, 11, 0.1);
+}
+body[data-palette='xbox'][data-theme='light'] {
+  --accent: #107c10; --accent-2: #3a7d00; --primary-fg: #fff;
+  --solid-bg: #f2f7f2; --shell: rgba(232, 244, 232, 0.42); --topbar: rgba(240, 248, 240, 0.66);
+  --tint-a: rgba(16, 124, 16, 0.16); --tint-b: rgba(155, 240, 11, 0.12);
+}
+
+/* Controle (1.2.0): foco bem visível, barra de botões e Big Picture */
+body.pad-active :focus-visible,
+body.pad-active :focus { outline: 3px solid var(--accent, var(--text)); outline-offset: 3px; border-radius: 8px; }
+body.pad-active .nav-item:focus { outline-offset: 1px; }
+.pad-hints {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50;
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 14px; max-width: calc(100vw - 32px);
+  padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: var(--solid-bg); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); font-size: 12px; color: var(--text-2);
+}
+.pad-hint { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.pad-glyph {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
+  background: var(--surface-strong); border: 1px solid var(--border-strong); color: var(--text); font-size: 11px; font-weight: 700;
+}
+.pad-glyph.g-a.xbox { background: #107c10; color: #fff; border-color: #107c10; }
+.pad-glyph.g-b.xbox { background: #b52a2a; color: #fff; border-color: #b52a2a; }
+.pad-glyph.g-y.xbox { background: #c99a00; color: #111; border-color: #c99a00; }
+.pad-glyph.g-a.playstation { color: #6f8fe8; }
+.pad-glyph.g-b.playstation { color: #e46a6a; }
+.pad-glyph.g-y.playstation { color: #3fbf9a; }
+body[data-big-picture] #root { zoom: 1.3; }
+body[data-big-picture] .content { padding-bottom: 90px; }
+.rec-autotune { margin: 0 0 12px; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; }
+.rec-autotune .muted-note { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.autotune-banner {
+  position: fixed; right: 18px; bottom: 18px; z-index: 40; max-width: 460px; display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--solid-bg); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.autotune-banner > div:first-child { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.autotune-banner span { color: var(--text-2); }
+.pad-hint-button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.pad-hint-button:hover { color: var(--text); }

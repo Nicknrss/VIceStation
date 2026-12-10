@@ -123,3 +123,47 @@ export async function setGameSetting(page, key, value) {
   else await page.click(`${row} [data-choice="${value}"]`);
   await page.waitForSelector(`${row}[data-value="${value}"]`);
 }
+
+const lines = s => String(s ?? '').split('\n').map(esc).join('<br>');
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * Imita as páginas do github.com que o VIceStation lê (releases/latest, releases.atom,
+ * releases/expanded_assets/<tag>, releases/tag/<tag>) a partir de releases no formato da API.
+ * Devolve true se respondeu. feedLimit imita o feed do GitHub, que só traz as mais recentes.
+ */
+export function serveGithubWeb(req, res, releases, { feedLimit = 10, noLatest = false } = {}) {
+  const url = req.url.split('?')[0];
+  const list = releases.filter(r => !r.draft).sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''));
+  const byTag = tag => list.find(r => r.tag_name === decodeURIComponent(tag));
+  if (url === '/releases/latest') {
+    const stable = list.find(r => !r.prerelease);
+    if (!stable || noLatest) return res.writeHead(404).end(), true;
+    return res.writeHead(302, { Location: `https://github.com/larpcity/larp/releases/tag/${encodeURIComponent(stable.tag_name)}` }).end(), true;
+  }
+  if (url === '/releases.atom') {
+    const entries = list.slice(0, feedLimit).map(r =>
+      `<entry><id>tag:github.com,2008:Repository/1/${esc(r.tag_name)}</id><updated>${r.published_at}</updated>` +
+      `<link rel="alternate" type="text/html" href="https://github.com/larpcity/larp/releases/tag/${esc(r.tag_name)}"/>` +
+      `<title>${esc(r.name ?? r.tag_name)}</title><content type="html">${esc(`<p>${lines(r.body)}</p>`)}</content></entry>`).join('');
+    return res.writeHead(200, { 'Content-Type': 'application/atom+xml' }).end(`<?xml version="1.0"?><feed>${entries}</feed>`), true;
+  }
+  let m = /^\/releases\/expanded_assets\/(.+)$/.exec(url);
+  if (m) {
+    const r = byTag(m[1]);
+    if (!r) return res.writeHead(404).end(), true;
+    const items = r.assets.map(a =>
+      `<li class="Box-row"><a href="${esc(a.browser_download_url)}"><span>${esc(a.name)}</span></a>` +
+      `${a.digest ? `<span class="Truncate-text">${esc(a.digest)}</span>` : ''}<span class="color-fg-muted">${a.size} Bytes</span></li>`).join('');
+    return res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<ul>${items}</ul>`), true;
+  }
+  m = /^\/releases\/tag\/(.+)$/.exec(url);
+  if (m) {
+    const r = byTag(m[1]);
+    if (!r) return res.writeHead(404).end(), true;
+    return res.writeHead(200, { 'Content-Type': 'text/html' }).end(
+      `<html><head><title>Release ${esc(r.name ?? r.tag_name)} · larpcity/larp · GitHub</title></head><body><relative-time datetime="${r.published_at}"></relative-time>` +
+      `<div class="markdown-body my-3"><p>${lines(r.body)}</p></div></body></html>`), true;
+  }
+  return false;
+}

@@ -1,5 +1,5 @@
 /**
- * Download e instalação do LARP City de ponta a ponta, com um servidor local no lugar da API do GitHub
+ * Download e instalação do LARP City de ponta a ponta, com um servidor local no lugar das páginas do GitHub
  * (VICE_STATION_LARP_API). Cobre: build certa pela GPU, pasta escolhida, migração de saves,
  * builds de teste, download corrompido e funcionamento offline.
  */
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { cleanup, launch, makeFakeLarp, makeFakeLarpZip, navigate, readSettings, safeClose, sha256, tempDir } from './_helpers.mjs';
+import { cleanup, launch, makeFakeLarp, makeFakeLarpZip, navigate, readSettings, safeClose, serveGithubWeb, sha256, tempDir } from './_helpers.mjs';
 
 let server;
 let base;
@@ -18,7 +18,7 @@ const files = new Map();
 
 function asset(name, buf, digestOverride) {
   files.set(name, buf);
-  return { name, size: buf.length, browser_download_url: `${base}/dl/${encodeURIComponent(name)}`, digest: `sha256:${digestOverride ?? sha256(buf)}` };
+  return { name, size: buf.length, browser_download_url: `${base}/releases/download/v/${encodeURIComponent(name)}`, digest: `sha256:${digestOverride ?? sha256(buf)}` };
 }
 
 before(async () => {
@@ -27,11 +27,8 @@ before(async () => {
       res.writeHead(503).end();
       return;
     }
-    if (req.url.startsWith('/releases')) {
-      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(releases()));
-      return;
-    }
-    const m = /^\/dl\/(.+)$/.exec(req.url);
+    const m = /^\/releases\/download\/v\/(.+)$/.exec(req.url);
+    if (!m && serveGithubWeb(req, res, releases())) return;
     const buf = m && files.get(decodeURIComponent(m[1]));
     if (!buf) {
       res.writeHead(404).end();
