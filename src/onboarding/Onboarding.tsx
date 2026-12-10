@@ -106,7 +106,7 @@ export function Onboarding() {
   }
 
   const pct = Math.round(((step + 1) / STEPS.length) * 100);
-  const vendor = gpuVendor(settings.systemInfo);
+  const vendor = gpuVendor(settings.systemInfo, settings.larpBuildVendor);
 
   return (
     <div className="wizard-shell" data-testid="wizard">

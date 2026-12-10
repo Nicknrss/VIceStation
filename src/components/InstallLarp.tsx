@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { InstallDirChoice, InstallProgress, LarpRelease, LarpReleaseAsset } from '../../shared/types';
+import type { InstallDirChoice, InstallProgress, LarpRelease, LarpReleaseAsset, LarpVariant } from '../../shared/types';
 import { api, errorMessage } from '../api';
 import { useApp } from '../state/AppContext';
 import { formatBytes } from '../state/useReleases';
@@ -8,17 +8,25 @@ import { formatBytes } from '../state/useReleases';
  * Fluxo de instalação de uma build FULL: escolher a pasta (com espaço livre), opcionalmente trazer saves
  * da instalação atual, baixar com progresso e cancelar. Toda a validação acontece no main process.
  */
+/** Nome da build como aparece nas pastas e nas releases. */
+export function variantLabel(v: LarpVariant): string {
+  return v === 'Intel' ? 'Intel Arc' : v;
+}
+
 export function InstallLarp({
   release,
   asset,
   onInstalled,
   moveTo,
+  switching = false,
 }: {
   release: LarpRelease;
   asset: LarpReleaseAsset;
   onInstalled?(dir: string, message: string): void;
   /** Pasta já escolhida em "Mudar local": instala lá em vez de na pasta atual. */
   moveTo?: InstallDirChoice | null;
+  /** Troca de fabricante: a build vai para uma pasta própria ao lado da atual, com os saves. */
+  switching?: boolean;
 }) {
   const { t, settings, setSettings } = useApp();
   const [dir, setDir] = useState<InstallDirChoice | null>(moveTo ?? null);
@@ -104,7 +112,7 @@ export function InstallLarp({
         </button>
       </div>
       <div className="muted-note" data-testid="install-dir-hint">
-        {inPlace ? t('installInPlaceHint', { folder: dir.dir }) : t('installFolderHint')}
+        {inPlace && switching ? t('buildSwitchHint', { vendor: variantLabel(asset.variant) }) : inPlace ? t('installInPlaceHint', { folder: dir.dir }) : t('installFolderHint')}
       </div>
       {dir && !enough && <div className="inline-result error">{t('notEnoughSpace')}</div>}
       {settings.larpDir && !inPlace && (

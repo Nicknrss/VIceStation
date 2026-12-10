@@ -280,9 +280,9 @@ function AutoUpdateBanner({ onOpen }: { onOpen(): void }) {
   const version = auto.version ?? '';
   const text =
     auto.status === 'installing'
-      ? t('autoUpdateInstalling', { version })
+      ? t(auto.kind === 'reinstall' ? 'larpReinstallInstalling' : 'autoUpdateInstalling', { version })
       : auto.status === 'done'
-        ? t('autoUpdateDone', { version })
+        ? t(auto.kind === 'reinstall' ? 'larpReinstallDone' : 'autoUpdateDone', { version })
         : auto.status === 'available'
           ? t('larpUpdateBanner', { version })
           : auto.status === 'waiting-game'

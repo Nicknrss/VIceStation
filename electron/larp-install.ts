@@ -82,6 +82,27 @@ async function findBuildDir(root: string, depth = 3): Promise<string | null> {
   return null;
 }
 
+/** Só os saves: data\7952987A\saves e storage (o LARP só reconhece o perfil com os dois). */
+async function migrateSavesOnly(from: string, to: string): Promise<string[]> {
+  const copied: string[] = [];
+  for (const part of ['saves', 'storage']) {
+    const src = path.join(from, 'data', '7952987A', part);
+    if (!fs.existsSync(src)) continue;
+    await fsp.cp(src, path.join(to, 'data', '7952987A', part), { recursive: true, errorOnExist: false, force: true });
+    copied.push(`data\\7952987A\\${part}`);
+  }
+  return copied;
+}
+
+/**
+ * Antivírus (o Windows Defender costuma marcar o larp.exe) apagou ou bloqueou arquivos do pacote.
+ * O tar.exe repassa o erro do Windows "contains a virus or potentially unwanted software" (ERROR_VIRUS_INFECTED).
+ */
+const AV_TEXT = /virus|potentially unwanted|unwanted software|0x800700E1/i;
+function antivirusMessage(detail: string): string {
+  return T('O Windows Defender (ou outro antivírus) bloqueou ou apagou arquivos do LARP City durante a instalação ({v0}). Nada foi instalado. Veja em Segurança do Windows → Proteção contra vírus e ameaças → Histórico de proteção; se o arquivo for do pacote oficial do LARP, permita-o e tente de novo.', { v0: detail });
+}
+
 /** Copia da instalação anterior o que é do usuário. A instalação anterior não é alterada. */
 async function migrate(from: string, to: string): Promise<string[]> {
   const copied: string[] = [];
@@ -140,6 +161,8 @@ export interface InstallJob {
   migrateFrom: string | null;
   /** Instalar exatamente nesta pasta (a instalação atual, numa atualização), mantendo o nome dela. */
   targetDir?: string | null;
+  /** 'saves-only': reinstalação limpa; da instalação anterior vêm só os saves (sem opções, controles e ajustes). */
+  migrateMode?: 'full' | 'saves-only';
   detectedVendor: LarpVariant | null;
   onProgress(p: InstallProgress): void;
 }
@@ -159,6 +182,8 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
   const zipFile = path.join(staging, asset.name);
   const extractDir = path.join(staging, 'extract');
   const fail = (message: string): InstallResult => {
+    // Toda falha vai para o log: sem isso, uma instalação que não termina não deixa pista.
+    log('warn', `Instalação do LARP (${asset.name}) não concluída: ${message}`);
     onProgress({ phase: 'error', message });
     return { ok: false, message };
   };
@@ -227,7 +252,10 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     } catch (error) {
       if (controller.signal.aborted) throw error;
       const e = error as { stderr?: string; message?: string };
-      return fail(T('Falha ao extrair o pacote: {v0}', { v0: (e.stderr || e.message || '').trim().split(/\r?\n/)[0] }));
+      const text = (e.stderr || e.message || '').trim();
+      const av = text.split(/\r?\n/).find(l => AV_TEXT.test(l));
+      if (av) return fail(antivirusMessage(av.trim()));
+      return fail(T('Falha ao extrair o pacote: {v0}', { v0: text.split(/\r?\n/)[0] }));
     }
 
     // 5. Validação pelo BUILD.txt
@@ -237,6 +265,9 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     const info = await inspectLarp(buildDir, job.detectedVendor);
     if (info.build?.kind !== 'FULL') return fail(T('O BUILD.txt indica um pacote {v0}, não FULL. Nada foi instalado.', { v0: info.build?.kind ?? 'desconhecido' }));
     if (info.build.vendor !== asset.variant) return fail(T('O BUILD.txt indica uma build {v0}, mas era esperada {v1}. Nada foi instalado.', { v0: info.build.vendor ?? '?', v1: asset.variant }));
+    if (!fs.existsSync(larpPaths(buildDir).larpExe)) {
+      return fail(T('O bin\\larp.exe não estava na pasta logo depois da extração. O mais provável é que o Windows Defender (ou outro antivírus) o tenha colocado em quarentena. Nada foi instalado. Veja em Segurança do Windows → Proteção contra vírus e ameaças → Histórico de proteção; se o arquivo for do pacote oficial do LARP, permita-o e tente de novo.'));
+    }
     if (!info.ok) return fail(T('Validação falhou: {v0}', { v0: info.problems.join(' ') }));
     if (info.integrity !== 'ok') log('warn', 'Integridade do larp.exe não verificável pelo BUILD.txt:', info.integrity);
 
@@ -244,7 +275,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     let migrated: string[] = [];
     if (job.migrateFrom && fs.existsSync(job.migrateFrom)) {
       onProgress({ phase: 'migrating' });
-      migrated = await migrate(job.migrateFrom, buildDir);
+      migrated = job.migrateMode === 'saves-only' ? await migrateSavesOnly(job.migrateFrom, buildDir) : await migrate(job.migrateFrom, buildDir);
     }
 
     // 7. Mover para o destino final e limpar

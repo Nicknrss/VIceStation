@@ -3,7 +3,7 @@
  * importa para o LARP é sempre a dedicada. Esta regra única vale para a build baixada, a
  * recomendação, o diagnóstico e o que a tela mostra.
  */
-import type { GpuDetails } from './types';
+import type { GpuDetails, LarpVariant } from './types';
 
 /** Integrada pelo nome; como reforço, AMD/Intel com 2 GB ou menos lidos do registro. */
 export function isIntegrated(g: GpuDetails): boolean {
@@ -27,6 +27,38 @@ export function primaryGpu(gpus: GpuDetails[] | null | undefined): GpuDetails | 
   const list = (gpus ?? []).filter(g => g.vendor === 'NVIDIA' || g.vendor === 'AMD' || g.vendor === 'Intel');
   const dedicated = list.filter(g => !isIntegrated(g)).sort((a, b) => (b.vramGB ?? 0) - (a.vramGB ?? 0));
   return dedicated[0] ?? list[0] ?? null;
+}
+
+/** Uma build do LARP que dá para baixar neste PC: uma por fabricante de placa detectada. */
+export interface BuildChoice {
+  variant: LarpVariant;
+  /** A placa daquele fabricante (a dedicada, se houver). */
+  gpu: GpuDetails;
+  integrated: boolean;
+  /** A da placa principal (dedicada): a que o VIceStation indica. Nunca vem do processador. */
+  recommended: boolean;
+}
+
+/** Builds possíveis, a recomendada primeiro. Com integrada e dedicada de fabricantes diferentes, são duas. */
+export function buildChoices(gpus: GpuDetails[] | null | undefined): BuildChoice[] {
+  const main = primaryGpu(gpus);
+  const out: BuildChoice[] = [];
+  for (const g of [main, ...(gpus ?? [])]) {
+    if (!g || (g.vendor !== 'NVIDIA' && g.vendor !== 'AMD' && g.vendor !== 'Intel')) continue;
+    if (out.some(c => c.variant === g.vendor)) continue;
+    out.push({ variant: g.vendor, gpu: g, integrated: isIntegrated(g), recommended: g === main });
+  }
+  return out;
+}
+
+/**
+ * A build a baixar: a escolhida pelo usuário em Atualizações, se ainda for uma das placas deste PC;
+ * senão, a da placa principal (dedicada).
+ */
+export function chosenVariant(gpus: GpuDetails[] | null | undefined, chosen: LarpVariant | null | undefined): LarpVariant | null {
+  const choices = buildChoices(gpus);
+  if (chosen && choices.some(c => c.variant === chosen)) return chosen;
+  return choices[0]?.variant ?? null;
 }
 
 /** Integrada e dedicada juntas: o Windows pode rodar o jogo na integrada sem a preferência certa. */

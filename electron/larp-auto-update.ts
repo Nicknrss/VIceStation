@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { InstallProgress, LarpAutoUpdateState, LarpVariant } from '../shared/types';
-import { compareVersions, pickFull } from '../shared/versions';
+import { compareVersions, coreVersion, pickFull } from '../shared/versions';
 import { inspectLarp } from './larp';
 import { installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
@@ -81,7 +81,7 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
       return state;
     }
     log('info', `Atualização automática do LARP: ${installed} → ${pick.release.tag} em ${s.larpDir}`);
-    set(deps, { status: 'installing', version: pick.release.tag, message: null });
+    set(deps, { status: 'installing', kind: 'update', version: pick.release.tag, message: null });
     const result = await installLarp({
       asset: pick.asset,
       version: pick.release.tag,
@@ -106,6 +106,63 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
   } finally {
     busy = false;
   }
+}
+
+/**
+ * Reinstalação limpa (Diagnóstico, código 0x80000003): baixa de novo a build FULL da versão instalada
+ * (ou a mais recente, se ela não estiver mais publicada) na mesma pasta, trazendo só os saves.
+ * Opções, controles, ajustes do F10 e o cache de shaders voltam ao padrão. A versão atual vira uma cópia
+ * em "Larp backups"; a data\ antiga fica em "(vX anterior)" porque não vem inteira (nada de saves é apagado).
+ */
+export async function runCleanReinstall(deps: AutoUpdateDeps): Promise<LarpAutoUpdateState> {
+  const s = deps.settings();
+  if (!s.larpDir || !fs.existsSync(path.join(s.larpDir, 'BUILD.txt'))) throw new Error(T('Nenhuma instalação do LARP City configurada.'));
+  if (busy || isInstalling()) throw new Error(T('Já existe uma instalação em andamento.'));
+  if (await deps.gameRunning()) throw new Error(T('Feche o jogo antes: os saves podem estar sendo gravados.'));
+  const info = await inspectLarp(s.larpDir, deps.detectedVendor());
+  const vendor = info.build?.vendor ?? deps.detectedVendor();
+  if (!vendor) throw new Error(T('Não foi possível saber o fabricante da build instalada.'));
+  const releases = await fetchReleases(deps.releasesCache);
+  if (releases.error && !releases.releases.length) throw new Error(T('Não foi possível consultar o GitHub: {v0}', { v0: releases.error }));
+  const installed = info.build?.version ? coreVersion(info.build.version) : null;
+  const same = installed
+    ? releases.releases
+        .filter(r => coreVersion(r.tag) === installed)
+        .map(r => ({ release: r, asset: r.assets.find(a => a.kind === 'FULL' && a.variant === vendor) }))
+        .find(x => x.asset)
+    : undefined;
+  const pick = same?.asset ? { release: same.release, asset: same.asset } : pickFull(releases.releases, vendor, s.includePrereleases);
+  if (!pick) throw new Error(T('Nenhuma build FULL do LARP City para {v0} foi encontrada.', { v0: vendor }));
+  busy = true;
+  const larpDir = s.larpDir;
+  log('info', `Reinstalação limpa do LARP (só saves): ${pick.release.tag} em ${larpDir}`);
+  set(deps, { status: 'installing', kind: 'reinstall', version: pick.release.tag, message: null });
+  void (async () => {
+    try {
+      const result = await installLarp({
+        asset: pick.asset,
+        version: pick.release.tag,
+        parentDir: path.dirname(larpDir),
+        targetDir: larpDir,
+        migrateFrom: larpDir,
+        migrateMode: 'saves-only',
+        detectedVendor: deps.detectedVendor(),
+        onProgress: deps.onProgress,
+      });
+      if (result.ok && result.larpDir) {
+        deps.onInstalled(result.larpDir);
+        set(deps, { status: 'done', message: result.message });
+      } else {
+        set(deps, { status: 'error', message: result.message });
+      }
+    } catch (error) {
+      log('error', 'Reinstalação limpa do LARP falhou:', error);
+      set(deps, { status: 'error', message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      busy = false;
+    }
+  })();
+  return state;
 }
 
 /** O usuário aceitou a versão anunciada: instala agora, ou quando o jogo fechar. */

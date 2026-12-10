@@ -1,7 +1,19 @@
-# VIceStation — status 1.5.0
+# VIceStation — status 1.5.1
 
 ## Resumo
-A 1.5.0 traz:
+A 1.5.1 traz:
+- **Reinstalação limpa para o código -2147483645 (0x80000003)**, por decisão do projeto: em toda parada com esse código, o Diagnóstico põe "Reinstalar o LARP do zero (ficam só os saves)" como primeira ação (`reinstall-larp`, com confirmação).
+  - `runCleanReinstall` (larp-auto-update.ts) baixa a FULL da mesma versão instalada (ou a mais recente, se ela não estiver mais publicada) e chama `installLarp` com `migrateMode: 'saves-only'`. Só vêm `data\7952987A\saves` e `storage`.
+  - A versão atual vira cópia em "Larp backups"; o resto da data\ antiga fica em "(vX anterior)", que nunca é apagada.
+  - O andamento usa o mesmo estado da atualização automática, com `kind: 'reinstall'` (textos próprios no aviso do topo e em Atualizações).
+- **Escolha da build em PC com vídeo integrado + dedicada de fabricantes diferentes** (`buildChoices` e `chosenVariant` em shared/gpu.ts e a setting `larpBuildVendor`, em que null = a recomendada).
+  - Atualizações mostra as opções, com a da dedicada marcada como Recomendada; tudo vem das placas de vídeo, nunca do nome do processador.
+  - A escolha vale para baixar, instalar, a validação do BUILD.txt e o aviso de build trocada ao jogar.
+  - Trocar de fabricante instala a build nova na pasta dela ("Larp AMD"…), ao lado da atual, levando saves, controles e opções; a atual não é tocada.
+  - Mesmo fabricante (ex.: Ryzen 5600G + RX 9060 XT) ou uma placa só: não há escolha.
+- **Falhas de instalação vão para o log.** Um log de usuário (1.2.5) mostrava vários "Baixando…" sem resultado nenhum. Agora antivírus é reconhecido de duas formas: pela mensagem do tar.exe ("virus"/"potentially unwanted") e pelo bin\larp.exe que some logo depois de extraído. Nos dois casos aparece uma mensagem que aponta para o Histórico de proteção.
+
+Resumo da 1.5.0:
 - **Pergunta "nova atualização encontrada, deseja atualizar?"** (`src/components/UpdatePrompt.tsx`), para o LARP City e para o VIceStation. As opções são Atualizar agora, Ver novidades e Agora não; o "Agora não" vale por versão até o app ser aberto de novo. O LARP vem primeiro.
   - LARP: `runAutoUpdate` só instala sozinho se `autoUpdateLarp` estiver ligado e `askBeforeUpdate` desligado. Senão fica em `available`, e o "Atualizar agora" chama `larp:update-now` → `approveAndRun()`, que instala aquela versão (ou espera o jogo fechar).
   - A página Atualizações tem três modos: Perguntar (padrão), Atualizar sozinho e Só avisar.
@@ -139,14 +151,22 @@ Dados do usuário: `%APPDATA%/vice-station/` (`settings.json`, `last-session.jso
 ## Plano das próximas versões
 - Conquistas automáticas de fato dependem da PR larpcity/larp#3313: ela foi aprovada, mas ainda não foi incluída numa versão do LARP. O VIceStation já lê o formato dela. Não abrimos uma PR própria, porque concorreria com essa (regras do `AGENTS.md` §3 do LARP).
 - A atualização do app 1.2.6 → 1.5.0 pelo próprio VIceStation (com a pergunta nova) só pode ser conferida de ponta a ponta depois de publicar a 1.5.0.
-- O aviso do Windows só aparece no app instalado; não é coberto pelos testes automáticos. A release não tem o `.blockmap`: o electron-updater cai para o download completo.
+- O aviso do Windows só aparece no app instalado; não é coberto pelos testes automáticos.
+- A causa dos downloads sem resultado no log de usuário da 1.2.5 não foi confirmada: o log daquela versão não registrava falhas. O texto do tar.exe para arquivo bloqueado por antivírus foi coberto só pelo padrão da mensagem do Windows, sem um caso real.
+- Na escolha de build, a atualização automática continua seguindo o fabricante da build instalada; trocar de fabricante é sempre pelo botão de instalar. A release não tem o `.blockmap`: o electron-updater cai para o download completo.
 - Mover a janela do jogo foi testado com uma janela de teste e com o segundo monitor real deste PC; com o jogo de verdade, ainda falta conferir numa sessão.
 - A recomendação e o ajuste automático foram testados com sessões simuladas; o ganho real de FPS no jogo depende de quem jogar e medir (a configuração foi aplicada no PC de teste, RX 9070 XT, e aguarda uma sessão).
 - Importar backups de outra pasta e exportar um save isolado.
 
 ## Verificação desta entrega
 Comandos executados no Windows 11 (build 26300, AMD Radeon RX 9070 XT, dois monitores):
-- `npm test`: **159 de 159 passando**. Novos ou alterados na 1.5.0:
+- `npm test`: **165 de 165 passando**. Novos ou alterados na 1.5.1:
+  - **reinstalação limpa:** BUILD.txt de novo; saves e storage ficaram; settings.ini do F10, controls.ini e cache sumiram; options.ini do pacote; cópia em "Larp backups" com os controles antigos; pasta "(vX anterior)" só com a data\ antiga;
+  - **diagnóstico:** 0x80000003 sempre com `reinstall-larp` primeiro (com confirmação); outros códigos sem ela;
+  - **antivírus:** pacote sem bin\larp.exe recusado com a mensagem de quarentena, sem deixar nada na pasta;
+  - **escolha de build:** Ryzen com gráfico + RTX mostra duas opções, a NVIDIA recomendada e marcada; instalar a NVIDIA, trocar para AMD e instalar põe "Larp AMD" ao lado, com os saves, sem tocar na NVIDIA; voltar à recomendada grava null; uma placa só não mostra a escolha; regras unitárias de `buildChoices`/`chosenVariant`, inclusive escolha inválida ignorada.
+- Conferido visualmente: a escolha de build em Atualizações (tema claro).
+- Na 1.5.0: **159 de 159**. Novos ou alterados na 1.5.0:
   - **pergunta do LARP:** aparece sozinha; "Agora não" não instala nem pergunta de novo na sessão; ao reabrir, pergunta outra vez; "Atualizar agora" instala com os saves e cria a cópia; Restaurar pela página volta à versão anterior sem mexer nos saves, e a versão deixada vira cópia;
   - **modos do LARP:** "Atualizar sozinho" instala sem pergunta; "Só avisar" mostra só o aviso e não baixa nada;
   - **pergunta do app:** "Agora não" deixa o aviso do topo; "Atualizar agora" baixa e reinicia; com "Perguntar antes" desligado, não há pergunta;

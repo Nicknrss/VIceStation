@@ -1,4 +1,4 @@
-import { primaryGpu } from '../../shared/gpu';
+import { chosenVariant, primaryGpu } from '../../shared/gpu';
 import { useCallback, useEffect, useState } from 'react';
 import type { GameArt, GameStatus, LarpAutoUpdateState, LarpInfo, LarpVariant, Profile, SystemInfo } from '../../shared/types';
 import { api } from '../api';
@@ -81,9 +81,8 @@ export function useGameStatus(): GameStatus | null {
 }
 
 /** Fabricante usado para escolher a build: placa dedicada AMD/NVIDIA primeiro; Intel (Arc) se for a única. */
-export function gpuVendor(sys: SystemInfo | null): LarpVariant | null {
-  const v = primaryGpu(sys?.gpuDetails)?.vendor;
-  return v === 'AMD' || v === 'NVIDIA' || v === 'Intel' ? v : null;
+export function gpuVendor(sys: SystemInfo | null, chosen?: LarpVariant | null): LarpVariant | null {
+  return chosenVariant(sys?.gpuDetails, chosen);
 }
 
 /**

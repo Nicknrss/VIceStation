@@ -26,7 +26,7 @@ export function useReleases() {
     void refresh();
   }, [refresh]);
 
-  const vendor = gpuVendor(settings.systemInfo);
+  const vendor = gpuVendor(settings.systemInfo, settings.larpBuildVendor);
   const recommended = data && vendor ? pickFull(data.releases, vendor, settings.includePrereleases) : null;
   return { data, loading, refresh, vendor, recommended };
 }

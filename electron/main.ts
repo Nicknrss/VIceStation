@@ -20,7 +20,7 @@ import { readGameSettings, settingsFile, validatePatch, writeGameSettings } from
 import { ensureSavesFolder, exportSaves, exportSettingsTo, importSaves, importSettingsFrom, SETTINGS_EXPORT_NAME } from './transfer';
 import { recommendFull } from './recommend';
 import { readPerf } from './perf';
-import { isHybrid, primaryGpu } from '../shared/gpu';
+import { chosenVariant, isHybrid, primaryGpu } from '../shared/gpu';
 import { backupConfig, decideAutoTune, entryFor, readAutoTune, restoreConfig, writeAutoTune, type SessionEnd } from './auto-tune';
 import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlockAchievement } from './achievements';
 import { startAchievementWatch } from './achievement-watch';
@@ -36,7 +36,7 @@ function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
 import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
-import { approveAndRun, getAutoUpdateState, runAutoUpdate, type AutoUpdateDeps } from './larp-auto-update';
+import { approveAndRun, getAutoUpdateState, runAutoUpdate, runCleanReinstall, type AutoUpdateDeps } from './larp-auto-update';
 import * as larpBackups from './larp-backups';
 import { configureGameDir, getStatus, launch, onStatusChange, stopGame } from './launcher';
 import { getLogFile, initLogger, log, readTail } from './logger';
@@ -174,9 +174,10 @@ function registerIpc(): void {
   });
 
   const gpuVendor = (): LarpVariant | null => {
-    // A dedicada, mesmo quando a integrada aparece antes na lista (notebooks, Ryzen com gráfico).
-    const v = primaryGpu(loadSettings().systemInfo?.gpuDetails)?.vendor;
-    return v === 'AMD' || v === 'NVIDIA' || v === 'Intel' ? v : null;
+    // A escolhida em Atualizações; senão a dedicada, mesmo quando a integrada aparece antes na lista.
+    // Sempre pela placa de vídeo, nunca pelo processador ("Ryzen … with Radeon Graphics").
+    const s = loadSettings();
+    return chosenVariant(s.systemInfo?.gpuDetails, s.larpBuildVendor);
   };
   const releasesCache = () => path.join(app.getPath('userData'), 'larp-releases.json');
 
@@ -217,12 +218,18 @@ function registerIpc(): void {
     if (!release || !asset) return { ok: false, message: releases.error ? T('Não foi possível consultar o GitHub: {v0}', { v0: releases.error }) : T('Build FULL não encontrada na release escolhida.') };
     // Atualização na pasta atual: a versão nova entra no lugar da instalada, e os saves vêm sempre junto.
     const current = loadSettings().larpDir;
-    const targetDir = req.replaceCurrent && current && fs.existsSync(path.join(current, 'BUILD.txt')) ? current : null;
-    const migrateFrom = targetDir ?? (typeof req.migrateFrom === 'string' && path.isAbsolute(req.migrateFrom) ? req.migrateFrom : null);
+    const hasCurrent = !!current && fs.existsSync(path.join(current, 'BUILD.txt'));
+    // Troca de build (PC com vídeo integrado e dedicada: o usuário escolheu outro fabricante em Atualizações):
+    // a build nova vai para a pasta dela ("Larp NVIDIA"…) ao lado da atual, com os saves; a atual não é tocada.
+    const currentVendor = hasCurrent && req.replaceCurrent ? (await inspectLarp(current, null)).build?.vendor : null;
+    const switching = !!currentVendor && currentVendor !== asset.variant;
+    const targetDir = req.replaceCurrent && hasCurrent && !switching ? current : null;
+    const migrateFrom = targetDir ?? (switching ? current : typeof req.migrateFrom === 'string' && path.isAbsolute(req.migrateFrom) ? req.migrateFrom : null);
+    if (switching) log('info', `Troca de build do LARP: ${currentVendor} → ${asset.variant}, ao lado de ${current}`);
     const result = await installLarp({
       asset,
       version: release.tag,
-      parentDir: req.parentDir,
+      parentDir: switching ? path.dirname(current!) : req.parentDir,
       targetDir,
       migrateFrom,
       detectedVendor: gpuVendor(),
@@ -743,6 +750,11 @@ function registerIpc(): void {
           if (zip) shell.showItemInFolder(zip);
           return zip ? T('Pacote de logs criado: {v0}', { v0: zip }) : T('O larp.exe zip-logs terminou, mas o pacote não foi encontrado.');
         }
+        case 'reinstall-larp': {
+          if (!larpUpdateDeps) throw new Error(T('Ação desconhecida.'));
+          const st = await runCleanReinstall(larpUpdateDeps);
+          return T('Reinstalação do LARP City {v0} iniciada. O andamento aparece no topo da página e em Atualizações.', { v0: st.version ?? '' });
+        }
         case 'enable-test-builds':
           updateSettings({ includePrereleases: true });
           return T('Builds de teste ativadas.');
@@ -867,8 +879,7 @@ if (!app.requestSingleInstanceLock()) {
       releasesCache: path.join(app.getPath('userData'), 'larp-releases.json'),
       detectedVendor: () => {
         const s = loadSettings();
-        const v = primaryGpu(s.systemInfo?.gpuDetails)?.vendor;
-        return v === 'AMD' || v === 'NVIDIA' || v === 'Intel' ? v : null;
+        return chosenVariant(s.systemInfo?.gpuDetails, s.larpBuildVendor);
       },
       gameRunning: async () => (await getStatus()).running,
       onInstalled: larpDir => updateSettings({ larpDir }),

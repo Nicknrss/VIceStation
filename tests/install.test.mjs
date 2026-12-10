@@ -4,6 +4,7 @@
  * builds de teste, download corrompido e funcionamento offline.
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -269,6 +270,145 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await run.page.waitForSelector('[data-testid="larp-backup"] strong:has-text("v9.9.9")');
     } finally {
       await safeClose(run.app);
+    }
+  });
+
+  test('Diagnóstico 0x80000003: reinstala do zero na mesma pasta, ficam só os saves; o resto vai para cópias', { timeout: 120000 }, async () => {
+    const ud = prepared('reinstall');
+    const home = tempDir('reinstall-home');
+    const current = makeFakeLarp(path.join(home, 'Larp AMD'), { vendor: 'AMD', version: '9.9.9-amd' });
+    const title = path.join(current, 'data', '7952987A');
+    for (const [rel, text] of [['saves/blob', 'meu save'], ['storage/profile', 'perfil'], ['settings.ini', 'resolution = 1280x720\n']]) {
+      fs.mkdirSync(path.dirname(path.join(title, rel)), { recursive: true });
+      fs.writeFileSync(path.join(title, rel), text);
+    }
+    fs.writeFileSync(path.join(current, 'controls.ini'), 'meus controles');
+    fs.writeFileSync(path.join(current, 'options.ini'), 'frame_rate = 30\n');
+    fs.mkdirSync(path.join(current, 'cache'));
+    fs.writeFileSync(path.join(current, 'cache', 'shaders.bin'), 'cache');
+    const s = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
+    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ ...s, larpDir: current }));
+    const { app, page, errors } = await launch(ud, { VICE_STATION_LARP_API: base, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '300' });
+    try {
+      // Espera a verificação de atualização terminar (já está na mais recente) e pede a reinstalação.
+      let r;
+      for (let i = 0; i < 60; i++) {
+        r = await page.evaluate(() => window.viceStation.runDiagnosisAction('reinstall-larp'));
+        if (r.ok) break;
+        await page.waitForTimeout(500);
+      }
+      assert.ok(r.ok, r.error);
+      assert.match(r.data, /v9\.9\.9/);
+      await page.waitForSelector('[data-testid="auto-update-banner"]:has-text("reinstalado do zero")', { timeout: 60000 });
+      assert.match(fs.readFileSync(path.join(current, 'BUILD.txt'), 'utf8'), /v9\.9\.9-amd/);
+      assert.equal(fs.readFileSync(path.join(title, 'saves', 'blob'), 'utf8'), 'meu save', 'saves ficaram');
+      assert.equal(fs.readFileSync(path.join(title, 'storage', 'profile'), 'utf8'), 'perfil', 'storage ficou');
+      assert.ok(!fs.existsSync(path.join(title, 'settings.ini')), 'ajustes do F10 voltaram ao padrão');
+      assert.ok(!fs.existsSync(path.join(current, 'controls.ini')), 'controles voltaram ao padrão');
+      assert.ok(!fs.existsSync(path.join(current, 'cache')), 'sem o cache antigo');
+      assert.match(fs.readFileSync(path.join(current, 'options.ini'), 'utf8'), /frame_rate = 60/, 'options.ini do pacote');
+      const [copy] = fs.readdirSync(path.join(home, 'Larp backups'));
+      assert.match(copy, /^Larp AMD v9\.9\.9 \(/, 'versão anterior guardada como cópia');
+      assert.equal(fs.readFileSync(path.join(home, 'Larp backups', copy, 'controls.ini'), 'utf8'), 'meus controles');
+      // O resto da data\ antiga (settings.ini) não estava na nova: a pasta antiga fica só com a data\.
+      const old = fs.readdirSync(home).find(n => n.startsWith('Larp AMD (v9.9.9'));
+      assert.ok(old, `pasta anterior com a data\\ antiga: ${fs.readdirSync(home)}`);
+      assert.deepEqual(fs.readdirSync(path.join(home, old)), ['data']);
+      assert.equal(fs.readFileSync(path.join(home, old, 'data', '7952987A', 'settings.ini'), 'utf8'), 'resolution = 1280x720\n');
+      assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('larp.exe some logo depois da extração (antivírus): recusa, explica e não instala nada', { timeout: 90000 }, async () => {
+    const name = 'larp-v9.9.9-amd-windows-amd-FULL.zip';
+    const rel = releasesData.find(r => r.tag_name === 'v9.9.9');
+    const a = rel.assets.find(x => x.name === name);
+    const saved = { buf: files.get(name), digest: a.digest, size: a.size };
+    const work = tempDir('noexe');
+    makeFakeLarp(path.join(work, 'Larp'), { vendor: 'AMD', version: '9.9.9-amd' });
+    fs.rmSync(path.join(work, 'Larp', 'bin', 'larp.exe'));
+    const zip = path.join(work, 'x.zip');
+    execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-cf', zip, '-C', work, 'Larp']);
+    const buf = fs.readFileSync(zip);
+    files.set(name, buf);
+    Object.assign(a, { digest: `sha256:${sha256(buf)}`, size: buf.length });
+    const ud = prepared('noexe');
+    const dest = tempDir('noexe-dest');
+    const { app, page } = await launch(ud, { VICE_STATION_LARP_API: base, VICE_STATION_TEST_PICK_INSTALL_DIR: dest });
+    try {
+      await navigate(page, 'updates', 'Atualizações');
+      await page.click('[data-testid="choose-install-dir"]');
+      await page.click('[data-testid="start-install"]');
+      const err = page.locator('[data-testid="install-result"]');
+      await err.waitFor({ timeout: 60000 });
+      assert.match(await err.innerText(), /quarentena/);
+      assert.deepEqual(fs.readdirSync(dest), [], 'nada ficou na pasta');
+    } finally {
+      await safeClose(app);
+      files.set(name, saved.buf);
+      Object.assign(a, { digest: saved.digest, size: saved.size });
+    }
+  });
+
+  test('integrada AMD + RTX: Atualizações pergunta qual build, indica a NVIDIA; trocar para AMD instala ao lado com os saves', { timeout: 150000 }, async () => {
+    const ud = prepared('hybrid');
+    const s = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
+    s.systemInfo.cpu = s.systemInfo.cpuName = 'AMD Ryzen 7 5800H with Radeon Graphics';
+    s.systemInfo.gpuDetails = [
+      { name: 'AMD Radeon(TM) Graphics', vendor: 'AMD', vramGB: 0.5, vramSource: 'registry', driver: '1', deviceId: 'PCI\\VEN_1002' },
+      { name: 'NVIDIA GeForce RTX 3060 Laptop GPU', vendor: 'NVIDIA', vramGB: 6, vramSource: 'registry', driver: '1', deviceId: 'PCI\\VEN_10DE' },
+    ];
+    fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify(s));
+    const dest = tempDir('hybrid-dest');
+    const { app, page, errors } = await launch(ud, { VICE_STATION_LARP_API: base, VICE_STATION_TEST_PICK_INSTALL_DIR: dest });
+    try {
+      await navigate(page, 'updates', 'Atualizações');
+      await page.waitForSelector('[data-testid="build-choice"]');
+      await page.waitForSelector('[data-testid="build-choice-NVIDIA"]:checked');
+      assert.match(await page.locator('[data-testid="build-choice"] label:has([data-testid="build-choice-NVIDIA"])').innerText(), /Recomendada[\s\S]*RTX 3060/);
+      assert.match(await page.locator('[data-testid="build-choice"] label:has([data-testid="build-choice-AMD"])').innerText(), /Vídeo integrado: AMD Radeon\(TM\) Graphics/);
+      await page.waitForSelector('[data-testid="latest-version"]:has-text("v9.9.9")');
+      // Instala a indicada (NVIDIA).
+      await page.click('[data-testid="choose-install-dir"]');
+      await page.click('[data-testid="start-install"]');
+      await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.9")', { timeout: 60000 });
+      const nv = path.join(dest, 'Larp NVIDIA');
+      assert.match(fs.readFileSync(path.join(nv, 'BUILD.txt'), 'utf8'), /NVIDIA/);
+      fs.mkdirSync(path.join(nv, 'data', '7952987A', 'saves'), { recursive: true });
+      fs.writeFileSync(path.join(nv, 'data', '7952987A', 'saves', 'blob'), 'meu save');
+      // O usuário escolhe a AMD: o app avisa a diferença e instala a AMD numa pasta própria.
+      await page.click('[data-testid="build-choice-AMD"]');
+      await page.waitForSelector('[data-testid="update-status"]:has-text("instalada é NVIDIA; a escolhida é AMD")');
+      assert.equal(readSettings(ud).larpBuildVendor, 'AMD');
+      await page.waitForSelector('[data-testid="install-dir-hint"]:has-text("pasta própria")');
+      await page.click('[data-testid="start-install"]');
+      await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.9-amd")', { timeout: 60000 });
+      const amd = path.join(dest, 'Larp AMD');
+      assert.equal(readSettings(ud).larpDir, amd);
+      assert.equal(fs.readFileSync(path.join(amd, 'data', '7952987A', 'saves', 'blob'), 'utf8'), 'meu save', 'saves vieram junto');
+      assert.match(fs.readFileSync(path.join(nv, 'BUILD.txt'), 'utf8'), /NVIDIA/, 'a NVIDIA ficou como estava');
+      assert.deepEqual(fs.readdirSync(dest).sort(), ['Larp AMD', 'Larp NVIDIA']);
+      await page.waitForSelector('[data-testid="update-status"]:has-text("versão mais recente")');
+      // Voltar à indicada grava null (segue a dedicada).
+      await page.click('[data-testid="build-choice-NVIDIA"]');
+      await page.waitForTimeout(300);
+      assert.equal(readSettings(ud).larpBuildVendor, null);
+      assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('uma placa só: sem a escolha de build', { timeout: 60000 }, async () => {
+    const { app, page } = await launch(prepared('single'), { VICE_STATION_LARP_API: base });
+    try {
+      await navigate(page, 'updates', 'Atualizações');
+      await page.waitForSelector('[data-testid="latest-version"]:has-text("v9.9.9")');
+      assert.equal(await page.locator('[data-testid="build-choice"]').count(), 0);
+    } finally {
+      await safeClose(app);
     }
   });
 

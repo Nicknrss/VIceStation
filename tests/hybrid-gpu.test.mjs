@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
-const { isHybrid, isIntegrated, primaryGpu } = await import('../shared/gpu.ts');
+const { buildChoices, chosenVariant, isHybrid, isIntegrated, primaryGpu } = await import('../shared/gpu.ts');
 
 const TEST_KEY = 'HKCU\\Software\\VIceStationTest\\UserGpuPreferences';
 after(async () => {
@@ -73,6 +73,24 @@ const regValue = exe => {
     return '';
   }
 };
+
+describe('qual build baixar', () => {
+  test('Ryzen com gráfico + RTX: duas opções, a NVIDIA (dedicada) indicada; a escolha do usuário vale', () => {
+    const c = buildChoices([ryzenIgpu, rtx]);
+    assert.deepEqual(c.map(x => [x.variant, x.recommended, x.integrated]), [['NVIDIA', true, false], ['AMD', false, true]]);
+    assert.equal(chosenVariant([ryzenIgpu, rtx], null), 'NVIDIA');
+    assert.equal(chosenVariant([ryzenIgpu, rtx], 'AMD'), 'AMD');
+    // Uma escolha que não é de nenhuma placa deste PC (outro PC, placa trocada) é ignorada.
+    assert.equal(chosenVariant([ryzenIgpu, rtx], 'Intel'), 'NVIDIA');
+  });
+  test('mesmo fabricante (Ryzen 5600G + RX 9060 XT) ou uma placa só: nada a escolher', () => {
+    const rx = gpu('AMD Radeon RX 9060 XT', 'AMD', 16);
+    assert.deepEqual(buildChoices([ryzenIgpu, rx]).map(x => x.variant), ['AMD']);
+    assert.equal(buildChoices([ryzenIgpu, rx])[0].gpu.name, rx.name);
+    assert.equal(buildChoices([rtx]).length, 1);
+    assert.equal(chosenVariant([], 'NVIDIA'), null);
+  });
+});
 
 describe('integrada + dedicada no app', () => {
   test('build NVIDIA aceita sem aviso, Visão geral e Recomendado mostram a RTX, e ao jogar o Windows recebe a preferência para os dois executáveis', { timeout: 90000 }, async () => {

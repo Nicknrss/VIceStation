@@ -3,7 +3,8 @@ import type { InstallDirChoice, InstallProgress, LarpAutoUpdateState, LarpBackup
 import { compareVersions, coreVersion } from '../../../shared/versions';
 import { LARP_REPO } from '../../../shared/types';
 import { api } from '../../api';
-import { InstallLarp } from '../../components/InstallLarp';
+import { InstallLarp, variantLabel } from '../../components/InstallLarp';
+import { buildChoices } from '../../../shared/gpu';
 import { ReleaseNotes } from '../../components/ReleaseNotes';
 import { useApp } from '../../state/AppContext';
 import { useLarpAutoUpdate, useLarpInfo } from '../../state/useGame';
@@ -29,7 +30,10 @@ export function UpdatesPage() {
   const installed = larp.info?.build?.version ?? null;
   const latest = recommended?.release.tag ?? null;
   const newer = installed && latest ? compareVersions(latest, installed) > 0 : false;
-  const flowVisible = !autoRunning && (!installed || newer || showInstall);
+  // PC com vídeo integrado e dedicada: a build escolhida pode ser de outro fabricante que a instalada.
+  const installedVendor = larp.info?.build?.vendor ?? null;
+  const switchBuild = !!installed && !!installedVendor && !!vendor && installedVendor !== vendor;
+  const flowVisible = !autoRunning && (!installed || newer || showInstall || switchBuild);
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale) : '?');
   const history = (data?.releases ?? []).filter(r => (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.variant === vendor))).slice(0, 10);
 
@@ -62,11 +66,18 @@ export function UpdatesPage() {
         )}
         {!vendor && <div className="inline-result error">{t('vendorNoGpu')}</div>}
         {vendor && data && !recommended && !data.error && <div className="inline-result error">{t('noBuildForGpu', { vendor })}</div>}
+        <BuildChoice />
 
         {recommended && (
           <>
             <h2 data-testid="update-status">
-              {!installed ? t('notInstalled') : newer ? t('updateAvailable', { version: latest ?? '' }) : t('upToDate')}
+              {!installed
+                ? t('notInstalled')
+                : switchBuild
+                  ? t('buildSwitchStatus', { installed: variantLabel(installedVendor!), chosen: variantLabel(vendor!) })
+                  : newer
+                    ? t('updateAvailable', { version: latest ?? '' })
+                    : t('upToDate')}
             </h2>
             {auto && <AutoUpdateStatus state={auto} />}
             {done && !flowVisible && (
@@ -80,6 +91,7 @@ export function UpdatesPage() {
                 release={recommended.release}
                 asset={recommended.asset}
                 moveTo={moveTo}
+                switching={switchBuild}
                 onInstalled={(_dir, message) => {
                   setDone(message);
                   setShowInstall(false);
@@ -88,7 +100,7 @@ export function UpdatesPage() {
                 }}
               />
             )}
-            {installed && !newer && !showInstall && (
+            {installed && !newer && !showInstall && !switchBuild && (
               <>
                 {data?.fetchedAt && (
                   <div className="muted-note" data-testid="last-check">
@@ -197,6 +209,41 @@ export function UpdatesPage() {
   );
 }
 
+/**
+ * PC com vídeo integrado e placa dedicada de fabricantes diferentes (ex.: Intel UHD + NVIDIA, Ryzen com gráfico + NVIDIA):
+ * o usuário escolhe qual build baixar. A indicada é sempre a da placa dedicada, nunca a do processador.
+ */
+function BuildChoice() {
+  const { t, settings, update } = useApp();
+  const choices = buildChoices(settings.systemInfo?.gpuDetails);
+  if (choices.length < 2) return null;
+  const current = choices.find(c => c.variant === settings.larpBuildVendor) ?? choices[0];
+  return (
+    <fieldset className="update-mode" data-testid="build-choice">
+      <legend>{t('buildChoiceTitle')}</legend>
+      <p className="muted-note">{t('buildChoiceHint')}</p>
+      {choices.map(c => (
+        <label key={c.variant} className="check-row">
+          <input
+            type="radio"
+            name="larp-build-vendor"
+            checked={current.variant === c.variant}
+            onChange={() => void update({ larpBuildVendor: c.recommended ? null : c.variant })}
+            data-testid={`build-choice-${c.variant}`}
+          />
+          <span>
+            <strong>
+              {t('buildChoiceOption', { vendor: variantLabel(c.variant) })}
+              {c.recommended && <span className="badge" data-testid="build-choice-recommended">{t('buildChoiceRecommended')}</span>}
+            </strong>
+            <small>{t(c.integrated ? 'buildChoiceIntegrated' : 'buildChoiceDedicated', { gpu: c.gpu.name })}</small>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 /** Andamento da atualização automática feita em segundo plano pelo main process. */
 function AutoUpdateStatus({ state }: { state: LarpAutoUpdateState }) {
   const { t } = useApp();
@@ -208,7 +255,7 @@ function AutoUpdateStatus({ state }: { state: LarpAutoUpdateState }) {
     return (
       <div className="progress-block" data-testid="auto-update-progress">
         <div className="progress-head">
-          <span>{t('autoUpdateInstalling', { version })}</span>
+          <span>{t(state.kind === 'reinstall' ? 'larpReinstallInstalling' : 'autoUpdateInstalling', { version })}</span>
           {pct !== null && <b>{pct}%</b>}
         </div>
         <div className={`progress-track big${pct === null ? ' indeterminate' : ''}`}>
@@ -223,7 +270,7 @@ function AutoUpdateStatus({ state }: { state: LarpAutoUpdateState }) {
     );
   }
   if (state.status === 'waiting-game') return <div className="muted-note" data-testid="auto-update-waiting">{t('autoUpdateWaiting', { version })}</div>;
-  if (state.status === 'done') return <div className="inline-result ok" data-testid="auto-update-done">{t('autoUpdateDone', { version })}</div>;
+  if (state.status === 'done') return <div className="inline-result ok" data-testid="auto-update-done">{t(state.kind === 'reinstall' ? 'larpReinstallDone' : 'autoUpdateDone', { version })}</div>;
   if (state.status === 'error' && state.message) return <div className="inline-result error" data-testid="auto-update-error">{t('autoUpdateError', { error: state.message })}</div>;
   return null;
 }

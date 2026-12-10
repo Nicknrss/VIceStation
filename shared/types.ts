@@ -3,7 +3,7 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.5.1';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -69,6 +69,11 @@ export interface Settings {
   autoUpdateLarp: boolean;
   /** Antes de instalar uma versão nova (do LARP ou do VIceStation), perguntar. Padrão: sim. */
   askBeforeUpdate: boolean;
+  /**
+   * PC com vídeo integrado e placa dedicada de fabricantes diferentes: a build do LARP que o usuário escolheu
+   * em Atualizações. null = a recomendada (a da placa dedicada).
+   */
+  larpBuildVendor: LarpVariant | null;
   /** Última pasta escolhida para instalar o LARP City. */
   installParentDir: string | null;
   /** Pasta dos backups de saves; null = %APPDATA%\vice-station\backups. */
@@ -321,6 +326,8 @@ export interface LarpAutoUpdateState {
   status: 'idle' | 'checking' | 'up-to-date' | 'available' | 'waiting-game' | 'installing' | 'done' | 'error';
   /** Versão sendo instalada ou instalada. */
   version: string | null;
+  /** O que está sendo instalado: atualização (padrão) ou reinstalação limpa pelo Diagnóstico. */
+  kind?: 'update' | 'reinstall';
   message: string | null;
   at: string | null;
 }
@@ -438,7 +445,8 @@ export type DiagnosisActionId =
   | 'open-updates'
   | 'open-logs'
   | 'open-game-folder'
-  | 'rt-local-low';
+  | 'rt-local-low'
+  | 'reinstall-larp';
 
 export interface DiagnosisAction {
   id: DiagnosisActionId;

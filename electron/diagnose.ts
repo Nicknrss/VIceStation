@@ -166,6 +166,15 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     description: T('Ferramenta do próprio LARP: junta os logs num .zip para relatar o problema. Confira o conteúdo antes de compartilhar.'),
   };
 
+  // 0x80000003: a correção mais segura é reinstalar o LARP do zero, ficando só com os saves (decisão do projeto).
+  const reinstall: DiagnosisAction = {
+    id: 'reinstall-larp',
+    label: T('Reinstalar o LARP do zero (ficam só os saves)'),
+    description: T('Baixa a build FULL de novo na mesma pasta e traz só os saves. Opções, controles, ajustes do F10 e o cache de shaders voltam ao padrão; a versão atual vira uma cópia em "Larp backups".'),
+    confirm: T('O VIceStation vai reinstalar o LARP City do zero, na mesma pasta:\n\n• ficam só os saves (data\\7952987A\\saves e storage);\n• options.ini, controles, ajustes do F10 e o cache de shaders voltam ao padrão (o primeiro início monta o cache de novo e pode demorar);\n• a versão atual vira uma cópia em "Larp backups", e o resto da pasta data\\ antiga fica em "(vX anterior)".\n\nFeche o jogo antes. Continuar?'),
+  };
+  const reinstallStep = T('Para este código, a correção mais segura é reinstalar o LARP do zero mantendo só os saves: isso desfaz qualquer arquivo ou ajuste que tenha ficado em mau estado.');
+
   const find = (re: RegExp, label: string) => {
     const m = re.exec(logs);
     if (m) evidence.push(`${label}: "${m[0].trim().slice(0, 160)}"`);
@@ -320,8 +329,9 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
         id: 'stream-budget-low',
         title: T('O jogo travou esperando o streaming de texturas'),
         cause: T('A verificação de travamento do próprio jogo disparou porque o espaço de streaming ficou pequeno demais. Um stream_budget manual abaixo do automático causa isso.'),
-        steps: [T('Volte o stream_budget para default no options.ini.'), T('Para economizar VRAM, baixe a qualidade das texturas no menu F10, em vez de baixar o stream_budget.')],
+        steps: [reinstallStep, T('Volte o stream_budget para default no options.ini.'), T('Para economizar VRAM, baixe a qualidade das texturas no menu F10, em vez de baixar o stream_budget.')],
         actions: [
+          reinstall,
           { id: 'stream-budget-default', label: 'stream_budget = default', description: T('Grava stream_budget = default no options.ini.'), done: !options.stream_budget || options.stream_budget === 'default' },
           zipLogs,
         ],
@@ -335,8 +345,9 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
         id: 'series-s-native',
         title: T('Perfil Series S não aceita DLAA em 1920x1080 nativo'),
         cause: T('O modo nativo do upscaler (DLAA) em 1920x1080 não é suportado no perfil Series S.'),
-        steps: [T('Volte o modo do upscaler para o padrão do jogo, ou use o perfil Series X.')],
+        steps: [reinstallStep, T('Volte o modo do upscaler para o padrão do jogo, ou use o perfil Series X.')],
         actions: [
+          reinstall,
           { id: 'upscaler-mode-default', label: T('Modo do upscaler: padrão'), description: T('Grava upscaler_mode = default no settings.ini.'), done: gameSettings.upscaler_mode !== 'native' },
           zipLogs,
         ],
@@ -350,8 +361,9 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
         id: 'custom-resolution',
         title: T('Resolução personalizada não suportada nesta build'),
         cause: T('A build do LARP não aceitou a resolução definida no settings.ini ao iniciar (corrigido nas versões mais novas).'),
-        steps: [T('Volte a resolução para o padrão do jogo (remove o efeito da linha resolution do settings.ini).'), 'Ou atualize o LARP City.'],
+        steps: [reinstallStep, T('Volte a resolução para o padrão do jogo (remove o efeito da linha resolution do settings.ini).'), T('Ou atualize o LARP City.')],
         actions: [
+          reinstall,
           { id: 'reset-resolution', label: T('Voltar a resolução para o padrão'), description: T('Grava resolution = default no settings.ini.'), done: !gameSettings.resolution || gameSettings.resolution === 'default' },
           { id: 'open-updates', label: T('Abrir Atualizações'), description: T('Ver se há versão mais nova.') },
         ],
@@ -362,7 +374,8 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
 
   // Parada do jogo (int3) num ponto que o guia não lista: com stream_budget manual, vale testar o automático,
   // porque o guia liga budgets baixos a paradas do próprio jogo. É uma sugestão, não a causa confirmada.
-  const manualBudget = code === CODES.breakpoint && /^\d+$/.test(options.stream_budget ?? '');
+  const isBreakpoint = code === CODES.breakpoint;
+  const manualBudget = isBreakpoint && /^\d+$/.test(options.stream_budget ?? '');
   if (manualBudget) evidence.push(`options.ini: stream_budget = ${options.stream_budget}`);
   return {
     ...base,
@@ -370,11 +383,13 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     title: T('O jogo fechou com o código {v0} ({v1})', { v0: code, v1: hex(code) }),
     cause: T('Este erro não está no guia de erros comuns. O play.log e o crashes.log costumam ter os detalhes.'),
     steps: [
+      ...(isBreakpoint ? [reinstallStep] : []),
       ...(manualBudget ? [T('O options.ini tem stream_budget = {v0}. O guia do LARP liga valores manuais abaixo do automático a paradas do próprio jogo: vale testar com default.', { v0: options.stream_budget })] : []),
       T('Veja o play.log em Meu jogo.'),
       T('Gere o pacote de logs e relate em github.com/larpcity/larp/issues, conferindo antes se não há dados pessoais.'),
     ],
     actions: [
+      ...(isBreakpoint ? [reinstall] : []),
       ...(manualBudget ? [{ id: 'stream-budget-default' as const, label: 'stream_budget = default', description: T('Grava stream_budget = default no options.ini.') }] : []),
       zipLogs,
       { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },

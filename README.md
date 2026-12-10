@@ -31,6 +31,7 @@
 ## Contents
 
 - [Get started](#get-started)
+- [New in 1.5.1](#new-in-151)
 - [New in 1.5.0](#new-in-150)
 - [New in 1.2.6](#new-in-126)
 - [New in 1.2.0](#new-in-120)
@@ -55,6 +56,14 @@
 3. **Press Play.** The first launch of each LARP version builds the shader cache, which can take 30 to 60 minutes on the start screen. After that, it starts quickly.
 
 **You need:** Windows 10 or 11 (64-bit) and a graphics card with DirectX 12 Ultimate, which LARP City requires: NVIDIA RTX 20 or newer, AMD RX 6000 or newer, or Intel Arc ([requirements](https://github.com/larpcity/larp)). NVIDIA GTX 10/16, AMD RX 400/500, RX Vega, RX 5000 and most integrated graphics are not supported; VIceStation tells you before you play.
+
+## New in 1.5.1
+
+| | |
+| --- | --- |
+| 🧹 **Clean reinstall for 0x80000003** | When the game stops with -2147483645, the Troubleshooter offers to reinstall LARP from scratch keeping only your saves. The old version is kept as a backup. |
+| 🎛️ **Pick the build on hybrid PCs** | With integrated and dedicated graphics from different vendors, **Updates** asks which build to download and recommends the dedicated card's. |
+| 🛡️ **Clearer install errors** | Failed installs are logged, and antivirus blocks are explained. |
 
 ## New in 1.5.0
 
@@ -96,7 +105,7 @@ Full list in the [changelog](CHANGELOG.md).
 
 - **Already have it? Just point to it.** During setup, VIceStation first asks whether LARP City is already on your PC. If it is, you select its folder and VIceStation checks it. If not, it downloads it for you.
 
-- **The right build, automatically.** VIceStation detects your graphics card (NVIDIA, AMD or Intel Arc) and downloads the matching **FULL** build from the official releases. On laptops and PCs with both integrated and dedicated graphics, it always goes by the dedicated card. Before it starts, it shows the free and needed disk space.
+- **The right build, automatically.** VIceStation detects your graphics card (NVIDIA, AMD or Intel Arc) and downloads the matching **FULL** build from the official releases. On laptops and PCs with both integrated and dedicated graphics, it recommends the dedicated card's build; if the two are from different vendors, **Updates** lets you choose which one to download. It goes by the graphics cards, never by the processor's name. Before it starts, it shows the free and needed disk space.
 - **Nothing unchecked gets installed.**
   - Each download is verified against the SHA-256 that GitHub publishes.
   - After extracting, `BUILD.txt` must confirm the build type and vendor, and that `larp.exe` is unchanged.
@@ -288,7 +297,7 @@ That's `rt_local_shadows` above Low, a known LARP issue ([#2806](https://github.
 <details>
 <summary><b>My laptop has two graphics cards. Which one does the game use?</b></summary>
 
-The dedicated one. VIceStation picks the build, the recommendation and the diagnosis for the dedicated card, and before each session it sets the Windows high-performance preference for the game, so it doesn't run on the integrated graphics. You can turn that off in **Settings**; the option only shows up on PCs with both kinds of card.
+The dedicated one. VIceStation recommends the build, the settings and the diagnosis for the dedicated card (if the integrated graphics are from another vendor, **Updates** lets you pick that build instead), and before each session it sets the Windows high-performance preference for the game, so it doesn't run on the integrated graphics. You can turn that off in **Settings**; the option only shows up on PCs with both kinds of card.
 </details>
 
 <details>

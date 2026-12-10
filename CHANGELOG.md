@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.1 (2026-12-10)
+
+### Added
+- **Clean reinstall for exit code -2147483645 (0x80000003).** When the game stops with this code, the Troubleshooter now puts **Reinstall LARP from scratch (only saves are kept)** first. VIceStation downloads the FULL build of the installed version again into the same folder and brings over only the saves (`data\7952987A\saves` and `storage`). Options, controls, F10 settings and the shader cache go back to defaults. Nothing is lost: the current version becomes a backup in `Larp backups`, and the rest of the old `data\` folder is kept in `(vX previous)`.
+- **Choose which LARP build to download on PCs with integrated and dedicated graphics.** When the two are from different vendors (for example a Ryzen with Radeon graphics and an NVIDIA card), **Updates** asks which build to download and marks the dedicated card's build as **Recommended**. The recommendation looks only at the graphics cards, never at the processor's name. Picking another vendor installs that build in its own folder next to the current one, with your saves, controls and options; the current installation isn't deleted.
+
+### Fixed
+- A LARP installation that fails now always writes the reason to VIceStation's log. Before, a download that didn't finish left no trace.
+- If an antivirus (usually Windows Defender) blocks or quarantines LARP files during installation, VIceStation now says so and points to **Windows Security → Protection history**, instead of a generic error.
+
 ## 1.5.0 (2026-12-10)
 
 ### Added

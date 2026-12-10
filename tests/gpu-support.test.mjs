@@ -97,6 +97,8 @@ describe('diagnóstico: logs reais', () => {
     assert.equal(d.id, 'stream-budget-low');
     const a = d.actions.find(x => x.id === 'stream-budget-default');
     assert.equal(a.done, false);
+    assert.equal(d.actions[0].id, 'reinstall-larp', 'reinstalar do zero é a primeira opção para 0x80000003');
+    assert.ok(d.actions[0].confirm);
   });
 
   test('+0x2219650: Series S com DLAA nativo', () => {
@@ -104,16 +106,20 @@ describe('diagnóstico: logs reais', () => {
     const d = dg.diagnose(ctx(-2147483645, { profile: 'series-s' }));
     assert.equal(d.id, 'series-s-native');
     assert.ok(d.actions.some(x => x.id === 'upscaler-mode-default'));
+    assert.equal(d.actions[0].id, 'reinstall-larp');
   });
 
   test('parada fora do guia com stream_budget manual: sugere default, sem afirmar a causa', () => {
     write('ok\n', 'breakpoint at game_scarlett_master.exe+0x1330a44\n', '[streaming]\nstream_budget = 2500\n');
     const d = dg.diagnose(ctx(-2147483645));
     assert.equal(d.id, 'unknown');
-    assert.equal(d.actions[0].id, 'stream-budget-default');
-    assert.match(d.steps[0], /2500/);
+    assert.deepEqual(d.actions.slice(0, 2).map(a => a.id), ['reinstall-larp', 'stream-budget-default']);
+    assert.match(d.steps[0], /reinstalar o LARP do zero/);
+    assert.match(d.steps[1], /2500/);
     write('ok\n', 'breakpoint at game_scarlett_master.exe+0x1330a44\n');
-    assert.equal(dg.diagnose(ctx(-2147483645)).actions[0].id, 'zip-logs');
+    assert.deepEqual(dg.diagnose(ctx(-2147483645)).actions.slice(0, 2).map(a => a.id), ['reinstall-larp', 'zip-logs']);
+    // Outros códigos não oferecem a reinstalação.
+    assert.ok(!dg.diagnose(ctx(-1)).actions.some(a => a.id === 'reinstall-larp'));
   });
 
   test('verificação preventiva da placa', async () => {
