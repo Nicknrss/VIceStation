@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 (2026-12-10)
+
+### Alterado
+- **Conquistas automáticas no formato da proposta oficial do LARP.** Já existe uma proposta aprovada no LARP City, ainda não incluída numa versão (larpcity/larp#3313, issue #3188), que guarda o progresso das conquistas. O VIceStation passa a ler:
+  - o arquivo `data\7952987A\achievements.txt`;
+  - a linha `achievement unlocked id=<n>` do `play.log`.
+  Cada conquista conta uma vez, mesmo que apareça nos dois. Uma conquista desmarcada não volta ao reler o mesmo arquivo. O formato anterior continua aceito.
+
 ## 1.0.0 (2026-12-09)
 
 ### Destaques finais

@@ -182,6 +182,31 @@ describe('detecção automática (play.log)', () => {
     assert.deepEqual(store.dismissPending(dir, '99').pending, []);
   });
 
+  test('formato da proposta larpcity/larp#3313: achievements.txt e "achievement unlocked" no play.log', () => {
+    assert.deepEqual(watch.parseAchievementsFile('# larp achievement progress: <id>\\t<percent>, the highest the title reported\r\n12\t100\n3\t40\nlixo\n 50 100 \n'), ['12', '50']);
+    const larp = tempDir('larp-3313');
+    const ud = tempDir('ud-3313');
+    fs.mkdirSync(path.join(larp, 'data', '7952987A'), { recursive: true });
+    fs.mkdirSync(path.join(larp, 'logs'), { recursive: true });
+    fs.writeFileSync(path.join(larp, 'data', '7952987A', 'achievements.txt'), '# x\n12\t100\n3\t40\n');
+    const now = new Date('2026-12-10T08:00:00Z');
+    let r = watch.scanPlayLog(larp, ud, now);
+    assert.deepEqual(r.pendingAdded, ['12']);
+    store.assignXboxId(ud, '12', 'baited-my-tackle');
+    assert.equal(store.readAchievements(ud).unlocked['baited-my-tackle'].at, '2026-12-10T08:00:00.000Z');
+    // Desmarcada, reler o mesmo arquivo não a desbloqueia de novo.
+    store.lockAchievement(ud, 'baited-my-tackle');
+    assert.deepEqual(watch.scanPlayLog(larp, ud).newly, []);
+    // Uma conquista nova chega pelo log (com data) e pelo arquivo: conta uma vez só.
+    fs.writeFileSync(path.join(larp, 'logs', 'play.log'), `${E}[2m2026-12-10T09:00:00.5Z${E}[0m ${E}[32m INFO${E}[0m ${E}[2mlarp_hle::achievements${E}[0m${E}[2m:${E}[0m achievement unlocked ${E}[3mid${E}[0m${E}[2m=${E}[0m3`);
+    fs.writeFileSync(path.join(larp, 'data', '7952987A', 'achievements.txt'), '# x\n12\t100\n3\t100\n');
+    r = watch.scanPlayLog(larp, ud);
+    assert.deepEqual(r.pendingAdded, ['3']);
+    assert.deepEqual(r.state.pending, [{ xboxId: '3', at: '2026-12-10T09:00:00.500Z' }]);
+    store.dismissPending(ud, '3');
+    assert.deepEqual(watch.scanPlayLog(larp, ud).pendingAdded, []);
+  });
+
   test('a última conquista detectada desbloqueia também a Mítica, com origem automática', () => {
     const dir = tempDir('ach-auto-m');
     const last = others.at(-1);

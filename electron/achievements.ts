@@ -141,6 +141,8 @@ export interface DetectedEvent {
   percent: number;
   /** Data da linha no log (ISO). */
   at: string;
+  /** Sem data própria (achievements.txt): o id conta uma vez só, seja qual for a data. */
+  once?: boolean;
 }
 
 export interface DetectResult extends UnlockResult {
@@ -161,10 +163,17 @@ export function applyDetected(dir: string, events: DetectedEvent[]): DetectResul
   let changed = false;
   for (const e of events) {
     if (!XBOX_ID.test(e.xboxId) || !validDate(e.at) || e.percent < 100) continue;
-    const key = `${e.at}|${e.xboxId}`;
+    // O achievements.txt guarda o máximo de cada id: um id com 100% conta uma vez só. Uma linha do
+    // play.log desse id já vale pelo arquivo também.
+    const fileKey = `file|${e.xboxId}`;
+    const key = e.once ? fileKey : `${e.at}|${e.xboxId}`;
     if (seen.has(key)) continue;
     seen.add(key);
     doc.seen.push(key);
+    if (!e.once && !seen.has(fileKey)) {
+      seen.add(fileKey);
+      doc.seen.push(fileKey);
+    }
     changed = true;
     const id = doc.xboxIds[e.xboxId];
     if (id) newly.push(...unlockIn(doc, id, 'auto', e.at));
