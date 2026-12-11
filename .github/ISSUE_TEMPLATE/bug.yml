@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         O VIceStation é um launcher **não oficial**. Problemas do jogo rodando (gráficos, travamentos dentro do jogo, desempenho)
-        são do LARP City: reporte em https://github.com/larpcity/larp/issues.
+        são do LARP City: reporte em https://git.larpcity.xyz/larpcity/larp/issues.
   - type: input
     id: version
     attributes:

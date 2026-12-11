@@ -3,12 +3,24 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '2.0.1';
+export const APP_VERSION = '2.1.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
 /** Repositório oficial do LARP City (builds do port). */
 export const LARP_REPO = { owner: 'larpcity', repo: 'larp' } as const;
+/** Site oficial das releases do LARP City desde dez/2026 (Forgejo); o github.com fica como reserva. */
+export const LARP_FORGE = 'https://git.larpcity.xyz';
+/** VODKA: fork do LARP só para placas NVIDIA RTX (github.com/skuza-oss/vodka). */
+export const VODKA_REPO = { owner: 'skuza-oss', repo: 'vodka' } as const;
+/** Os ports do jogo que o VIceStation instala e abre: o LARP City (NVIDIA, AMD, Intel Arc) e o VODKA (só RTX). */
+export type LarpPort = 'larpcity' | 'vodka';
+export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'VODKA' };
+/** Página de releases de cada port (o que a tela abre no navegador). */
+export const PORT_RELEASES: Record<LarpPort, string> = {
+  larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}/releases`,
+  vodka: `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases`,
+};
 export const GAME_EXE = 'Game_Scarlett_Master.exe';
 
 export const LOCALES = ['pt-BR', 'en', 'es', 'fr', 'de', 'it', 'ja', 'zh-CN', 'ko', 'ru', 'pl', 'tr', 'nl', 'ar'] as const;
@@ -74,6 +86,13 @@ export interface Settings {
    * em Atualizações. null = a recomendada (a da placa dedicada).
    */
   larpBuildVendor: LarpVariant | null;
+  /**
+   * Port escolhido (Atualizações / assistente). Só placas NVIDIA RTX podem usar o VODKA; nas outras vale
+   * sempre o LARP City. null = ainda não escolhido (vale o da instalação atual, ou o LARP City).
+   */
+  larpPort: LarpPort | null;
+  /** O aviso de que a placa RTX também roda o VODKA já foi mostrado na inicialização. */
+  portPromptSeen: boolean;
   /**
    * Versão anterior do LARP que o usuário escolheu instalar em Atualizações (tag). Enquanto a instalada for
    * essa, não há aviso nem atualização automática; "Voltar a receber atualizações" limpa. null = normal.
@@ -206,6 +225,8 @@ export interface RecommendationInput {
   profile: Profile | null;
   /** Desempenho da última sessão, se o play.log tiver as linhas de FPS. */
   perf?: PerfSample | null;
+  /** Port instalado: no VODKA a geração de quadros DLSS vale em toda RTX (MFG-Unlocker). */
+  port?: LarpPort;
 }
 
 /** Desempenho medido na última sessão (mediana das linhas de FPS do play.log). */
@@ -263,8 +284,10 @@ export interface LarpBuild {
   kind: 'FULL' | 'UPDATE' | null;
   branch: string | null;
   commit: string | null;
-  /** SHA-256 do larp.exe declarado no BUILD.txt (maiúsculas). */
+  /** SHA-256 do larp.exe (ou do vodka.exe) declarado no BUILD.txt (maiúsculas). */
   larpExeSha256: string | null;
+  /** De qual port é a pasta. O VODKA não traz BUILD.txt: o VIceStation grava um ao instalar. */
+  port: LarpPort;
 }
 
 /** Variante de build do LARP para Windows: NVIDIA (sem sufixo), AMD (-amd) e Intel Arc (-arc). */
@@ -278,6 +301,7 @@ export interface LarpReleaseAsset {
   sha256: string | null;
   variant: LarpVariant;
   kind: 'FULL' | 'UPDATE';
+  port: LarpPort;
 }
 
 export interface LarpRelease {
@@ -288,6 +312,7 @@ export interface LarpRelease {
   body: string;
   htmlUrl: string;
   assets: LarpReleaseAsset[];
+  port: LarpPort;
 }
 
 export interface LarpReleasesResult {
@@ -296,6 +321,8 @@ export interface LarpReleasesResult {
   /** true quando a consulta falhou e os dados vieram do cache local. */
   fromCache: boolean;
   error?: string;
+  /** Falha ao consultar as releases do VODKA (as do LARP City podem ter vindo normalmente). */
+  vodkaError?: string;
 }
 
 export interface InstallDirChoice {
@@ -340,7 +367,7 @@ export interface LarpAutoUpdateState {
   at: string | null;
 }
 
-export type InstallPhase = 'preparing' | 'downloading' | 'verifying' | 'extracting' | 'validating' | 'migrating' | 'finishing' | 'done' | 'error' | 'cancelled';
+export type InstallPhase = 'preparing' | 'downloading' | 'verifying' | 'extracting' | 'validating' | 'migrating' | 'runtimes' | 'finishing' | 'done' | 'error' | 'cancelled';
 
 export interface InstallProgress {
   phase: InstallPhase;

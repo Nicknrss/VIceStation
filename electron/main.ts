@@ -13,7 +13,7 @@ import { APP_REPO, APP_VERSION, LARP_REPO, type AppInfo, type InstallDirChoice, 
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
-import { inspectLarp, larpPaths, readPlayLog, writeOptions } from './larp';
+import { inspectLarp, larpPaths, readPlayLog, writeOptions, writeVodkaBuild } from './larp';
 import { listSaves, titleDir } from './saves';
 import { readControls, validateControlsPatch, writeControls } from './controls';
 import { readGameSettings, settingsFile, validatePatch, writeGameSettings } from './game-settings';
@@ -35,7 +35,7 @@ function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
 }
 import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
-import { fetchReleases } from './larp-releases';
+import { fetchReleases, PORT_PAGES } from './larp-releases';
 import { approveAndRun, getAutoUpdateState, runAutoUpdate, runCleanReinstall, type AutoUpdateDeps } from './larp-auto-update';
 import * as larpBackups from './larp-backups';
 import { configureGameDir, getStatus, launch, onStatusChange, stopGame } from './launcher';
@@ -240,26 +240,34 @@ function registerIpc(): void {
     const hasCurrent = !!current && fs.existsSync(path.join(current, 'BUILD.txt'));
     // Troca de build (PC com vídeo integrado e dedicada: o usuário escolheu outro fabricante em Atualizações):
     // a build nova vai para a pasta dela ("Larp NVIDIA"…) ao lado da atual, com os saves; a atual não é tocada.
-    const currentVendor = hasCurrent && req.replaceCurrent ? (await inspectLarp(current, null)).build?.vendor : null;
-    const switching = !!currentVendor && currentVendor !== asset.variant;
+    // Troca de port (placa RTX: LARP City ⇄ VODKA): o outro port vai para a pasta dele ("VODKA", "Larp NVIDIA")
+    // ao lado da atual e leva só os saves (opções, controles e cache são de cada port). A atual não é tocada.
+    const currentBuild = hasCurrent && req.replaceCurrent ? (await inspectLarp(current, null)).build : null;
+    const currentVendor = currentBuild?.vendor ?? null;
+    const portSwitch = !!currentBuild && (currentBuild.port ?? 'larpcity') !== asset.port;
+    const switching = portSwitch || (!!currentVendor && currentVendor !== asset.variant);
     const targetDir = req.replaceCurrent && hasCurrent && !switching ? current : null;
     const migrateFrom = targetDir ?? (switching ? current : typeof req.migrateFrom === 'string' && path.isAbsolute(req.migrateFrom) ? req.migrateFrom : null);
-    if (switching) log('info', `Troca de build do LARP: ${currentVendor} → ${asset.variant}, ao lado de ${current}`);
+    if (portSwitch) log('info', `Troca de port: ${currentBuild?.port} → ${asset.port}, ao lado de ${current} (só os saves)`);
+    else if (switching) log('info', `Troca de build do LARP: ${currentVendor} → ${asset.variant}, ao lado de ${current}`);
+    // Port diferente da pasta de origem (instalação nova com "trazer saves"): só os saves servem.
+    const fromOtherPort = !!migrateFrom && fs.existsSync(migrateFrom) && larpPaths(migrateFrom).port !== asset.port;
     const result = await installLarp({
       asset,
       version: release.tag,
       parentDir: switching ? path.dirname(current!) : req.parentDir,
       targetDir,
       migrateFrom,
+      migrateMode: portSwitch || fromOtherPort ? 'saves-only' : 'full',
       detectedVendor: gpuVendor(),
       onProgress: p => event.sender.send('larp:install-progress', p),
     });
     if (result.ok && result.larpDir) {
       // Versão anterior à mais recente (Atualizações → Baixar esta versão): as atualizações ficam paradas nela.
       const s = loadSettings();
-      const newest = pickFull(releases.releases, asset.variant, s.includePrereleases);
+      const newest = pickFull(releases.releases, asset.variant, s.includePrereleases, asset.port);
       const older = !!newest && compareVersions(newest.release.tag, release.tag) > 0;
-      updateSettings({ larpDir: result.larpDir, larpHoldVersion: older ? release.tag : null });
+      updateSettings({ larpDir: result.larpDir, larpHoldVersion: older ? release.tag : null, larpPort: asset.port });
       if (older) log('info', `Versão anterior do LARP instalada a pedido (${release.tag}); atualizações paradas nela até o usuário liberar.`);
       if (larpUpdateDeps) void runAutoUpdate(larpUpdateDeps);
     }
@@ -294,7 +302,7 @@ function registerIpc(): void {
   handle('app-update:update-and-restart', () => updateAndRestart(async () => (await getStatus()).running));
   handle('shell:open-external', async (_e, url: unknown) => {
     // Só links do GitHub dos dois projetos.
-    const allowed = [`https://github.com/${APP_REPO.owner}/${APP_REPO.repo}`, `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`];
+    const allowed = [`https://github.com/${APP_REPO.owner}/${APP_REPO.repo}`, `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`, PORT_PAGES.larpcity, PORT_PAGES.vodka];
     if (typeof url === 'string' && allowed.some(a => url === a || url.startsWith(a + '/'))) await shell.openExternal(url);
   });
 
@@ -307,9 +315,18 @@ function registerIpc(): void {
       ? process.env.VICE_STATION_TEST_PICK_LARP
       : (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths[0];
     if (!picked) return null;
-    const info = await inspectLarp(picked, gpuVendor());
+    let info = await inspectLarp(picked, gpuVendor());
+    // VODKA extraído à mão (sem BUILD.txt): o VIceStation grava o dele, com a versão do CHANGELOG.md.
+    if (info.ok && info.build?.port === 'vodka' && info.build.version && !fs.existsSync(path.join(info.dir, 'BUILD.txt'))) {
+      try {
+        await writeVodkaBuild(info.dir, info.build.version);
+        info = await inspectLarp(info.dir, gpuVendor());
+      } catch (error) {
+        log('warn', 'Não foi possível gravar o BUILD.txt do VODKA:', error);
+      }
+    }
     log(info.ok ? 'info' : 'warn', 'Pasta do LARP inspecionada:', info.dir, info.build?.title ?? '(sem BUILD.txt)', 'integridade', info.integrity, info.problems);
-    if (info.ok) updateSettings({ larpDir: info.dir });
+    if (info.ok) updateSettings({ larpDir: info.dir, larpPort: info.build?.port ?? 'larpcity' });
     return info;
   });
   handle('larp:inspect', (_e, dir: unknown) => {
@@ -391,7 +408,7 @@ function registerIpc(): void {
     }
     const result = await launch(info.dir, s.profile ?? 'series-x');
     if (minimize && !result.ok) restoreAfterGame();
-    if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: ['larp.exe'] });
+    if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: [path.basename(larpPaths(info.dir).larpExe)] });
     return backupNote && result.ok ? { ...result, message: result.message + backupNote } : result;
   });
 
@@ -621,6 +638,7 @@ function registerIpc(): void {
       options: info.options ?? {},
       profile: s.profile,
       perf: readPerf(ctx.dir),
+      port: info.build?.port ?? 'larpcity',
     };
     return { input, ...recommendFull(input) };
   };
@@ -734,6 +752,7 @@ function registerIpc(): void {
       gameExePath: s.gameExePath,
       gpuHighPerformance: await gpuHighPerformance(larpPaths(session.larpDir).larpExe),
       nvHeapMb: gpu?.vendor === 'NVIDIA' ? (await nvHeapStatus(larpPaths(session.larpDir).larpExe)).mb : null,
+      port: info.build?.port ?? 'larpcity',
     });
   });
   handle('diagnosis:checks', async () => {
@@ -784,7 +803,7 @@ function registerIpc(): void {
         }
         case 'gpu-high-performance':
           await ensureDedicatedGpu([exe, s.gameExePath]);
-          return T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
+          return larpPaths(ctx.dir).port === 'vodka' ? T('O Windows vai usar a GPU de alto desempenho para o vodka.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
         case 'nv-profile': {
           const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === 'NVIDIA');
           if (!gpu) throw new Error('Nenhuma placa NVIDIA detectada.');

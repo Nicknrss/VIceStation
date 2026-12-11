@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { InstallDirChoice, InstallProgress, LarpRelease, LarpReleaseAsset, LarpVariant } from '../../shared/types';
+import type { InstallDirChoice, InstallProgress, LarpPort, LarpRelease, LarpReleaseAsset, LarpVariant } from '../../shared/types';
+import { PORT_NAMES } from '../../shared/types';
 import { api, errorMessage } from '../api';
 import { useApp } from '../state/AppContext';
 import { formatBytes } from '../state/useReleases';
@@ -19,14 +20,17 @@ export function InstallLarp({
   onInstalled,
   moveTo,
   switching = false,
+  installedPort = null,
 }: {
   release: LarpRelease;
   asset: LarpReleaseAsset;
   onInstalled?(dir: string, message: string): void;
   /** Pasta já escolhida em "Mudar local": instala lá em vez de na pasta atual. */
   moveTo?: InstallDirChoice | null;
-  /** Troca de fabricante: a build vai para uma pasta própria ao lado da atual, com os saves. */
+  /** Troca de fabricante ou de port: a build vai para uma pasta própria ao lado da atual, com os saves. */
   switching?: boolean;
+  /** Port da instalação atual (para dizer "troca para o VODKA"). */
+  installedPort?: LarpPort | null;
 }) {
   const { t, settings, setSettings } = useApp();
   const [dir, setDir] = useState<InstallDirChoice | null>(moveTo ?? null);
@@ -88,6 +92,8 @@ export function InstallLarp({
         return t('phaseValidating');
       case 'migrating':
         return t('phaseMigrating');
+      case 'runtimes':
+        return t('phaseRuntimes');
       case 'finishing':
         return t('phaseFinishing');
       default:
@@ -112,8 +118,19 @@ export function InstallLarp({
         </button>
       </div>
       <div className="muted-note" data-testid="install-dir-hint">
-        {inPlace && switching ? t('buildSwitchHint', { vendor: variantLabel(asset.variant) }) : inPlace ? t('installInPlaceHint', { folder: dir.dir }) : t('installFolderHint')}
+        {inPlace && switching && installedPort && installedPort !== asset.port
+          ? t('portSwitchHint', { port: PORT_NAMES[asset.port] })
+          : inPlace && switching
+            ? t('buildSwitchHint', { vendor: variantLabel(asset.variant) })
+            : inPlace
+              ? t('installInPlaceHint', { folder: dir.dir })
+              : t('installFolderHint')}
       </div>
+      {asset.port === 'vodka' && (
+        <div className="muted-note" data-testid="vodka-install-note">
+          {t('vodkaInstallNote')}
+        </div>
+      )}
       {dir && !enough && <div className="inline-result error">{t('notEnoughSpace')}</div>}
       {settings.larpDir && !inPlace && (
         <label className="check-row">

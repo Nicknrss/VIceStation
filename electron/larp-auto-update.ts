@@ -65,7 +65,9 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
       set(deps, { status: 'error', message: T('Não foi possível consultar o GitHub: {v0}', { v0: releases.error }) });
       return state;
     }
-    const pick = pickFull(releases.releases, vendor, s.includePrereleases);
+    // Cada port se atualiza com as releases dele (LARP City ou VODKA).
+    const port = info.build?.port ?? 'larpcity';
+    const pick = pickFull(releases.releases, vendor, s.includePrereleases, port);
     if (!pick || compareVersions(pick.release.tag, installed) <= 0) {
       set(deps, { status: 'up-to-date', version: null, message: null });
       return state;
@@ -130,13 +132,14 @@ export async function runCleanReinstall(deps: AutoUpdateDeps): Promise<LarpAutoU
   const releases = await fetchReleases(deps.releasesCache);
   if (releases.error && !releases.releases.length) throw new Error(T('Não foi possível consultar o GitHub: {v0}', { v0: releases.error }));
   const installed = info.build?.version ? coreVersion(info.build.version) : null;
+  const port = info.build?.port ?? 'larpcity';
   const same = installed
     ? releases.releases
-        .filter(r => coreVersion(r.tag) === installed)
+        .filter(r => (r.port ?? 'larpcity') === port && coreVersion(r.tag) === installed)
         .map(r => ({ release: r, asset: r.assets.find(a => a.kind === 'FULL' && a.variant === vendor) }))
         .find(x => x.asset)
     : undefined;
-  const pick = same?.asset ? { release: same.release, asset: same.asset } : pickFull(releases.releases, vendor, s.includePrereleases);
+  const pick = same?.asset ? { release: same.release, asset: same.asset } : pickFull(releases.releases, vendor, s.includePrereleases, port);
   if (!pick) throw new Error(T('Nenhuma build FULL do LARP City para {v0} foi encontrada.', { v0: vendor }));
   busy = true;
   const larpDir = s.larpDir;

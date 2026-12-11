@@ -7,7 +7,7 @@
 <p align="center"><sub>Made by <a href="https://github.com/Nicknrss">Nicknrss</a></sub></p>
 
 <p align="center">
-  <b>The easy way to install, tune and play <a href="https://github.com/larpcity/larp">LARP City</a> on Windows.</b><br>
+  <b>The easy way to install, tune and play <a href="https://git.larpcity.xyz/larpcity/larp">LARP City</a> (and <a href="https://github.com/skuza-oss/vodka">VODKA</a> on NVIDIA RTX) on Windows.</b><br>
   One app to get the right build for your graphics card, aim for 60 FPS, protect your saves and play with a controller from the couch.
 </p>
 
@@ -24,13 +24,13 @@
 
 > [!IMPORTANT]
 > **VIceStation is an independent, unofficial project.** It is not made, maintained or endorsed by the LARP City team, Rockstar Games or Microsoft.
-> It only downloads LARP City from its [official releases](https://github.com/larpcity/larp/releases), unmodified, and it ships no game files: you need your own copy of the game.
+> It only downloads LARP City from its [official releases](https://git.larpcity.xyz/larpcity/larp/releases) (and VODKA from [its releases](https://github.com/skuza-oss/vodka/releases)), unmodified, and it ships no game files: you need your own copy of the game.
 
 ---
 
 ## What is VIceStation?
 
-**VIceStation is a desktop launcher for [LARP City](https://github.com/larpcity/larp) on Windows.**
+**VIceStation is a desktop launcher for [LARP City](https://git.larpcity.xyz/larpcity/larp) on Windows.** On NVIDIA RTX cards it can also install and start [VODKA](https://github.com/skuza-oss/vodka), a LARP fork made only for RTX.
 
 LARP City is an open-source project that runs the Xbox Series version of the game on a Windows PC. On its own, it comes as a zip file with command-line scripts (`configure.cmd`, `series-x.cmd`, `series-s.cmd`) and text settings files (`options.ini`, `controls.ini`, `settings.ini`). There is a separate build for each graphics card vendor, a new version every few days, and a list of error codes to look up when the game closes.
 
@@ -53,6 +53,7 @@ What it is **not**:
 
 - [What is VIceStation?](#what-is-vicestation)
 - [Get started](#get-started)
+- [New in 2.1](#new-in-21)
 - [New in 2.0](#new-in-20)
 - [New in 1.5.1](#new-in-151)
 - [New in 1.5.0](#new-in-150)
@@ -79,6 +80,14 @@ What it is **not**:
 3. **Press Play.** The first launch of each LARP version builds the shader cache, which can take 30 to 60 minutes on the start screen. After that, it starts quickly.
 
 **You need:** Windows 10 or 11 (64-bit) and a graphics card with DirectX 12 Ultimate, which LARP City requires: NVIDIA RTX 20 or newer, AMD RX 6000 or newer, or Intel Arc ([requirements](https://github.com/larpcity/larp)). NVIDIA GTX 10/16, AMD RX 400/500, RX Vega, RX 5000 and most integrated graphics are not supported; VIceStation tells you before you play.
+
+## New in 2.1
+
+| | |
+| --- | --- |
+| 🍸 **VODKA for NVIDIA RTX** | With an RTX card, **Updates**, the setup assistant and a one-time prompt at startup show both ports side by side: [LARP City](https://git.larpcity.xyz/larpcity/larp/releases) and [VODKA](https://github.com/skuza-oss/vodka/releases), each with its version and date, and the newest one marked. GTX, AMD and Intel Arc go straight to LARP City. |
+| 📦 **VODKA installed the VIceStation way** | Download, SHA-256 check, extraction, its runtimes (Direct3D 12, DLSS, Streamline, FSR) through VODKA's own `get-runtimes.ps1`, then **Play**. Switching ports installs the other one in its own folder and brings your saves. |
+| 🌐 **LARP City's new site** | Releases now come from [git.larpcity.xyz](https://git.larpcity.xyz/larpcity/larp/releases), with github.com as a fallback. |
 
 ## New in 2.0
 
@@ -142,7 +151,7 @@ Full list in the [changelog](CHANGELOG.md).
 
 - **The right build, automatically.** VIceStation detects your graphics card (NVIDIA, AMD or Intel Arc) and downloads the matching **FULL** build from the official releases. On laptops and PCs with both integrated and dedicated graphics, it recommends the dedicated card's build; if the two are from different vendors, **Updates** lets you choose which one to download. It goes by the graphics cards, never by the processor's name. Before it starts, it shows the free and needed disk space.
 - **Nothing unchecked gets installed.**
-  - Each download is verified against the SHA-256 that GitHub publishes.
+  - Each download is verified against the SHA-256 published with the release (by GitHub, or in the LARP City release notes and `SHA256SUMS.txt`).
   - After extracting, `BUILD.txt` must confirm the build type and vendor, and that `larp.exe` is unchanged.
   - If any check fails, nothing is left behind.
 - **Folders you can find.** Installs go to `Larp AMD`, `Larp NVIDIA` or `Larp Intel Arc`, inside the folder you choose.
@@ -156,6 +165,10 @@ Full list in the [changelog](CHANGELOG.md).
   - At most 2 backups; each one is deleted after 30 days. VIceStation only deletes folders it created itself.
   - Restoring keeps your saves, shader cache, controls and options. The version you are leaving becomes a backup, so you can switch back.
 - **Already have LARP?** Select its folder. It goes through the same checks.
+- **VODKA on NVIDIA RTX.** [VODKA](https://github.com/skuza-oss/vodka) is a fork of LARP City made only for RTX cards. If VIceStation finds an RTX card, it shows both ports with their latest versions and marks the newest; with a GTX, AMD or Intel Arc card you only see LARP City.
+  - VODKA is installed in a `VODKA` folder next to your LARP folder. Your saves (`data\7952987A\saves` and `storage`) come along; LARP City's folder isn't touched, so you can switch back.
+  - After extracting, VIceStation runs VODKA's own `scripts\get-runtimes.ps1`, which downloads Direct3D 12, DLSS, Streamline, MFG-Unlocker, FSR and SDL3 from each vendor and checks their hashes and signatures. If that fails, VIceStation tries again before the next launch.
+  - **Play** starts `vodka.exe` the same way VODKA's own launcher does, with the Series X or S profile, and keeps its output in `logs\play.log`. Key bindings are set in-game (F10 → Controls); VIceStation's controls editor is for LARP City only.
 
 <p align="center"><img src="docs/images/updates.png" width="760" alt="Updates page"></p>
 
@@ -303,7 +316,7 @@ You can do everything with an **Xbox, PlayStation or any other controller Window
 <details>
 <summary><b>Is this the official LARP City launcher?</b></summary>
 
-No. VIceStation is an independent project. It downloads the official LARP City builds from [larpcity/larp](https://github.com/larpcity/larp/releases) without changing them.
+No. VIceStation is an independent project. It downloads the official LARP City builds from [larpcity/larp](https://git.larpcity.xyz/larpcity/larp/releases) (and VODKA from [skuza-oss/vodka](https://github.com/skuza-oss/vodka/releases)) without changing them.
 </details>
 
 <details>
@@ -350,8 +363,8 @@ In `%APPDATA%\vice-station` (the backup folder can be changed). They're kept acr
 
 ## Privacy and security
 
-- **No account, no telemetry.** VIceStation goes online only to read the public github.com release pages of LARP City and of VIceStation, and to download files from there. It doesn't use the GitHub API.
-- **It doesn't modify game files** and doesn't run commands from the internet. It only runs the LARP build's own tools: `configure.ps1`, `launch.ps1`, `larp.exe nv-profile` and `zip-logs`.
+- **No account, no telemetry.** VIceStation goes online only to read the public release lists of LARP City (git.larpcity.xyz, with github.com as a fallback), VODKA and VIceStation (github.com pages), and to download files from there. It doesn't use the GitHub API. With VODKA, its own `get-runtimes.ps1` downloads the runtimes from NVIDIA, Microsoft, AMD and the other vendors it lists.
+- **It doesn't modify game files** and doesn't run commands from the internet. It only runs the LARP build's own tools: `configure.ps1`, `launch.ps1`, `larp.exe nv-profile` and `zip-logs` (with VODKA: `vodka.exe run`, `vodka.exe nvprofile` and `scripts\get-runtimes.ps1`).
   - The one exception is `bin\launch-vicestation.ps1`, a validated copy of `launch.ps1` used only when you pick a button icon style.
   - Anything that needs administrator rights goes through the Windows prompt, and only after you click.
 - **Your saves are never deleted unless you ask.** Restoring a backup always keeps your current saves first.
@@ -380,7 +393,8 @@ How to publish a version: [docs/RELEASING.md](docs/RELEASING.md).
 ## Credits and license
 
 - VIceStation is made by [Nicknrss](https://github.com/Nicknrss).
-- [LARP City](https://github.com/larpcity/larp), by the LarpCity team: the compatibility layer that makes all of this possible. VIceStation only downloads, validates and starts the official builds.
+- [LARP City](https://git.larpcity.xyz/larpcity/larp), by the LarpCity team: the compatibility layer that makes all of this possible. VIceStation only downloads, validates and starts the official builds.
+- [VODKA](https://github.com/skuza-oss/vodka), by skuza-oss: the RTX fork of LARP City.
 - VIceStation is released under the [GPL-3.0](LICENSE), the same license as LARP City.
 
 Trademarks and game names mentioned here belong to their respective owners. This project is not affiliated with them.

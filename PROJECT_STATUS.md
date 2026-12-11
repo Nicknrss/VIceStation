@@ -1,6 +1,17 @@
-# VIceStation — status 2.0.1
+# VIceStation — status 2.1.0
 
 ## Resumo
+A 2.1.0 (pedido do usuário) adiciona o VODKA (github.com/skuza-oss/vodka, fork do LARP só para NVIDIA RTX) e troca o site do LARP City para git.larpcity.xyz.
+- **Quem vê o VODKA:** `isRtx`/`canUseVodka`/`effectivePort` em shared/gpu.ts. Só NVIDIA RTX (na build escolhida, inclusive em PC híbrido); GTX, AMD e Intel vão direto para o LARP City, mesmo com `larpPort: 'vodka'` salvo.
+- **Escolha:** `PortChoice` (Atualizações e assistente) mostra os dois ports com versão e data, e o selo "Mais recente" pela data de publicação (`newestPort` em shared/versions.ts; as numerações não são comparáveis). `PortPrompt` aparece uma vez na inicialização (`portPromptSeen`) para RTX que ainda não usa o VODKA. Setting `larpPort` (null = LARP City).
+- **Releases** (electron/larp-releases.ts): LARP City pela API do Forgejo (`/api/v1/repos/larpcity/larp/releases?limit=50`, uma requisição; sha256 do body ou do SHA256SUMS.txt, guardado em `forgeSums`), com as páginas do github.com/larpcity/larp como reserva. VODKA pelas páginas do github.com/skuza-oss/vodka (mesma leitura sem API). Cada release e asset tem `port`. Cache `larp-releases-web.json` = `{larpWeb, vodkaWeb, forgeSums}` (o formato antigo por tag vira `larpWeb`). Testes: `VICE_STATION_LARP_FORGE`, `VICE_STATION_VODKA_API` (com `VICE_STATION_LARP_API` setado, os dois ficam desligados se não forem dados).
+- **Pasta do VODKA:** zip `vodka-win64.zip` com vodka.exe, vodka-launcher.exe, shader-replace\, scripts\get-runtimes.ps1, CHANGELOG.md; sem BUILD.txt. O VIceStation grava BUILD.txt próprio (`VODKA vX - Windows NVIDIA (FULL)`, `Port: vodka`, `vodka.exe SHA-256`), options.ini próprio (frame_rate, stream_budget), game-dir.txt e launcher-config.json (portátil, ao lado do exe; mescla só paths). Pasta `VODKA` ao lado da do LARP; trocar de port = `saves-only`. `inspectLarp` reconhece a pasta sem BUILD.txt (versão do CHANGELOG.md).
+- **Componentes:** `installRuntimes` (electron/vodka.ts) roda o get-runtimes.ps1 do pacote com `-Command` (com `-File` a lista vira um texto só e o ValidateSet recusa; conferido com o script real e -WhatIf). Falha não desfaz a instalação; `prepareVodkaLaunch` tenta de novo ao jogar. `VICE_STATION_TEST_VODKA_RUNTIMES=skip` pula.
+- **Abrir:** `vodkaCommand` reproduz o `prepare_command` do launcher do VODKA 0.5.5 (env LARP_*, `run <gameDir>\game_scarlett_master.exe --execute --console <perfil> -- -skipToIIS`), saída em logs\play.log. `vodka.exe nvprofile` (0 ok, 2 precisa de admin, 3 nada a fazer; heap fixo de 2 GB) no lugar do nv-profile do LARP.
+- **Outros:** recomendação de FG DLSS em toda RTX no VODKA (MFG-Unlocker); Controles mostra a explicação do VODKA (F10 → Controls); Diagnóstico sem zip-logs no VODKA.
+- **Não testado de verdade:** abrir o jogo pelo VODKA (o PC de desenvolvimento tem RX 9070 XT). O fluxo é coberto por tests/vodka.test.mjs com zip, get-runtimes.ps1 e servidores falsos.
+
+Resumo da 2.0.1:
 A 2.0.1 corrige o EPERM ao atualizar o LARP (relatado pelo usuário: "rename 'N:\larp AMD' -> 'N:\larp AMD (v1.3.1-rc.3 anterior)'").
 - Causa, reproduzida: o fs.watch em data\7952987A (vigia do F10 em main.ts) impede o Windows de renomear a pasta-mãe. A vigia na própria pasta não atrapalha, só a de uma subpasta.
 - `electron/larp-locks.ts`: `renameLarpDir` solta as vigias registradas (`onReleaseLarpDir`) a cada tentativa e tenta até 8 vezes (~6 s) em EPERM/EBUSY/EACCES; depois lança `FolderInUseError` com mensagem nos 14 idiomas. Usado na instalação/atualização (larp-install.ts) e ao restaurar saves (backups.ts).

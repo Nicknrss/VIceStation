@@ -3,7 +3,7 @@
  * importa para o LARP é sempre a dedicada. Esta regra única vale para a build baixada, a
  * recomendação, o diagnóstico e o que a tela mostra.
  */
-import type { GpuDetails, LarpVariant } from './types';
+import type { GpuDetails, LarpPort, LarpVariant } from './types';
 
 /** Integrada pelo nome; como reforço, AMD/Intel com 2 GB ou menos lidos do registro. */
 export function isIntegrated(g: GpuDetails): boolean {
@@ -94,4 +94,34 @@ export function gpuSupport(g: Pick<GpuDetails, 'name'> | null | undefined): GpuS
   if (!g?.name) return { status: 'unknown', family: null };
   for (const [re, family] of UNSUPPORTED) if (re.test(g.name)) return { status: 'unsupported', family };
   return { status: SUPPORTED.test(g.name) ? 'ok' : 'unknown', family: null };
+}
+
+/**
+ * NVIDIA RTX (GeForce RTX 20 a 50, e as RTX profissionais, como "NVIDIA RTX A4000"): as únicas placas em que
+ * o VODKA roda. O próprio VODKA recusa AMD e Intel ("AMD cards often crash in the driver's shader compiler")
+ * e exige DirectX 12 Ultimate, que as GTX não têm.
+ */
+export function isRtx(g: Pick<GpuDetails, 'vendor' | 'name'> | null | undefined): boolean {
+  return !!g && g.vendor === 'NVIDIA' && /\bRTX\b/i.test(g.name);
+}
+
+/** Este PC pode usar o VODKA? Só se a build escolhida for a NVIDIA e essa placa for uma RTX. */
+export function canUseVodka(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): boolean {
+  if (chosenVariant(gpus, chosen) !== 'NVIDIA') return false;
+  const nvidia = buildChoices(gpus).find(c => c.variant === 'NVIDIA');
+  return !!nvidia && isRtx(nvidia.gpu);
+}
+
+/**
+ * O port que vale neste PC: com placa RTX, o escolhido em Atualizações (ou o da instalação atual);
+ * sem RTX (GTX, AMD, Intel), sempre o LARP City, que tem builds para NVIDIA, AMD e Intel Arc.
+ */
+export function effectivePort(
+  gpus: GpuDetails[] | null | undefined,
+  chosenVendor: LarpVariant | null | undefined,
+  chosenPort: LarpPort | null | undefined,
+  installedPort?: LarpPort | null,
+): LarpPort {
+  if (!canUseVodka(gpus, chosenVendor)) return 'larpcity';
+  return chosenPort ?? installedPort ?? 'larpcity';
 }

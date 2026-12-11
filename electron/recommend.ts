@@ -71,8 +71,11 @@ function pickResolution(width: number, height: number): string | null {
   return fit.length ? `${fit[0][0]}x${fit[0][1]}` : null;
 }
 
-/** Geração de quadros DLSS só nas RTX 40 e 50; nas outras, a do FSR (funciona com qualquer upscaler). */
-const dlssFg = (name: string | null) => /RTX\s*(40|50)\d\d/i.test(name ?? '');
+/**
+ * Geração de quadros DLSS: no LARP City, só nas RTX 40 e 50 (nas outras, a do FSR, que funciona com qualquer
+ * upscaler). No VODKA, em toda RTX: ele traz o MFG-Unlocker, que libera a do DLSS nas RTX 20, 30 e 40.
+ */
+const dlssFg = (name: string | null, port?: string) => (port === 'vodka' ? /\bRTX\b/i : /RTX\s*(40|50)\d\d/i).test(name ?? '');
 
 function build(input: RecommendationInput, tier: GpuTier | null): Recommendation[] {
   const out: Recommendation[] = [];
@@ -120,7 +123,7 @@ function build(input: RecommendationInput, tier: GpuTier | null): Recommendation
       add({ target: 'options', key: 'frame_rate', value: '60', current: input.options.frame_rate ?? 'default', reason: 'fps60native', vars: { fps: perf.fps } });
       setting('frame_generation', 'off', 'fps60native', { fps: perf.fps });
     } else {
-      const gen = vendor === 'NVIDIA' && dlssFg(input.gpuName) ? 'dlss' : 'fsr';
+      const gen = vendor === 'NVIDIA' && dlssFg(input.gpuName, input.port) ? 'dlss' : 'fsr';
       add({ target: 'options', key: 'frame_rate', value: '30', current: input.options.frame_rate ?? 'default', reason: 'fg60', vars: {} });
       setting('frame_generation', '2x', 'fg60', {});
       setting('frame_generator', gen, 'fgGenerator', { gen: gen.toUpperCase() });

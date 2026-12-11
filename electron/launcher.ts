@@ -5,6 +5,9 @@
  *   iniciar   → powershell -File bin\launch.ps1 [-SeriesS]                       (larp.exe run "<exe>" --execute)
  *
  * O launch.ps1 lê game-dir.txt e options.ini a cada inicialização e grava logs\play.log na pasta do LARP.
+ *
+ * VODKA: sem scripts; o vodka.exe é aberto direto (vodka.ts monta comando e ambiente) e a saída dele vai
+ * para logs\play.log, como no LARP City, para o Diagnóstico, o FPS e as conquistas lerem do mesmo lugar.
  */
 import { spawn, execFile } from 'node:child_process';
 import path from 'node:path';
@@ -13,12 +16,13 @@ import type { GameStatus, LaunchResult, Profile } from '../shared/types';
 import { launchScriptFor, PS_WILDCARD } from './controls';
 import fs from 'node:fs';
 import { larpPaths } from './larp';
+import { configureVodkaGameDir, installRuntimes, missingRuntimes, vodkaCommand, vodkaNvProfile } from './vodka';
 import { log } from './logger';
 
 import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File'];
-const GAME_PROCESSES = ['larp.exe', 'game_scarlett_master.exe'];
+const GAME_PROCESSES = ['larp.exe', 'vodka.exe', 'game_scarlett_master.exe'];
 /** Tempo em que uma falha imediata do launch.ps1 (options.ini inválido, game-dir.txt ausente…) é reportada. */
 const EARLY_FAILURE_MS = 5000;
 
@@ -91,6 +95,19 @@ export async function stopGame(): Promise<LaunchResult> {
 }
 
 export async function configureGameDir(larpDir: string, gameDir: string): Promise<LaunchResult> {
+  // VODKA: não tem configure.ps1. O VIceStation grava o game-dir.txt e o launcher-config.json.
+  if (larpPaths(larpDir).port === 'vodka') {
+    if (!fs.existsSync(path.join(gameDir, 'game_scarlett_master.exe')) && !fs.existsSync(path.join(gameDir, 'Game_Scarlett_Master.exe'))) {
+      return { ok: false, message: T('O game_scarlett_master.exe não está em {v0}.', { v0: gameDir }) };
+    }
+    try {
+      await configureVodkaGameDir(larpDir, gameDir);
+    } catch (error) {
+      return { ok: false, message: T('Não foi possível gravar o game-dir.txt: {v0}', { v0: error instanceof Error ? error.message : String(error) }) };
+    }
+    log('info', `VODKA: pasta do jogo registrada: ${gameDir}`);
+    return { ok: true, message: T('Pasta do jogo registrada no LARP: {v0}', { v0: gameDir }) };
+  }
   // O configure.ps1 confere o jogo com Test-Path sem -LiteralPath: numa pasta com [ ] (ex.: "Jogo [GRUPO]")
   // os colchetes viram curinga e ele diz "no game_scarlett_master.exe" mesmo com o arquivo lá. Nesse caso o
   // VIceStation confere o arquivo e grava o game-dir.txt como o script faria (UTF-8 com BOM, uma linha).
@@ -129,21 +146,42 @@ export async function launch(larpDir: string, profile: Profile): Promise<LaunchR
   if (current.running) {
     return { ok: false, message: current.source === 'external' ? T('O jogo já está aberto (iniciado fora do VIceStation).') : T('O jogo já está em execução.') };
   }
-  const { script, note: scriptNote } = await launchScriptFor(larpDir);
-  const args = [...PS_ARGS, script, ...(profile === 'series-s' ? ['-SeriesS'] : [])];
-  log('info', `Iniciando o jogo: ${path.basename(script)} ${profile === 'series-s' ? '-SeriesS' : ''} em ${larpDir}`);
-
-  const child = spawn('powershell.exe', args, { cwd: larpDir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const vodka = larpPaths(larpDir).port === 'vodka';
+  let child: ReturnType<typeof spawn>;
+  let scriptNote: string | null = null;
+  let playLog: fs.WriteStream | null = null;
+  if (vodka) {
+    const prepared = await prepareVodkaLaunch(larpDir);
+    if (!prepared.ok) return prepared;
+    scriptNote = prepared.note;
+    const { exe, args, env } = vodkaCommand(larpDir, prepared.gameDir, profile);
+    log('info', `Iniciando o jogo pelo VODKA: vodka.exe ${args.join(' ')} em ${larpDir}`);
+    // logs\play.log: o mesmo lugar do LARP City (o launch.ps1 grava lá). Cada abertura recomeça o arquivo.
+    fs.mkdirSync(larpPaths(larpDir).logsDir, { recursive: true });
+    playLog = fs.createWriteStream(larpPaths(larpDir).playLog, { flags: 'w' });
+    playLog.write(`VIceStation: ${new Date().toISOString()} vodka.exe ${args.join(' ')}\r\n`);
+    child = spawn(exe, args, { cwd: larpDir, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  } else {
+    const launchScript = await launchScriptFor(larpDir);
+    scriptNote = launchScript.note;
+    const args = [...PS_ARGS, launchScript.script, ...(profile === 'series-s' ? ['-SeriesS'] : [])];
+    log('info', `Iniciando o jogo: ${path.basename(launchScript.script)} ${profile === 'series-s' ? '-SeriesS' : ''} em ${larpDir}`);
+    child = spawn('powershell.exe', args, { cwd: larpDir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  }
   const started = Date.now();
   const output: string[] = [];
+  const tag = vodka ? '[vodka.exe]' : '[launch.ps1]';
   const collect = (prefix: string) => (chunk: Buffer) => {
+    playLog?.write(chunk);
     for (const line of chunk.toString('utf8').split(/\r?\n/).filter(Boolean)) {
       output.push(line);
-      log(prefix === 'err' ? 'warn' : 'info', `[launch.ps1] ${line}`);
+      if (output.length > 200) output.shift();
+      // O vodka.exe escreve muito (LARP_LOG=info): no log do VIceStation só o começo e os avisos.
+      if (!vodka || prefix === 'err' || output.length <= 40) log(prefix === 'err' ? 'warn' : 'info', `${tag} ${line}`);
     }
   };
-  child.stdout.on('data', collect('out'));
-  child.stderr.on('data', collect('err'));
+  child.stdout?.on('data', collect('out'));
+  child.stderr?.on('data', collect('err'));
 
   setStatus({ running: true, source: 'vice-station', pid: child.pid ?? null, startedAt: new Date(started).toISOString() });
 
@@ -153,7 +191,10 @@ export async function launch(larpDir: string, profile: Profile): Promise<LaunchR
       output.push(error.message);
       resolve(-1);
     });
-    child.on('exit', code => resolve(code));
+    child.on('exit', code => {
+      playLog?.end();
+      resolve(code);
+    });
   });
 
   void exited.then(code => {
@@ -166,7 +207,36 @@ export async function launch(larpDir: string, profile: Profile): Promise<LaunchR
 
   const early = await Promise.race([exited, new Promise<'running'>(r => setTimeout(() => r('running'), EARLY_FAILURE_MS))]);
   if (early === 'running') return { ok: true, message: T('Jogo iniciado. A primeira execução de uma versão nova monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.') + (scriptNote ? ` ${scriptNote}` : '') };
-  if (early === 0) return { ok: true, message: T('O launch.ps1 terminou sem erro.') };
+  if (early === 0) return { ok: true, message: vodka ? T('O VODKA terminou sem erro.') : T('O launch.ps1 terminou sem erro.') };
   const reason = output.filter(l => !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)).slice(-3).join(' ') || T('código {v0}', { v0: early });
-  return { ok: false, message: T('O LARP não iniciou: {v0}', { v0: reason }) };
+  return { ok: false, message: vodka ? T('O VODKA não iniciou: {v0}', { v0: reason }) : T('O LARP não iniciou: {v0}', { v0: reason }) };
+}
+
+/**
+ * Antes de abrir o VODKA: pasta do jogo registrada, componentes baixados (se faltarem) e o perfil do
+ * driver NVIDIA (shader heap). Este último precisa de administrador na primeira vez: o Diagnóstico faz.
+ */
+async function prepareVodkaLaunch(dir: string): Promise<{ ok: true; gameDir: string; note: string | null } | { ok: false; message: string }> {
+  const p = larpPaths(dir);
+  let gameDir: string | null = null;
+  try {
+    gameDir = fs.readFileSync(p.gameDirTxt, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)[0].trim() || null;
+  } catch {
+    /* sem game-dir.txt */
+  }
+  if (!gameDir) return { ok: false, message: T('Selecione o executável do jogo em Meu jogo.') };
+  if (missingRuntimes(dir).length) {
+    try {
+      await installRuntimes(dir);
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    }
+  }
+  let note: string | null = null;
+  const nv = await vodkaNvProfile(dir);
+  if (nv === 2) {
+    note = T('O perfil de shaders do driver NVIDIA para o vodka.exe ainda não foi gravado (precisa de administrador): use o Diagnóstico se o jogo travar ou fechar.');
+    log('warn', 'VODKA: vodka.exe nvprofile pede administrador (código 2).');
+  }
+  return { ok: true, gameDir, note };
 }

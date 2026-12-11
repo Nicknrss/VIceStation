@@ -6,6 +6,7 @@ import { pendingGuards, UnsavedContext, type UnsavedGuard } from '../state/unsav
 import { Brand } from '../components/Logo';
 import { AchievementToast } from '../components/AchievementToast';
 import { UpdatePrompt } from '../components/UpdatePrompt';
+import { PortPrompt } from '../components/PortPrompt';
 import type { StringKey } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { useGameStatus, useLarpAutoUpdate } from '../state/useGame';
@@ -177,7 +178,12 @@ export function Dashboard() {
     </div>
   );
 
-  const updatePrompt = !leaving && <UpdatePrompt larp={larpUpdate} app={appUpdate} onOpenLarp={() => go('updates')} onOpenApp={() => go('settings')} />;
+  const updatePrompt = !leaving && (
+    <>
+      <UpdatePrompt larp={larpUpdate} app={appUpdate} onOpenLarp={() => go('updates')} onOpenApp={() => go('settings')} />
+      {page !== 'updates' && <PortPrompt onOpenUpdates={() => go('updates')} />}
+    </>
+  );
 
   if (big) {
     const tiles = NAV.filter(n => n.id !== 'overview').map(n => ({

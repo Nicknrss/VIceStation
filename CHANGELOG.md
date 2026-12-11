@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0 (2026-12-11)
+
+### Added
+- **VODKA for NVIDIA RTX cards.** [VODKA](https://github.com/skuza-oss/vodka) is a fork of LARP City made only for RTX cards. When VIceStation finds an NVIDIA RTX card, **Updates** and the setup assistant show both ports side by side, each with its latest version and date, and mark the **newest** of the two. A one-time prompt at startup also offers the choice to RTX users who already have LARP City. With a GTX, AMD or Intel Arc card nothing changes: VIceStation goes straight to LARP City.
+  - VODKA is downloaded from its GitHub releases, checked against the published SHA-256 and installed in a `VODKA` folder next to your LARP folder. Your saves come along; the LARP City folder is not touched, so you can switch back at any time.
+  - After extracting, VIceStation runs VODKA's own `scripts\get-runtimes.ps1` to download the runtimes it needs (Direct3D 12 Agility SDK, DLSS, Streamline, MFG-Unlocker, FSR, SDL3) from each vendor, with VODKA's hash and signature checks. If it fails, VIceStation tries again before the next launch.
+  - **Play** starts `vodka.exe` the same way VODKA's launcher does (Series X or S profile, game folder, data and cache in the VODKA folder), keeps its output in `logs\play.log`, and sets VODKA's NVIDIA driver profile (`vodka.exe nvprofile`). VODKA's own launcher keeps working with the same folders.
+  - Updates, clean reinstall, version history, crash diagnosis and the NVIDIA heap fix know about VODKA. On VODKA, the recommendations turn on DLSS frame generation on every RTX card, and **Controls** explains that key bindings are set in-game (F10 → Controls).
+  - A VODKA folder extracted by hand can be selected like a LARP folder.
+
+### Changed
+- **LARP City's new site.** Releases are now read from [git.larpcity.xyz](https://git.larpcity.xyz/larpcity/larp/releases) with a single request; the SHA-256 of each package comes from the release notes or its `SHA256SUMS.txt`. If the site is down, VIceStation falls back to the github.com pages as before. Links to LARP City's releases and issues point to the new site.
+
 ## 2.0.1 (2026-12-10)
 
 ### Fixed

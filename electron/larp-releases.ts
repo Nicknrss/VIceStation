@@ -1,6 +1,14 @@
 /**
- * Consulta e interpretação das releases oficiais do LARP City no GitHub (larpcity/larp), pelas páginas
- * comuns do github.com (sem a API, que limita a 60 consultas por hora).
+ * Consulta e interpretação das releases dos dois ports que o VIceStation instala:
+ *
+ *  - LARP City: desde dez/2026 publica em git.larpcity.xyz (Forgejo). Uma única consulta à API JSON do
+ *    Forgejo traz as 50 releases mais recentes, com notas e arquivos; o SHA-256 vem das notas ou do
+ *    SHA256SUMS.txt da release. Se o site não responder, as páginas do github.com/larpcity/larp ficam
+ *    como reserva.
+ *  - VODKA (skuza-oss/vodka, só NVIDIA RTX): pelas páginas comuns do github.com, como o LARP era lido
+ *    antes. Um pacote por release: vodka-win64.zip, com o sha256 publicado pelo GitHub.
+ *
+ * A API do GitHub (api.github.com) não é usada: sem login ela limita a 60 consultas por hora.
  *
  * Nomes dos pacotes observados nas releases (dez/2026):
  *   larp-v1.3.0-windows-FULL.zip                NVIDIA (build "padrão", sem sufixo de fabricante)
@@ -14,7 +22,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_VERSION, LARP_REPO, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
 import { T } from './i18n';
 export { compareVersions, coreVersion, pickFull } from '../shared/versions';
 
@@ -37,16 +45,23 @@ interface GhRelease {
   assets: GhAsset[];
 }
 
-export function parseAsset(a: GhAsset): LarpReleaseAsset | null {
+/** O pacote do VODKA: um só, para NVIDIA (o VODKA não tem build AMD nem Intel). */
+export const VODKA_ASSET = 'vodka-win64.zip';
+
+export function parseAsset(a: GhAsset, port: LarpPort = 'larpcity'): LarpReleaseAsset | null {
+  const digest = typeof a.digest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(a.digest) ? a.digest.slice(7).toLowerCase() : null;
+  if (port === 'vodka') {
+    if (a.name.toLowerCase() !== VODKA_ASSET) return null;
+    return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'NVIDIA', kind: 'FULL', port };
+  }
   const m = ASSET_RE.exec(a.name);
   if (!m) return null;
   const suffix = m[1]?.toLowerCase();
   const variant: LarpVariant = suffix === 'amd' ? 'AMD' : suffix === 'arc' ? 'Intel' : 'NVIDIA';
-  const digest = typeof a.digest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(a.digest) ? a.digest.slice(7).toLowerCase() : null;
-  return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant, kind: m[2].toUpperCase() as 'FULL' | 'UPDATE' };
+  return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant, kind: m[2].toUpperCase() as 'FULL' | 'UPDATE', port };
 }
 
-export function parseReleases(raw: unknown): LarpRelease[] {
+export function parseReleases(raw: unknown, port: LarpPort = 'larpcity'): LarpRelease[] {
   if (!Array.isArray(raw)) throw new Error(T('Resposta inesperada do GitHub.'));
   return (raw as GhRelease[])
     .filter(r => r && !r.draft && typeof r.tag_name === 'string')
@@ -57,20 +72,38 @@ export function parseReleases(raw: unknown): LarpRelease[] {
       publishedAt: r.published_at ?? '',
       body: r.body ?? '',
       htmlUrl: r.html_url,
-      assets: (r.assets ?? []).map(parseAsset).filter((a): a is LarpReleaseAsset => !!a),
+      assets: (r.assets ?? []).map(a => parseAsset(a, port)).filter((a): a is LarpReleaseAsset => !!a),
+      port,
     }))
     .filter(r => r.assets.length > 0)
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
 /**
- * Endereço do repositório no github.com. Pode ser trocado nos testes automatizados por um servidor local.
- * Não usamos a API (api.github.com): sem login ela aceita só 60 consultas por hora por IP, e cada
- * atualização da lista gastava várias. As páginas comuns do github.com não têm esse limite.
+ * Endereços consultados. Nos testes automatizados, servidores locais tomam o lugar dos sites:
+ *   VICE_STATION_LARP_API    páginas no formato do github.com/larpcity/larp (reserva do LARP City)
+ *   VICE_STATION_LARP_FORGE  API do Forgejo do LARP City; com VICE_STATION_LARP_API e sem esta, o Forgejo
+ *                            não é consultado (os testes antigos só imitam o github.com)
+ *   VICE_STATION_VODKA_API   páginas no formato do github.com/skuza-oss/vodka; com VICE_STATION_LARP_API
+ *                            e sem esta, o VODKA não é consultado (testes sem rede)
  */
+const trim = (u: string) => u.replace(/\/+$/, '');
 export function repoBase(): string {
-  return (process.env.VICE_STATION_LARP_API ?? `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`).replace(/\/+$/, '');
+  return trim(process.env.VICE_STATION_LARP_API ?? `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`);
 }
+export function forgeBase(): string | null {
+  if (process.env.VICE_STATION_LARP_FORGE) return trim(process.env.VICE_STATION_LARP_FORGE);
+  return process.env.VICE_STATION_LARP_API ? null : LARP_FORGE;
+}
+export function vodkaBase(): string | null {
+  if (process.env.VICE_STATION_VODKA_API) return trim(process.env.VICE_STATION_VODKA_API);
+  return process.env.VICE_STATION_LARP_API ? null : `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}`;
+}
+/** Páginas públicas de cada port (links "Ver releases" e o que o VIceStation deixa abrir no navegador). */
+export const PORT_PAGES: Record<LarpPort, string> = {
+  larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}`,
+  vodka: `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}`,
+};
 
 export const USER_AGENT = `VIceStation/${APP_VERSION}`;
 
@@ -257,90 +290,241 @@ interface WebCache {
 const isTest = (tag: string, title: string) => /-rc\b|-rc\.|test/i.test(tag) || /\[test/i.test(title);
 
 /**
- * Busca as releases pelas páginas comuns do github.com, sem a API:
+ * Lê as releases pelas páginas comuns do github.com, sem a API:
  *   releases/latest                    redireciona para a tag da versão estável mais nova
  *   releases?page=1..3                 as 30 releases mais recentes (título, data, selo de teste, notas)
  *   releases/expanded_assets/<tag>     os arquivos de cada release, com o sha256 publicado
- *   releases/tag/<tag>                 título, data e notas da estável, se ela não estiver no feed
- * Cada release lida fica guardada; nas consultas seguintes só a /latest e as 3 páginas são pedidas,
- * mais os arquivos das releases novas ou alteradas. Em caso de falha de rede devolve o último resultado salvo.
+ *   releases/tag/<tag>                 título, data e notas da estável, se ela não estiver nas páginas
+ * `web` guarda cada release já lida: nas consultas seguintes só a /latest e as 3 páginas são pedidas,
+ * mais os arquivos das releases novas ou alteradas. `htmlBase` é o endereço público (links da tela).
+ */
+async function fetchGithubWeb(base: string, htmlBase: string, web: WebCache): Promise<{ raw: GhRelease[]; next: WebCache }> {
+  const pages = Array.from({ length: RELEASE_PAGES }, (_, i) => getText(`${base}/releases?page=${i + 1}`, true));
+  const [stable, ...pageHtml] = await Promise.all([latestTag(base), ...pages]);
+  // Uma tag repetida entre páginas (release publicada durante a leitura) conta uma vez só.
+  const seen = new Set<string>();
+  const feed = pageHtml.flatMap(h => parseReleasesPage(h ?? '')).filter(e => !seen.has(e.tag) && seen.add(e.tag));
+  const preTag = new Map(feed.map(e => [e.tag, e.prerelease]));
+  // Linux fica de fora: o VIceStation é para Windows.
+  const wanted = new Map<string, FeedEntry | null>();
+  for (const e of feed) if (!/linux/i.test(e.tag)) wanted.set(e.tag, e);
+  if (stable && !wanted.has(stable)) wanted.set(stable, null);
+
+  const next: WebCache = {};
+  const raw: GhRelease[] = [];
+  for (const [tag, entry] of wanted) {
+    const cached = web[tag];
+    if (cached && (!entry || cached.updated === entry.updated)) {
+      next[tag] = cached;
+      raw.push({ ...cached.release, prerelease: tag !== stable && cached.release.prerelease });
+      continue;
+    }
+    const assetsHtml = await getText(`${base}/releases/expanded_assets/${encodeURIComponent(tag)}`, true);
+    if (assetsHtml === null) continue;
+    let title = entry?.title ?? null;
+    let published = entry?.updated ?? null;
+    let notes = entry?.notes ?? '';
+    if (!entry) {
+      const page = await getText(`${base}/releases/tag/${encodeURIComponent(tag)}`, true);
+      if (page) ({ title, published, notes } = { ...parseTagPage(page) });
+    }
+    const release: GhRelease = {
+      tag_name: tag,
+      name: title || tag,
+      draft: false,
+      prerelease: tag !== stable && (preTag.get(tag) ?? isTest(tag, title ?? '')),
+      published_at: published,
+      body: notes,
+      html_url: `${htmlBase}/releases/tag/${encodeURIComponent(tag)}`,
+      assets: parseExpandedAssets(assetsHtml, base),
+    };
+    next[tag] = { updated: entry?.updated ?? published ?? '', release };
+    raw.push(release);
+  }
+  // Releases antigas que saíram das páginas continuam disponíveis pelo que já foi lido.
+  for (const [tag, c] of Object.entries(web)) {
+    if (!next[tag] && !/linux/i.test(tag)) {
+      next[tag] = c;
+      raw.push({ ...c.release, prerelease: tag !== stable && isTest(tag, c.release.name ?? '') });
+    }
+  }
+  return { raw, next };
+}
+
+/**
+ * SHA-256 por nome de arquivo, de um texto com linhas "nome  HASH" ou "HASH  nome" (o SHA256SUMS.txt e
+ * as notas das releases do LARP City usam as duas ordens). Nomes em minúsculas; hashes em minúsculas.
+ */
+export function hashesFromText(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const line of text.split(/\r?\n/)) {
+    const hash = /\b([0-9a-f]{64})\b/i.exec(line)?.[1];
+    const name = /([\w.+-]+\.zip)\b/i.exec(line)?.[1];
+    if (hash && name && !out.has(name.toLowerCase())) out.set(name.toLowerCase(), hash.toLowerCase());
+  }
+  return out;
+}
+
+interface ForgeAsset {
+  name: string;
+  size: number;
+  browser_download_url: string;
+}
+interface ForgeRelease {
+  tag_name: string;
+  name: string | null;
+  draft: boolean;
+  prerelease: boolean;
+  published_at: string | null;
+  body: string | null;
+  html_url: string;
+  assets: ForgeAsset[] | null;
+}
+
+/** Quantas releases a API do Forgejo devolve de uma vez (o máximo padrão do Forgejo é 50). */
+export const FORGE_LIMIT = 50;
+
+/**
+ * Releases do LARP City pela API do Forgejo (git.larpcity.xyz). O Forgejo não publica o sha256 de cada
+ * arquivo: ele vem das notas da release ou, se faltar lá, do SHA256SUMS.txt da própria release (guardado
+ * por tag, porque não muda). Sem hash, o pacote ainda é validado pelo BUILD.txt depois de extraído.
+ */
+async function fetchForge(base: string, sums: Record<string, Record<string, string>>): Promise<{ raw: GhRelease[]; sums: Record<string, Record<string, string>> }> {
+  const res = await fetch(`${base}/api/v1/repos/${LARP_REPO.owner}/${LARP_REPO.repo}/releases?limit=${FORGE_LIMIT}`, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (res.status === 429) throw new Error(T('O site do LARP City pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'));
+  if (!res.ok) throw new Error(T('O site do LARP City respondeu {v0}.', { v0: res.status }));
+  const list = (await res.json()) as ForgeRelease[];
+  if (!Array.isArray(list)) throw new Error(T('Resposta inesperada do site do LARP City.'));
+  const nextSums: Record<string, Record<string, string>> = {};
+  const raw: GhRelease[] = [];
+  for (const r of list) {
+    if (!r || r.draft || typeof r.tag_name !== 'string' || /linux/i.test(r.tag_name)) continue;
+    const assets = r.assets ?? [];
+    const wanted = assets.filter(a => ASSET_RE.test(a.name) && /-FULL\.zip$/i.test(a.name));
+    if (!wanted.length) continue;
+    const hashes = hashesFromText(r.body ?? '');
+    for (const [name, hash] of Object.entries(sums[r.tag_name] ?? {})) if (!hashes.has(name)) hashes.set(name, hash);
+    const sumsFile = assets.find(a => /^(SHA256SUMS\.txt|sha256\.txt)$/i.test(a.name));
+    if (sumsFile && wanted.some(a => !hashes.has(a.name.toLowerCase()))) {
+      try {
+        const sumsRes = await fetch(sumsFile.browser_download_url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(20000) });
+        if (sumsRes.ok) for (const [name, hash] of hashesFromText(await sumsRes.text())) if (!hashes.has(name)) hashes.set(name, hash);
+      } catch {
+        /* sem o arquivo de hashes: o BUILD.txt ainda valida o pacote */
+      }
+    }
+    nextSums[r.tag_name] = Object.fromEntries(wanted.filter(a => hashes.has(a.name.toLowerCase())).map(a => [a.name.toLowerCase(), hashes.get(a.name.toLowerCase())!]));
+    raw.push({
+      tag_name: r.tag_name,
+      name: r.name || r.tag_name,
+      draft: false,
+      prerelease: !!r.prerelease,
+      published_at: r.published_at,
+      body: r.body ?? '',
+      html_url: r.html_url,
+      assets: assets.map(a => {
+        const h = hashes.get(a.name.toLowerCase());
+        return { name: a.name, size: a.size, browser_download_url: a.browser_download_url, digest: h ? `sha256:${h}` : null };
+      }),
+    });
+  }
+  return { raw, sums: nextSums };
+}
+
+const errorText = (error: unknown, timeout: string) =>
+  error instanceof Error ? (error.name === 'TimeoutError' ? timeout : error.message) : String(error);
+
+interface ReleaseCaches {
+  /** Páginas do github.com já lidas: LARP City (reserva) e VODKA. */
+  larpWeb?: WebCache;
+  vodkaWeb?: WebCache;
+  /** Hashes do SHA256SUMS.txt das releases do Forgejo, por tag. */
+  forgeSums?: Record<string, Record<string, string>>;
+}
+
+/**
+ * Busca as releases dos dois ports. Cada um falha sozinho: sem resposta, vale o que foi lido na última
+ * consulta daquele port (fromCache). O VODKA só é consultado quando há endereço para ele (fora dos testes).
  */
 export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResult> {
   const webFile = path.join(path.dirname(cacheFile), 'larp-releases-web.json');
-  let web: WebCache = {};
+  let caches: ReleaseCaches = {};
   try {
-    web = JSON.parse(fs.readFileSync(webFile, 'utf8')) as WebCache;
+    const parsed = JSON.parse(fs.readFileSync(webFile, 'utf8')) as ReleaseCaches & WebCache;
+    // Até a 2.0.1 o arquivo era só o cache das páginas do github.com/larpcity/larp, por tag.
+    caches = 'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed ? parsed : { larpWeb: parsed as WebCache };
   } catch {
     /* sem cache ainda */
   }
+  let previous: LarpReleasesResult | null = null;
   try {
-    const base = repoBase();
-    const pages = Array.from({ length: RELEASE_PAGES }, (_, i) => getText(`${base}/releases?page=${i + 1}`, true));
-    const [stable, ...pageHtml] = await Promise.all([latestTag(base), ...pages]);
-    // Uma tag repetida entre páginas (release publicada durante a leitura) conta uma vez só.
-    const seen = new Set<string>();
-    const feed = pageHtml.flatMap(h => parseReleasesPage(h ?? '')).filter(e => !seen.has(e.tag) && seen.add(e.tag));
-    const preTag = new Map(feed.map(e => [e.tag, e.prerelease]));
-    // Linux fica de fora: o VIceStation é para Windows.
-    const wanted = new Map<string, FeedEntry | null>();
-    for (const e of feed) if (!/linux/i.test(e.tag)) wanted.set(e.tag, e);
-    if (stable && !wanted.has(stable)) wanted.set(stable, null);
+    previous = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) as LarpReleasesResult;
+  } catch {
+    /* primeira consulta */
+  }
+  const fromPrevious = (port: LarpPort) => (previous?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port).map(r => ({ ...r, port }));
+  const next: ReleaseCaches = { ...caches };
 
-    const next: WebCache = {};
-    const raw: GhRelease[] = [];
-    for (const [tag, entry] of wanted) {
-      const cached = web[tag];
-      if (cached && (!entry || cached.updated === entry.updated)) {
-        next[tag] = cached;
-        raw.push({ ...cached.release, prerelease: tag !== stable && cached.release.prerelease });
-        continue;
-      }
-      const assetsHtml = await getText(`${base}/releases/expanded_assets/${encodeURIComponent(tag)}`, true);
-      if (assetsHtml === null) continue;
-      let title = entry?.title ?? null;
-      let published = entry?.updated ?? null;
-      let notes = entry?.notes ?? '';
-      if (!entry) {
-        const page = await getText(`${base}/releases/tag/${encodeURIComponent(tag)}`, true);
-        if (page) ({ title, published, notes } = { ...parseTagPage(page) });
-      }
-      const release: GhRelease = {
-        tag_name: tag,
-        name: title || tag,
-        draft: false,
-        prerelease: tag !== stable && (preTag.get(tag) ?? isTest(tag, title ?? '')),
-        published_at: published,
-        body: notes,
-        html_url: `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}/releases/tag/${encodeURIComponent(tag)}`,
-        assets: parseExpandedAssets(assetsHtml, base),
-      };
-      next[tag] = { updated: entry?.updated ?? published ?? '', release };
-      raw.push(release);
+  // LARP City: Forgejo; se falhar, as páginas do github.com.
+  let larp: LarpRelease[] | null = null;
+  let larpError: string | undefined;
+  const forge = forgeBase();
+  if (forge) {
+    try {
+      const r = await fetchForge(forge, caches.forgeSums ?? {});
+      larp = parseReleases(r.raw, 'larpcity');
+      next.forgeSums = r.sums;
+    } catch (error) {
+      // O github.com fica como reserva; o erro do Forgejo só aparece se a reserva também falhar.
+      larpError = errorText(error, T('Tempo esgotado ao consultar o site do LARP City.'));
     }
-    // Releases antigas que saíram do feed continuam disponíveis pelo que já foi lido.
-    for (const [tag, c] of Object.entries(web)) {
-      if (!next[tag] && !/linux/i.test(tag)) {
-        next[tag] = c;
-        raw.push({ ...c.release, prerelease: tag !== stable && isTest(tag, c.release.name ?? '') });
-      }
+  }
+  if (!larp) {
+    try {
+      const r = await fetchGithubWeb(repoBase(), `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`, caches.larpWeb ?? {});
+      larp = parseReleases(r.raw, 'larpcity');
+      next.larpWeb = r.next;
+      larpError = undefined;
+    } catch (error) {
+      larpError = errorText(error, T('Tempo esgotado ao consultar o GitHub.'));
     }
-    const releases = parseReleases(raw);
-    const result: LarpReleasesResult = { releases, fetchedAt: new Date().toISOString(), fromCache: false };
+  }
+
+  // VODKA: páginas do github.com/skuza-oss/vodka.
+  let vodka: LarpRelease[] | null = null;
+  let vodkaError: string | undefined;
+  const vb = vodkaBase();
+  if (vb) {
+    try {
+      const r = await fetchGithubWeb(vb, `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}`, caches.vodkaWeb ?? {});
+      vodka = parseReleases(r.raw, 'vodka');
+      next.vodkaWeb = r.next;
+    } catch (error) {
+      vodkaError = errorText(error, T('Tempo esgotado ao consultar o GitHub.'));
+    }
+  }
+
+  const releases = [...(larp ?? fromPrevious('larpcity')), ...(vodka ?? (vb ? fromPrevious('vodka') : []))].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const fresh = !!larp;
+  const result: LarpReleasesResult = {
+    releases,
+    fetchedAt: fresh ? new Date().toISOString() : (previous?.fetchedAt ?? null),
+    fromCache: !fresh && !!previous,
+    ...(larpError && !larp ? { error: larpError } : {}),
+    ...(vodkaError ? { vodkaError } : {}),
+  };
+  if (fresh || vodka) {
     try {
       fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
-      fs.writeFileSync(cacheFile, JSON.stringify(result), 'utf8');
+      // O cache guarda o que veio de novo; o que falhou fica como estava.
+      fs.writeFileSync(cacheFile, JSON.stringify({ ...result, fromCache: false, error: undefined, vodkaError: undefined }), 'utf8');
       fs.writeFileSync(webFile, JSON.stringify(next), 'utf8');
     } catch {
       /* cache é opcional */
     }
-    return result;
-  } catch (error) {
-    const message = error instanceof Error ? (error.name === 'TimeoutError' ? T('Tempo esgotado ao consultar o GitHub.') : error.message) : String(error);
-    try {
-      const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) as LarpReleasesResult;
-      return { ...cached, fromCache: true, error: message };
-    } catch {
-      return { releases: [], fetchedAt: null, fromCache: false, error: message };
-    }
   }
+  return result;
 }

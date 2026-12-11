@@ -5,7 +5,7 @@ import { api, errorMessage } from '../../api';
 import { GamepadTester } from '../../components/GamepadTester';
 import { ACTION_GROUPS, actionAbout, actionGroupTitle, actionLabel, keyFromEvent, keyFromMouse, prettyKeys } from '../../i18n/larpControls';
 import { useApp } from '../../state/AppContext';
-import { useGameStatus } from '../../state/useGame';
+import { useGameStatus, useLarpInfo } from '../../state/useGame';
 
 type Choice = [value: string, label: StringKey];
 type Tab = 'general' | 'keys' | 'dualsense' | 'tester';
@@ -38,7 +38,39 @@ const ON_OFF_AUTO: Choice[] = [
  * Controles do LARP City (os mesmos do F10 → Controles): modo teclado/controle, ícones dos botões,
  * mouse, teclas do teclado e mouse, DualSense e um teste do controle.
  */
+/** No VODKA os controles são os dele (bindings.ini, editados no jogo em F10 → Controls): o editor abaixo é do LARP City. */
 export function ControlsPage() {
+  const larp = useLarpInfo();
+  if (larp.info?.build?.port === 'vodka') return <VodkaControls />;
+  return <LarpControls />;
+}
+
+function VodkaControls() {
+  const { t } = useApp();
+  return (
+    <article className="settings-card" data-testid="vodka-controls">
+      <div className="eyebrow">VODKA</div>
+      <h2>{t('vodkaControlsTitle')}</h2>
+      <p className="muted-note">{t('vodkaControlsText')}</p>
+      <ul className="vodka-keys">
+        <li>
+          <kbd>F10</kbd> {t('vodkaKeyF10')}
+        </li>
+        <li>
+          <kbd>F9</kbd> {t('vodkaKeyF9')}
+        </li>
+        <li>
+          <kbd>F6</kbd> {t('vodkaKeyF6')}
+        </li>
+        <li>
+          <kbd>Alt</kbd>+<kbd>Enter</kbd> {t('vodkaKeyAltEnter')}
+        </li>
+      </ul>
+    </article>
+  );
+}
+
+function LarpControls() {
   const { t, settings, locale } = useApp();
   const status = useGameStatus();
   const running = !!status?.running;

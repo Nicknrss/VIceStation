@@ -9,6 +9,8 @@ import { api, errorMessage } from '../api';
 import { HardwareGrid } from '../components/HardwareGrid';
 import { LarpPicker, ProfilePicker } from '../components/LarpPicker';
 import { InstallLarp } from '../components/InstallLarp';
+import { PortChoice } from '../components/PortChoice';
+import { PORT_NAMES } from '../../shared/types';
 import { LogoMark } from '../components/Logo';
 import { useReleases } from '../state/useReleases';
 import { gpuVendor, recommendedProfile, useLarpInfo } from '../state/useGame';
@@ -34,7 +36,8 @@ export function Onboarding() {
   const [finishError, setFinishError] = useState('');
   const detectStarted = useRef(false);
   const larp = useLarpInfo();
-  const releases = useReleases();
+  const larpInstalledPort = larp.info?.build?.port ?? null;
+  const releases = useReleases(larpInstalledPort);
   // Antes de baixar ou selecionar, a pergunta: o usuário já tem o LARP? (null = ainda não respondeu)
   const [larpMode, setLarpMode] = useState<'download' | 'existing' | null>(settings.larpDir ? 'existing' : null);
 
@@ -273,7 +276,7 @@ export function Onboarding() {
                 <div>
                   <small>{t('recommendedBuild')}</small>
                   <strong>
-                    {vendor ? t('buildForVendor', { vendor }) : t('vendorUnknown')}
+                    {vendor ? (releases.port === 'vodka' ? `${PORT_NAMES.vodka} · NVIDIA RTX` : t('buildForVendor', { vendor })) : t('vendorUnknown')}
                     {releases.recommended ? ` · ${releases.recommended.release.tag}` : ''}
                   </strong>
                 </div>
@@ -305,17 +308,32 @@ export function Onboarding() {
                   <h3 className="larp-step-title">{t('larpPickTitle')}</h3>
                   <LarpPicker info={larp.info} onInfo={larp.setInfo} />
                 </>
-              ) : releases.recommended ? (
-                <InstallLarp release={releases.recommended.release} asset={releases.recommended.asset} onInstalled={() => void larp.refresh()} />
+              ) : null}
+              {larpMode === 'download' && releases.rtx && (
+                <PortChoice
+                  picks={releases.picks}
+                  newest={releases.newest}
+                  current={releases.port}
+                  installed={larpInstalledPort}
+                  loading={releases.loading && !releases.data}
+                  onChange={p => void update({ larpPort: p })}
+                />
+              )}
+              {larpMode !== 'download' ? null : releases.recommended ? (
+                <InstallLarp key={releases.port} release={releases.recommended.release} asset={releases.recommended.asset} onInstalled={() => void larp.refresh()} />
               ) : (
                 <div className="inline-result error">
                   {releases.loading || !releases.data
                     ? t('checkingReleases')
                     : !vendor
                       ? t('vendorNoGpu')
-                      : releases.data.error
-                        ? t('releasesError', { error: releases.data.error })
-                        : t('noBuildForGpu', { vendor })}
+                      : releases.port === 'vodka' && releases.data.vodkaError
+                        ? t('vodkaReleasesError', { error: releases.data.vodkaError })
+                        : releases.data.error
+                          ? t('releasesError', { error: releases.data.error })
+                          : releases.port === 'vodka'
+                            ? t('noVodkaRelease')
+                            : t('noBuildForGpu', { vendor })}
                 </div>
               )}
               {larpMode === 'download' && larp.info?.ok && <div className="inline-result ok">{t('larpValid', { title: larp.info.build?.title ?? '' })}</div>}

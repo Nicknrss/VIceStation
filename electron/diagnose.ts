@@ -20,7 +20,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { Diagnosis, DiagnosisAction, GpuDetails, LarpVariant, Profile, TroubleshootCheck } from '../shared/types';
+import type { Diagnosis, DiagnosisAction, GpuDetails, LarpPort, LarpVariant, Profile, TroubleshootCheck } from '../shared/types';
 import { parseSettings, settingsFile } from './game-settings';
 import { larpPaths, parseOptions } from './larp';
 import { titleDir } from './saves';
@@ -112,6 +112,32 @@ export interface DiagnoseContext {
   gpuHighPerformance: boolean;
   /** Shader heap NVIDIA atual (null = padrão do driver ou sem NVIDIA). */
   nvHeapMb: number | null;
+  /** Port da instalação: o VODKA tem outro comando de perfil NVIDIA e não tem zip-logs. */
+  port?: LarpPort;
+}
+
+const isVodkaExe = (exe: string) => path.basename(exe).toLowerCase() === 'vodka.exe';
+/** O "vodka.exe nvprofile" grava sempre 2 GB (2048 MiB), sem escolha de tamanho. */
+export const VODKA_HEAP_MB = 2048;
+
+/** Ação de corrigir o shader heap, com o comando certo para cada port. */
+function nvProfileAction(port: LarpPort | undefined, mb: number, done: boolean): DiagnosisAction {
+  if (port === 'vodka') {
+    return {
+      id: 'nv-profile',
+      label: `Corrigir: shader heap ${VODKA_HEAP_MB} MiB`,
+      description: T('Abre o PowerShell como administrador e roda vodka.exe nvprofile (o Windows pede confirmação).'),
+      confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nvodka.exe nvprofile\n\nIsso grava o shader heap de 2 GB no perfil do driver NVIDIA para o vodka.exe. Continuar?'),
+      done,
+    };
+  }
+  return {
+    id: 'nv-profile',
+    label: `Corrigir: shader heap ${mb} MiB`,
+    description: T('Abre o PowerShell como administrador e roda larp.exe nv-profile (o Windows pede confirmação).'),
+    confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nlarp.exe nv-profile --mb {v0}\n\nIsso cria ou atualiza o perfil "Larp (shader heap)" no driver NVIDIA. Continuar?', { v0: mb }),
+    done,
+  };
 }
 
 export function ttdbStatus(gameExePath: string | null): { file: string | null; ok: boolean; size: number | null } {
@@ -125,7 +151,14 @@ export function ttdbStatus(gameExePath: string | null): { file: string | null; o
   }
 }
 
+/** Diagnóstico da última sessão. No VODKA não há "zip-logs": essa ação sai da lista. */
 export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
+  const d = diagnoseRules(ctx);
+  if (ctx.port !== 'vodka' || !d) return d;
+  return { ...d, actions: d.actions.filter(a => a.id !== 'zip-logs') };
+}
+
+function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   const { session } = ctx;
   const code = signedCode(session.code);
   if (code === 0 || code === null) return null;
@@ -257,15 +290,10 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     const actions: DiagnosisAction[] = [];
     const steps: string[] = [];
     if (ctx.gpuVendor === 'NVIDIA' || ctx.buildVendor === 'NVIDIA') {
-      const mb = recommendedHeapMb(ctx.vramGB);
-      steps.push(T('NVIDIA: aumente o shader heap do driver para {v0} MiB com "larp.exe nv-profile --mb {v1}" ({v2}). O VIceStation faz isso num PowerShell de administrador.', { v0: mb, v1: mb, v2: mb === 1024 ? T('placas de até 10 GB') : T('placas acima de 10 GB') }));
-      actions.push({
-        id: 'nv-profile',
-        label: `Corrigir: shader heap ${mb} MiB`,
-        description: T('Abre o PowerShell como administrador e roda larp.exe nv-profile (o Windows pede confirmação).'),
-        confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nlarp.exe nv-profile --mb {v0}\n\nIsso cria ou atualiza o perfil "Larp (shader heap)" no driver NVIDIA. Continuar?', { v0: mb }),
-        done: ctx.nvHeapMb === mb,
-      });
+      const mb = ctx.port === 'vodka' ? VODKA_HEAP_MB : recommendedHeapMb(ctx.vramGB);
+      if (ctx.port === 'vodka') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "vodka.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
+      else steps.push(T('NVIDIA: aumente o shader heap do driver para {v0} MiB com "larp.exe nv-profile --mb {v1}" ({v2}). O VIceStation faz isso num PowerShell de administrador.', { v0: mb, v1: mb, v2: mb === 1024 ? T('placas de até 10 GB') : T('placas acima de 10 GB') }));
+      actions.push(nvProfileAction(ctx.port, mb, ctx.nvHeapMb === mb));
     }
     if (midVram) {
       steps.push(T('Em placas de 8 a 12 GB: use o perfil Series S e stream_budget = 2500 no options.ini.'));
@@ -415,7 +443,7 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
       ...(isBreakpoint ? [reinstallStep] : []),
       ...(manualBudget ? [T('O options.ini tem stream_budget = {v0}. O guia do LARP liga valores manuais abaixo do automático a paradas do próprio jogo: vale testar com default.', { v0: options.stream_budget })] : []),
       T('Veja o play.log em Meu jogo.'),
-      T('Gere o pacote de logs e relate em github.com/larpcity/larp/issues, conferindo antes se não há dados pessoais.'),
+      T('Gere o pacote de logs e relate em git.larpcity.xyz/larpcity/larp/issues, conferindo antes se não há dados pessoais.'),
     ],
     actions: [
       ...(isBreakpoint ? [reinstall] : []),
@@ -445,6 +473,19 @@ export async function setGpuHighPerformance(exe: string): Promise<void> {
 
 /** Shader heap do driver NVIDIA para o larp.exe: "larp.exe nv-profile" só lê (sem administrador). */
 export async function nvHeapStatus(larpExe: string): Promise<{ available: boolean; mb: number | null; text: string }> {
+  // VODKA: "vodka.exe nvprofile" não tem leitura; grava o que puder sem administrador e responde pelo código:
+  // 0 gravado, 3 nada a fazer (já está), 2 precisa de administrador (ainda não está), 1 falhou.
+  if (isVodkaExe(larpExe)) {
+    try {
+      await execFileAsync(larpExe, ['nvprofile'], { windowsHide: true, timeout: 30000, cwd: path.dirname(larpExe) });
+      return { available: true, mb: VODKA_HEAP_MB, text: `vodka.exe: shader heap ${VODKA_HEAP_MB} MiB` };
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      if (code === 3) return { available: true, mb: VODKA_HEAP_MB, text: `vodka.exe: shader heap ${VODKA_HEAP_MB} MiB` };
+      if (code === 2) return { available: true, mb: null, text: 'vodka.exe nvprofile: administrator rights needed' };
+      return { available: false, mb: null, text: `vodka.exe nvprofile: ${typeof code === 'number' ? code : '?'}` };
+    }
+  }
   try {
     const { stdout } = await execFileAsync(larpExe, ['nv-profile'], { windowsHide: true, timeout: 30000, cwd: path.dirname(larpExe) });
     return { available: true, ...parseNvHeap(stdout) };
@@ -471,12 +512,15 @@ export function recommendedHeapMb(vramGB: number | null): 1024 | 2048 {
  */
 export async function runNvProfile(larpExe: string, mb: 1024 | 2048): Promise<string> {
   const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const vodka = isVodkaExe(larpExe);
+  if (vodka) mb = VODKA_HEAP_MB;
+  const command = vodka ? 'vodka.exe nvprofile' : `larp.exe nv-profile --mb ${mb}`;
   const inner = [
     `$host.UI.RawUI.WindowTitle = 'VIceStation - shader heap NVIDIA'`,
     `Write-Host 'VIceStation: configurando o shader heap do driver NVIDIA para ${mb} MiB' -ForegroundColor Cyan`,
-    `Write-Host ('> larp.exe nv-profile --mb ${mb}')`,
+    `Write-Host ('> ${command}')`,
     `Set-Location -LiteralPath ${q(path.dirname(larpExe))}`,
-    `& ${q(larpExe)} nv-profile --mb ${mb}`,
+    vodka ? `& ${q(larpExe)} nvprofile` : `& ${q(larpExe)} nv-profile --mb ${mb}`,
     `$code = $LASTEXITCODE`,
     `Write-Host ''`,
     `if ($code -eq 0) { Write-Host 'Pronto. Esta janela fecha em 6 segundos.' -ForegroundColor Green } else { Write-Host "Falhou (codigo $code). Esta janela fecha em 15 segundos." -ForegroundColor Red; Start-Sleep -Seconds 9 }`,
@@ -490,6 +534,7 @@ export async function runNvProfile(larpExe: string, mb: 1024 | 2048): Promise<st
   } catch (error) {
     const e = error as { code?: number; stderr?: string; message: string };
     if (e.code === 1223 || /cancel/i.test(e.stderr ?? '')) throw new Error(T('A execução como administrador foi cancelada no aviso do Windows.'));
+    if (vodka) throw new Error(T('vodka.exe nvprofile falhou (código {v0}).', { v0: e.code ?? '?' }));
     throw new Error(T('larp.exe nv-profile --mb {v0} falhou (código {v1}).', { v0: mb, v1: e.code ?? '?' }));
   }
   const after = await nvHeapStatus(larpExe);
@@ -534,15 +579,10 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
   }
 
   if (nvidia) {
-    const want = recommendedHeapMb(nvidia.vramGB);
+    const port: LarpPort = isVodkaExe(exe) ? 'vodka' : 'larpcity';
+    const want = port === 'vodka' ? VODKA_HEAP_MB : recommendedHeapMb(nvidia.vramGB);
     const st = await nvHeapStatus(exe);
-    const action: DiagnosisAction = {
-      id: 'nv-profile',
-      label: `Corrigir: shader heap ${want} MiB`,
-      description: T('Abre o PowerShell como administrador e roda larp.exe nv-profile (o Windows pede confirmação).'),
-      confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nlarp.exe nv-profile --mb {v0}\n\nIsso cria ou atualiza o perfil "Larp (shader heap)" no driver NVIDIA. Continuar?', { v0: want }),
-      done: st.mb === want,
-    };
+    const action = nvProfileAction(port, want, st.mb === want);
     checks.push({
       id: 'nv-heap',
       status: !st.available ? 'info' : st.mb === want ? 'ok' : st.mb === null ? 'problem' : 'warn',

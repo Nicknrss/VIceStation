@@ -180,3 +180,48 @@ export function serveGithubWeb(req, res, releases, { feedLimit = 10, noLatest = 
   }
   return false;
 }
+
+/**
+ * Pasta do VODKA como sai do vodka-win64.zip (arquivos na raiz, sem BUILD.txt). O get-runtimes.ps1 falso
+ * cria os arquivos que o VIceStation confere, no -Destination, sem baixar nada.
+ */
+export function makeFakeVodka(dir, { version = '0.9.9', exeBytes = 3 } = {}) {
+  fs.mkdirSync(path.join(dir, 'shader-replace'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'vodka.exe'), Buffer.alloc(4096, exeBytes));
+  fs.writeFileSync(path.join(dir, 'vodka-launcher.exe'), Buffer.alloc(1024, 5));
+  fs.writeFileSync(path.join(dir, 'shader-replace', '0001.compute.dxil'), Buffer.alloc(64, 7));
+  fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), `# Changelog\n\n## ${version} — Test build\n\n- test\n`);
+  fs.writeFileSync(
+    path.join(dir, 'scripts', 'get-runtimes.ps1'),
+    [
+      "param([string]$Destination = (Join-Path $PSScriptRoot '..'), [ValidateSet('D3D12','DLSS','Streamline','MFG','FSR','SDL3','XeSS')][string[]]$Components)",
+      "foreach ($f in 'D3D12\\D3D12Core.dll','dlss\\nvngx_dlss.dll','streamline\\sl.interposer.dll','mfg\\MFGUnlocker.dll','fsr\\amd_fidelityfx_loader_dx12.dll','SDL3.dll') {",
+      '  $p = Join-Path $Destination $f; New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; Set-Content -LiteralPath $p $Components.Count',
+      '}',
+      "Write-Host \"fake runtimes: $($Components -join '+')\"",
+      '',
+    ].join('\r\n'),
+  );
+  return dir;
+}
+
+export function makeFakeVodkaZip(zipFile, opts) {
+  const work = tempDir('vzip');
+  makeFakeVodka(work, opts);
+  const tar = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
+  execFileSync(tar, ['-a', '-cf', zipFile, '-C', work, '.']);
+  return fs.readFileSync(zipFile);
+}
+
+/**
+ * Imita a API do Forgejo do LARP City (git.larpcity.xyz): /api/v1/repos/larpcity/larp/releases.
+ * As releases vêm no formato da API; o sha256 vai nas notas (body), como o LARP City publica.
+ */
+export function serveForge(req, res, releases) {
+  const url = req.url.split('?')[0];
+  if (url !== '/api/v1/repos/larpcity/larp/releases') return false;
+  const list = releases.filter(r => !r.draft).sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''));
+  res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(list));
+  return true;
+}

@@ -1,11 +1,17 @@
 /**
  * Funções puras de versão e escolha de build, usadas pelo main process e pela interface.
  */
-import type { LarpRelease, LarpReleaseAsset, LarpVariant } from './types';
+import type { LarpPort, LarpRelease, LarpReleaseAsset, LarpVariant } from './types';
 
-/** Release mais recente com build FULL para a variante pedida. */
-export function pickFull(releases: LarpRelease[], variant: LarpVariant, includePrereleases: boolean): { release: LarpRelease; asset: LarpReleaseAsset } | null {
+/** Release mais recente com build FULL para a variante pedida, do port pedido (LARP City por padrão). */
+export function pickFull(
+  releases: LarpRelease[],
+  variant: LarpVariant,
+  includePrereleases: boolean,
+  port: LarpPort = 'larpcity',
+): { release: LarpRelease; asset: LarpReleaseAsset } | null {
   for (const release of releases) {
+    if ((release.port ?? 'larpcity') !== port) continue;
     if (release.prerelease && !includePrereleases) continue;
     const asset = release.assets.find(a => a.kind === 'FULL' && a.variant === variant);
     if (asset) return { release, asset };
@@ -42,3 +48,20 @@ export function compareVersions(a: string, b: string): number {
   return x.pre.localeCompare(y.pre, undefined, { numeric: true });
 }
 
+
+/**
+ * Entre as versões mais novas dos dois ports, qual saiu por último. As numerações são diferentes
+ * (LARP City v1.3.x, VODKA v0.5.x), então "mais recente" é pela data de publicação.
+ */
+export function newestPort(picks: Partial<Record<LarpPort, { release: LarpRelease } | null>>): LarpPort | null {
+  let best: LarpPort | null = null;
+  let bestAt = '';
+  for (const [port, pick] of Object.entries(picks) as [LarpPort, { release: LarpRelease } | null][]) {
+    const at = pick?.release.publishedAt ?? '';
+    if (pick && at > bestAt) {
+      best = port;
+      bestAt = at;
+    }
+  }
+  return best;
+}

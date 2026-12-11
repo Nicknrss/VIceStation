@@ -2009,3 +2009,18 @@ body[data-big-picture] .pad-glyph { min-width: 28px; height: 28px; font-size: 13
   .bp-rail { width: auto; padding-inline-start: 24px; }
   .bp-rail-item span { display: none; }
 }
+
+/* LARP City ou VODKA (2.1.0): placas NVIDIA RTX escolhem o port */
+.port-choice { border: 0; padding: 0; margin: 14px 0 6px; min-width: 0; }
+.port-choice legend { font-weight: 600; font-size: 15px; margin-bottom: 2px; padding: 0; }
+.port-choice .larp-answers { margin-top: 8px; }
+.port-option strong { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.port-option .badge { font-size: 9px; }
+.port-option .badge.port-newest { color: var(--accent); border-color: var(--accent); }
+.port-option .port-version { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.port-option .port-link { color: var(--accent); font-size: 12px; margin-top: 2px; }
+.port-option .port-link:hover { text-decoration: underline; }
+.port-prompt .larp-answers { margin-top: 6px; }
+.port-prompt { max-width: 720px; }
+.vodka-keys { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.vodka-keys kbd { display: inline-block; min-width: 28px; text-align: center; padding: 2px 6px; margin-right: 6px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); font: 600 12px/1.6 inherit; }

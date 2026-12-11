@@ -10,6 +10,11 @@
  *   6. migrating   — opcional: copia saves (data\), controls.ini, game-dir.txt e opções da instalação anterior
  *   7. finishing   — move para "<pasta>\LarpCity <versão> <fabricante>" e remove os temporários
  * Em qualquer falha ou cancelamento, os temporários são apagados e as configurações não mudam.
+ *
+ * VODKA (vodka-win64.zip, só RTX): sem BUILD.txt no pacote. A validação confere vodka.exe, shader-replace\
+ * e scripts\get-runtimes.ps1, e o VIceStation grava um BUILD.txt com a versão e o SHA-256 do vodka.exe.
+ * Depois da migração vem a etapa "runtimes" (vodka.ts), e numa atualização o cache de shaders da versão
+ * anterior passa para a nova (o VODKA reaproveita a maior parte dele; o LARP City refaz o seu).
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,8 +25,9 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
-import type { InstallProgress, InstallResult, LarpReleaseAsset, LarpVariant } from '../shared/types';
-import { applyOptions, inspectLarp, larpPaths, parseOptions } from './larp';
+import type { InstallProgress, InstallResult, LarpPort, LarpReleaseAsset, LarpVariant } from '../shared/types';
+import { applyOptions, inspectLarp, larpPaths, parseOptions, VODKA_OPTIONS_INI, writeVodkaBuild } from './larp';
+import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
 import { pruneBackups, slimPrevious, BACKUPS_DIR } from './larp-backups';
 import { coreVersion, USER_AGENT } from './larp-releases';
 import { log } from './logger';
@@ -72,12 +78,12 @@ async function uncompressedSize(zip: string): Promise<number | null> {
   }
 }
 
-async function findBuildDir(root: string, depth = 3): Promise<string | null> {
-  if (fs.existsSync(path.join(root, 'BUILD.txt'))) return root;
+async function findBuildDir(root: string, depth = 3, marker = 'BUILD.txt'): Promise<string | null> {
+  if (fs.existsSync(path.join(root, marker))) return root;
   if (depth === 0) return null;
   for (const entry of await fsp.readdir(root, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const found = await findBuildDir(path.join(root, entry.name), depth - 1);
+    const found = await findBuildDir(path.join(root, entry.name), depth - 1, marker);
     if (found) return found;
   }
   return null;
@@ -107,6 +113,15 @@ function antivirusMessage(detail: string): string {
 /** Copia da instalação anterior o que é do usuário. A instalação anterior não é alterada. */
 async function migrate(from: string, to: string): Promise<string[]> {
   const copied: string[] = [];
+  // VODKA → VODKA: os componentes já baixados (DLSS, Streamline...), mods e as configs do launcher dele.
+  if (larpPaths(from).port === 'vodka' && larpPaths(to).port === 'vodka') {
+    for (const name of VODKA_KEEP) {
+      const src = path.join(from, name);
+      if (!fs.existsSync(src) || fs.existsSync(path.join(to, name))) continue;
+      await fsp.cp(src, path.join(to, name), { recursive: true, errorOnExist: false, force: false });
+      copied.push(name);
+    }
+  }
   const src = larpPaths(from);
   const dst = larpPaths(to);
   const data = path.join(from, 'data');
@@ -135,8 +150,21 @@ async function migrate(from: string, to: string): Promise<string[]> {
   return copied;
 }
 
-export function larpFolderName(variant: LarpVariant): string {
+export function larpFolderName(variant: LarpVariant, port: LarpPort = 'larpcity'): string {
+  if (port === 'vodka') return 'VODKA';
   return `Larp ${variant === 'Intel' ? 'Intel Arc' : variant}`;
+}
+
+/** Validação de um vodka-win64.zip extraído; grava o BUILD.txt e o options.ini do VIceStation. */
+async function prepareVodka(root: string, version: string): Promise<{ dir: string } | { problem: string }> {
+  const dir = await findBuildDir(root, 3, 'vodka.exe');
+  if (!dir) return { problem: T('O pacote do VODKA não contém o vodka.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.') };
+  const p = larpPaths(dir);
+  if (!fs.existsSync(p.shaderReplace)) return { problem: T('O pacote do VODKA não tem a pasta shader-replace. Nada foi instalado.') };
+  if (!fs.existsSync(p.runtimesScript)) return { problem: T('O scripts\\get-runtimes.ps1 do VODKA não está na pasta. Reinstale o VODKA pela página Atualizações.') };
+  await writeVodkaBuild(dir, version.replace(/^v/i, ''), version);
+  if (!fs.existsSync(p.options)) await fsp.writeFile(p.options, VODKA_OPTIONS_INI, 'utf8');
+  return { dir };
 }
 
 /** "Larp AMD (v1.3.0 anterior)", com sufixo numérico se já existir. */
@@ -178,7 +206,8 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
   const staging = path.join(parentDir, `.vice-station-download-${stamp}`);
   // Nome fixo por fabricante ("Larp AMD", "Larp NVIDIA", "Larp Intel Arc"): fácil de achar e o mesmo a cada versão.
   // Numa atualização, a versão nova entra na própria pasta da instalação atual, com o mesmo nome.
-  const finalDir = job.targetDir ?? path.join(parentDir, larpFolderName(asset.variant));
+  const port: LarpPort = asset.port ?? 'larpcity';
+  const finalDir = job.targetDir ?? path.join(parentDir, larpFolderName(asset.variant, port));
   let previousDir: string | null = null;
   const zipFile = path.join(staging, asset.name);
   const extractDir = path.join(staging, 'extract');
@@ -196,7 +225,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (!path.isAbsolute(parentDir) || !fs.existsSync(parentDir)) return fail(T('A pasta de instalação não existe.'));
     if (fs.existsSync(finalDir) && (await fsp.readdir(finalDir)).length > 0) {
       // Uma instalação anterior do LARP é guardada com a versão no nome; qualquer outra pasta não é tocada.
-      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt'))) {
+      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !fs.existsSync(path.join(finalDir, 'vodka.exe'))) {
         return fail(T('Já existe uma pasta "{v0}" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.', { v0: path.basename(finalDir), v1: parentDir }));
       }
       previousDir = finalDir;
@@ -259,13 +288,18 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
       return fail(T('Falha ao extrair o pacote: {v0}', { v0: text.split(/\r?\n/)[0] }));
     }
 
-    // 5. Validação pelo BUILD.txt
+    // 5. Validação pelo BUILD.txt (no VODKA, pelos arquivos do pacote; o BUILD.txt é gravado aqui)
     onProgress({ phase: 'validating' });
+    if (port === 'vodka') {
+      const prepared = await prepareVodka(extractDir, job.version);
+      if ('problem' in prepared) return fail(prepared.problem);
+    }
     const buildDir = await findBuildDir(extractDir);
     if (!buildDir) return fail(T('O pacote não contém BUILD.txt. Nada foi instalado.'));
     const info = await inspectLarp(buildDir, job.detectedVendor);
     if (info.build?.kind !== 'FULL') return fail(T('O BUILD.txt indica um pacote {v0}, não FULL. Nada foi instalado.', { v0: info.build?.kind ?? 'desconhecido' }));
     if (info.build.vendor !== asset.variant) return fail(T('O BUILD.txt indica uma build {v0}, mas era esperada {v1}. Nada foi instalado.', { v0: info.build.vendor ?? '?', v1: asset.variant }));
+    if ((info.build.port ?? 'larpcity') !== port) return fail(T('O pacote baixado não é do port esperado. Nada foi instalado.'));
     if (!fs.existsSync(larpPaths(buildDir).larpExe)) {
       return fail(T('O bin\\larp.exe não estava na pasta logo depois da extração. O mais provável é que o Windows Defender (ou outro antivírus) o tenha colocado em quarentena. Nada foi instalado. Veja em Segurança do Windows → Proteção contra vírus e ameaças → Histórico de proteção; se o arquivo for do pacote oficial do LARP, permita-o e tente de novo.'));
     }
@@ -277,6 +311,19 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (job.migrateFrom && fs.existsSync(job.migrateFrom)) {
       onProgress({ phase: 'migrating' });
       migrated = job.migrateMode === 'saves-only' ? await migrateSavesOnly(job.migrateFrom, buildDir) : await migrate(job.migrateFrom, buildDir);
+    }
+
+    // 6b. VODKA: componentes de terceiros, pelo get-runtimes.ps1 do pacote (confere hash e assinatura).
+    // Uma falha aqui não desfaz a instalação: o VIceStation tenta de novo antes de abrir o jogo.
+    let runtimesNote = '';
+    if (port === 'vodka') {
+      onProgress({ phase: 'runtimes' });
+      try {
+        await installRuntimes(buildDir, controller.signal);
+      } catch (error) {
+        if (controller.signal.aborted) throw error;
+        runtimesNote = ' ' + (error instanceof Error ? error.message : String(error)) + ' ' + T('O VIceStation tenta de novo ao abrir o jogo.');
+      }
     }
 
     // 7. Mover para o destino final e limpar
@@ -296,6 +343,15 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     }
     await fsp.rm(staging, { recursive: true, force: true });
 
+    // VODKA: o cache de shaders da versão anterior segue para a nova (mesmo disco: só muda de pasta).
+    if (port === 'vodka' && keptAs && fs.existsSync(path.join(keptAs, 'cache')) && !fs.existsSync(path.join(finalDir, 'cache'))) {
+      await fsp.rename(path.join(keptAs, 'cache'), path.join(finalDir, 'cache')).catch(error => log('warn', 'Cache de shaders do VODKA não foi reaproveitado:', error));
+    }
+    if (port === 'vodka') {
+      const gameDir = fs.existsSync(larpPaths(finalDir).gameDirTxt) ? fs.readFileSync(larpPaths(finalDir).gameDirTxt, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)[0].trim() || null : null;
+      await syncLauncherConfig(finalDir, gameDir);
+    }
+
     // A versão anterior vira uma cópia leve (bin\ e arquivos; sem shaders, saves e logs) em "Larp backups".
     let backupNote = '';
     if (keptAs) {
@@ -310,7 +366,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
         backupNote = T(' A versão anterior foi mantida em "{v0}".', { v0: path.basename(keptAs) });
       }
     }
-    const extra = (migrated.length ? T(' Copiado da instalação anterior: {v0}.', { v0: migrated.join(', ') }) : '') + backupNote;
+    const extra = (migrated.length ? T(' Copiado da instalação anterior: {v0}.', { v0: migrated.join(', ') }) : '') + backupNote + runtimesNote;
     log('info', `LARP City instalado em ${finalDir}.${extra}`);
     onProgress({ phase: 'done', message: finalDir });
     return { ok: true, larpDir: finalDir, message: T('{v0} instalado em {v1}.{v2}', { v0: info.build.title, v1: finalDir, v2: extra }) };

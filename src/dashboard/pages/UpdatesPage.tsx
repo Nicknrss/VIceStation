@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { InstallDirChoice, InstallProgress, LarpAutoUpdateState, LarpBackup } from '../../../shared/types';
 import { compareVersions, coreVersion } from '../../../shared/versions';
-import { LARP_REPO } from '../../../shared/types';
+import { PORT_NAMES, PORT_RELEASES } from '../../../shared/types';
+import { PortChoice } from '../../components/PortChoice';
 import { api } from '../../api';
 import { InstallLarp, variantLabel } from '../../components/InstallLarp';
 import { buildChoices } from '../../../shared/gpu';
@@ -13,7 +14,8 @@ import { formatBytes, useReleases } from '../../state/useReleases';
 export function UpdatesPage() {
   const { t, settings, setSettings, update, locale } = useApp();
   const larp = useLarpInfo();
-  const { data, loading, refresh, vendor, recommended } = useReleases();
+  const installedPort = larp.info?.build?.port ?? null;
+  const { data, loading, refresh, vendor, recommended, port, picks, rtx, newest } = useReleases(installedPort);
   const [showInstall, setShowInstall] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
@@ -31,23 +33,30 @@ export function UpdatesPage() {
 
   const installed = larp.info?.build?.version ?? null;
   const latest = recommended?.release.tag ?? null;
-  const newer = installed && latest ? compareVersions(latest, installed) > 0 : false;
+  // Placa RTX com o outro port escolhido (LARP City ⇄ VODKA): instala ao lado, levando os saves.
+  const portSwitch = !!installed && !!installedPort && installedPort !== port;
+  const newer = installed && latest && !portSwitch ? compareVersions(latest, installed) > 0 : false;
   // PC com vídeo integrado e dedicada: a build escolhida pode ser de outro fabricante que a instalada.
   const installedVendor = larp.info?.build?.vendor ?? null;
-  const switchBuild = !!installed && !!installedVendor && !!vendor && installedVendor !== vendor;
+  const switchBuild = portSwitch || (!!installed && !!installedVendor && !!vendor && installedVendor !== vendor);
   const flowVisible = !autoRunning && (!installed || newer || showInstall || switchBuild);
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale) : '?');
-  const history = (data?.releases ?? []).filter(r => (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.variant === vendor)));
+  const history = (data?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port && (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.variant === vendor)));
 
   return (
     <div data-testid="updates-page">
       <article className="settings-card">
-        <div className="eyebrow">LARP CITY</div>
+        <div className="eyebrow" data-testid="port-eyebrow">{PORT_NAMES[port].toUpperCase()}</div>
         <div className="hardware-grid">
           <div className="hardware-item">
             <small>{t('installedVersion')}</small>
             <strong data-testid="installed-version">{installed ? `v${installed}` : t('notInstalled')}</strong>
-            {larp.info?.build?.vendor && <span className="hardware-sub">{larp.info.build.vendor}</span>}
+            {larp.info?.build?.vendor && (
+              <span className="hardware-sub">
+                {installedPort ? `${PORT_NAMES[installedPort]} · ` : ''}
+                {larp.info.build.vendor}
+              </span>
+            )}
           </div>
           <div className="hardware-item">
             <small>{t('latestVersion')}</small>
@@ -66,8 +75,21 @@ export function UpdatesPage() {
             {data.fromCache ? t('releasesOffline', { error: data.error, date: date(data.fetchedAt) }) : t('releasesError', { error: data.error })}
           </div>
         )}
+        {rtx && port === 'vodka' && data?.vodkaError && <div className="inline-result error">{t('vodkaReleasesError', { error: data.vodkaError })}</div>}
         {!vendor && <div className="inline-result error">{t('vendorNoGpu')}</div>}
-        {vendor && data && !recommended && !data.error && <div className="inline-result error">{t('noBuildForGpu', { vendor })}</div>}
+        {vendor && data && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && (
+          <div className="inline-result error">{port === 'vodka' ? t('noVodkaRelease') : t('noBuildForGpu', { vendor })}</div>
+        )}
+        {rtx && (
+          <PortChoice
+            picks={picks}
+            newest={newest}
+            current={port}
+            installed={installedPort}
+            loading={loading && !data}
+            onChange={p => void update({ larpPort: p })}
+          />
+        )}
         {settings.larpHoldVersion && installed && coreVersion(settings.larpHoldVersion) === coreVersion(installed) && (
           <div className="inline-result ok" data-testid="larp-hold">
             {t('larpHoldNote', { version: settings.larpHoldVersion })}{' '}
@@ -87,11 +109,13 @@ export function UpdatesPage() {
             <h2 data-testid="update-status">
               {!installed
                 ? t('notInstalled')
-                : switchBuild
-                  ? t('buildSwitchStatus', { installed: variantLabel(installedVendor!), chosen: variantLabel(vendor!) })
-                  : newer
-                    ? t('updateAvailable', { version: latest ?? '' })
-                    : t('upToDate')}
+                : portSwitch
+                  ? t('portSwitchStatus', { installed: PORT_NAMES[installedPort!], chosen: PORT_NAMES[port] })
+                  : switchBuild
+                    ? t('buildSwitchStatus', { installed: variantLabel(installedVendor!), chosen: variantLabel(vendor!) })
+                    : newer
+                      ? t('updateAvailable', { version: latest ?? '' })
+                      : t('upToDate')}
             </h2>
             {auto && <AutoUpdateStatus state={auto} />}
             {done && !flowVisible && (
@@ -101,11 +125,12 @@ export function UpdatesPage() {
             )}
             {flowVisible && (
               <InstallLarp
-                key={moveTo?.dir ?? 'current'}
+                key={`${port}:${moveTo?.dir ?? 'current'}`}
                 release={recommended.release}
                 asset={recommended.asset}
                 moveTo={moveTo}
                 switching={switchBuild}
+                installedPort={installedPort}
                 onInstalled={(_dir, message) => {
                   setDone(message);
                   setShowInstall(false);
@@ -186,14 +211,14 @@ export function UpdatesPage() {
         <ul className="release-list">
           {history.map(r => {
             const asset = r.assets.find(a => a.kind === 'FULL' && (!vendor || a.variant === vendor));
-            const isInstalled = !!installed && coreVersion(r.tag) === coreVersion(installed) && (!installedVendor || asset?.variant === installedVendor);
+            const isInstalled = !portSwitch && !!installed && coreVersion(r.tag) === coreVersion(installed) && (!installedVendor || asset?.variant === installedVendor);
             const older = !!latest && compareVersions(latest, r.tag) > 0;
             return (
               <li key={r.tag} data-testid="release-item" data-tag={r.tag}>
                 <div>
                   <strong>{r.tag}</strong>
                   {r.prerelease && <span className="badge">{t('testBuild')}</span>}
-                  {installed && coreVersion(r.tag) === coreVersion(installed) && <span className="badge">{t('installedVersion')}</span>}
+                  {isInstalled && <span className="badge">{t('installedVersion')}</span>}
                 </div>
                 <span>
                   {date(r.publishedAt)} · {asset ? `${asset.variant} · ${formatBytes(asset.size)}` : ''}
@@ -205,7 +230,7 @@ export function UpdatesPage() {
                     </button>
                   )}
                   <button className="button text" onClick={() => void api.openExternal(r.htmlUrl)}>
-                    {t('viewOnGitHub')} ↗
+                    {(r.port ?? 'larpcity') === 'vodka' || /github\.com/.test(r.htmlUrl) ? t('viewOnGitHub') : t('viewReleasePage')} ↗
                   </button>
                 </div>
                 {picked === r.tag && asset && (
@@ -238,8 +263,8 @@ export function UpdatesPage() {
           <button className="button secondary" onClick={() => void refresh(true)} disabled={loading}>
             {loading ? t('checkingReleases') : t('refreshList')}
           </button>
-          <button className="button text" onClick={() => void api.openExternal(`https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}/releases`)}>
-            github.com/{LARP_REPO.owner}/{LARP_REPO.repo} ↗
+          <button className="button text" onClick={() => void api.openExternal(PORT_RELEASES[port])}>
+            {PORT_RELEASES[port].replace(/^https:\/\//, '').replace(/\/releases$/, '')} ↗
           </button>
         </div>
       </article>
