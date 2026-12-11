@@ -340,6 +340,10 @@ describe('controle', () => {
       await page.keyboard.press('Home');
       await until(() => readSettings(userData).soundVolume === 0);
       await page.waitForFunction(() => document.querySelector('[data-testid="sound-test"]').disabled);
+      // Assenta o volume novo (o arquivo grava antes de o renderer aplicar, ainda mais no CI): um vai-e-vem de sacrifício.
+      await tap(B.down);
+      await tap(B.up);
+      await page.waitForTimeout(300);
       const sounds2 = await countSounds();
       await page.locator('[data-testid="nav-sounds"]').focus();
       await tap(B.down);

@@ -61,6 +61,8 @@ export function AppProvider({ info, initial, children }: { info: AppInfo; initia
 
   const update = useCallback(async (patch: SettingsPatch) => {
     const next = await api.updateSettings(patch);
+    // Aplica o volume já, sem esperar o efeito do render: quem grava e já toca em seguida não pode tocar no volume antigo.
+    setSoundVolume(next.soundVolume ?? 50);
     setSettings(next);
     return next;
   }, []);
