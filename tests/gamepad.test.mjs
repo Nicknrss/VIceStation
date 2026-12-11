@@ -343,12 +343,18 @@ describe('controle', () => {
       await page.waitForSelector('[data-testid="bp-home"]');
       await fakePad(page);
       // Mouse parado em cima de um bloco: com o controle, o bloco não fica destacado nem recebe o clique.
-      const tile = await page.locator('.bp-tile[data-page="settings"]').boundingBox();
+      // O bloco precisa estar dentro da janela (no CI a tela é 1024×768 e ele fica abaixo da borda).
+      await page.locator('.bp-tile[data-page="settings"]').scrollIntoViewIfNeeded();
+      const box = await page.locator('.bp-tile[data-page="settings"]').boundingBox();
+      const view = await page.evaluate(() => [innerWidth, innerHeight]);
+      // Ponto dentro do bloco e da janela, com folga para o movimento de 30 px.
+      const tile = { x: box.x, y: box.y, width: Math.min(box.width, (view[0] - 40 - box.x) * 2), height: Math.min(box.height, (view[1] - 20 - box.y) * 2) };
       await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
       await press(page, B.down);
       await until(async () => (await input()) === 'pad');
       assert.deepEqual(await shell(), { pe: 'none', cursor: 'none' });
-      assert.equal(await page.locator('.bp-tile[data-page="settings"]:hover').count(), 0, 'o mouse parado não destaca');
+      // O Chromium recalcula o hover logo depois (sem o mouse se mexer): o mouse parado deixa de destacar.
+      await page.waitForFunction(() => !document.querySelector('.bp-tile[data-page="settings"]:hover'), null, { timeout: 3000 });
       // Movimento "fantasma" (na mesma posição, como quando a tela rola sob o cursor parado) não devolve o mouse.
       await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
       assert.equal(await input(), 'pad');
