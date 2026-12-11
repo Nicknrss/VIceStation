@@ -322,6 +322,8 @@ describe('controle', () => {
       await wakeMouse(page);
       await page.click('[data-testid="nav-sounds"]');
       await until(() => readSettings(userData).navSounds === false);
+      // A tela já com a opção desligada (no CI, mais lento, o arquivo grava antes de a tela atualizar).
+      await page.waitForFunction(() => !document.querySelector('[data-testid="nav-sounds"]').checked);
       const sounds1 = await countSounds();
       await tap(B.down);
       await tap(B.up);
@@ -347,8 +349,8 @@ describe('controle', () => {
       await until(async () => (await input()) === 'pad');
       assert.deepEqual(await shell(), { pe: 'none', cursor: 'none' });
       assert.equal(await page.locator('.bp-tile[data-page="settings"]:hover').count(), 0, 'o mouse parado não destaca');
-      // Movimento "fantasma" (sem deslocamento, como quando a tela rola sob o cursor) não devolve o mouse.
-      await page.evaluate(() => window.dispatchEvent(new MouseEvent('mousemove', { clientX: 10, clientY: 10, movementX: 0, movementY: 0 })));
+      // Movimento "fantasma" (na mesma posição, como quando a tela rola sob o cursor parado) não devolve o mouse.
+      await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
       assert.equal(await input(), 'pad');
       // Mexer o mouse de verdade devolve o cursor e os cliques.
       await page.mouse.move(tile.x + tile.width / 2 + 30, tile.y + tile.height / 2 + 10);
