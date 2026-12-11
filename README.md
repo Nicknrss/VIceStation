@@ -7,63 +7,37 @@
 <p align="center"><sub>Made by <a href="https://github.com/Nicknrss">Nicknrss</a></sub></p>
 
 <p align="center">
-  <b>The easy way to install, tune and play <a href="https://git.larpcity.xyz/larpcity/larp">LARP City</a> (and <a href="https://github.com/skuza-oss/vodka">VODKA</a> on NVIDIA RTX) on Windows.</b><br>
-  One app to get the right build for your graphics card, aim for 60 FPS, protect your saves and play with a controller from the couch.
+  <b>Install, tune and play <a href="https://git.larpcity.xyz/larpcity/larp">LARP City</a> (and <a href="https://github.com/skuza-oss/vodka">VODKA</a> on NVIDIA RTX) on Windows, from one app.</b><br>
+  The right build for your graphics card, a 60 FPS setup, safe saves, the whole Leonida map, a mod menu and a console-style mode for the couch.
 </p>
 
 <p align="center">
   <a href="https://github.com/Nicknrss/VIceStation/releases/latest"><b>⬇ Download for Windows</b></a> ·
-  <a href="CHANGELOG.md">What's new</a> ·
-  <a href="#faq">FAQ</a> ·
-  <a href="PROJECT_STATUS.md">Project status</a>
+  <a href="#whats-new-in-25">What's new</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="#faq">FAQ</a>
 </p>
 
 <p align="center">
-  <img src="docs/images/overview-xbox.png" width="880" alt="VIceStation with the XBOX palette">
+  <img src="docs/images/overview-xbox.png" width="880" alt="VIceStation">
 </p>
 
 > [!IMPORTANT]
-> **VIceStation is an independent, unofficial project.** It is not made, maintained or endorsed by the LARP City team, Rockstar Games or Microsoft.
-> It only downloads LARP City from its [official releases](https://git.larpcity.xyz/larpcity/larp/releases) (and VODKA from [its releases](https://github.com/skuza-oss/vodka/releases)), unmodified, and it ships no game files: you need your own copy of the game.
+> **VIceStation is an independent, unofficial project.** It is not made, maintained or endorsed by the LARP City team, Rockstar Games, Take-Two or Microsoft.
+> It downloads LARP City from its [official releases](https://git.larpcity.xyz/larpcity/larp/releases) (and VODKA from [its releases](https://github.com/skuza-oss/vodka/releases)) without changing them, and it ships no game files: you need your own copy of the game.
 
 ---
-
-## What is VIceStation?
-
-**VIceStation is a desktop launcher for [LARP City](https://git.larpcity.xyz/larpcity/larp) on Windows.** On NVIDIA RTX cards it can also install and start [VODKA](https://github.com/skuza-oss/vodka), a LARP fork made only for RTX.
-
-LARP City is an open-source project that runs the Xbox Series version of the game on a Windows PC. On its own, it comes as a zip file with command-line scripts (`configure.cmd`, `series-x.cmd`, `series-s.cmd`) and text settings files (`options.ini`, `controls.ini`, `settings.ini`). There is a separate build for each graphics card vendor, a new version every few days, and a list of error codes to look up when the game closes.
-
-VIceStation puts all of that in one app with buttons instead of scripts:
-
-- **Installs LARP City for you.** It detects your graphics card, downloads the matching build from the official releases, checks it, and keeps it up to date. It asks before each update and keeps a backup so you can go back.
-- **Starts the game.** One **Play** button, with the Series X or Series S profile, on the same monitor as VIceStation, and a **Stop** button while it runs.
-- **Handles the settings.** In-game settings, LARP's options and the controls in plain menus, with recommendations for your PC.
-- **Looks after your saves.** Automatic backups before playing, export and import.
-- **Explains crashes.** When the game closes with an error, it reads LARP's logs and tells you what happened and how to fix it.
-- **Extras.** Achievements, play time, controller navigation and a Big Picture mode for the TV.
-
-What it is **not**:
-
-- **Not the game.** You need your own copy of the game; VIceStation doesn't include or download any game files.
-- **Not LARP City.** It doesn't change LARP City's program files: it downloads the official releases as they are and works through the settings files and scripts that come with them.
-- **Not official.** It's an independent project by [Nicknrss](https://github.com/Nicknrss), not made or endorsed by the LARP City team.
 
 ## Contents
 
 - [What is VIceStation?](#what-is-vicestation)
+- [What's new in 2.5](#whats-new-in-25)
 - [Get started](#get-started)
-- [New in 2.5.0](#new-in-250)
-- [New in 2.2](#new-in-22)
-- [New in 2.1](#new-in-21)
-- [New in 2.0](#new-in-20)
-- [New in 1.5.1](#new-in-151)
-- [New in 1.5.0](#new-in-150)
-- [New in 1.2.6](#new-in-126)
-- [New in 1.2.0](#new-in-120)
 - [Install and update LARP City](#install-and-update-larp-city)
 - [Aim for 60 FPS](#aim-for-60-fps)
-- [Play with a controller](#play-with-a-controller)
+- [The Leonida map](#the-leonida-map)
+- [VIceMenu, the mod menu](#vicemenu-the-mod-menu)
+- [Play with a controller and Big Picture](#play-with-a-controller-and-big-picture)
 - [Game settings and controls](#game-settings-and-controls)
 - [Saves and backups](#saves-and-backups)
 - [Achievements](#achievements)
@@ -74,163 +48,117 @@ What it is **not**:
 - [For developers](#for-developers)
 - [Credits and license](#credits-and-license)
 
+## What is VIceStation?
+
+[LARP City](https://git.larpcity.xyz/larpcity/larp) is an open-source compatibility layer that runs the Xbox Series version of the game on a Windows PC. On its own it is a zip file with command-line scripts, text settings files, a separate build for each graphics card vendor, a new version every few days and a list of error codes to look up when the game closes.
+
+**VIceStation turns all of that into one app with buttons:**
+
+| | |
+| --- | --- |
+| 📦 **Installs and updates LARP City** | Detects your graphics card, downloads the matching official build, checks it, asks before each update and keeps a backup so you can go back. On NVIDIA RTX it also offers [VODKA](https://github.com/skuza-oss/vodka). |
+| ▶️ **Starts the game** | One **Play** button, Series X or Series S profile, on the monitor you choose, with **Stop** while it runs. |
+| 🎯 **Aims for 60 FPS** | A setup built for your card that learns from the frame rate of your sessions. |
+| 🗺️ **The whole Leonida map** | 9,700+ collectibles, activities and places, built in, with your progress, on your PC, a second monitor or your phone. |
+| 🧪 **VIceMenu** | A single-player mod menu with its own look, controlled from VIceStation and opened in the game with the keyboard or the controller. |
+| 🎮 **Controller and Big Picture** | Use the whole app with a controller, or switch to a full-screen console layout for the TV. |
+| 💾 **Saves, settings, diagnosis** | Automatic save backups, the F10 settings in plain menus, and crash explanations with one-click fixes. |
+
+What it is **not**: it is not the game (no game files are included or downloaded), it is not LARP City (LARP's program files are never changed) and it is not official.
+
+## What's new in 2.5
+
+| | |
+| --- | --- |
+| 🗺️ **The Leonida map is built in** | Open the **Map** tab and it is there: 9,700+ markers in 60 categories and 10 regions. Nothing to download or import. |
+| 📍 **Regions and icons** | Hover the map to see which region you are in. Every category has its own icon, not just a colour, so colour-blind players can tell them apart. |
+| 🎛️ **A tidy map** | It starts with every category off: turn on what you are looking for, one by one or a whole group (*Collectibles*, *Activities*…) at a time. |
+| ⚡ **Much faster** | Thousands of markers on screen and dragging stays smooth. |
+| 🧪 **VIceMenu** | The mod menu now has its own name and look, in VIceStation and inside the game. Features switch on instantly, and you can open it in the game with a controller combination. |
+| 🎮 **Big Picture, smoother** | The side menu no longer steals the focus, the mouse pointer hides while you use the controller, and there are navigation sounds (you can turn them off). |
+
+Everything else, version by version: [CHANGELOG.md](CHANGELOG.md).
+
 ## Get started
 
 1. **Download** `VIceStation-Setup.exe` from the [latest release](https://github.com/Nicknrss/VIceStation/releases/latest) and run it.
-   The installer is not digitally signed yet, so Windows SmartScreen may ask you to confirm (*More info → Run anyway*).
+   The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm (*More info → Run anyway*).
 2. **Follow the setup assistant.** Pick your language, point to `Game_Scarlett_Master.exe` from your copy of the game, and let VIceStation download LARP City for your graphics card (or select a folder where you already have it).
-3. **Press Play.** The first launch of each LARP version builds the shader cache, which can take 30 to 60 minutes on the start screen. After that, it starts quickly.
+3. **Press Play.** The first launch of each LARP version builds the shader cache, which can take 30 to 60 minutes on the start screen. After that it starts quickly.
 
-**You need:** Windows 10 or 11 (64-bit) and a graphics card with DirectX 12 Ultimate, which LARP City requires: NVIDIA RTX 20 or newer, AMD RX 6000 or newer, or Intel Arc ([requirements](https://github.com/larpcity/larp)). NVIDIA GTX 10/16, AMD RX 400/500, RX Vega, RX 5000 and most integrated graphics are not supported; VIceStation tells you before you play.
-
-## New in 2.5.0
-
-- **The Leonida map is built in:** open the **Map** tab and it is ready, with 9,700+ markers, 60 categories and 10 regions. Nothing to import.
-- **Regions:** hover the map to see the region's name and outline.
-- **Icons for every category**, so you can tell markers apart without relying on colour.
-- **The map starts empty:** turn categories on one by one or a whole group at once (*Collectibles*, *Activities*…).
-- **Much faster** with thousands of markers on.
-- **VIceMenu:** the mod menu with its own name and look, in VIceStation and inside the game, with features that switch on instantly and a controller combination to open it (Z-ROX runs underneath, without its window).
-- **Big Picture:** the side menu and the mouse no longer steal the focus from the controller (the pointer hides while you use the controller and comes back when you move the mouse), and there are navigation sounds (you can turn them off in Settings).
-
-## New in 2.2
-
-- **Interactive map.** A **Map** tab to track what you have done: zoom and drag, markers by category, filters, search, progress per category, notes and your own markers. Import a map pack (`map.json` + image, folder or `.zip`).
-- **Game and map on the monitors you choose.** With two or more monitors, pick on the Overview page where the game opens and where the map window opens when you play.
-- **Second screen on your phone.** Open the address (or scan the QR code) from the Map tab on your phone, on the same Wi-Fi, and mark things there. It is open to your local network with no password.
-- **Mod menu.** Z-ROX ships with VIceStation: inject it, start it with the game, and edit its keys and values in the **Mod menu** tab.
-- **Tab bar** with icons and groups, always on one line.
-
-## New in 2.1
-
-| | |
-| --- | --- |
-| 🍸 **VODKA for NVIDIA RTX** | With an RTX card, **Updates**, the setup assistant and a one-time prompt at startup show both ports side by side: [LARP City](https://git.larpcity.xyz/larpcity/larp/releases) and [VODKA](https://github.com/skuza-oss/vodka/releases), each with its version and date, and the newest one marked. GTX, AMD and Intel Arc go straight to LARP City. |
-| 📦 **VODKA installed the VIceStation way** | Download, SHA-256 check, extraction, its runtimes (Direct3D 12, DLSS, Streamline, FSR) through VODKA's own `get-runtimes.ps1`, then **Play**. Switching ports installs the other one in its own folder and brings your saves. |
-| 🔄 **All updates in one place** | **Updates** now covers the game and VIceStation itself, with a summary card for each (version, status, next step), one **Check for updates** for both, and a clear **Stable / Test builds** channel choice. |
-| 🌐 **LARP City's new site** | Releases now come from [git.larpcity.xyz](https://git.larpcity.xyz/larpcity/larp/releases), with github.com as a fallback. |
-
-## New in 2.0
-
-| | |
-| --- | --- |
-| 🎮 **Big Picture, Steam style** | Pages open next to a fixed side menu with every area. Only the content scrolls, the focused item stays centered, and the controller always gets you back to the top. |
-| 🕹️ **Controls in tabs** | General, Keyboard and mouse keys (one group at a time), DualSense and Test controller. No more scrolling through every binding. |
-| 🏆 **Achievements in a grid** | Cards in two or three columns, with the filters and search pinned at the top. |
-| 💬 **Discord status** | While you play, your Discord profile shows **Playing Grand Theft Auto VI** with the session time and your achievements. |
-
-## New in 1.5.1
-
-| | |
-| --- | --- |
-| 🧹 **Clean reinstall for 0x80000003** | When the game stops with -2147483645, the Troubleshooter offers to reinstall LARP from scratch keeping only your saves. The old version is kept as a backup. |
-| 🎛️ **Pick the build on hybrid PCs** | With integrated and dedicated graphics from different vendors, **Updates** asks which build to download and recommends the dedicated card's. |
-| ⏪ **Previous versions** | **Updates** lists LARP's releases and lets you download an older one. Updates pause on it until you resume them. |
-| 🔎 **Newest build, always** | Reads the first three pages of LARP's releases, so a vendor's newest build isn't missed. |
-| 🗂️ **Folders with [brackets]** | Game folders like `Game [v1.0]` work. |
-| 🛡️ **Clearer errors** | Failed installs are logged, antivirus blocks are explained, and a missing game DLL is named. |
-
-## New in 1.5.0
-
-| | |
-| --- | --- |
-| 🔔 **"Do you want to update?"** | When a new version of LARP City or VIceStation comes out, VIceStation asks before installing it. If the window is in the background, Windows shows a notification. |
-| 🗂️ **Backups of previous LARP versions** | Every update keeps the version you had, so you can go back in one click if something stops working. Only `bin` and the files (about 250 MB), no shaders and no saves; at most 2, each kept for 30 days. |
-
-## New in 1.2.6
-
-| | |
-| --- | --- |
-| 🖥️ **Game on VIceStation's monitor** | With more than one monitor, the game opens on the screen VIceStation is on. |
-| 🚫 **Unsupported graphics cards** | VIceStation recognizes cards LARP City can't run on (GTX 10/16, RX 400/500, RX 5000, Vega) and says so clearly, in the Troubleshooter, in setup and before you play. |
-| 🩺 **Better crash diagnosis** | New rules from real logs: texture streaming stalls, Series S with native DLAA, and a hint about manual `stream_budget`. |
-| 🎮 **Big Picture refresh** | The game cover, a live session timer, your latest achievements, the profile and the connected controller. |
-| 🖼️ **Game cover** | The Overview and Big Picture show the art from your own copy of the game. |
-| ✨ **New logo** | A sharper silver VC mark, in the app and on the icon. |
-
-
-## New in 1.2.0
-
-| | |
-| --- | --- |
-| 🎯 **60 FPS target** | A setup built for your card, with frame generation, that learns from the frame rate of your last session. |
-| 🔁 **Optional auto-tuning** | When you turn it on, VIceStation adjusts the setup by itself after each session. A copy is kept first, and Undo is one click away. |
-| 🎮 **Controller mode** | Use the whole app with an Xbox, PlayStation or any other controller. |
-| 🖥️ **Big Picture** | Its own console-style layout, always in full screen, for the TV or the couch. |
-| 🎚️ **Presets** | Low, Medium, High or Ultra for every advanced option at once, plus a search box. |
-| 🟩 **XBOX palette** | Green and black. |
-| 🧱 **Blocky shadows fix** | The Troubleshooter spots the setting behind the square shadows and fixes it. |
-| 🌐 **No GitHub API** | Release checks use the regular github.com pages, so there's no more "rate limit reached". |
-
-Full list in the [changelog](CHANGELOG.md).
+**You need** Windows 10 or 11 (64-bit) and a graphics card with DirectX 12 Ultimate, which LARP City requires: NVIDIA RTX 20 or newer, AMD RX 6000 or newer, or Intel Arc ([requirements](https://github.com/larpcity/larp)). NVIDIA GTX 10/16, AMD RX 400/500, RX Vega, RX 5000 and most integrated graphics are not supported; VIceStation tells you before you play.
 
 ## Install and update LARP City
 
-<p align="center"><img src="docs/images/onboarding-question.png" width="760" alt="Setup asks whether you already have LARP City"></p>
-
-- **Already have it? Just point to it.** During setup, VIceStation first asks whether LARP City is already on your PC. If it is, you select its folder and VIceStation checks it. If not, it downloads it for you.
-
-- **The right build, automatically.** VIceStation detects your graphics card (NVIDIA, AMD or Intel Arc) and downloads the matching **FULL** build from the official releases. On laptops and PCs with both integrated and dedicated graphics, it recommends the dedicated card's build; if the two are from different vendors, **Updates** lets you choose which one to download. It goes by the graphics cards, never by the processor's name. Before it starts, it shows the free and needed disk space.
-- **Nothing unchecked gets installed.**
-  - Each download is verified against the SHA-256 published with the release (by GitHub, or in the LARP City release notes and `SHA256SUMS.txt`).
-  - After extracting, `BUILD.txt` must confirm the build type and vendor, and that `larp.exe` is unchanged.
-  - If any check fails, nothing is left behind.
-- **Folders you can find.** Installs go to `Larp AMD`, `Larp NVIDIA` or `Larp Intel Arc`, inside the folder you choose.
-- **Updates without losing anything.**
-  - When a new LARP version comes out, VIceStation asks **"Do you want to update?"**. You can also let it update on its own, or only show a dot on the Updates menu.
-  - New versions are downloaded, validated and installed over your current folder. Your saves, controls and options move along.
-  - If the game is open, VIceStation waits for it to close.
-- **Any previous version.** The release history in **Updates** has **Download this version** for each release of your card. After installing an older one, updates pause on it until you click **Resume updates**.
-- **Go back if an update breaks something.** The version you had is kept in a `Larp backups` folder next to your LARP folder, and **Updates → Restore this version** puts it back.
-  - Only the `bin` folder and the files are kept (about 250 MB): no shader cache (several GB, rebuilt by LARP) and no saves (they stay in your installation).
-  - At most 2 backups; each one is deleted after 30 days. VIceStation only deletes folders it created itself.
-  - Restoring keeps your saves, shader cache, controls and options. The version you are leaving becomes a backup, so you can switch back.
-- **Already have LARP?** Select its folder. It goes through the same checks.
-- **VODKA on NVIDIA RTX.** [VODKA](https://github.com/skuza-oss/vodka) is a fork of LARP City made only for RTX cards. If VIceStation finds an RTX card, it shows both ports with their latest versions and marks the newest; with a GTX, AMD or Intel Arc card you only see LARP City.
-  - VODKA is installed in a `VODKA` folder next to your LARP folder. Your saves (`data\7952987A\saves` and `storage`) come along; LARP City's folder isn't touched, so you can switch back.
-  - After extracting, VIceStation runs VODKA's own `scripts\get-runtimes.ps1`, which downloads Direct3D 12, DLSS, Streamline, MFG-Unlocker, FSR and SDL3 from each vendor and checks their hashes and signatures. If that fails, VIceStation tries again before the next launch.
-  - **Play** starts `vodka.exe` the same way VODKA's own launcher does, with the Series X or S profile, and keeps its output in `logs\play.log`. Key bindings are set in-game (F10 → Controls); VIceStation's controls editor is for LARP City only.
-
 <p align="center"><img src="docs/images/updates.png" width="760" alt="Updates page"></p>
+
+- **The right build, automatically.** VIceStation detects your graphics card (NVIDIA, AMD or Intel Arc) and downloads the matching **FULL** build. On PCs with integrated and dedicated graphics it recommends the dedicated card's build, and if the two are from different vendors, **Updates** lets you choose. It goes by the graphics cards, never by the processor's name.
+- **Already have it?** Select its folder during setup; it goes through the same checks.
+- **Nothing unchecked gets installed.** Each download is checked against the SHA-256 published with the release; after extracting, `BUILD.txt` must confirm the build type and vendor and that `larp.exe` is unchanged. If any check fails, nothing is left behind.
+- **Updates without losing anything.** When a new version comes out, VIceStation asks **"Do you want to update?"** (or updates on its own, if you prefer). Your saves, controls and options move along, and if the game is open it waits for it to close.
+- **Go back in one click.** The version you had is kept in a `Larp backups` folder (only `bin` and the files, about 250 MB; at most 2, each for 30 days), and **Updates → Restore this version** puts it back.
+- **Any previous version.** The release history has **Download this version** for each release of your card. Updates then pause on it until you click **Resume updates**.
+- **VODKA on NVIDIA RTX.** With an RTX card, VIceStation shows LARP City and [VODKA](https://github.com/skuza-oss/vodka) side by side, each with its version and date, and marks the newest. VODKA goes into its own `VODKA` folder, your saves come along, and its runtimes (Direct3D 12, DLSS, Streamline, FSR…) are installed by VODKA's own `get-runtimes.ps1`. LARP City's folder isn't touched, so you can switch back.
+- **VIceStation updates itself too,** always asking first.
 
 ## Aim for 60 FPS
 
 <p align="center"><img src="docs/images/recommended.png" width="760" alt="Recommended setup with the measured frame rate"></p>
 
-Open **Game settings → Recommended**. VIceStation looks at your graphics card, video memory, RAM and screen, and explains every suggestion it makes.
+Open **Game settings → Recommended**. VIceStation looks at your graphics card, video memory, RAM and screen, and explains every suggestion.
 
-**1. A level for your card.** Every quality option follows it, and the setup never goes to Ultra, which costs a lot for little visible gain:
+1. **A level for your card.** Every quality option follows it, and it never goes to Ultra, which costs a lot for little visible gain:
 
-| Your card | For example | Quality options |
-| --- | --- | --- |
-| Entry level | RTX 3060/4060, RX 6600/7600, most Intel Arc, any card with 6 GB or less | Low |
-| Mid-range | RTX 3070/4070/5070, RX 6800/7700/9060 XT, Arc A770/B580 | Medium |
-| High-end | RTX 4070 Ti/4080/4090/5080/5090, RX 7800 XT/7900/9070 | High |
+   | Your card | For example | Quality options |
+   | --- | --- | --- |
+   | Entry level | RTX 3060/4060, RX 6600/7600, most Intel Arc, any card with 6 GB or less | Low |
+   | Mid-range | RTX 3070/4070/5070, RX 6800/7700/9060 XT, Arc A770/B580 | Medium |
+   | High-end | RTX 4070 Ti/4080/4090/5080/5090, RX 7800 XT/7900/9070 | High |
 
-The heaviest options (ray tracing, global illumination, volumetrics, soft shadows, simulations) go one step lower, and texture limits also follow your video memory.
-
-**2. 60 frames on screen.** The game runs at 30 and **2x frame generation** fills in the rest:
-- DLSS frame generation on RTX 40/50 cards;
-- FSR frame generation on other cards.
-
-If your last session already ran at a real 60, it stays at 60 without frame generation.
-
-**3. It learns from your sessions.** LARP writes the frame rate and how busy the card is to `play.log`, and VIceStation shows this next to the recommendation.
-- If the recommended setup is applied and the game still ran below 30 FPS with the card maxed out, the recommendation goes **down one level**.
-- If there was headroom, it goes **up one level**.
-
-**4. Optional: let it tune itself.** Turn on *Adjust automatically after each session*. When the game closes normally, VIceStation:
-1. reads that session's frame rate;
-2. keeps a copy of your settings;
-3. writes only what changed;
-4. shows a notice with **Undo**.
-
-It leaves your settings alone after a crash, after a very short session, or once the target is reached. It's off unless you turn it on.
+   The heaviest options (ray tracing, global illumination, volumetrics, soft shadows, simulations) go one step lower, and texture limits follow your video memory.
+2. **60 frames on screen.** The game renders 30 and **2x frame generation** fills in the rest (DLSS on RTX 40/50, FSR on other cards). If your last session already ran at a real 60, it stays at 60 without frame generation.
+3. **It learns from your sessions.** LARP writes the frame rate and GPU load to `play.log`. Below 30 FPS with the card maxed out, the recommendation goes down one level; with headroom, it goes up one.
+4. **Optional: let it tune itself.** Turn on *Adjust automatically after each session*. When the game closes normally, VIceStation reads the session's frame rate, keeps a copy of your settings, writes only what changed and shows **Undo**. It's off unless you turn it on.
 
 > [!NOTE]
-> The recommendation always keeps `rt_local_shadows` on **Low**. Above Low, LARP draws square blocks in shadows near lamps, indoors and at night ([larpcity/larp#2806](https://github.com/larpcity/larp/issues/2806)).
+> The recommendation keeps `rt_local_shadows` on **Low**. Above Low, LARP draws square blocks in shadows near lamps, indoors and at night ([larpcity/larp#2806](https://github.com/larpcity/larp/issues/2806)).
 
-## Play with a controller
+## The Leonida map
+
+<p align="center"><img src="docs/images/map.png" width="880" alt="The Leonida map with collectibles around Hamlet"></p>
+
+The **Map** tab is a tracker for everything there is to find in Leonida, and it comes ready with VIceStation.
+
+- **9,700+ markers in 60 categories:** collectibles (cocaine flamingos, collectible cards, SCOOP containers, hidden packages, meteorites, treasures…), activities (stunt jumps, races, basketball hoops, shooting ranges…), services and landmarks. **10 regions**, from Vice City and Vice Beach to Port Gellhorn.
+- **Readable at a glance.** Each category has its own icon as well as its colour. Hover the map and the region under the pointer lights up with its name.
+- **Show only what you are looking for.** The map starts with everything off. Turn on a category, or a whole group with its checkbox, or use **Show all** / **Hide all**. Your choice is kept. Search finds any marker by name or region, even in hidden categories.
+- **Your progress.** **Mark as done**, write a note on any marker, and add your own markers with a right-click. Progress is shown per category and overall, and saved on your PC.
+- **On another screen.**
+  - **Open in a window** puts the map in its own window, on the monitor you pick. With two or more monitors, **Play** can open the game on one and the map on the other.
+  - **Second screen on your phone:** open the address shown in the Map tab (or scan its QR code) in your phone's browser, on the same Wi-Fi. What you mark on the phone shows up on the PC right away, and the other way around.
+- **Smooth with everything on.** Only what is on screen is drawn, and dragging moves a ready-made picture instead of redrawing thousands of markers.
+- **Your own map packs.** **Import another pack** (a `map.json` plus its image, as a folder or `.zip`; format in [`shared/map.ts`](shared/map.ts)) replaces the built-in map until you remove it. Your progress on each map is kept separately.
+
+The built-in map is made from open data: the map image and landmarks from [GTADB.ORG](https://map.gtadb.org), and the collectibles, activities, services and regions from the [Open GTA 6 Map](https://github.com/fbritoferreira/gta6), both under CC BY 4.0. See [Credits](#credits-and-license).
+
+## VIceMenu, the mod menu
+
+<p align="center"><img src="docs/images/vicemenu.png" width="880" alt="VIceMenu tab"></p>
+
+**VIceMenu** is a cheat menu for **single player**: invincibility, super jump, noclip, flying car, infinite ammo, never wanted, vehicles and weapons on demand, time and weather, teleport and much more. It runs inside the game; VIceStation is where you set it up.
+
+- **Put it in the game.** **Inject now** while the game is running, or turn on **Open the mod menu with the game** so it gets in before the intro videos. **Unload** takes it out and undoes what it turned on. The tab shows whether it is in the game.
+- **Open it in the game** with **F4**, or with **RB + ←** on the controller. You can add another controller combination (L3 + R3, LB + RB or View + Menu), which also lets you move around the menu with the controller.
+- **Features that switch on instantly.** The **Features** tab lists everything that can stay on (player, damage proofs, vehicles, weapons, money and police, world, camera…). Flip a switch and, with the game open, it takes effect within seconds; whatever you leave on is on again next time.
+- **Values, keys and more.** Speeds, jump height, spawn distances, the menu's own keys and controller buttons, and its language, with the range the author tested next to each value.
+- **Its own look in the game.** The menu inside the game shows the **VIceMenu** name in VIceStation's Vice City colours. Turn off **VIceMenu look in the game** to use the engine's original look.
+
+Under the hood, VIceMenu runs on the **Z-ROX** engine, used with its author's permission. VIceStation starts it hidden (its own window never opens) and talks to it through its settings file.
+
+> [!WARNING]
+> Use it in single player only. Z-ROX is an injector, and some antivirus programs block it. If its file disappears, the tab says so: restore it from quarantine, or reinstall VIceStation.
+
+## Play with a controller and Big Picture
 
 <table>
   <tr>
@@ -243,36 +171,36 @@ It leaves your settings alone after a crash, after a very short session, or once
   </tr>
 </table>
 
-You can do everything with an **Xbox, PlayStation or any other controller Windows recognizes**: switch pages, change tabs, pick options and play. A bar at the bottom shows the buttons of the controller you're holding.
+Use the whole app with an **Xbox, PlayStation or any controller Windows recognizes**. A bar at the bottom shows the buttons of the controller you are holding.
 
 | Xbox | PlayStation | What it does |
 | --- | --- | --- |
-| D-pad / left stick | D-pad / left stick | Move between items; left/right change lists and sliders |
+| D-pad / left stick | D-pad / left stick | Move; left/right change lists and sliders |
 | A | ✕ | Select |
-| B | ○ | Back (closes dialogs, returns to the Overview) |
+| B | ○ | Back (closes dialogs, returns to the start) |
 | LB / RB | L1 / R1 | Previous / next page |
 | LT / RT | L2 / R2 | Previous / next tab |
 | Y | △ | Play |
 | Start | Options | Big Picture on / off |
 | Right stick | Right stick | Scroll |
 
-**Big Picture** is a console-style layout made for the TV. Its home screen puts the game and a large **Play** button up front, shows your play time and achievements, and has a tile for every area. Pages open in full screen next to a fixed side menu with every area, like Steam's Big Picture: press left to reach the menu, and only the page content scrolls, with the focused item kept in the middle of the screen. It always stays in full screen until you leave Big Picture, with Start, the *Exit Big Picture* tile or **Settings → Controller**. You can also turn controller navigation off in Settings.
+**Big Picture** is a full-screen, console-style layout for the TV, like Steam's. The home screen puts the game and a big **Play** button up front, with your play time, latest achievements and a tile for every area. Pages open next to a fixed side menu:
+
+- **Up and down stay where you are.** Moving through a page never jumps into the side menu; **left** goes to the menu only from the left edge of the page, and **right** takes you back to where you were.
+- **The controller comes first.** While you use it, the mouse pointer hides and a mouse resting on the screen doesn't highlight or click anything. Move the mouse and it works again.
+- **Navigation sounds.** A short, quiet sound as you move, select, go back and change pages. Turn them off in **Settings › Controller**.
+- **Confirmations** (yes/no) work with A and B.
+
+Leave Big Picture with Start, the *Exit Big Picture* tile or **Settings › Controller**, where you can also turn controller navigation off.
 
 ## Game settings and controls
 
 <p align="center"><img src="docs/images/game-settings-advanced.png" width="760" alt="Advanced options with presets and search"></p>
 
-- **The F10 menu, without opening the game.** The upscaler (DLSS/FSR), frame generation, Reflex, textures, resolution, HUD and the 81 advanced options are organized in tabs. Each one has a button, slider or list, and a translated description.
-- **Presets for advanced options.** Choose Low, Medium, High, Ultra, Game default or *Recommended for this PC*. Nothing is written until you save.
-- **Search everywhere,** including inside the Advanced tab. A filter shows only what you changed.
-- **Always in sync.** Changes go to LARP's `settings.ini` the same way F10 writes them, and changes you make in F10 show up in VIceStation. It asks before you leave with unsaved changes.
-- **Import and export** settings in LARP's own F10 format. Paths and machine details are never included.
-- **Controls:**
-  - keyboard or controller mode, and button icons (Xbox, PlayStation or keyboard);
-  - mouse sensitivity and key bindings, one group at a time;
-  - DualSense support and a button-by-button controller test.
-
-<p align="center"><img src="docs/images/controls.png" width="760" alt="Controls"></p>
+- **The F10 menu, without opening the game.** Upscaler (DLSS/FSR), frame generation, Reflex, textures, resolution, HUD and the 81 advanced options, in tabs, each with a control and a translated description.
+- **Presets:** Low, Medium, High, Ultra, Game default or *Recommended for this PC*, plus search and a filter for what you changed. Nothing is written until you save.
+- **Always in sync** with LARP's `settings.ini`, the same way F10 writes it. **Import and export** in F10's own format, never with paths or machine details.
+- **Controls:** keyboard or controller mode, button icons (Xbox, PlayStation or keyboard), mouse sensitivity, key bindings one group at a time, DualSense support and a button-by-button controller test.
 
 ## Saves and backups
 
@@ -284,34 +212,23 @@ You can do everything with an **Xbox, PlayStation or any other controller Window
 </table>
 
 - **Your real saves,** with name, date and size, read straight from the LARP folder.
-- **Automatic backup** before each session if your saves changed. You can also make backups with a note, restore with one click and choose where they're kept.
-- **Safe restores.**
-  - Backups are checked by SHA-256.
-  - Your current saves become a safety backup before anything is replaced.
-  - `saves\` and `storage\` always travel together; copying only one makes the game start from scratch.
-- **Move saves between PCs** as a `.zip`, always with a safety backup first.
+- **Automatic backup** before each session if your saves changed; manual backups with a note; restore in one click; choose where backups are kept.
+- **Safe restores:** backups are checked by SHA-256, your current saves become a safety backup first, and `saves\` and `storage\` always travel together (copying only one makes the game start from scratch).
+- **Move saves between PCs** as a `.zip`.
 
 ## Achievements
 
 <p align="center"><img src="docs/images/achievements.png" width="760" alt="Achievements (sample data)"></p>
 
-- All 55 GTA VI achievements (1,000 G), with gamerscore, hidden secrets and an unlock notification. Each one has an original icon; the official images are not used.
-- **Everything stays on your PC.** Nothing goes to the internet or to an Xbox account.
-- **Mark them yourself, or let them unlock automatically.** VIceStation reads LARP's own records (`play.log` and `achievements.txt`). Once a LARP version records achievements, they unlock on their own; v1.3.0 doesn't record them yet.
+All 55 achievements (1,000 G) with gamerscore, hidden secrets and an unlock notification, each with an original icon. Mark them yourself, or let them unlock automatically from LARP's own records once a LARP version writes them. Everything stays on your PC: nothing goes to the internet or to an Xbox account.
 
 ## When something goes wrong
 
 <p align="center"><img src="docs/images/troubleshoot.png" width="760" alt="Troubleshooter (sample data)"></p>
 
-- **Explains crashes.** When the game closes with an error, the **Troubleshooter** reads the exit code and LARP's logs, tells you what happened and offers the fix from LARP's official guide in one click. For example, it can set the NVIDIA shader heap, lower texture streaming or switch to the Series S profile.
-- **Recognizes cards LARP City can't run on.** If the log shows LARP turning the card down (no mesh shaders or no enhanced barriers), it says so plainly instead of blaming whatever error came after.
-- **Catches problems before you play:**
-  - a graphics card without DirectX 12 Ultimate;
-  - a missing texture database;
-  - the wrong GPU on laptops;
-  - VRAM limits;
-  - the blocky-shadow setting.
-- **Packs logs for a bug report** with LARP's own `zip-logs`. Check the contents before sharing.
+- **Crashes explained.** When the game closes with an error, the **Troubleshooter** reads the exit code and LARP's logs, says what happened and offers the fix from LARP's guide in one click: the NVIDIA shader heap, lower texture streaming, the Series S profile, or a clean reinstall that keeps only your saves (for `-2147483645`).
+- **Problems caught before you play:** a card without DirectX 12 Ultimate, a missing texture database, the wrong GPU on laptops, VRAM limits, the blocky-shadow setting.
+- **Logs for a bug report** packed with LARP's own `zip-logs`. Check the contents before sharing.
 
 ## Make it yours
 
@@ -326,18 +243,17 @@ You can do everything with an **Xbox, PlayStation or any other controller Window
   </tr>
 </table>
 
-- **Five palettes:** Graphite, Vice City, Sunset, Leonida and XBOX, each in light and dark. They're colors only, with no artwork, logos or fonts from the game.
-- **14 languages:** English, Português, Español, Français, Deutsch, Italiano, 日本語, 简体中文, 한국어, Русский, Polski, Türkçe, Nederlands and العربية (right-to-left). This covers every LARP setting and error message, plus the achievement names and descriptions.
-- **Stays out of the way.** It minimizes while you play, comes back when the game closes, and shows a **Stop** button while the game is open.
-- **Opens the game where you are.** With more than one monitor, the game starts on the screen VIceStation is on; move VIceStation to another monitor and the next session opens there. You can turn this off in Settings.
-- **Updates itself.** When a new version comes out, VIceStation asks whether you want to update; **Update now** downloads it, installs it and reopens the app. Nothing is installed without that click.
+- **Five palettes:** Graphite, Vice City, Sunset, Leonida and XBOX, each in light and dark (colours only, no artwork or fonts from the game).
+- **14 languages:** English, Português, Español, Français, Deutsch, Italiano, 日本語, 简体中文, 한국어, Русский, Polski, Türkçe, Nederlands and العربية (right-to-left), including every LARP setting and error message.
+- **Discord status:** while you play, your profile shows the game, the session time and your achievements.
+- **Stays out of the way:** it minimizes while you play and comes back when the game closes.
 
 ## FAQ
 
 <details>
 <summary><b>Is this the official LARP City launcher?</b></summary>
 
-No. VIceStation is an independent project. It downloads the official LARP City builds from [larpcity/larp](https://git.larpcity.xyz/larpcity/larp/releases) (and VODKA from [skuza-oss/vodka](https://github.com/skuza-oss/vodka/releases)) without changing them.
+No. VIceStation is an independent project. It downloads the official builds from [larpcity/larp](https://git.larpcity.xyz/larpcity/larp/releases) (and VODKA from [skuza-oss/vodka](https://github.com/skuza-oss/vodka/releases)) without changing them.
 </details>
 
 <details>
@@ -349,13 +265,25 @@ No. Neither VIceStation nor LARP City ships game files. You need your own copy, 
 <details>
 <summary><b>Will it reach 60 FPS on my PC?</b></summary>
 
-That depends on your card. VIceStation aims for 60 on screen (30 rendered plus 2x frame generation) and adjusts with each session you play, but it can't promise a number. Play a few minutes, then check the measured frame rate on the Recommended tab.
+That depends on your card. VIceStation aims for 60 on screen (30 rendered plus 2x frame generation) and adjusts with each session, but it can't promise a number. Play a few minutes, then check the measured frame rate on the Recommended tab.
 </details>
 
 <details>
-<summary><b>Will it change my settings without asking?</b></summary>
+<summary><b>Do I need to download the map?</b></summary>
 
-Only if you turn on *Adjust automatically after each session*. It's off by default. When it's on, a copy is kept before every change, and **Undo** restores it.
+No. The Leonida map comes with VIceStation. If you import another pack, it takes its place until you remove it.
+</details>
+
+<details>
+<summary><b>Is VIceMenu safe to use online?</b></summary>
+
+VIceMenu is for single player. Don't use it anywhere other players are involved.
+</details>
+
+<details>
+<summary><b>My antivirus removed the mod menu.</b></summary>
+
+Mod menus work by injecting into the game, and some antivirus programs flag that. Restore `Z-ROX.exe` from quarantine and allow it, or reinstall VIceStation. Everything else in VIceStation works without it.
 </details>
 
 <details>
@@ -367,7 +295,7 @@ That's `rt_local_shadows` above Low, a known LARP issue ([#2806](https://github.
 <details>
 <summary><b>My laptop has two graphics cards. Which one does the game use?</b></summary>
 
-The dedicated one. VIceStation recommends the build, the settings and the diagnosis for the dedicated card (if the integrated graphics are from another vendor, **Updates** lets you pick that build instead), and before each session it sets the Windows high-performance preference for the game, so it doesn't run on the integrated graphics. You can turn that off in **Settings**; the option only shows up on PCs with both kinds of card.
+The dedicated one. VIceStation recommends the build, settings and diagnosis for it, and before each session sets the Windows high-performance preference for the game. You can turn that off in **Settings**.
 </details>
 
 <details>
@@ -377,17 +305,16 @@ The installer isn't code-signed yet. Click *More info → Run anyway*. You can c
 </details>
 
 <details>
-<summary><b>Where are my settings and backups?</b></summary>
+<summary><b>Where are my settings, backups and map progress?</b></summary>
 
 In `%APPDATA%\vice-station` (the backup folder can be changed). They're kept across updates and uninstalls.
 </details>
 
 ## Privacy and security
 
-- **No account, no telemetry.** VIceStation goes online only to read the public release lists of LARP City (git.larpcity.xyz, with github.com as a fallback), VODKA and VIceStation (github.com pages), and to download files from there. It doesn't use the GitHub API. With VODKA, its own `get-runtimes.ps1` downloads the runtimes from NVIDIA, Microsoft, AMD and the other vendors it lists.
-- **It doesn't modify game files** and doesn't run commands from the internet. It only runs the LARP build's own tools: `configure.ps1`, `launch.ps1`, `larp.exe nv-profile` and `zip-logs` (with VODKA: `vodka.exe run`, `vodka.exe nvprofile` and `scripts\get-runtimes.ps1`).
-  - The one exception is `bin\launch-vicestation.ps1`, a validated copy of `launch.ps1` used only when you pick a button icon style.
-  - Anything that needs administrator rights goes through the Windows prompt, and only after you click.
+- **No account, no telemetry.** VIceStation goes online only to read the public release lists of LARP City (git.larpcity.xyz, with github.com as a fallback), VODKA and VIceStation (github.com pages, not the GitHub API), and to download from there. With VODKA, its own `get-runtimes.ps1` downloads the runtimes from the vendors it lists.
+- **It doesn't modify game files** and doesn't run commands from the internet. It runs only the LARP build's own tools (`configure.ps1`, `launch.ps1`, `larp.exe nv-profile`, `zip-logs`; with VODKA, `vodka.exe` and `get-runtimes.ps1`) and, when you use VIceMenu, its engine. Anything that needs administrator rights goes through the Windows prompt, after you click.
+- **The phone second screen** listens on your local network (port 5191 to 5199) only while a map is loaded, with no password: anyone on the same network who knows the address can see the map and mark items, nothing else. Turn it off in the Map tab.
 - **Your saves are never deleted unless you ask.** Restoring a backup always keeps your current saves first.
 
 ## For developers
@@ -404,20 +331,26 @@ npm run dist       # builds dist/VIceStation-Setup.exe
 
 | Folder | Contents |
 | --- | --- |
-| `electron/` | Main process: hardware detection, LARP install and updates, recommendation and auto-tuning, game settings, saves and backups, troubleshooter, game launch |
-| `src/` | React interface: setup assistant, dashboard, controller navigation |
-| `shared/` | Types and helpers for both sides, including the F10 settings list (`shared/larp/catalog.ts`, from LARP City v1.3.0) |
-| `tests/` | `node:test` and Playwright driving Electron, with local servers standing in for the github.com release pages |
+| `electron/` | Main process: hardware detection, LARP install and updates, recommendation and auto-tuning, game settings, saves, troubleshooter, launch, map and second screen, mod menu |
+| `src/` | React interface: setup assistant, dashboard, map, Big Picture and controller navigation |
+| `shared/` | Code for both sides: the F10 settings list (`shared/larp/catalog.ts`), the map pack format (`shared/map.ts`), the mod menu settings (`shared/modmenu.ts`) and its in-game look (`shared/zroxTheme.ts`) |
+| `assets/` | Icons, the built-in map pack (`assets/map`) and the mod menu engine (`assets/modmenu`) |
+| `tests/` | `node:test` and Playwright driving Electron, with local servers standing in for the release pages |
 
-How to publish a version: [docs/RELEASING.md](docs/RELEASING.md).
+How to publish a version: [docs/RELEASING.md](docs/RELEASING.md). Project notes: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Credits and license
 
 - VIceStation is made by [Nicknrss](https://github.com/Nicknrss).
 - [LARP City](https://git.larpcity.xyz/larpcity/larp), by the LarpCity team: the compatibility layer that makes all of this possible. VIceStation only downloads, validates and starts the official builds.
 - [VODKA](https://github.com/skuza-oss/vodka), by skuza-oss: the RTX fork of LARP City.
-- The built-in Leonida map: map image and landmarks from [GTADB.ORG](https://map.gtadb.org) (GTA VI Map Tiles and Landmarks Data, CC BY 4.0); collectibles, activities, services and region outlines from the [Open GTA 6 Map](https://github.com/fbritoferreira/gta6) by fbritoferreira and contributors (CC BY 4.0); category icons from [Lucide](https://lucide.dev) (ISC). VIceStation stitched the tiles into one image and converted both datasets to its map format. Details in `assets/map/LICENSE.txt`.
-- Z-ROX, the engine under VIceMenu, used with its author's permission.
+- **The built-in Leonida map:**
+  - map image and landmarks: GTA VI Map Tiles and GTA VI Landmarks Data, © GTADB.ORG and contributors, [map.gtadb.org](https://map.gtadb.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+  - collectibles, activities, services and region outlines: [Open GTA 6 Map](https://github.com/fbritoferreira/gta6), © fbritoferreira and contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+  - category icons: [Lucide](https://lucide.dev), ISC License.
+  
+  VIceStation stitched the map tiles into one image and converted both datasets to its map format. Details in [`assets/map/LICENSE.txt`](assets/map/LICENSE.txt).
+- **Z-ROX**, the engine under VIceMenu, used with its author's permission.
 - VIceStation is released under the [GPL-3.0](LICENSE), the same license as LARP City.
 
 Trademarks and game names mentioned here belong to their respective owners. This project is not affiliated with them.
