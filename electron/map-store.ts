@@ -72,24 +72,27 @@ export class MapStore {
     return pack;
   }
 
-  /** O pacote ativo: o do usuário; se não houver (ou estiver quebrado), o que vem com o app. */
+  /**
+   * O pacote ativo: o do usuário; se não houver (ou estiver quebrado), o que vem com o app.
+   * Exceção: se o do usuário for o mesmo mapa que vem com o app (mesmo id), vale o do app, que é o atualizado.
+   * Ex.: quem importou o Mapa-Leonida.zip antes da 2.5 ficava com a cópia velha, sem ícones nem regiões.
+   * O progresso é guardado pelo id, então continua o mesmo.
+   */
   private active(): { pack: MapPack; dir: string; source: 'user' | 'bundled'; imageVersion: string } | null {
     if (this.cache !== undefined) return this.cache;
-    this.cache = null;
-    for (const [dir, source] of [
-      [this.userPackDir, 'user'],
-      [this.opts.bundledDir, 'bundled'],
-    ] as const) {
-      if (!fs.existsSync(path.join(dir, 'map.json'))) continue;
+    const load = (dir: string, source: 'user' | 'bundled') => {
+      if (!fs.existsSync(path.join(dir, 'map.json'))) return null;
       try {
         const pack = this.readPackDir(dir);
         const st = fs.statSync(path.join(dir, pack.image.file));
-        this.cache = { pack, dir, source, imageVersion: `${pack.id}-${st.size}-${Math.round(st.mtimeMs)}` };
-        break;
+        return { pack, dir, source, imageVersion: `${pack.id}-${st.size}-${Math.round(st.mtimeMs)}` };
       } catch {
-        /* pacote quebrado: tenta o próximo */
+        return null; // pacote quebrado: fica o outro
       }
-    }
+    };
+    const user = load(this.userPackDir, 'user');
+    const bundled = load(this.opts.bundledDir, 'bundled');
+    this.cache = user && !(bundled && bundled.pack.id === user.pack.id) ? user : (bundled ?? user);
     return this.cache;
   }
 

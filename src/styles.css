@@ -2198,6 +2198,26 @@ body:not([data-input="pad"]) .bp-rail-item:hover { background: var(--hover); col
 .mod-brand h2 { margin: 0 0 3px; }
 .mod-brand h2 span { color: var(--accent); }
 .mod-credit { color: var(--text-3); }
+/* VIceMenu › Controle: combinação para abrir o menu no jogo */
+.pad-combo h3 { margin: 12px 0 4px; font-size: 15px; }
+.pad-combo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+.pad-combo-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; padding: 14px 10px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface-strong); color: var(--text); font: inherit; cursor: pointer; transition: transform 0.12s, border-color 0.12s, background 0.12s; }
+.pad-combo-card:hover, .pad-combo-card:focus-visible, body.pad-active .pad-combo-card:focus { transform: translateY(-2px); border-color: var(--accent); outline: none; }
+.pad-combo-card.on { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pad-combo-card small { font-size: 12px; color: var(--text-2); }
+.pad-combo-card.create { border-style: dashed; }
+.pad-create-plus { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--accent); color: var(--accent); font-size: 24px; font-weight: 700; line-height: 1; }
+.pad-chips { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.pad-chip-wrap { display: inline-flex; align-items: center; gap: 6px; }
+.pad-chip { display: inline-grid; place-items: center; min-width: 38px; height: 38px; padding: 0 9px; border-radius: 10px; background: var(--text); color: var(--primary-fg); font-family: inherit; font-weight: 700; font-size: 15px; line-height: 1; box-shadow: 0 3px 0 color-mix(in srgb, var(--text) 45%, transparent); }
+.pad-plus { color: var(--text-2); font-weight: 700; }
+.pad-record { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.pad-record > span:nth-child(2) { flex: 1; min-width: 200px; }
+.pad-record small { display: block; margin-top: 4px; }
+.pad-record-dot { width: 12px; height: 12px; border-radius: 50%; background: #ff3b5c; animation: pad-rec 1s ease-in-out infinite; }
+@keyframes pad-rec { 50% { opacity: 0.25; } }
+.pad-record.done { justify-content: space-between; }
+.pad-record-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .mod-pad-open { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 10px; }
 .mod-pad-open > span { flex: 1; min-width: 220px; }
 .mod-pad-open small { display: block; color: var(--text-2); font-size: 12px; }

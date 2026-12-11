@@ -290,10 +290,42 @@ describe('Mod menu', { timeout: 120000 }, () => {
       await page.click('[data-testid="modmenu-theme"]');
       await page.waitForSelector('[data-testid="modmenu-theme-state"][data-state="on"]');
       assert.ok(!fs.readFileSync(path.join(mod, 'Z-ROX.exe')).equals(bundled));
-      // Abrir no jogo pelo controle: combinação extra.
-      await page.selectOption('[data-testid="modmenu-pad-open"]', 'L3+R3');
-      for (let i = 0; i < 50 && !/\r\npad\.menu = L3\+R3\r\n/.test(fs.readFileSync(settingsFile, 'utf8')); i++) await new Promise(r => setTimeout(r, 100));
-      assert.match(fs.readFileSync(settingsFile, 'utf8'), /\r\npad\.menu = L3\+R3\r\n/);
+      // Aba Controle: combinação para abrir o menu no jogo.
+      const padMenu = async re => {
+        for (let i = 0; i < 50 && !re.test(fs.readFileSync(settingsFile, 'utf8')); i++) await new Promise(r => setTimeout(r, 100));
+        assert.match(fs.readFileSync(settingsFile, 'utf8'), re);
+      };
+      await page.click('[data-testid="modmenu-tab-pad"]');
+      await page.waitForSelector('[data-testid="modmenu-pad-none"][aria-checked="true"]');
+      await page.click('[data-testid="modmenu-pad-LB+RB"]');
+      await padMenu(/\r\npad\.menu = LB\+RB\r\n/);
+      await page.waitForSelector('[data-testid="modmenu-pad-LB+RB"][aria-checked="true"]');
+      // Criar a minha: aperta os botões num controle (falso) e solta.
+      await page.evaluate(() => {
+        const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+        const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons };
+        navigator.getGamepads = () => [pad, null, null, null];
+        const frames = n => new Promise(r => { const f = k => (k ? requestAnimationFrame(() => f(k - 1)) : r()); f(n); });
+        window.__combo = async list => {
+          for (const i of list) { buttons[i] = { pressed: true, touched: true, value: 1 }; await frames(2); }
+          await frames(3);
+          for (const i of list) buttons[i] = { pressed: false, touched: false, value: 0 };
+          await frames(3);
+        };
+      });
+      await page.click('[data-testid="modmenu-pad-create"]');
+      await page.waitForSelector('[data-testid="modmenu-pad-recording"][data-gamepad-capture="on"]');
+      await page.evaluate(() => window.__combo([0])); // só um botão: pede 2 ou 3
+      await page.waitForSelector('[data-testid="modmenu-pad-recording"] .error-text');
+      await page.evaluate(() => window.__combo([5, 3])); // RB + Y
+      await page.waitForSelector('[data-testid="modmenu-pad-recorded"]');
+      assert.equal(await page.textContent('[data-testid="modmenu-pad-recorded"] .pad-chips'), 'Y+RB');
+      await page.click('[data-testid="modmenu-pad-use"]');
+      await padMenu(/\r\npad\.menu = Y\+RB\r\n/);
+      await page.waitForSelector('[data-testid="modmenu-pad-custom"][aria-checked="true"]');
+      await page.click('[data-testid="modmenu-pad-L3+R3"]');
+      await padMenu(/\r\npad\.menu = L3\+R3\r\n/);
+      await page.click('[data-testid="modmenu-tab-start"]');
       assert.ok(await page.isDisabled('[data-testid="modmenu-unload"]'), 'descarregar só com o jogo aberto');
 
       await page.click('[data-testid="modmenu-autostart"]');

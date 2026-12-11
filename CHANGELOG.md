@@ -1,6 +1,14 @@
 # Changelog
 
-## 2.5.0 (unreleased)
+## 2.5.1 (2026-12-11)
+
+### Changed
+- **Choose how to open VIceMenu with the controller, the easy way.** A new **Controller** tab in VIceMenu shows the combinations as big cards with the buttons drawn: **RB + ←** (the default), **LB + RB**, **L3 + R3** and **View + Menu**. Or pick **Make my own**: hold 2 or 3 buttons together on the controller, let go, and confirm. Button names follow your controller (L1/R1 and so on on PlayStation). It replaces the old drop-down list.
+
+### Fixed
+- **The map shows its icons and regions.** If you had imported the Leonida map pack (`Mapa-Leonida.zip`) before 2.5, VIceStation kept using that older copy, which had letters instead of icons and no regions, because an imported pack takes priority over the built-in map. Now, when the imported pack is the same map as the built-in one, the built-in (up-to-date) one is used. Your progress is kept. A different map you import still takes priority.
+
+## 2.5.0 (2026-12-11)
 
 ### Added
 - **The Leonida map comes with VIceStation.** Open the **Map** tab and it is there: no pack to download or import. It has 9,700+ markers in 60 categories (collectibles, activities, services, landmarks…), 10 regions and an icon for every category. It is built from open data, credited in the Map tab and in `resources\map\LICENSE.txt`: the map image and landmarks from [GTADB.ORG](https://map.gtadb.org) and the collectibles, activities, services and region outlines from the [Open GTA 6 Map](https://github.com/fbritoferreira/gta6) (both CC BY 4.0), with [Lucide](https://lucide.dev) icons (ISC). You can still import your own pack, which takes priority; remove it to go back to the built-in map. Your progress is kept.

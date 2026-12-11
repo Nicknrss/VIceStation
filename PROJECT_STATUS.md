@@ -1,4 +1,8 @@
-# VIceStation — status 2.5.0
+# VIceStation — status 2.5.1
+
+## 2.5.1 (hotfix, 2026-12-11)
+- Pedido do usuário ("bem intuitivo"): aba **Controle** no VIceMenu (`ModMenuPadCombo.tsx`) no lugar do select: cartões RB + ← (pad.menu = none), LB+RB, L3+R3, View+Menu e "Criar a minha" (grava 2–3 botões pela Gamepad API com `data-gamepad-capture="on"`, ignora botões já apertados no começo; nomes do Z-ROX: A B X Y LB RB View Menu L3 R3 D-pad …; gatilhos não). Grava também `start.sw.pad_menu = 1`.
+- Quem tinha importado o Mapa-Leonida.zip antes da 2.5 (id `leonida`, sem ícones nem regiões) via letras no mapa: o pacote do usuário tinha prioridade. `MapStore.active()`: se o pacote do usuário tem o mesmo id do que vem com o app, vale o do app (progresso é por id, continua). Outro id importado continua valendo. Teste em map.test.mjs.
 
 ## 2.5.0 (pedido do usuário, não publicada; era 2.2.1, o usuário decidiu lançar como 2.5)
 - **Regiões:** `pack.regions` ([{id, name, rings}], par-ímpar) validadas em `validatePack`; `indexRegions`/`regionAt` em shared/map.ts. MapView: ao passar o mouse (ou tocar), contorno tracejado (svg na camada) + nome que segue o ponteiro (`data-testid="map-region"`); o cartão usa a região do marcador ou a do ponto.

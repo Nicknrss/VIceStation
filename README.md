@@ -148,7 +148,7 @@ The built-in map is made from open data: the map image and landmarks from [GTADB
 **VIceMenu** is a cheat menu for **single player**: invincibility, super jump, noclip, flying car, infinite ammo, never wanted, vehicles and weapons on demand, time and weather, teleport and much more. It runs inside the game; VIceStation is where you set it up.
 
 - **Put it in the game.** **Inject now** while the game is running, or turn on **Open the mod menu with the game** so it gets in before the intro videos. **Unload** takes it out and undoes what it turned on. The tab shows whether it is in the game.
-- **Open it in the game** with **F4**, or with **RB + ←** on the controller. You can add another controller combination (L3 + R3, LB + RB or View + Menu), which also lets you move around the menu with the controller.
+- **Open it in the game** with **F4**, or with the controller. In the **Controller** tab, pick the combination on big cards (**RB + ←**, the default, **LB + RB**, **L3 + R3** or **View + Menu**), or choose **Make my own** and just press the buttons on your controller.
 - **Features that switch on instantly.** The **Features** tab lists everything that can stay on (player, damage proofs, vehicles, weapons, money and police, world, camera…). Flip a switch and, with the game open, it takes effect within seconds; whatever you leave on is on again next time.
 - **Values, keys and more.** Speeds, jump height, spawn distances, the menu's own keys and controller buttons, and its language, with the range the author tested next to each value.
 - **Its own look in the game.** The menu inside the game shows the **VIceMenu** name in VIceStation's Vice City colours. Turn off **VIceMenu look in the game** to use the engine's original look.

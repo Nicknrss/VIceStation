@@ -137,6 +137,27 @@ function request(port, method, p, { body, type } = {}) {
   });
 }
 
+test('mapa do app x importado: cópia velha do mesmo mapa cede para o do app; outro mapa importado vale', () => {
+  const userData = tempDir('prio');
+  const bundledDir = tempDir('prio-bundled');
+  makeMapPack(bundledDir, { id: 'leonida', markers: 5 });
+  // Importado antes da 2.5: o mesmo mapa (mesmo id), versão velha.
+  makeMapPack(path.join(userData, 'map', 'pack'), { id: 'leonida', markers: 2 });
+  let store = new MapStore({ userData, bundledDir });
+  assert.equal(store.state().source, 'bundled');
+  assert.equal(store.state().pack.markers.length, 5);
+  assert.equal(store.imagePath(), path.join(bundledDir, 'map.png'));
+  // Outro mapa importado continua tendo prioridade.
+  fs.rmSync(path.join(userData, 'map', 'pack'), { recursive: true });
+  makeMapPack(path.join(userData, 'map', 'pack'), { id: 'outro', markers: 2 });
+  store = new MapStore({ userData, bundledDir });
+  assert.equal(store.state().source, 'user');
+  assert.equal(store.state().pack.id, 'outro');
+  // Sem mapa no app: o importado, mesmo com o id do mapa do app.
+  store = new MapStore({ userData, bundledDir: path.join(userData, 'nada') });
+  assert.equal(store.state().source, 'user');
+});
+
 test('segunda tela: página, estado, imagem, ações por JSON e eventos ao vivo', async () => {
   const userData = tempDir('second');
   const packDir = tempDir('secondpack');
