@@ -190,11 +190,19 @@ describe('Mapa interativo', { timeout: 240000 }, () => {
         return false;
       }));
       // Clique no ponto do marcador m1 (100, 100) abre o cartão dele.
-      const [x, y] = await page.evaluate(() => {
-        const img = document.querySelector('.mapv-layer img').getBoundingClientRect();
-        return [img.left + (100 / 1000) * img.width, img.top + (100 / 800) * img.height];
-      });
-      await page.mouse.click(x, y);
+      // No CI o canvas pode ainda não estar pronto no primeiro clique: recalcula o ponto e tenta de novo.
+      let opened = false;
+      for (let attempt = 0; attempt < 5 && !opened; attempt++) {
+        const [x, y] = await page.evaluate(() => {
+          const img = document.querySelector('.mapv-layer img').getBoundingClientRect();
+          return [img.left + (100 / 1000) * img.width, img.top + (100 / 800) * img.height];
+        });
+        await page.mouse.click(x, y);
+        try {
+          await page.waitForSelector('[data-testid="map-card-name"]', { timeout: 5000 });
+          opened = true;
+        } catch { /* tenta de novo */ }
+      }
       await page.waitForSelector('[data-testid="map-card-name"]');
       assert.match(await page.textContent('[data-testid="map-card-name"]'), /^Marker \d+$/);
       // Desligando as categorias, não sobra nada para o canvas: volta para botões e o aviso de escolher.
