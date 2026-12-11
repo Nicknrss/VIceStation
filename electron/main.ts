@@ -4,7 +4,7 @@
  * Segurança do renderer: contextIsolation, sandbox, sem nodeIntegration, navegação externa bloqueada
  * e cada handler IPC valida a origem da chamada.
  */
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, screen, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, protocol, screen, shell, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,6 +26,11 @@ import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlock
 import { startAchievementWatch } from './achievement-watch';
 import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
+import { closeMapWindow, displayRects, initMap, openMapForGame, stopMap, type MapMainDeps } from './map-main';
+import { initModMenu, refreshModMenu, startModMenuForGame } from './modmenu-main';
+
+// Imagem do mapa interativo (vsmap://map/image): precisa ser registrado antes do app ficar pronto.
+protocol.registerSchemesAsPrivileged([{ scheme: 'vsmap', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 /** Monitor da janela do VIceStation (a posição normal, mesmo minimizada), em pixels reais. */
 function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
@@ -398,8 +403,9 @@ function registerIpc(): void {
     }
     // Integrada + dedicada: garante que o Windows rode o jogo na dedicada (preferência por usuário).
     if (s.preferDedicatedGpu && isHybrid(s.systemInfo?.gpuDetails)) await ensureDedicatedGpu([larpPaths(info.dir).larpExe, s.gameExePath]);
-    // O monitor do VIceStation, anotado antes de minimizar: o jogo abre nele (pixels reais do Windows).
-    const placement = s.gameOnAppMonitor && mainWindow && !mainWindow.isDestroyed() ? appMonitor(mainWindow) : null;
+    // Monitor do jogo (pixels reais do Windows), anotado antes de minimizar: o escolhido na Visão geral;
+    // senão, o do VIceStation (opção de Configurações).
+    const placement = displayRects(s.gameMonitor) ?? (s.gameOnAppMonitor && mainWindow && !mainWindow.isDestroyed() ? appMonitor(mainWindow) : null);
     // Sai da frente do jogo assim que ele é disparado; volta se ele falhar logo no início.
     const minimize = s.minimizeOnLaunch && !!mainWindow && !mainWindow.isDestroyed();
     if (minimize) {
@@ -408,6 +414,8 @@ function registerIpc(): void {
     }
     const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro });
     if (minimize && !result.ok) restoreAfterGame();
+    if (result.ok) openMapForGame(mapDeps);
+    if (result.ok) startModMenuForGame();
     if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: [path.basename(larpPaths(info.dir).larpExe)] });
     return backupNote && result.ok ? { ...result, message: result.message + backupNote } : result;
   });
@@ -869,13 +877,10 @@ function registerIpc(): void {
   });
 }
 
-function createWindow(): void {
+/** Opções comuns às janelas do app (principal e mapa): preload, sandbox, Mica. */
+function windowOptions(): BrowserWindowConstructorOptions {
   const mica = supportsMica();
-  mainWindow = new BrowserWindow({
-    width: 1240,
-    height: 820,
-    minWidth: 960,
-    minHeight: 680,
+  return {
     show: false,
     title: 'VIceStation',
     icon: path.join(__dirname, '..', '..', 'assets', 'icon-256.png'),
@@ -891,7 +896,33 @@ function createWindow(): void {
       webSecurity: true,
       spellcheck: false,
     },
+  };
+}
+
+/** Carrega o app numa janela (hash = tela, ex.: "map") e trava a navegação para fora dele. */
+function loadApp(win: BrowserWindow, hash: string): void {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
   });
+  // Só a própria página pode ser carregada (inclui o "Recarregar" da tela de erro); o resto é bloqueado.
+  const appUrl = isDev ? DEV_URL : pathToFileURL(path.join(__dirname, '..', 'renderer', 'index.html')).href;
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(appUrl)) {
+      event.preventDefault();
+      log('warn', 'Navegação bloqueada:', url);
+    }
+  });
+  win.webContents.on('render-process-gone', (_e, details) => log('error', 'Renderer encerrado:', details));
+  win.webContents.on('preload-error', (_e, p, error) => log('error', 'Erro no preload', p, error));
+  if (isDev) void win.loadURL(hash ? `${DEV_URL}#${hash}` : DEV_URL);
+  else void win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), hash ? { hash } : undefined);
+}
+
+const mapDeps: MapMainDeps = { handle, mainWindow: () => mainWindow, windowOptions, loadApp };
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({ ...windowOptions(), width: 1240, height: 820, minWidth: 960, minHeight: 680 });
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
@@ -908,26 +939,12 @@ function createWindow(): void {
   mainWindow.on('restore', keepFullScreen);
   mainWindow.on('show', keepFullScreen);
   mainWindow.on('focus', keepFullScreen);
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//.test(url)) void shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  // Só a própria página pode ser carregada (inclui o "Recarregar" da tela de erro); o resto é bloqueado.
-  const appUrl = isDev ? DEV_URL : pathToFileURL(path.join(__dirname, '..', 'renderer', 'index.html')).href;
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith(appUrl)) {
-      event.preventDefault();
-      log('warn', 'Navegação bloqueada:', url);
-    }
-  });
-  mainWindow.webContents.on('render-process-gone', (_e, details) => log('error', 'Renderer encerrado:', details));
-  mainWindow.webContents.on('preload-error', (_e, p, error) => log('error', 'Erro no preload', p, error));
   mainWindow.on('closed', () => {
     mainWindow = null;
+    // O mapa é companheiro do app: fechar o VIceStation fecha a janela do mapa.
+    closeMapWindow();
   });
-
-  if (isDev) void mainWindow.loadURL(DEV_URL);
-  else void mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  loadApp(mainWindow, '');
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -1018,13 +1035,23 @@ if (!app.requestSingleInstanceLock()) {
     });
     discord = startDiscordPresence();
     app.on('before-quit', () => discord?.stop());
+    app.on('before-quit', () => void stopMap());
     onStatusChange(status => {
       gameIsRunning = status.running;
       void refreshDiscord();
       if (!status.running) stopWindowPlacement();
+      refreshModMenu();
       if (!status.running) setTimeout(() => achievementWatch?.scanNow(), 1500);
     });
     registerIpc();
+    initMap(mapDeps);
+    initModMenu({
+      handle,
+      gameStatus: async () => {
+        const st = await getStatus();
+        return { running: st.running, startedAt: st.startedAt };
+      },
+    });
     createWindow();
     // Procura atualização do VIceStation alguns segundos depois de abrir (só no app instalado e se permitido).
     if (loadSettings().autoCheckAppUpdates) setTimeout(() => void checkForUpdate(), 6000);

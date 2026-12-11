@@ -6,6 +6,7 @@ import type { AchievementsState, BackupsInfo, PlayStats, SavesInfo } from '../..
 import { api } from '../../api';
 import { AchievementIcon } from '../../components/AchievementIcon';
 import { LaunchButton } from '../../components/LaunchButton';
+import { MonitorChoice } from '../../map/MonitorChoice';
 import { LogoMark } from '../../components/Logo';
 import { useApp } from '../../state/AppContext';
 import { useGameArt, useGameStatus, useLarpInfo } from '../../state/useGame';
@@ -107,6 +108,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
               <small>{settings.skipIntro ? t('skipIntroOn') : t('skipIntroOff')}</small>
             </span>
           </label>
+          <MonitorChoice />
         </div>
         {art?.square ? (
           <div className="welcome-cover">

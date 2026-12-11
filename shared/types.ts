@@ -3,7 +3,10 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-export const APP_VERSION = '2.1.0';
+import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
+import type { ModMenuState, ZroxSettings } from './modmenu';
+
+export const APP_VERSION = '2.2.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -115,6 +118,17 @@ export interface Settings {
   minimizeOnLaunch: boolean;
   /** Abrir o jogo no monitor em que o VIceStation está (move a janela do larp.exe quando ela aparece). */
   gameOnAppMonitor: boolean;
+  /**
+   * Monitor em que o jogo abre (id do monitor no Electron). null = o do VIceStation (se gameOnAppMonitor) ou
+   * onde o Windows abrir. Um monitor que não existe mais vale como null.
+   */
+  gameMonitor: number | null;
+  /** Monitor em que a janela do mapa interativo abre ao jogar. null = não abrir o mapa ao jogar. */
+  mapMonitor: number | null;
+  /** Segunda tela: o mapa pela rede local (celular). Liga sozinha quando há um pacote do mapa. */
+  secondScreen: boolean;
+  /** Abrir o mod menu (Z-ROX) junto com o jogo. */
+  modMenuAutoStart: boolean;
   /** Mostrar no Discord que está jogando (Rich Presence), com tempo de jogo e conquistas. */
   discordPresence: boolean;
   /** Navegar pelo VIceStation com o controle. */
@@ -665,6 +679,31 @@ export interface ViceStationApi {
   /** Lê o play.log agora (o resultado com novidade chega por onAchievementsDetected). */
   scanAchievements(): Promise<AchievementsState>;
   onAchievementsDetected(cb: (r: { state: AchievementsState; newly: string[]; pendingAdded: string[] }) => void): () => void;
+  // ---------- Mapa interativo ----------
+  getMap(): Promise<MapState>;
+  mapAction(action: MapAction): Promise<IpcResult<MapState>>;
+  /** Escolhe uma pasta ou um .zip com o pacote do mapa e importa. null = cancelado. */
+  importMapPack(kind: 'folder' | 'zip'): Promise<IpcResult<MapState> | null>;
+  removeMapPack(): Promise<MapState>;
+  onMapChanged(cb: (s: MapState) => void): () => void;
+  getSecondScreen(): Promise<SecondScreenState>;
+  setSecondScreen(enabled: boolean): Promise<SecondScreenState>;
+  onSecondScreen(cb: (s: SecondScreenState) => void): () => void;
+  /** QR code do endereço (SVG), gerado no próprio PC. */
+  qrSvg(text: string): Promise<string>;
+  listDisplays(): Promise<DisplayInfo[]>;
+  /** Abre (ou leva) a janela do mapa para um monitor; null = o monitor do VIceStation. */
+  openMapWindow(displayId: number | null): Promise<void>;
+  onDisplaysChanged(cb: () => void): () => void;
+  // ---------- Mod menu (Z-ROX) ----------
+  getModMenu(): Promise<ModMenuState>;
+  onModMenu(cb: (s: ModMenuState) => void): () => void;
+  modMenuInject(): Promise<IpcResult<null>>;
+  modMenuUnload(): Promise<IpcResult<null>>;
+  modMenuSettingsWindow(): Promise<IpcResult<null>>;
+  modMenuOpenFolder(): Promise<void>;
+  getModMenuSettings(): Promise<ZroxSettings | null>;
+  setModMenuSettings(patch: Record<string, string>): Promise<IpcResult<ZroxSettings>>;
   setControls(patch: ControlsPatch): Promise<IpcResult<ControlsInfo>>;
   getGameSettings(): Promise<GameSettingsInfo | null>;
   setGameSettings(patch: Record<string, string>): Promise<IpcResult<GameSettingsInfo>>;

@@ -16,6 +16,7 @@ import { Dashboard } from './dashboard/Dashboard';
 import { Onboarding } from './onboarding/Onboarding';
 import { AppProvider, useApp } from './state/AppContext';
 import { GamepadNav } from './gamepad/GamepadNav';
+import { MapWindow } from './map/MapWindow';
 
 type Boot = { status: 'loading' } | { status: 'ready'; info: AppInfo; settings: Settings } | { status: 'error'; message: string };
 
@@ -84,6 +85,8 @@ export function App() {
 
 function Root() {
   const { settings } = useApp();
+  // Janela do mapa (index.html#map): só o mapa, sem o painel.
+  if (location.hash === '#map') return <MapWindow />;
   return (
     <>
       {settings.onboarding.completed ? <Dashboard /> : <Onboarding />}

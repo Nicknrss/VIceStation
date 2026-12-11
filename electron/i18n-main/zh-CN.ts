@@ -295,4 +295,10 @@ export const zhCN: Record<string, string> = {
   "O Windows vai usar a GPU de alto desempenho para o vodka.exe.": "Windows 将为 vodka.exe 使用高性能 GPU。",
   "Não foi possível baixar os componentes do VODKA (Direct3D 12, DLSS, Streamline): {v0}": "无法下载 VODKA 组件（Direct3D 12、DLSS、Streamline）：{v0}",
   "Os componentes do VODKA não ficaram completos (faltam: {v0}).": "VODKA 组件不完整（缺少：{v0}）。",
+  "Configuração do mod menu inválida: {v0}": "Mod 菜单设置无效：{v0}",
+  "Escolha a pasta do pacote do mapa (com map.json)": "选择地图包文件夹（包含 map.json）",
+  "Escolha o pacote do mapa (.zip)": "选择地图包 (.zip)",
+  "Mapa": "地图",
+  "O Z-ROX.exe não foi encontrado. O antivírus pode tê-lo removido: restaure-o e permita na quarentena, ou reinstale o VIceStation.": "未找到 Z-ROX.exe。可能已被杀毒软件删除：请从隔离区恢复并允许，或重新安装 VIceStation。",
+  "O pacote do mapa não é válido: {v0}": "地图包无效：{v0}",
 };

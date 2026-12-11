@@ -293,5 +293,11 @@
 "O perfil de shaders do driver NVIDIA para o vodka.exe ainda não foi gravado (precisa de administrador): use o Diagnóstico se o jogo travar ou fechar.",
 "O Windows vai usar a GPU de alto desempenho para o vodka.exe.",
 "Não foi possível baixar os componentes do VODKA (Direct3D 12, DLSS, Streamline): {v0}",
-"Os componentes do VODKA não ficaram completos (faltam: {v0})."
+"Os componentes do VODKA não ficaram completos (faltam: {v0}).",
+"Configuração do mod menu inválida: {v0}",
+"Escolha a pasta do pacote do mapa (com map.json)",
+"Escolha o pacote do mapa (.zip)",
+"Mapa",
+"O Z-ROX.exe não foi encontrado. O antivírus pode tê-lo removido: restaure-o e permita na quarentena, ou reinstale o VIceStation.",
+"O pacote do mapa não é válido: {v0}"
 ]

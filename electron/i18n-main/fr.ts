@@ -295,4 +295,10 @@ export const fr: Record<string, string> = {
   "O Windows vai usar a GPU de alto desempenho para o vodka.exe.": "Windows utilisera le GPU hautes performances pour vodka.exe.",
   "Não foi possível baixar os componentes do VODKA (Direct3D 12, DLSS, Streamline): {v0}": "Impossible de télécharger les composants de VODKA (Direct3D 12, DLSS, Streamline) : {v0}",
   "Os componentes do VODKA não ficaram completos (faltam: {v0}).": "Les composants de VODKA ne sont pas complets (manquants : {v0}).",
+  "Configuração do mod menu inválida: {v0}": "Réglage du mod menu non valide : {v0}",
+  "Escolha a pasta do pacote do mapa (com map.json)": "Choisissez le dossier du pack de carte (avec map.json)",
+  "Escolha o pacote do mapa (.zip)": "Choisissez le pack de carte (.zip)",
+  "Mapa": "Carte",
+  "O Z-ROX.exe não foi encontrado. O antivírus pode tê-lo removido: restaure-o e permita na quarentena, ou reinstale o VIceStation.": "Z-ROX.exe est introuvable. Votre antivirus l’a peut-être supprimé : restaurez-le et autorisez-le depuis la quarantaine, ou réinstallez VIceStation.",
+  "O pacote do mapa não é válido: {v0}": "Le pack de carte n’est pas valide : {v0}",
 };

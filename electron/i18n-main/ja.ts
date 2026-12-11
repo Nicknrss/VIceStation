@@ -295,4 +295,10 @@ export const ja: Record<string, string> = {
   "O Windows vai usar a GPU de alto desempenho para o vodka.exe.": "Windows は vodka.exe に高パフォーマンス GPU を使います。",
   "Não foi possível baixar os componentes do VODKA (Direct3D 12, DLSS, Streamline): {v0}": "VODKA のコンポーネント（Direct3D 12、DLSS、Streamline）をダウンロードできませんでした: {v0}",
   "Os componentes do VODKA não ficaram completos (faltam: {v0}).": "VODKA のコンポーネントが揃っていません（不足: {v0}）。",
+  "Configuração do mod menu inválida: {v0}": "Mod メニューの設定が無効です：{v0}",
+  "Escolha a pasta do pacote do mapa (com map.json)": "マップパックのフォルダーを選択（map.json を含む）",
+  "Escolha o pacote do mapa (.zip)": "マップパックを選択 (.zip)",
+  "Mapa": "マップ",
+  "O Z-ROX.exe não foi encontrado. O antivírus pode tê-lo removido: restaure-o e permita na quarentena, ou reinstale o VIceStation.": "Z-ROX.exe が見つかりません。ウイルス対策ソフトに削除された可能性があります。検疫から復元して許可するか、VIceStation を再インストールしてください。",
+  "O pacote do mapa não é válido: {v0}": "マップパックが無効です：{v0}",
 };

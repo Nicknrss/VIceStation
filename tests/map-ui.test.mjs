@@ -1,0 +1,224 @@
+// Interface do mapa interativo, da segunda tela e do mod menu, no app de verdade (Electron).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { after, describe, test } from 'node:test';
+import { cleanup, launch, makeMapPackZip, navigate, readSettings, safeClose, tempDir } from './_helpers.mjs';
+
+after(cleanup);
+
+// Sem rede de verdade: as buscas de versões vão para uma porta fechada.
+const OFFLINE = { VICE_STATION_LARP_API: 'http://127.0.0.1:9', VICE_STATION_LARP_FORGE: 'http://127.0.0.1:9', VICE_STATION_VODKA_API: 'http://127.0.0.1:9' };
+
+function seed(name, extra = {}) {
+  const dir = tempDir(name);
+  fs.writeFileSync(
+    path.join(dir, 'settings.json'),
+    JSON.stringify({
+      schemaVersion: 1, language: 'pt-BR', languageChosen: true, themeMode: 'dark', legacyImported: true,
+      onboarding: { completed: true, completedAt: '2026-12-11T00:00:00Z', appVersion: '2.2.0' },
+      ...extra,
+    }),
+  );
+  return dir;
+}
+
+const freePort = () =>
+  new Promise(resolve => {
+    const s = net.createServer();
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+  });
+
+const progressText = page => page.textContent('[data-testid="map-progress"]');
+
+describe('Mapa interativo', { timeout: 240000 }, () => {
+  test('importar, marcar feito, nota, marcador próprio, janela do mapa e segunda tela', { timeout: 150000 }, async () => {
+    const dir = seed('map-ui');
+    const zip = path.join(tempDir('map-ui-zip'), 'mapa.zip');
+    makeMapPackZip(zip, { markers: 3 });
+    const port = await freePort();
+    const { app, page, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_TEST_MAP_IMPORT: zip, VICE_STATION_SECOND_SCREEN_PORT: String(port) });
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      await navigate(page, 'map', 'Mapa');
+      await page.waitForSelector('[data-testid="map-empty"]');
+      // Sem mapa, nada escuta na rede.
+      await assert.rejects(fetch(`${base}/api/state`));
+
+      await page.click('[data-testid="map-empty"] [data-testid="map-import-zip"]');
+      await page.waitForSelector('[data-testid="map-view"]');
+      assert.match(await page.textContent('[data-testid="map-message"]'), /Mapa de teste.*3 marcadores/);
+      assert.equal((await progressText(page)).trim(), '0/3 · 0%');
+      // A imagem vem pelo protocolo do app (a CSP deixa).
+      await page.waitForFunction(() => document.querySelector('.mapv-layer img')?.naturalWidth > 0, null, { timeout: 10000 });
+      assert.equal(await page.locator('.mapv-pin').count(), 3);
+
+      // Marcar como feito pelo cartão do marcador.
+      await page.click('[data-marker="m1"]');
+      await page.waitForSelector('[data-testid="map-card-name"]:has-text("Marker 1")');
+      await page.click('[data-testid="map-toggle-done"]');
+      await page.waitForFunction(() => document.querySelector('[data-testid="map-progress"]')?.textContent.trim() === '1/3 · 33%');
+      await page.fill('[data-testid="map-note"]', 'perto da ponte');
+      await page.click('[data-testid="map-search"]'); // tira o foco: grava a nota
+
+      // Filtro "Faltando" esconde o feito; busca acha pelo nome.
+      await page.click('[data-testid="map-status-remaining"]');
+      await page.waitForFunction(() => document.querySelectorAll('.mapv-pin').length === 2);
+      await page.click('[data-testid="map-status-all"]');
+      await page.fill('[data-testid="map-search"]', 'marker 3');
+      await page.waitForSelector('[data-testid="map-results"] button:has-text("Marker 3")');
+      await page.fill('[data-testid="map-search"]', '');
+      // Esconder uma categoria tira os marcadores dela.
+      await page.click('[data-testid="map-cat-shop"] input');
+      await page.waitForFunction(() => document.querySelectorAll('.mapv-pin').length === 2);
+      await page.click('[data-testid="map-cat-shop"] input');
+
+      // Marcador próprio com o clique direito.
+      const box = await page.locator('[data-testid="map-viewport"]').boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+      await page.fill('[data-testid="map-new-name"]', 'Meu esconderijo');
+      await page.click('[data-testid="map-new-save"]');
+      await page.waitForSelector('[data-testid="map-cat-custom"] small:has-text("0/1")');
+
+      // Segunda tela: endereço e QR na aba; a API responde e o que o celular marca aparece no PC na hora.
+      await page.waitForSelector('[data-testid="second-screen-qr"] svg');
+      assert.match(await page.textContent('[data-testid="second-screen-url"]'), new RegExp(`:${port}$`));
+      const state = await (await fetch(`${base}/api/state`)).json();
+      assert.ok(state.state.progress.done.m1);
+      assert.equal(state.state.progress.notes.m1, 'perto da ponte');
+      const r = await fetch(`${base}/api/action`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'done', id: 'm2', done: true }) });
+      assert.equal(r.status, 200);
+      await page.waitForFunction(() => document.querySelector('[data-testid="map-progress"]')?.textContent.trim() === '2/3 · 67%');
+
+      // A página do celular abre e mostra o mapa (CSP e scripts certos), sem erros.
+      const phone = await app.evaluate(async ({ BrowserWindow }, url) => {
+        const w = new BrowserWindow({ show: false, width: 400, height: 800, webPreferences: { sandbox: true, contextIsolation: true } });
+        const problems = [];
+        w.webContents.on('console-message', e => e.level === 'error' && problems.push(e.message));
+        await w.loadURL(url);
+        let text = '';
+        for (let i = 0; i < 50 && !text; i++) {
+          await new Promise(r => setTimeout(r, 200));
+          text = await w.webContents.executeJavaScript(`document.querySelector('[data-testid="map-progress"]')?.textContent ?? ''`);
+        }
+        const img = await w.webContents.executeJavaScript(`new Promise(r => { const i = document.querySelector('.mapv-layer img'); if (i.complete) r(i.naturalWidth); else i.onload = () => r(i.naturalWidth); })`);
+        w.destroy();
+        return { text, img, problems };
+      }, base + '/');
+      assert.equal(phone.text.trim(), '2/3 · 67%');
+      assert.ok(phone.img > 0);
+      assert.deepEqual(phone.problems, []);
+
+      // Janela do mapa (outro monitor), com o mesmo progresso.
+      const [win] = await Promise.all([app.waitForEvent('window'), page.click('[data-testid="map-open-window"]')]);
+      await win.waitForSelector('[data-testid="map-window"] [data-testid="map-progress"]');
+      assert.equal((await progressText(win)).trim(), '2/3 · 67%');
+
+      // Desligar a segunda tela para o servidor.
+      await page.click('[data-testid="second-screen-toggle"]');
+      await page.waitForFunction(() => !document.querySelector('[data-testid="second-screen-url"]'));
+      await assert.rejects(fetch(`${base}/api/state`));
+      assert.equal(readSettings(dir).secondScreen, false);
+      const progress = JSON.parse(fs.readFileSync(path.join(dir, 'map-progress.json'), 'utf8'));
+      assert.deepEqual(Object.keys(progress.packs['test-map'].done).sort(), ['m1', 'm2']);
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('Visão geral: escolha do monitor do jogo e do mapa (com mais de um monitor)', { timeout: 60000 }, async () => {
+    const dir = seed('map-monitors');
+    const { app, page, errors } = await launch(dir, OFFLINE);
+    try {
+      const displays = await app.evaluate(({ screen }) => screen.getAllDisplays().map(d => d.id));
+      await page.waitForSelector('[data-testid="overview"]');
+      if (displays.length < 2) {
+        assert.equal(await page.locator('[data-testid="monitor-choice"]').count(), 0, 'com um monitor só, não há o que escolher');
+      } else {
+        await page.selectOption('[data-testid="game-monitor"]', String(displays[1]));
+        assert.equal(readSettings(dir).gameMonitor, displays[1]);
+        assert.ok(await page.isDisabled('[data-testid="map-monitor"]'), 'sem mapa, o monitor do mapa fica desligado');
+      }
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+});
+
+describe('Mod menu', { timeout: 120000 }, () => {
+  test('situação, abrir com o jogo e editor de teclas e valores', { timeout: 90000 }, async () => {
+    const dir = seed('modmenu-ui');
+    const mod = tempDir('modmenu-dir');
+    const settingsFile = path.join(mod, 'Z-ROX settings.txt');
+    fs.writeFileSync(
+      settingsFile,
+      [
+        '# Language of the menu and the settings window: en, pt-BR, ja.',
+        'language = pt-BR',
+        '',
+        '# The menu\'s own keys.',
+        'key.menu = F4',
+        '',
+        '# Controller buttons for them.',
+        'pad.menu = none',
+        '',
+        '# Values.',
+        '# Fast run speed (x), default 1.5, tried 1 to 2',
+        'num.fast_run =',
+        '',
+        '# Switches kept on at the start: 1 on, 0 off.',
+        '# Invincible (Player)',
+        'start.player.1 = 1',
+        '',
+        '# check 0123',
+        '',
+      ].join('\r\n'),
+    );
+    const { page, app, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_MODMENU_DIR: mod });
+    try {
+      await navigate(page, 'modmenu', 'Mod menu');
+      await page.waitForSelector('[data-testid="modmenu-status"][data-state="off"]');
+      assert.match(await page.textContent('[data-testid="modmenu-page"]'), /F4/);
+      // O executável que vem com o app é copiado para a pasta do menu.
+      await page.waitForFunction(() => !document.querySelector('[data-testid="modmenu-inject"]')?.disabled, null, { timeout: 15000 });
+      assert.ok(fs.existsSync(path.join(mod, 'Z-ROX.exe')));
+      assert.ok(await page.isDisabled('[data-testid="modmenu-unload"]'), 'descarregar só com o jogo aberto');
+
+      await page.click('[data-testid="modmenu-autostart"]');
+      await page.waitForFunction(() => document.querySelector('[data-testid="modmenu-autostart"]')?.checked);
+      assert.equal(readSettings(dir).modMenuAutoStart, true);
+
+      // Teclas
+      await page.fill('[data-testid="zrox-key.menu"]', 'F3');
+      await page.fill('[data-testid="zrox-pad.menu"]', 'RB+D-pad left');
+      // Valores: inválido mostra o erro e não grava
+      await page.click('[data-testid="modmenu-tab-values"]');
+      await page.fill('[data-testid="zrox-num.fast_run"]', 'rápido');
+      await page.click('[data-testid="modmenu-save"]');
+      await page.waitForSelector('[data-testid="modmenu-save-result"].error-text');
+      assert.match(fs.readFileSync(settingsFile, 'utf8'), /key\.menu = F4/);
+      await page.fill('[data-testid="zrox-num.fast_run"]', '1.8');
+      // Ao iniciar
+      await page.click('[data-testid="modmenu-tab-start"]');
+      await page.click('[data-testid="zrox-start.player.1"]');
+      await page.click('[data-testid="modmenu-save"]');
+      await page.waitForSelector('[data-testid="modmenu-save-result"].ok-text');
+      const text = fs.readFileSync(settingsFile, 'utf8');
+      assert.match(text, /\r\nkey\.menu = F3\r\n/);
+      assert.match(text, /\r\npad\.menu = RB\+D-pad left\r\n/);
+      assert.match(text, /\r\nnum\.fast_run = 1\.8\r\n/);
+      assert.match(text, /\r\nstart\.player\.1 = 0\r\n/);
+      assert.match(text, /# check 0123/);
+      assert.match(await page.textContent('[data-testid="modmenu-page"] .mod-head'), /F3/);
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+});

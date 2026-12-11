@@ -295,4 +295,10 @@ export const ko: Record<string, string> = {
   "O Windows vai usar a GPU de alto desempenho para o vodka.exe.": "Windows가 vodka.exe에 고성능 GPU를 사용합니다.",
   "Não foi possível baixar os componentes do VODKA (Direct3D 12, DLSS, Streamline): {v0}": "VODKA 구성 요소(Direct3D 12, DLSS, Streamline)를 다운로드할 수 없습니다: {v0}",
   "Os componentes do VODKA não ficaram completos (faltam: {v0}).": "VODKA 구성 요소가 완전하지 않습니다(누락: {v0}).",
+  "Configuração do mod menu inválida: {v0}": "모드 메뉴 설정이 올바르지 않습니다: {v0}",
+  "Escolha a pasta do pacote do mapa (com map.json)": "지도 팩 폴더 선택(map.json 포함)",
+  "Escolha o pacote do mapa (.zip)": "지도 팩 선택(.zip)",
+  "Mapa": "지도",
+  "O Z-ROX.exe não foi encontrado. O antivírus pode tê-lo removido: restaure-o e permita na quarentena, ou reinstale o VIceStation.": "Z-ROX.exe를 찾을 수 없습니다. 백신 프로그램이 삭제했을 수 있습니다. 격리 항목에서 복원하고 허용하거나 VIceStation을 다시 설치하세요.",
+  "O pacote do mapa não é válido: {v0}": "지도 팩이 올바르지 않습니다: {v0}",
 };

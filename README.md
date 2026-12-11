@@ -53,6 +53,7 @@ What it is **not**:
 
 - [What is VIceStation?](#what-is-vicestation)
 - [Get started](#get-started)
+- [New in 2.2](#new-in-22)
 - [New in 2.1](#new-in-21)
 - [New in 2.0](#new-in-20)
 - [New in 1.5.1](#new-in-151)
@@ -80,6 +81,14 @@ What it is **not**:
 3. **Press Play.** The first launch of each LARP version builds the shader cache, which can take 30 to 60 minutes on the start screen. After that, it starts quickly.
 
 **You need:** Windows 10 or 11 (64-bit) and a graphics card with DirectX 12 Ultimate, which LARP City requires: NVIDIA RTX 20 or newer, AMD RX 6000 or newer, or Intel Arc ([requirements](https://github.com/larpcity/larp)). NVIDIA GTX 10/16, AMD RX 400/500, RX Vega, RX 5000 and most integrated graphics are not supported; VIceStation tells you before you play.
+
+## New in 2.2
+
+- **Interactive map.** A **Map** tab to track what you have done: zoom and drag, markers by category, filters, search, progress per category, notes and your own markers. Import a map pack (`map.json` + image, folder or `.zip`).
+- **Game and map on the monitors you choose.** With two or more monitors, pick on the Overview page where the game opens and where the map window opens when you play.
+- **Second screen on your phone.** Open the address (or scan the QR code) from the Map tab on your phone, on the same Wi-Fi, and mark things there. It is open to your local network with no password.
+- **Mod menu.** Z-ROX ships with VIceStation: inject it, start it with the game, and edit its keys and values in the **Mod menu** tab.
+- **Tab bar** with icons and groups, always on one line.
 
 ## New in 2.1
 

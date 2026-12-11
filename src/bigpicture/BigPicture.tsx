@@ -26,6 +26,8 @@ const path = (d: string) => <path d={d} />;
 /** Ícones de linha, desenhados para o VIceStation. */
 const ICONS: Record<PageId | 'exit', ReactNode> = {
   overview: path('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'),
+  map: <>{path('M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z')}{path('M9 4v14M15 6v14')}</>,
+  modmenu: <>{path('M4 5h16v14H4z')}{path('M7 9h6M7 12h10M7 15h4')}<circle cx="17" cy="9" r="1" /></>,
   game: <>{path('M3 7h18v12H3z')}{path('M3 7l2-3h6l2 3')}{path('M10 13l4 0M12 11v4')}</>,
   gameSettings: <>{path('M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0')}<circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>,
   controls: <>{path('M7 9h10a5 5 0 0 1 0 10c-2 0-3-2-5-2s-3 2-5 2A5 5 0 0 1 7 9z')}{path('M8 12v4M6 14h4')}<circle cx="16" cy="13" r="1" /><circle cx="18" cy="15" r="1" /></>,

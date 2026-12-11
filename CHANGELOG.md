@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.2.0 (unreleased)
+
+### Added
+- **Interactive map (tracker).** A new **Map** tab: pan and zoom the map (mouse wheel, drag, pinch on touch screens), markers by category, filters (**All**, **Remaining**, **Done**), search by name or region, progress per category and overall, **Mark as done**, a note on each marker, and your own markers (right-click the map). Progress is saved per map pack in `map-progress.json` in VIceStation's data folder.
+  - Maps come as packs: a `map.json` plus its image, in a folder or a `.zip` (**Import pack**). See `shared/map.ts` for the format. A pack you import takes priority over one that ships with VIceStation.
+  - **Open in a window** puts the map in its own window, on the monitor you pick.
+- **Pick the monitors before playing.** With more than one monitor, **Play** on the Overview page gets two choices: the **game monitor** (VIceStation moves the game window there as it opens) and the **map monitor** (the map window opens there, maximized, when the game starts). Leave the map monitor on *Don't open the map* to keep the old behavior.
+- **Second screen on your phone.** While a map is loaded, VIceStation serves the map on your local network (port 5191, or the next free one up to 5199). Open the address shown in the Map tab, or scan its QR code, in your phone's browser on the same Wi-Fi: you get the same map, and what you mark on the phone shows up on the PC right away (and the other way around). It is open with no password, like Hyrule Tracker's: anyone on the same network who knows the address can see the map and mark items, nothing else. Turn it off in the Map tab. Nothing listens on the network while no map is loaded.
+- **Mod menu (Z-ROX).** A new **Mod menu** tab for Z-ROX, the single-player cheat menu, which now ships with VIceStation (only its program, `Z-ROX.exe`).
+  - Shows whether the menu is in the game (read from its log), with **Inject now**, **Unload** and **Z-ROX window** (its own settings window).
+  - **Open the mod menu with the game**: when you play, VIceStation starts Z-ROX with `--early`, so the menu gets in before the intros. Off by default.
+  - **Keys and values**: edit the menu's keys and controller buttons, values (speeds, jump height…), what is on at start, and its language, right in VIceStation. Z-ROX picks the changes up within seconds while the game runs.
+  - Z-ROX is an injector, and some antivirus programs block it. If its file disappears, the tab says so; restore it from quarantine or reinstall VIceStation.
+
+### Changed
+- **A tidier tab bar.** Tabs have line icons and are grouped (start, game, progress, system) with a divider between groups. The bar always stays on one line: when the window is narrower, tabs drop their icons, then show only the icon (with the name on hover), while the open tab keeps its name.
+- With the controller, RB from Overview now goes to **Map** first.
+
 ## 2.1.0 (2026-12-11)
 
 ### Added

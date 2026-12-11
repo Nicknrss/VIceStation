@@ -225,3 +225,52 @@ export function serveForge(req, res, releases) {
   res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(list));
   return true;
 }
+
+/** PNG pequeno e válido (cinza), para os pacotes de mapa dos testes. */
+export function tinyPng(w = 8, h = 8) {
+  const zlib = require('node:zlib');
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // 8 bits
+  ihdr[9] = 0; // tons de cinza
+  const raw = Buffer.alloc((w + 1) * h, 0x80);
+  for (let y = 0; y < h; y++) raw[y * (w + 1)] = 0;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+/** Pacote de mapa de teste (map.json + map.png) numa pasta. */
+export function makeMapPack(dir, { id = 'test-map', markers = 3 } = {}) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'map.png'), tinyPng());
+  const pack = {
+    format: 1,
+    id,
+    name: { en: 'Test map', 'pt-BR': 'Mapa de teste' },
+    credit: { text: 'Test credit', url: 'https://example.com/' },
+    image: { file: 'map.png', width: 1000, height: 800 },
+    categories: [
+      { id: 'stunt', name: { en: 'Stunt jumps', 'pt-BR': 'Saltos' }, color: '#ff8800', group: 'Collectibles' },
+      { id: 'shop', name: 'Shops', color: '#33aaff' },
+    ],
+    markers: Array.from({ length: markers }, (_, i) => ({ id: `m${i + 1}`, category: i % 2 ? 'shop' : 'stunt', name: `Marker ${i + 1}`, x: 100 + i * 50, y: 100 + i * 40, region: 'Vice City' })),
+  };
+  fs.writeFileSync(path.join(dir, 'map.json'), JSON.stringify(pack));
+  return pack;
+}
+
+/** O mesmo pacote num .zip (dentro de uma pasta, como costuma vir). */
+export function makeMapPackZip(zipFile, opts) {
+  const src = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-mapzip-'));
+  makeMapPack(path.join(src, 'pack'), opts);
+  execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-cf', zipFile, '-C', src, 'pack']);
+  fs.rmSync(src, { recursive: true, force: true });
+}

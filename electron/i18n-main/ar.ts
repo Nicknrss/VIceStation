@@ -295,4 +295,10 @@ export const ar: Record<string, string> = {
   "O Windows vai usar a GPU de alto desempenho para o vodka.exe.": "سيستخدم Windows وحدة GPU عالية الأداء لـ vodka.exe.",
   "Não foi possível baixar os componentes do VODKA (Direct3D 12, DLSS, Streamline): {v0}": "تعذر تنزيل مكوّنات VODKA (Direct3D 12 وDLSS وStreamline): {v0}",
   "Os componentes do VODKA não ficaram completos (faltam: {v0}).": "مكوّنات VODKA غير مكتملة (المفقود: {v0}).",
+  "Configuração do mod menu inválida: {v0}": "إعداد قائمة المودات غير صالح: {v0}",
+  "Escolha a pasta do pacote do mapa (com map.json)": "اختر مجلد حزمة الخريطة (يحتوي على map.json)",
+  "Escolha o pacote do mapa (.zip)": "اختر حزمة الخريطة (‎.zip)",
+  "Mapa": "الخريطة",
+  "O Z-ROX.exe não foi encontrado. O antivírus pode tê-lo removido: restaure-o e permita na quarentena, ou reinstale o VIceStation.": "لم يُعثر على Z-ROX.exe. ربما حذفه برنامج مكافحة الفيروسات: استعده واسمح به من الحجر الصحي، أو أعد تثبيت VIceStation.",
+  "O pacote do mapa não é válido: {v0}": "حزمة الخريطة غير صالحة: {v0}",
 };

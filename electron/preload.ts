@@ -105,6 +105,42 @@ const api: ViceStationApi = {
     ipcRenderer.on('achievements:detected', fn);
     return () => ipcRenderer.removeListener('achievements:detected', fn);
   },
+  getMap: () => ipcRenderer.invoke('map:get'),
+  mapAction: action => ipcRenderer.invoke('map:action', action),
+  importMapPack: kind => ipcRenderer.invoke('map:import', kind),
+  removeMapPack: () => ipcRenderer.invoke('map:remove-pack'),
+  onMapChanged: cb => {
+    const fn = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
+    ipcRenderer.on('map:changed', fn);
+    return () => ipcRenderer.removeListener('map:changed', fn);
+  },
+  getSecondScreen: () => ipcRenderer.invoke('second-screen:get'),
+  setSecondScreen: enabled => ipcRenderer.invoke('second-screen:set', enabled),
+  onSecondScreen: cb => {
+    const fn = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
+    ipcRenderer.on('second-screen:state', fn);
+    return () => ipcRenderer.removeListener('second-screen:state', fn);
+  },
+  qrSvg: text => ipcRenderer.invoke('qr:svg', text),
+  listDisplays: () => ipcRenderer.invoke('displays:list'),
+  openMapWindow: displayId => ipcRenderer.invoke('map:open-window', displayId),
+  onDisplaysChanged: cb => {
+    const fn = () => cb();
+    ipcRenderer.on('displays:changed', fn);
+    return () => ipcRenderer.removeListener('displays:changed', fn);
+  },
+  getModMenu: () => ipcRenderer.invoke('modmenu:get'),
+  onModMenu: cb => {
+    const fn = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
+    ipcRenderer.on('modmenu:state', fn);
+    return () => ipcRenderer.removeListener('modmenu:state', fn);
+  },
+  modMenuInject: () => ipcRenderer.invoke('modmenu:inject'),
+  modMenuUnload: () => ipcRenderer.invoke('modmenu:unload'),
+  modMenuSettingsWindow: () => ipcRenderer.invoke('modmenu:settings-window'),
+  modMenuOpenFolder: () => ipcRenderer.invoke('modmenu:open-folder'),
+  getModMenuSettings: () => ipcRenderer.invoke('modmenu:get-settings'),
+  setModMenuSettings: patch => ipcRenderer.invoke('modmenu:set-settings', patch),
   onLarpFilesChanged: cb => {
     const listener = (_e: unknown, files: string[]) => cb(files);
     ipcRenderer.on('larp:files-changed', listener);

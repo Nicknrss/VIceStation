@@ -1,6 +1,6 @@
 {
   "name": "vice-station",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "VIceStation: launcher e gerenciador do LARP City para Windows",
   "license": "GPL-3.0-only",
   "author": "Nicknrss",
@@ -74,6 +74,22 @@
         "repo": "VIceStation",
         "releaseType": "release"
       }
+    ],
+    "extraResources": [
+      {
+        "from": "assets/modmenu",
+        "to": "modmenu",
+        "filter": [
+          "Z-ROX.exe"
+        ]
+      },
+      {
+        "from": "assets/map",
+        "to": "map",
+        "filter": [
+          "**/*"
+        ]
+      }
     ]
   },
   "overrides": {
@@ -84,6 +100,7 @@
     "electron-winstaller@5.4.0": true
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "qrcode-generator": "^2.0.4"
   }
 }

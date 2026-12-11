@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AppUpdateState } from '../../shared/types';
 import { api } from '../api';
 import { AutoTuneBanner } from '../components/AutoTune';
@@ -20,22 +20,58 @@ import { AchievementsPage } from './pages/AchievementsPage';
 import { SavesPage } from './pages/SavesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { UpdatesPage } from './pages/UpdatesPage';
-import { BigPictureLayout } from '../bigpicture/BigPicture';
+import { MapPage } from './pages/MapPage';
+import { ModMenuPage } from './pages/ModMenuPage';
+import { BigPictureLayout, TileIcon } from '../bigpicture/BigPicture';
 
-export type PageId = 'overview' | 'game' | 'gameSettings' | 'controls' | 'troubleshoot' | 'updates' | 'achievements' | 'backups' | 'saves' | 'settings';
+export type PageId = 'overview' | 'map' | 'modmenu' | 'game' | 'gameSettings' | 'controls' | 'troubleshoot' | 'updates' | 'achievements' | 'backups' | 'saves' | 'settings';
 
-const NAV: { id: PageId; label: StringKey; icon: string; subtitle: StringKey }[] = [
-  { id: 'overview', label: 'overview', icon: '▦', subtitle: 'dashboardSubtitle' },
-  { id: 'game', label: 'myGame', icon: '▣', subtitle: 'gameSubtitle' },
-  { id: 'gameSettings', label: 'gameSettings', icon: '☷', subtitle: 'gameSettingsSubtitle' },
-  { id: 'controls', label: 'controls', icon: '◎', subtitle: 'controlsSubtitle' },
-  { id: 'troubleshoot', label: 'troubleshoot', icon: '✚', subtitle: 'troubleshootSubtitle' },
-  { id: 'updates', label: 'updates', icon: '↻', subtitle: 'updatesSubtitle' },
-  { id: 'achievements', label: 'achievements', icon: '◇', subtitle: 'achSubtitle' },
-  { id: 'backups', label: 'backups', icon: '◫', subtitle: 'backupsSubtitle' },
-  { id: 'saves', label: 'saves', icon: '▤', subtitle: 'savesSubtitle' },
-  { id: 'settings', label: 'settings', icon: '⚙', subtitle: 'settingsSubtitle' },
+/** Abas em grupos (Início · Jogo · Progresso · Sistema); a barra mostra um divisor entre eles. */
+type NavGroup = 'home' | 'play' | 'progress' | 'system';
+const NAV: { id: PageId; label: StringKey; subtitle: StringKey; group: NavGroup }[] = [
+  { id: 'overview', label: 'overview', subtitle: 'dashboardSubtitle', group: 'home' },
+  { id: 'map', label: 'map', subtitle: 'mapSubtitle', group: 'home' },
+  { id: 'game', label: 'myGame', subtitle: 'gameSubtitle', group: 'play' },
+  { id: 'gameSettings', label: 'gameSettings', subtitle: 'gameSettingsSubtitle', group: 'play' },
+  { id: 'controls', label: 'controls', subtitle: 'controlsSubtitle', group: 'play' },
+  { id: 'modmenu', label: 'modMenu', subtitle: 'modMenuSubtitle', group: 'play' },
+  { id: 'achievements', label: 'achievements', subtitle: 'achSubtitle', group: 'progress' },
+  { id: 'saves', label: 'saves', subtitle: 'savesSubtitle', group: 'progress' },
+  { id: 'backups', label: 'backups', subtitle: 'backupsSubtitle', group: 'progress' },
+  { id: 'updates', label: 'updates', subtitle: 'updatesSubtitle', group: 'system' },
+  { id: 'troubleshoot', label: 'troubleshoot', subtitle: 'troubleshootSubtitle', group: 'system' },
+  { id: 'settings', label: 'settings', subtitle: 'settingsSubtitle', group: 'system' },
 ];
+
+/**
+ * Barra de abas numa linha só, em três degraus conforme o espaço: ícone + nome; só o nome (mais justo);
+ * só o ícone (o nome aparece ao passar o mouse e a aba aberta continua com o nome). A largura de cada degrau
+ * é anotada quando ele deixa de caber, para voltar a ele quando a janela crescer.
+ */
+type NavDensity = 0 | 1 | 2;
+function useNavDensity(nav: React.RefObject<HTMLElement | null>, locale: string): NavDensity {
+  const [level, setLevel] = useState<NavDensity>(0);
+  const need = useRef<number[]>([]);
+  useEffect(() => {
+    need.current = [];
+    setLevel(0);
+  }, [locale]);
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const check = () => {
+      if (level < 2 && el.scrollWidth > el.clientWidth + 1) {
+        need.current[level] = el.scrollWidth;
+        setLevel((level + 1) as NavDensity);
+      } else if (level > 0 && el.clientWidth >= (need.current[level - 1] ?? Infinity) + 8) setLevel((level - 1) as NavDensity);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [nav, level]);
+  return level;
+}
 
 function GameIndicator() {
   const { t } = useApp();
@@ -57,7 +93,9 @@ function GameIndicator() {
 }
 
 export function Dashboard() {
-  const { t, update, theme, info, settings } = useApp();
+  const { t, update, theme, info, settings, locale } = useApp();
+  const navRef = useRef<HTMLElement>(null);
+  const navDensity = useNavDensity(navRef, locale);
   const big = settings.bigPicture;
   const [page, setPage] = useState<PageId>('overview');
   const [registry] = useState(() => new Map<string, UnsavedGuard>());
@@ -147,6 +185,8 @@ export function Dashboard() {
   const pageBody = (
     <div className="page-body" key={page}>
       {page === 'overview' && <OverviewPage onNavigate={go} />}
+      {page === 'map' && <MapPage />}
+      {page === 'modmenu' && <ModMenuPage />}
       {page === 'game' && <GamePage />}
       {page === 'gameSettings' && <GameSettingsPage />}
       {page === 'controls' && <ControlsPage />}
@@ -224,17 +264,18 @@ export function Dashboard() {
     <div className="app-shell" data-testid="dashboard">
       <header className="topbar">
         <Brand credit={t('madeByShort')} />
-        <nav className="top-nav" aria-label={t('mainNav')}>
-          {NAV.map(n => (
+        <nav ref={navRef} className={`top-nav${navDensity === 1 ? ' tight' : navDensity === 2 ? ' compact' : ''}`} aria-label={t('mainNav')} data-testid="top-nav">
+          {NAV.map((n, i) => (
             <button
               key={n.id}
-              className={`nav-item${n.id === page ? ' active' : ''}`}
+              className={`nav-item${n.id === page ? ' active' : ''}${i > 0 && NAV[i - 1].group !== n.group ? ' group-start' : ''}`}
               aria-current={n.id === page ? 'page' : undefined}
               data-page={n.id}
+              title={t(n.label)}
               onClick={() => go(n.id)}
             >
-              <span className="ico">{n.icon}</span>
-              <span>{t(n.label)}</span>
+              <TileIcon id={n.id} />
+              <span className="nav-label">{t(n.label)}</span>
               {((n.id === 'updates' && (larpDot || appDot)) || (n.id === 'achievements' && achPending > 0)) && <span className="nav-dot" data-testid={`nav-dot-${n.id}`} aria-hidden="true" />}
             </button>
           ))}
@@ -253,7 +294,7 @@ export function Dashboard() {
         </div>
       </header>
 
-      <section className={page === 'overview' ? 'content' : 'content narrow'}>
+      <section className={page === 'overview' ? 'content' : page === 'map' ? 'content wide' : 'content narrow'}>
         <div className="page-heading">
           <div>
             <div className="eyebrow">VIceStation</div>
