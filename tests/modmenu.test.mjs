@@ -98,3 +98,25 @@ test('o instalador leva só o executável do Z-ROX (sem saves, roupas ou logs de
   assert.deepEqual(extra.filter, ['Z-ROX.exe']);
   assert.deepEqual(fs.readdirSync(path.join(ROOT, 'assets/modmenu')), ['Z-ROX.exe']);
 });
+
+const { applyZroxTheme, readZroxTheme, findMenuMovie, ZROX_COLORS, MENU_NAME } = require(path.join(ROOT, 'build/shared/zroxTheme.js'));
+
+test('visual do VIceMenu: troca nome e cores só no código do overlay, sem mudar o tamanho', () => {
+  const original = fs.readFileSync(path.join(ROOT, 'assets/modmenu/Z-ROX.exe'));
+  const before = readZroxTheme(original);
+  assert.ok(before.strings.includes('Z-ROX'));
+  const themed = applyZroxTheme(original);
+  assert.equal(themed.length, original.length);
+  const movie = findMenuMovie(original);
+  for (let i = 0; i < original.length; i++)
+    if (original[i] !== themed[i]) assert.ok(i >= movie.offset && i < movie.offset + movie.length, `byte ${i} fora do overlay`);
+  assert.deepEqual(findMenuMovie(themed), movie, 'o overlay continua no mesmo lugar e do mesmo tamanho');
+  const after = readZroxTheme(themed);
+  assert.ok(after.strings.includes(MENU_NAME) && after.strings.includes(`${MENU_NAME}  ·  `));
+  assert.ok(!after.strings.includes('Z-ROX'));
+  assert.equal(after.strings.length, before.strings.length);
+  for (const c of ZROX_COLORS) assert.ok(after.ints.includes(c.to) && !after.ints.includes(c.from), c.name);
+  // Já com o visual (ou outra versão): recusa, e o app usa o executável como está.
+  assert.throws(() => applyZroxTheme(themed));
+  assert.throws(() => applyZroxTheme(new Uint8Array(4096)));
+});

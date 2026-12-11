@@ -49,6 +49,11 @@ async function until(fn, ms = 5000) {
   }
 }
 const press = (page, i) => page.evaluate(b => window.__pad.press(b), i);
+/** Mexe o mouse de verdade (no Big Picture, depois do controle, o mouse só volta a agir quando se mexe). */
+async function wakeMouse(page) {
+  await page.mouse.move(20, 20);
+  await page.mouse.move(60, 50);
+}
 const B = { a: 0, b: 1, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
 const activeTestId = page => page.evaluate(() => document.activeElement?.closest('[data-testid]')?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('data-page') ?? null);
 
@@ -148,6 +153,7 @@ describe('controle', () => {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(false));
       await until(async () => await fullScreen(), 8000);
       // Sair do Big Picture: volta ao layout normal, fora da tela cheia.
+      await wakeMouse(page);
       await page.click('[data-testid="bp-exit"]');
       await page.waitForSelector('.top-nav');
       await until(async () => !(await fullScreen()), 8000);
@@ -168,6 +174,7 @@ describe('controle', () => {
       await page.locator('.bp-tile[data-page="achievements"]').focus();
       await press(page, B.a);
       await page.waitForSelector('[data-testid="bp-rail"] .bp-rail-item.active[data-page="achievements"]');
+      await wakeMouse(page);
       await page.click('[data-testid="ach-unlock-baited-my-tackle"]');
       await page.waitForSelector('[data-testid="ach-baited-my-tackle"][data-unlocked="true"]');
       await page.waitForSelector('[data-testid="ach-toast"]', { state: 'detached', timeout: 15000 });
@@ -232,6 +239,7 @@ describe('controle', () => {
       await page.waitForSelector('[data-testid="ctl-tab-general"][aria-selected="true"]');
       // Analógico direito rola a página do Big Picture, mesmo com o foco no menu lateral e o menu
       // com rolagem própria (tela pequena, como o monitor de 1024x768 do CI).
+      await wakeMouse(page);
       await page.locator('.bp-rail-item[data-page="achievements"]').click();
       await page.addStyleTag({ content: '.bp-rail { max-height: 200px; }' });
       await page.waitForSelector('[data-testid="ach-list"] > li');
@@ -240,6 +248,119 @@ describe('controle', () => {
       await page.evaluate(() => { navigator.getGamepads()[0].axes[3] = -1; });
       await until(async () => (await top()) <= 1, 8000);
       await page.evaluate(() => { navigator.getGamepads()[0].axes[3] = 0; });
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('Big Picture: subir e descer na página nunca cai no menu lateral; esquerda/direita trocam de área; sons de navegação', { timeout: 120000 }, async () => {
+    const userData = seed({ bigPicture: true });
+    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
+    const tap = async b => { await press(page, b); await new Promise(r => setTimeout(r, 90)); };
+    const zone = () => page.evaluate(() => { const a = document.activeElement; return a?.closest('[data-testid="bp-rail"]') ? 'rail' : a?.closest('.bp-top') ? 'top' : a?.closest('[data-testid="bp-page"]') ? 'page' : 'none'; });
+    const scrollTop = () => page.locator('[data-testid="bp-page"]').evaluate(e => e.scrollTop);
+    // Conta os sons (cada som cria ao menos um oscilador).
+    const countSounds = () => page.evaluate(() => {
+      if (!window.__osc) {
+        window.__osc = { n: 0 };
+        const orig = AudioContext.prototype.createOscillator;
+        AudioContext.prototype.createOscillator = function () { window.__osc.n++; return orig.call(this); };
+      }
+      return window.__osc.n;
+    });
+    try {
+      await page.waitForSelector('[data-testid="bp-home"]');
+      await countSounds();
+      await fakePad(page);
+      await page.locator('.bp-tile[data-page="settings"]').focus();
+      await tap(B.a);
+      await page.waitForSelector('[data-testid="bp-rail"] .bp-rail-item.active[data-page="settings"]');
+      await page.waitForSelector('[data-testid="gamepad-card"]');
+      // Um item da página encostado à esquerda, no meio da página: subindo até o topo, o foco nunca vai ao menu.
+      await page.locator('[data-testid="nav-sounds"]').focus();
+      await page.locator('[data-testid="nav-sounds"]').evaluate(e => e.scrollIntoView({ block: 'center' }));
+      const sounds0 = await countSounds();
+      for (let i = 0; i < 60 && (await zone()) === 'page'; i++) {
+        await tap(B.up);
+        assert.notEqual(await zone(), 'rail', 'subir na página não cai no menu lateral');
+      }
+      assert.equal(await activeTestId(page), 'bp-back', 'acima da página fica o Voltar');
+      assert.ok((await countSounds()) > sounds0, 'mover faz som');
+      // Descendo do Voltar, volta para a página (não para o menu).
+      await tap(B.down);
+      assert.equal(await zone(), 'page');
+      // Esquerda sai da página para o menu, na página aberta.
+      await page.locator('[data-testid="nav-sounds"]').focus();
+      let leftFrom = null;
+      for (let i = 0; i < 6 && (await zone()) !== 'rail'; i++) {
+        leftFrom = await activeTestId(page);
+        await tap(B.left);
+      }
+      assert.equal(await zone(), 'rail');
+      assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-page')), 'settings', 'cai na página aberta');
+      // No menu, para cima/baixo ficam no menu e não rolam a página.
+      // Espera a rolagem suave anterior terminar antes de medir.
+      let prevTop = -1;
+      for (let i = 0; i < 40 && (await scrollTop()) !== prevTop; i++) {
+        prevTop = await scrollTop();
+        await new Promise(r => setTimeout(r, 150));
+      }
+      const before = await scrollTop();
+      await tap(B.down);
+      await tap(B.up);
+      await tap(B.up);
+      assert.equal(await zone(), 'rail');
+      await new Promise(r => setTimeout(r, 600));
+      assert.equal(await scrollTop(), before, 'o menu não rola a página');
+      // Direita volta para o item da página de onde saiu.
+      await tap(B.right);
+      assert.equal(await zone(), 'page');
+      assert.equal(await activeTestId(page), leftFrom, 'volta ao último item da página');
+      // Desligar os sons (padrão: ligado).
+      assert.equal(readSettings(userData).navSounds ?? true, true);
+      await wakeMouse(page);
+      await page.click('[data-testid="nav-sounds"]');
+      await until(() => readSettings(userData).navSounds === false);
+      const sounds1 = await countSounds();
+      await tap(B.down);
+      await tap(B.up);
+      assert.equal(await countSounds(), sounds1, 'sem som com a opção desligada');
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('Big Picture: o controle esconde o cursor e o mouse parado não interfere; mexer o mouse devolve', { timeout: 90000 }, async () => {
+    const userData = seed({ bigPicture: true });
+    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
+    const input = () => page.evaluate(() => document.body.dataset.input ?? '');
+    const shell = () => page.locator('.bp-shell').evaluate(e => ({ pe: getComputedStyle(e).pointerEvents, cursor: getComputedStyle(document.querySelector('.bp-tile')).cursor }));
+    try {
+      await page.waitForSelector('[data-testid="bp-home"]');
+      await fakePad(page);
+      // Mouse parado em cima de um bloco: com o controle, o bloco não fica destacado nem recebe o clique.
+      const tile = await page.locator('.bp-tile[data-page="settings"]').boundingBox();
+      await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
+      await press(page, B.down);
+      await until(async () => (await input()) === 'pad');
+      assert.deepEqual(await shell(), { pe: 'none', cursor: 'none' });
+      assert.equal(await page.locator('.bp-tile[data-page="settings"]:hover').count(), 0, 'o mouse parado não destaca');
+      // Movimento "fantasma" (sem deslocamento, como quando a tela rola sob o cursor) não devolve o mouse.
+      await page.evaluate(() => window.dispatchEvent(new MouseEvent('mousemove', { clientX: 10, clientY: 10, movementX: 0, movementY: 0 })));
+      assert.equal(await input(), 'pad');
+      // Mexer o mouse de verdade devolve o cursor e os cliques.
+      await page.mouse.move(tile.x + tile.width / 2 + 30, tile.y + tile.height / 2 + 10);
+      await until(async () => (await input()) === 'mouse');
+      assert.equal((await shell()).pe, 'auto');
+      await page.click('.bp-tile[data-page="settings"]');
+      await page.waitForSelector('[data-testid="gamepad-card"]');
+      // A rodinha também devolve.
+      await press(page, B.down);
+      await until(async () => (await input()) === 'pad');
+      await page.mouse.wheel(0, 100);
+      await until(async () => (await input()) === 'mouse');
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);

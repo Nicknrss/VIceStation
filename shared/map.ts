@@ -16,6 +16,13 @@
  * x e y são pixels da imagem (0,0 no canto superior esquerdo). Textos podem ser uma string ou um objeto por
  * idioma ({ "pt-BR": "…", "en": "…" }).
  *
+ * Opcionais:
+ *   - categories[].icon: o desenho do ícone da categoria, uma lista de caminhos SVG ("d") numa grade 24×24, traço
+ *     sem preenchimento (o formato dos ícones Lucide). Sem ícone, o marcador mostra a inicial da categoria.
+ *     Ícone e não só cor: quem é daltônico distingue as categorias pela forma.
+ *   - regions: [{ "id": "vice-city", "name": "Vice City", "rings": [[[x, y], …], …] }]. Contornos das regiões,
+ *     em pixels da imagem (regra par-ímpar: um anel dentro de outro é um buraco). Passar o mouse mostra o nome.
+ *
  * O progresso (o que já foi feito, notas e marcadores criados pelo usuário) fica separado, por pacote, em
  * map-progress.json na pasta de dados do VIceStation.
  */
@@ -27,6 +34,15 @@ export interface MapCategory {
   name: LocalText;
   color: string;
   group?: LocalText;
+  /** Caminhos SVG ("d") numa grade 24×24, desenhados com traço. */
+  icon?: string[];
+}
+
+export interface MapRegion {
+  id: string;
+  name: LocalText;
+  /** Anéis do contorno, em pixels da imagem. */
+  rings: [number, number][][];
 }
 
 export interface MapMarker {
@@ -47,6 +63,7 @@ export interface MapPack {
   image: { file: string; width: number; height: number };
   categories: MapCategory[];
   markers: MapMarker[];
+  regions?: MapRegion[];
 }
 
 /** Marcador criado pelo usuário (clique direito no mapa). Sempre na categoria "custom". */
@@ -84,6 +101,9 @@ export const MAX_NOTE = 2000;
 export const MAX_CUSTOM = 2000;
 
 const ID_RE = /^[A-Za-z0-9_.:-]{1,100}$/;
+/** Só comandos e números de caminho SVG: nada que vire marcação ou link. */
+const PATH_RE = /^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-eE\s]{1,2000}$/;
+const MAX_REGION_POINTS = 100000;
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 export const IMAGE_FILE_RE = /^[A-Za-z0-9_.-]{1,100}\.(png|jpe?g|webp)$/i;
 
@@ -135,8 +155,16 @@ export function validatePack(raw: unknown, fail: (msg: string) => Error = m => n
     if (!isLocalText(c.name, 100)) throw fail(`map.json: category ${c.id} has no "name".`);
     if (typeof c.color !== 'string' || !COLOR_RE.test(c.color)) throw fail(`map.json: category ${c.id}: "color" must be #RRGGBB.`);
     if (c.group !== undefined && !isLocalText(c.group, 100)) throw fail(`map.json: category ${c.id}: invalid "group".`);
+    if (c.icon !== undefined && !(Array.isArray(c.icon) && c.icon.length >= 1 && c.icon.length <= 16 && c.icon.every(d => typeof d === 'string' && PATH_RE.test(d))))
+      throw fail(`map.json: category ${c.id}: "icon" must be a list of 1 to 16 SVG path strings.`);
     catIds.add(c.id);
-    categories.push({ id: c.id, name: c.name as LocalText, color: c.color, ...(c.group !== undefined ? { group: c.group as LocalText } : {}) });
+    categories.push({
+      id: c.id,
+      name: c.name as LocalText,
+      color: c.color,
+      ...(c.group !== undefined ? { group: c.group as LocalText } : {}),
+      ...(c.icon !== undefined ? { icon: [...(c.icon as string[])] } : {}),
+    });
   }
   if (!Array.isArray(r.markers) || r.markers.length > MAX_MARKERS) throw fail(`map.json: "markers" must be a list of at most ${MAX_MARKERS} markers.`);
   const markers: MapMarker[] = [];
@@ -162,7 +190,34 @@ export function validatePack(raw: unknown, fail: (msg: string) => Error = m => n
       ...(m.region !== undefined ? { region: m.region as LocalText } : {}),
     });
   }
-  return { format: 1, id: r.id, name: r.name as LocalText, ...(credit ? { credit } : {}), image: { file: img.file, width, height }, categories, markers };
+  let regions: MapRegion[] | undefined;
+  if (r.regions !== undefined) {
+    if (!Array.isArray(r.regions) || r.regions.length > 500) throw fail('map.json: "regions" must be a list of at most 500 regions.');
+    regions = [];
+    const regionIds = new Set<string>();
+    let points = 0;
+    for (const [i, g] of (r.regions as Record<string, unknown>[]).entries()) {
+      if (!g || typeof g.id !== 'string' || !ID_RE.test(g.id) || regionIds.has(g.id)) throw fail(`map.json: region ${i + 1} has an invalid or repeated "id".`);
+      if (!isLocalText(g.name, 100)) throw fail(`map.json: region ${g.id} has no "name".`);
+      if (!Array.isArray(g.rings) || g.rings.length === 0 || g.rings.length > 200) throw fail(`map.json: region ${g.id}: "rings" must have 1 to 200 rings.`);
+      const rings: [number, number][][] = [];
+      for (const ring of g.rings as unknown[]) {
+        if (!Array.isArray(ring) || ring.length < 3) throw fail(`map.json: region ${g.id}: each ring needs at least 3 points.`);
+        points += ring.length;
+        if (points > MAX_REGION_POINTS) throw fail(`map.json: "regions" have more than ${MAX_REGION_POINTS} points.`);
+        rings.push(
+          ring.map(pt => {
+            const [x, y] = Array.isArray(pt) ? pt.map(Number) : [NaN, NaN];
+            if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > width || y > height) throw fail(`map.json: region ${g.id} has a point outside the image.`);
+            return [x, y] as [number, number];
+          }),
+        );
+      }
+      regionIds.add(g.id);
+      regions.push({ id: g.id, name: g.name as LocalText, rings });
+    }
+  }
+  return { format: 1, id: r.id, name: r.name as LocalText, ...(credit ? { credit } : {}), image: { file: img.file, width, height }, categories, markers, ...(regions ? { regions } : {}) };
 }
 
 /** Confere o progresso lido do disco; o que não fizer sentido é descartado, não quebra. */
@@ -187,6 +242,60 @@ export function cleanProgress(raw: unknown): MapProgress {
         });
     }
   return out;
+}
+
+/** Ícone dos marcadores próprios (alfinete, Lucide "map-pin", ISC). */
+export const CUSTOM_ICON = ['M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0', 'M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'];
+
+/** Cor do ícone sobre o fundo da categoria: preto em cores claras, branco nas escuras (contraste). */
+export function iconInk(color: string): string {
+  const n = parseInt(color.slice(1), 16);
+  const lin = (c: number) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return l > 0.35 ? '#111111' : '#ffffff';
+}
+
+/** Retângulo de cada região, para achar rápido em qual delas o ponto está. */
+export interface RegionIndex {
+  region: MapRegion;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+export function indexRegions(regions: MapRegion[] | undefined): RegionIndex[] {
+  return (regions ?? []).map(region => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const ring of region.rings)
+      for (const [x, y] of ring) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    return { region, minX, minY, maxX, maxY };
+  });
+}
+/** Região que contém o ponto (regra par-ímpar sobre todos os anéis), ou null. */
+export function regionAt(index: RegionIndex[], x: number, y: number): MapRegion | null {
+  for (const r of index) {
+    if (x < r.minX || x > r.maxX || y < r.minY || y > r.maxY) continue;
+    let inside = false;
+    for (const ring of r.region.rings)
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i];
+        const [xj, yj] = ring[j];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+    if (inside) return r.region;
+  }
+  return null;
 }
 
 /** Marcadores do pacote mais os do usuário, no mesmo formato. */

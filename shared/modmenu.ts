@@ -44,6 +44,8 @@ export interface ModMenuState {
   /** O Z-ROX.exe (injetor) aberto pelo VIceStation ainda está rodando. */
   loaderRunning: boolean;
   gameRunning: boolean;
+  /** Visual do VIceMenu no jogo: aplicado, desligado ou não aceito por esta versão do Z-ROX. */
+  theme: 'on' | 'off' | 'unsupported';
   /** Situação do menu no jogo, lida do zrox.log da sessão atual do jogo. */
   inGame: ModMenuInGame;
   /** Últimas linhas do zrox.log (desta sessão do jogo). */

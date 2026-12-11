@@ -137,7 +137,6 @@ const api: ViceStationApi = {
   },
   modMenuInject: () => ipcRenderer.invoke('modmenu:inject'),
   modMenuUnload: () => ipcRenderer.invoke('modmenu:unload'),
-  modMenuSettingsWindow: () => ipcRenderer.invoke('modmenu:settings-window'),
   modMenuOpenFolder: () => ipcRenderer.invoke('modmenu:open-folder'),
   getModMenuSettings: () => ipcRenderer.invoke('modmenu:get-settings'),
   setModMenuSettings: patch => ipcRenderer.invoke('modmenu:set-settings', patch),

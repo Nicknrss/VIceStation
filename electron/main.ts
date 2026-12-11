@@ -27,7 +27,7 @@ import { startAchievementWatch } from './achievement-watch';
 import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
 import { closeMapWindow, displayRects, initMap, openMapForGame, stopMap, type MapMainDeps } from './map-main';
-import { initModMenu, refreshModMenu, startModMenuForGame } from './modmenu-main';
+import { initModMenu, modMenuThemeChanged, refreshModMenu, startModMenuForGame } from './modmenu-main';
 
 // Imagem do mapa interativo (vsmap://map/image): precisa ser registrado antes do app ficar pronto.
 protocol.registerSchemesAsPrivileged([{ scheme: 'vsmap', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -165,6 +165,7 @@ function registerIpc(): void {
     // Big Picture: tela cheia; ao sair, volta à janela.
     if (patch && 'bigPicture' in patch) mainWindow?.setFullScreen(next.bigPicture);
     if (patch && 'discordPresence' in patch) void refreshDiscord();
+    if (patch && 'modMenuTheme' in patch) modMenuThemeChanged();
     return next;
   });
   handle('settings:import-legacy', (_e, data: LegacyLocalData) => {

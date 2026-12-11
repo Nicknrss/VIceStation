@@ -1,20 +1,25 @@
 /**
- * Aba Mod menu (Z-ROX): situação no jogo, injetar/descarregar, abrir junto com o jogo e editor das teclas,
- * valores e opções do "Z-ROX settings.txt" (o menu relê o arquivo em segundos enquanto o jogo roda).
+ * Aba Mod menu do VIceStation: situação no jogo, colocar/tirar do jogo, abrir junto com o jogo, funções que
+ * ligam e desligam na hora, e editor de teclas, valores e opções. Por baixo, o motor é o Z-ROX (com crédito):
+ * tudo passa pelo "Z-ROX settings.txt", que o menu relê em segundos enquanto o jogo roda; a janela dele não abre.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { ModMenuState, ZroxEntry, ZroxGroup, ZroxSettings } from '../../../shared/modmenu';
+import { MENU_NAME } from '../../../shared/zroxTheme';
 import type { IpcResult } from '../../../shared/types';
 import { api, errorMessage } from '../../api';
 import type { StringKey } from '../../i18n';
 import { useApp } from '../../state/AppContext';
 import { useUnsavedGuard } from '../../state/unsaved';
 
-type Tab = 'keys' | 'values' | 'start' | 'more';
+/** Combinações extras para abrir o menu no jogo pelo controle (RB + ← sempre abre). */
+const PAD_COMBOS = ['none', 'L3+R3', 'LB+RB', 'View+Menu'];
+
+type Tab = 'start' | 'values' | 'keys' | 'more';
 const TABS: { id: Tab; label: StringKey }[] = [
-  { id: 'keys', label: 'modKeys' },
-  { id: 'values', label: 'modValues' },
   { id: 'start', label: 'modStartSwitches' },
+  { id: 'values', label: 'modValues' },
+  { id: 'keys', label: 'modKeys' },
   { id: 'more', label: 'modMore' },
 ];
 
@@ -70,9 +75,16 @@ export function ModMenuPage() {
     <div data-testid="modmenu-page">
       <article className="settings-card">
         <div className="mod-head">
-          <div>
-            <h2>Z-ROX</h2>
-            <p>{t('modIntro', { key: menuKey })}</p>
+          <div className="mod-brand">
+            <span className="mod-logo" aria-hidden="true">
+              VI
+            </span>
+            <div>
+              <h2 data-testid="modmenu-name">
+                VIce<span>Menu</span>
+              </h2>
+              <p>{t('modIntro', { key: menuKey })}</p>
+            </div>
           </div>
           <span className={`status-pill ${status.tone}`} data-testid="modmenu-status" data-state={state.inGame}>
             {t(status.label)}
@@ -90,15 +102,22 @@ export function ModMenuPage() {
             <small>{t('modAutoStartHint')}</small>
           </span>
         </label>
+        <label className="check-row">
+          <input type="checkbox" checked={settings.modMenuTheme} onChange={e => void update({ modMenuTheme: e.target.checked })} data-testid="modmenu-theme" />
+          <span>
+            <strong>{t('modTheme', { name: MENU_NAME })}</strong>
+            <small data-testid="modmenu-theme-state" data-state={state.theme}>
+              {t(state.theme === 'unsupported' && settings.modMenuTheme ? 'modThemeUnsupported' : 'modThemeHint')}
+            </small>
+          </span>
+        </label>
+        {zrox && <PadOpen zrox={zrox} onSaved={setZrox} />}
         <div className="button-row">
           <button className="button primary" disabled={!state.installed || state.loaderRunning} onClick={() => void run(() => api.modMenuInject(), 'modInjectStarted')} data-testid="modmenu-inject">
             {state.loaderRunning ? t('modInjecting') : t('modInject')}
           </button>
           <button className="button secondary" disabled={!state.installed || !state.gameRunning} onClick={() => void run(() => api.modMenuUnload(), 'modUnloadAsked')} data-testid="modmenu-unload">
             {t('modUnload')}
-          </button>
-          <button className="button secondary" disabled={!state.installed} onClick={() => void run(() => api.modMenuSettingsWindow(), 'modWindowOpened')} data-testid="modmenu-window">
-            {t('modSettingsWindow')}
           </button>
           <button className="button text" onClick={() => void api.modMenuOpenFolder()} data-testid="modmenu-folder">
             {t('openFolder')}
@@ -110,6 +129,9 @@ export function ModMenuPage() {
           </p>
         )}
         <p className="mod-note">{t('modAntivirusNote')}</p>
+        <p className="mod-note mod-credit" data-testid="modmenu-credit">
+          {t('modEngine')}
+        </p>
         {state.logTail.length > 0 && (
           <details className="mod-log">
             <summary>{t('modLog')}</summary>
@@ -130,14 +152,69 @@ export function ModMenuPage() {
   );
 }
 
+/** Abrir o menu no jogo pelo controle: RB + ← sempre; uma combinação extra opcional (pad.menu). */
+function PadOpen({ zrox, onSaved }: { zrox: ZroxSettings; onSaved(s: ZroxSettings): void }) {
+  const { t } = useApp();
+  const [error, setError] = useState('');
+  const entry = zrox.entries.find(e => e.name === 'pad.menu');
+  if (!entry) return null;
+  const current = entry.value || 'none';
+  const options = PAD_COMBOS.includes(current) ? PAD_COMBOS : [...PAD_COMBOS, current];
+  async function choose(v: string) {
+    setError('');
+    const patch: Record<string, string> = { 'pad.menu': v };
+    // Com o controle abrindo o menu, ele também navega no menu.
+    if (zrox.entries.some(e => e.name === 'start.sw.pad_menu')) patch['start.sw.pad_menu'] = '1';
+    try {
+      const r = await api.setModMenuSettings(patch);
+      if (r.ok && r.data) onSaved(r.data);
+      else setError(r.error ?? '');
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+  return (
+    <div className="mod-pad-open">
+      <span>
+        <strong>{t('modOpenPad')}</strong>
+        <small>{t('modOpenPadHint')}</small>
+      </span>
+      <select className="select-control" value={current} onChange={e => void choose(e.target.value)} data-testid="modmenu-pad-open">
+        {options.map(o => (
+          <option key={o} value={o}>
+            {o === 'none' ? t('modPadOnlyDefault') : `RB + ←  ·  ${o.split('+').join(' + ')}`}
+          </option>
+        ))}
+      </select>
+      {error && <span className="error-text">{error}</span>}
+    </div>
+  );
+}
+
 function ZroxEditor({ initial, onSaved }: { initial: ZroxSettings; onSaved(s: ZroxSettings): void }) {
   const { t } = useApp();
-  const [tab, setTab] = useState<Tab>('keys');
+  const [tab, setTab] = useState<Tab>('start');
+  const [busy, setBusy] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState('');
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const byName = useMemo(() => new Map(initial.entries.map(e => [e.name, e])), [initial]);
   const changed = Object.entries(draft).filter(([k, v]) => byName.get(k)?.value !== v);
+
+  /** Funções: ligar/desligar grava na hora (o menu aplica em segundos com o jogo aberto). */
+  async function toggle(e: ZroxEntry, on: boolean) {
+    setResult(null);
+    setBusy(e.name);
+    try {
+      const r = await api.setModMenuSettings({ [e.name]: on ? '1' : '0' });
+      if (r.ok && r.data) onSaved(r.data);
+      else setResult({ ok: false, text: r.error ?? '' });
+    } catch (error) {
+      setResult({ ok: false, text: errorMessage(error) });
+    } finally {
+      setBusy(null);
+    }
+  }
   const value = (e: ZroxEntry) => draft[e.name] ?? e.value;
   const set = (name: string, v: string) => setDraft(d => ({ ...d, [name]: v }));
 
@@ -162,6 +239,7 @@ function ZroxEditor({ initial, onSaved }: { initial: ZroxSettings; onSaved(s: Zr
 
   const groups: Record<Tab, ZroxGroup[]> = { keys: ['key'], values: ['num'], start: ['start'], more: ['language', 'opt'] };
   const f = filter.trim().toLowerCase();
+  let prevSection: string | undefined;
   const list = initial.entries.filter(e => groups[tab].includes(e.group) && (!f || `${e.label} ${e.section ?? ''} ${e.name}`.toLowerCase().includes(f)));
 
   return (
@@ -175,7 +253,7 @@ function ZroxEditor({ initial, onSaved }: { initial: ZroxSettings; onSaved(s: Zr
         <input className="mod-filter" type="search" placeholder={t('modFilter')} value={filter} onChange={e => setFilter(e.target.value)} />
       </div>
       <p className="mod-note">{t(tab === 'keys' ? 'modKeysHint' : tab === 'values' ? 'modValuesHint' : tab === 'start' ? 'modStartHint' : 'modMoreHint')}</p>
-      <div className="mod-list">
+      <div className={`mod-list${tab === 'start' ? ' mod-switches' : ''}`}>
         {list.map(e => {
           const dirty = draft[e.name] !== undefined && draft[e.name] !== e.value;
           if (e.group === 'key') {
@@ -188,14 +266,20 @@ function ZroxEditor({ initial, onSaved }: { initial: ZroxSettings; onSaved(s: Zr
               </div>
             );
           }
-          if (e.group === 'start')
+          if (e.group === 'start') {
+            const on = e.value === '1';
+            const head = e.section && e.section !== prevSection ? e.section : null;
+            prevSection = e.section;
             return (
-              <label key={e.name} className={`mod-row check${dirty ? ' dirty' : ''}`}>
-                <input type="checkbox" checked={value(e) === '1'} onChange={ev => set(e.name, ev.target.checked ? '1' : '0')} data-testid={`zrox-${e.name}`} />
-                <span className="mod-label">{e.label}</span>
-                {e.section && <small>{e.section}</small>}
-              </label>
+              <div key={e.name} className="mod-switch-wrap">
+                {head && <h3 className="mod-section">{head}</h3>}
+                <label className={`mod-row check mod-switch${on ? ' on' : ''}`}>
+                  <span className="mod-label">{e.label}</span>
+                  <input type="checkbox" role="switch" checked={on} disabled={busy === e.name} onChange={ev => void toggle(e, ev.target.checked)} data-testid={`zrox-${e.name}`} />
+                </label>
+              </div>
             );
+          }
           if (e.group === 'language' || e.choices)
             return (
               <div key={e.name} className={`mod-row${dirty ? ' dirty' : ''}`}>

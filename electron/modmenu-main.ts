@@ -7,7 +7,8 @@
  *   Data\zrox.log        log do menu dentro do jogo (de onde vem a situação mostrada na aba)
  *
  * O Z-ROX.exe é um injetor: espera o jogo abrir no larp.exe e coloca o menu dentro dele. O VIceStation só
- * abre o executável (Injetar, --early ao jogar, --unload, --settings); não mexe no jogo por conta própria.
+ * abre o executável (Injetar, --early ao jogar, --unload), sempre escondido: o mod menu é controlado pela aba
+ * Mod menu (que edita o arquivo de configurações), nunca pela janela do Z-ROX. Não mexe no jogo por conta própria.
  */
 import { app, BrowserWindow, shell, type IpcMainInvokeEvent } from 'electron';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -15,6 +16,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyZroxPatch, parseZroxSettings, zroxLogStatus, type ModMenuState, type ZroxSettings } from '../shared/modmenu';
+import { applyZroxTheme } from '../shared/zroxTheme';
 import type { IpcResult } from '../shared/types';
 import { T } from './i18n';
 import { log } from './logger';
@@ -33,29 +35,62 @@ const EXE = 'Z-ROX.exe';
 const SETTINGS = 'Z-ROX settings.txt';
 let loader: ChildProcess | null = null;
 let lastError: string | undefined;
+let theme: ModMenuState['theme'] = 'off';
+let checkedThisRun = false;
 
 const installDir = () => process.env.VICE_STATION_MODMENU_DIR || path.join(app.getPath('userData'), 'modmenu');
 const exePath = () => path.join(installDir(), EXE);
 const settingsPath = () => path.join(installDir(), SETTINGS);
 
-function sha256(file: string): string | null {
+function sha256(data: Uint8Array | string): string | null {
   try {
-    return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    return crypto
+      .createHash('sha256')
+      .update(typeof data === 'string' ? fs.readFileSync(data) : data)
+      .digest('hex');
   } catch {
     return null;
   }
 }
 
-/** Copia o Z-ROX.exe que vem com o app para a pasta do usuário (se faltar ou se o app trouxe outra versão). */
+/**
+ * O executável a instalar: o que vem com o app, com o visual do VIceMenu no overlay do jogo (nome e cores),
+ * se a opção estiver ligada e a versão do Z-ROX aceitar. Senão, o original, sem mudar nada.
+ */
+function wantedExe(bundled: string): Uint8Array {
+  const original = fs.readFileSync(bundled);
+  if (!loadSettings().modMenuTheme) {
+    theme = 'off';
+    return original;
+  }
+  try {
+    const themed = applyZroxTheme(original);
+    theme = 'on';
+    return themed;
+  } catch (error) {
+    theme = 'unsupported';
+    log('warn', 'Mod menu: o visual do VIceMenu não se aplica a este Z-ROX.exe:', error instanceof Error ? error.message : String(error));
+    return original;
+  }
+}
+
+/** Instala o Z-ROX.exe (com o visual do VIceMenu) na pasta do usuário, se faltar ou se mudou. */
 export function ensureModMenuInstalled(): boolean {
   const bundled = path.join(resourceDir('modmenu'), EXE);
   if (!fs.existsSync(bundled)) return fs.existsSync(exePath());
-  const want = sha256(bundled);
+  let data: Uint8Array;
+  try {
+    data = wantedExe(bundled);
+  } catch (error) {
+    lastError = error instanceof Error ? error.message : String(error);
+    return fs.existsSync(exePath());
+  }
+  const want = sha256(data);
   if (want && sha256(exePath()) === want) return true;
   try {
     fs.mkdirSync(installDir(), { recursive: true });
     const tmp = `${exePath()}.new`;
-    fs.copyFileSync(bundled, tmp);
+    fs.writeFileSync(tmp, data);
     fs.renameSync(tmp, exePath());
     log('info', `Mod menu (Z-ROX) instalado em ${installDir()}`);
     return true;
@@ -68,8 +103,13 @@ export function ensureModMenuInstalled(): boolean {
 }
 
 async function state(deps: ModMenuDeps): Promise<ModMenuState> {
-  // Primeira abertura da aba antes da cópia em segundo plano: copia agora.
-  const installed = fs.existsSync(exePath()) || ensureModMenuInstalled();
+  // Primeira vez nesta sessão: instala ou atualiza (versão nova ou visual do VIceMenu); depois só confere.
+  let installed: boolean;
+  if (checkedThisRun && fs.existsSync(exePath())) installed = true;
+  else {
+    checkedThisRun = true;
+    installed = ensureModMenuInstalled();
+  }
   const game = await deps.gameStatus();
   let logText = '';
   let logNewer = false;
@@ -97,6 +137,7 @@ async function state(deps: ModMenuDeps): Promise<ModMenuState> {
     settingsFound: fs.existsSync(settingsPath()),
     loaderRunning: !!loader && loader.exitCode === null && loader.signalCode === null,
     gameRunning: game.running,
+    theme,
     inGame: status.inGame,
     logTail: status.tail,
     ...(installed ? {} : { error: T('O Z-ROX.exe não foi encontrado. O antivírus pode tê-lo removido: restaure-o e permita na quarentena, ou reinstale o VIceStation.') }),
@@ -113,7 +154,8 @@ function run(deps: ModMenuDeps, args: string[], track: boolean): IpcResult<null>
   if (!ensureModMenuInstalled()) return { ok: false, error: T('O Z-ROX.exe não foi encontrado. O antivírus pode tê-lo removido: restaure-o e permita na quarentena, ou reinstale o VIceStation.') };
   if (track && loader && loader.exitCode === null && loader.signalCode === null) return { ok: true, data: null };
   try {
-    const child = spawn(exePath(), args, { cwd: installDir(), detached: true, stdio: 'ignore', windowsHide: false });
+    // windowsHide: a janela do Z-ROX não aparece; tudo é feito pela aba Mod menu.
+    const child = spawn(exePath(), args, { cwd: installDir(), detached: true, stdio: 'ignore', windowsHide: true });
     child.on('error', error => {
       lastError = error.message;
       log('warn', 'Mod menu: o Z-ROX.exe não abriu:', error.message);
@@ -155,7 +197,6 @@ export function initModMenu(d: ModMenuDeps): void {
   handle('modmenu:get', () => state(d));
   handle('modmenu:inject', () => run(d, [], true));
   handle('modmenu:unload', () => run(d, ['--unload'], false));
-  handle('modmenu:settings-window', () => run(d, ['--settings'], false));
   handle('modmenu:open-folder', async () => {
     ensureModMenuInstalled();
     await shell.openPath(installDir());
@@ -183,6 +224,12 @@ export function startModMenuForGame(): void {
   if (!deps || !loadSettings().modMenuAutoStart) return;
   const r = run(deps, ['--early'], true);
   if (!r.ok) log('warn', 'Mod menu não iniciou com o jogo:', r.error);
+}
+
+/** A opção do visual mudou: reinstala o executável (vale a partir da próxima vez que o menu entrar no jogo). */
+export function modMenuThemeChanged(): void {
+  ensureModMenuInstalled();
+  if (deps) void state(deps).then(broadcast);
 }
 
 /** Avisa as janelas quando o jogo abre ou fecha (a situação do menu muda). */

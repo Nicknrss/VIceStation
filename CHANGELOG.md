@@ -1,6 +1,27 @@
 # Changelog
 
-## 2.2.0 (unreleased)
+## 2.5.0 (unreleased)
+
+### Added
+- **The Leonida map comes with VIceStation.** Open the **Map** tab and it is there: no pack to download or import. It has 9,700+ markers in 60 categories (collectibles, activities, services, landmarks…), 10 regions and an icon for every category. It is built from open data, credited in the Map tab and in `resources\map\LICENSE.txt`: the map image and landmarks from [GTADB.ORG](https://map.gtadb.org) and the collectibles, activities, services and region outlines from the [Open GTA 6 Map](https://github.com/fbritoferreira/gta6) (both CC BY 4.0), with [Lucide](https://lucide.dev) icons (ISC). You can still import your own pack, which takes priority; remove it to go back to the built-in map. Your progress is kept.
+- **Regions on the map.** Move the mouse over the map to see which region you are in (Vice City, Vice Beach, Hamlet, Port Gellhorn…): its outline lights up and its name follows the pointer. On a phone, tap the map. A marker's card shows its region too. Packs bring their region outlines in `regions` (see `shared/map.ts`).
+- **An icon for every category.** Markers, the category list, search results and the marker card show the category's icon, not just its colour, so colour-blind players can tell categories apart by shape. Icons have dark or light lines depending on the colour behind them. Packs bring them in `categories[].icon` (SVG path data on a 24×24 grid); without one, the marker shows the category's first letter.
+- **Turn a whole group on or off.** Each group in the list (*Collectibles*, *Activities*…) has its own checkbox, next to **Show all** and **Hide all**.
+- **Navigation sounds in Big Picture.** A short, quiet sound when you move with the controller, select, go back or change page, and a softer one when there is nowhere to go. On by default; turn it off in **Settings › Controller** (*Navigation sounds*). The sounds are generated on the fly, with no sound files.
+- **VIceMenu: the mod menu now has its own identity.** The *Mod menu* page is now **VIceMenu**. Z-ROX still does the work underneath (credited on the page) but its window never opens: the injector runs hidden and everything is done from VIceStation.
+  - **Features** (the first tab) switch on and off straight away, no Save button: with the game open the menu applies them within seconds.
+  - **VIceMenu look in the game.** The menu inside the game shows the VIceMenu name and VIceStation's Vice City colours (pink and purple) instead of the Z-ROX title and green. VIceStation installs a copy of Z-ROX.exe with only the menu's title and colours changed; turn **VIceMenu look in the game** off to go back to the original look. If a future Z-ROX version doesn't take it, the original is used.
+  - **Open it with the controller.** RB + ← always opens the menu in the game; you can add another combination (L3 + R3, LB + RB or View + Menu), which also turns on controller navigation in the menu.
+
+### Fixed
+- **Big Picture: the side menu no longer steals the focus.** Moving up or down a page could jump into the side menu when a menu item happened to be closer than the next thing on the page. The screen now works as three areas (top bar, side menu, page): up and down stay in the area you are in, left leaves the page for the menu only when there is nothing further left on the page (and lands on the page you are in), and right goes back to where you were on the page. Moving up and down the side menu no longer scrolls the page.
+- **Big Picture: the mouse no longer gets in the controller's way.** As soon as you use the controller, the mouse pointer disappears and a mouse resting on the screen no longer highlights or clicks anything. Move the mouse (or click, or turn the wheel) and it works as usual again. The tiny "moves" Windows reports when the screen scrolls under a still pointer don't count.
+
+### Changed
+- **The map starts with every category off.** Turn on what you are looking for, one by one or a whole group at a time. Your choice is kept per map. Search still looks through everything, and picking a result turns its category on.
+- **Much faster with thousands of markers.** Only the markers on screen are drawn. When there are many, they are painted on a single canvas (one stamp per category, reused) instead of one button each, and dragging moves the ready picture instead of redrawing it: with all 9,700+ markers of the Leonida pack on, dragging stays well above 60 frames per second.
+
+## 2.2.0 (2026-12-11)
 
 ### Added
 - **Interactive map (tracker).** A new **Map** tab: pan and zoom the map (mouse wheel, drag, pinch on touch screens), markers by category, filters (**All**, **Remaining**, **Done**), search by name or region, progress per category and overall, **Mark as done**, a note on each marker, and your own markers (right-click the map). Progress is saved per map pack in `map-progress.json` in VIceStation's data folder.

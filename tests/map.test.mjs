@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { cleanup, makeMapPack, makeMapPackZip, ROOT, tempDir } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
-const { validatePack, applyAction, progressCounts, emptyProgress, cleanProgress, localText } = require(path.join(ROOT, 'build/shared/map.js'));
+const { validatePack, applyAction, progressCounts, emptyProgress, cleanProgress, localText, indexRegions, regionAt, iconInk } = require(path.join(ROOT, 'build/shared/map.js'));
 const { MapStore } = require(path.join(ROOT, 'build/electron/map-store.js'));
 const { SecondScreen, lanAddresses } = require(path.join(ROOT, 'build/electron/second-screen.js'));
 
@@ -36,6 +36,37 @@ test('validatePack aceita um pacote certo e recusa os quebrados', () => {
   for (const b of bad) assert.throws(() => validatePack(b));
   assert.equal(localText({ en: 'Map', 'pt-BR': 'Mapa' }, 'pt-BR'), 'Mapa');
   assert.equal(localText({ en: 'Map', 'pt-BR': 'Mapa' }, 'ja'), 'Map');
+});
+
+test('ícones e regiões: validação, região do ponto (com buraco) e cor do ícone', () => {
+  const base = {
+    format: 1,
+    id: 'p',
+    name: 'P',
+    image: { file: 'map.png', width: 1000, height: 800 },
+    categories: [{ id: 'a', name: 'A', color: '#ffd166', icon: ['M20 6 9 17l-5-5', 'M4 4h2'] }],
+    markers: [],
+    regions: [{ id: 'west', name: 'West', rings: [[[0, 0], [500, 0], [500, 800], [0, 800]], [[300, 600], [400, 600], [400, 700], [300, 700]]] }],
+  };
+  const pack = validatePack(base);
+  assert.deepEqual(pack.categories[0].icon, ['M20 6 9 17l-5-5', 'M4 4h2']);
+  const idx = indexRegions(pack.regions);
+  assert.equal(regionAt(idx, 100, 100)?.id, 'west');
+  assert.equal(regionAt(idx, 350, 650), null, 'buraco');
+  assert.equal(regionAt(idx, 800, 100), null, 'fora');
+  // Ícone só com comandos de caminho: nada de marcação, script ou link.
+  for (const bad of [['<script>'], ['M0 0" onload="x'], ['url(#x)'], [], 'M0 0'])
+    assert.throws(() => validatePack({ ...base, categories: [{ ...base.categories[0], icon: bad }] }), /icon/);
+  assert.throws(() => validatePack({ ...base, regions: [{ id: 'r', name: 'R', rings: [[[0, 0], [2000, 0], [0, 10]]] }] }), /outside/);
+  assert.throws(() => validatePack({ ...base, regions: [{ id: 'r', name: 'R', rings: [[[0, 0], [1, 1]]] }] }), /3 points/);
+  assert.throws(() => validatePack({ ...base, regions: [base.regions[0], base.regions[0]] }), /repeated/);
+  // Contraste do ícone: preto em cor clara, branco em escura.
+  assert.equal(iconInk('#ffd166'), '#111111');
+  assert.equal(iconInk('#283593'), '#ffffff');
+  // Sem regiões nem ícones continua válido.
+  const plain = validatePack({ ...base, regions: undefined, categories: [{ id: 'a', name: 'A', color: '#000000' }] });
+  assert.equal(plain.regions, undefined);
+  assert.equal(plain.categories[0].icon, undefined);
 });
 
 test('ações: feito, nota, marcador próprio; contagem por categoria', () => {

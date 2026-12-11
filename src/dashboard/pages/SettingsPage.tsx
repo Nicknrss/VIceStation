@@ -160,6 +160,13 @@ export function SettingsPage() {
             <small>{t('padNavHint')}</small>
           </span>
         </label>
+        <label className="check-row">
+          <input type="checkbox" checked={settings.navSounds} onChange={e => void update({ navSounds: e.target.checked })} data-testid="nav-sounds" />
+          <span>
+            <strong>{t('padSounds')}</strong>
+            <small>{t('padSoundsHint')}</small>
+          </span>
+        </label>
         <div className="button-row">
           <button className="button primary" onClick={() => void update({ bigPicture: true })} data-testid="big-enter">
             {t('padHintBig')}

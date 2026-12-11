@@ -12,11 +12,22 @@
  *   Start / Options                   liga e desliga o modo Big Picture
  *   analógico direito                 rola a página
  *
+ * No Big Picture, com o menu lateral à vista, a tela tem três áreas: a barra do topo, o menu e a página. Para cima
+ * e para baixo ficam na área em que se está (subir na página nunca cai no menu); a esquerda só sai da página para o
+ * menu quando não há mais nada à esquerda, e cai na página aberta; a direita volta para onde se estava na página.
+ * Com "Sons de navegação" ligado, cada movimento faz um som curto (src/gamepad/sounds.ts).
+ *
+ * Controle ou mouse: <body data-input="pad|mouse">. No Big Picture, usar o controle esconde o cursor e o mouse deixa
+ * de agir sobre a tela (nada fica destacado ou é clicado por estar sob o cursor parado); um movimento de verdade
+ * do mouse, um clique ou a rodinha devolvem o mouse. Movimentos "fantasmas" (a tela rolando sob o cursor parado)
+ * não contam.
+ *
  * Fica parado quando a janela não está em foco (o jogo aberto na frente, por exemplo) e enquanto o
  * teste de controle da página Controles está gravando os botões ([data-gamepad-capture]).
  */
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
+import { playNavSound, type NavSound } from './sounds';
 
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 const FIRST_DELAY = 380;
@@ -78,6 +89,52 @@ export function nextInDirection(from: HTMLElement | null, dir: Dir, list: HTMLEl
     }
   }
   return best;
+}
+
+type Zone = 'top' | 'rail' | 'page';
+const zoneOf = (el: Element): Zone => (el.closest('.bp-rail') ? 'rail' : el.closest('.bp-top') ? 'top' : 'page');
+
+/** O primeiro item da página que está à vista (o mais acima, depois o mais à esquerda). */
+function firstInView(list: HTMLElement[]): HTMLElement | null {
+  const page = document.querySelector('.bp-page');
+  const top = page ? page.getBoundingClientRect().top : 0;
+  const bottom = page ? page.getBoundingClientRect().bottom : window.innerHeight;
+  const shown = list.filter(el => {
+    const r = el.getBoundingClientRect();
+    return r.bottom > top && r.top < bottom;
+  });
+  const pool = shown.length ? shown : list;
+  return [...pool].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0] ?? null;
+}
+
+/**
+ * Big Picture com o menu lateral: navegação por áreas (topo, menu, página). `lastPage` é o último item da página
+ * em foco, para a direita voltar a ele.
+ */
+export function nextInZones(from: HTMLElement | null, dir: Dir, list: HTMLElement[], lastPage: HTMLElement | null): HTMLElement | null {
+  const zones: Record<Zone, HTMLElement[]> = { top: [], rail: [], page: [] };
+  for (const el of list) zones[zoneOf(el)].push(el);
+  if (!from || !list.includes(from)) return firstInView(zones.page) ?? zones.rail[0] ?? null;
+  const zone = zoneOf(from);
+  const railActive = () => zones.rail.find(el => el.getAttribute('aria-current') === 'page') ?? nextInDirection(from, 'left', zones.rail) ?? zones.rail[0] ?? null;
+  const backToPage = () => (lastPage && lastPage.isConnected && zones.page.includes(lastPage) ? lastPage : firstInView(zones.page));
+  if (zone === 'rail') {
+    if (dir === 'up') return nextInDirection(from, 'up', zones.rail) ?? nextInDirection(from, 'up', zones.top);
+    if (dir === 'down') return nextInDirection(from, 'down', zones.rail);
+    if (dir === 'right') return backToPage();
+    return null;
+  }
+  if (zone === 'top') {
+    if (dir === 'down') return backToPage() ?? zones.rail[0] ?? null;
+    if (dir === 'up') return null;
+    return nextInDirection(from, dir, zones.top);
+  }
+  // Página
+  const inPage = nextInDirection(from, dir, zones.page);
+  if (inPage) return inPage;
+  if (dir === 'left') return railActive();
+  if (dir === 'up') return nextInDirection(from, 'up', zones.top) ?? zones.top[0] ?? null;
+  return null;
 }
 
 /** Muda o valor de uma lista ou de um controle deslizante como se o usuário tivesse mexido. */
@@ -176,20 +233,30 @@ export function GamepadNav() {
   const { settings, update } = useApp();
   const [kind, setKind] = useState<PadKind | null>(null);
   const [active, setActive] = useState(false);
-  const state = useRef({ prev: [] as boolean[], held: null as Dir | null, since: 0, last: 0 });
+  const state = useRef({ prev: [] as boolean[], held: null as Dir | null, since: 0, last: 0, lastPage: null as HTMLElement | null });
   const big = settings.bigPicture;
+  const soundsRef = useRef(settings.navSounds);
+  soundsRef.current = settings.navSounds;
   const enabled = settings.gamepadNav;
   const bigRef = useRef(big);
   bigRef.current = big;
 
-  // Mouse ou teclado de volta: esconde o destaque do controle.
+  // Mouse de volta (movimento de verdade, clique ou rodinha): esconde o destaque do controle e devolve o cursor.
   useEffect(() => {
-    const off = () => setActive(false);
-    window.addEventListener('mousemove', off);
-    window.addEventListener('mousedown', off);
+    const toMouse = () => {
+      setActive(false);
+      document.body.dataset.input = 'mouse';
+    };
+    const move = (e: MouseEvent) => {
+      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) toMouse();
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mousedown', toMouse);
+    window.addEventListener('wheel', toMouse, { passive: true });
     return () => {
-      window.removeEventListener('mousemove', off);
-      window.removeEventListener('mousedown', off);
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mousedown', toMouse);
+      window.removeEventListener('wheel', toMouse);
     };
   }, []);
 
@@ -227,6 +294,7 @@ export function GamepadNav() {
         pressed[BUTTON.up] || ay < -DEAD ? 'up' : pressed[BUTTON.down] || ay > DEAD ? 'down' : pressed[BUTTON.left] || ax < -DEAD ? 'left' : pressed[BUTTON.right] || ax > DEAD ? 'right' : null;
       const any = pressed.some(Boolean) || dir !== null || Math.abs(pad.axes[3] ?? 0) > DEAD;
       if (any && !active) setActive(true);
+      if (any && document.body.dataset.input !== 'pad') document.body.dataset.input = 'pad';
 
       // Direção com repetição ao segurar.
       let fire = false;
@@ -239,24 +307,46 @@ export function GamepadNav() {
         s.last = now;
         fire = true;
       }
+      const sound = (k: NavSound) => {
+        if (bigRef.current && soundsRef.current) playNavSound(k);
+      };
       if (fire && dir) {
         const el = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-        if (!(el && (dir === 'left' || dir === 'right') && nudge(el, dir === 'right' ? 1 : -1))) {
-          const next = nextInDirection(el, dir, candidates());
+        if (el && (dir === 'left' || dir === 'right') && nudge(el, dir === 'right' ? 1 : -1)) sound('move');
+        else {
+          // Big Picture com o menu lateral (e sem diálogo aberto): navegação por áreas.
+          const zoned = bigRef.current && scope() === document && !!document.querySelector('.bp-rail');
+          const next = zoned ? nextInZones(el, dir, candidates(), s.lastPage) : nextInDirection(el, dir, candidates());
+          if (zoned && el && zoneOf(el) === 'page') s.lastPage = el;
           if (dir === 'up' || dir === 'down') {
             const sc = scope() === document ? scroller(el ?? document.querySelector('.bp-page-inner, .page-body')) : null;
-            if (sc && scrollInstead(sc, next, dir)) step(sc, dir);
-            else focus(next);
-          } else focus(next);
+            // No menu lateral e no topo, para cima/baixo nunca rola a página.
+            const inPage = !zoned || !el || zoneOf(el) === 'page';
+            if (inPage && sc && scrollInstead(sc, next, dir)) {
+              step(sc, dir);
+              sound('move');
+            } else if (next) {
+              focus(next);
+              sound('move');
+            } else sound('edge');
+          } else if (next) {
+            focus(next);
+            sound('move');
+          } else sound('edge');
         }
       }
 
       if (down(BUTTON.a)) {
         const el = document.activeElement as HTMLElement | null;
+        sound('select');
         if (el && el !== document.body) el.click();
         else focus(nextInDirection(null, 'down', candidates()));
       }
-      if (down(BUTTON.b)) back();
+      if (down(BUTTON.b)) {
+        sound('back');
+        back();
+      }
+      if (down(BUTTON.lb) || down(BUTTON.rb) || down(BUTTON.lt) || down(BUTTON.rt)) sound('page');
       if (down(BUTTON.lb)) window.dispatchEvent(new CustomEvent('vice:gamepad-page', { detail: -1 }));
       if (down(BUTTON.rb)) window.dispatchEvent(new CustomEvent('vice:gamepad-page', { detail: 1 }));
       if (down(BUTTON.lt)) switchTab(-1);

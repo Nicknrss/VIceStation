@@ -112,7 +112,8 @@ export function initMap(deps: MapMainDeps): void {
   const handle = deps.handle;
   store = new MapStore({
     userData: app.getPath('userData'),
-    bundledDir: resourceDir('map'),
+    // VICE_STATION_MAP_DIR: só para os testes (sem mapa embutido, ou outro).
+    bundledDir: process.env.VICE_STATION_MAP_DIR || resourceDir('map'),
     invalidMessage: detail => T('O pacote do mapa não é válido: {v0}', { v0: detail }),
   });
   second = new SecondScreen({

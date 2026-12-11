@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { cleanup, launch, makeMapPackZip, navigate, readSettings, safeClose, tempDir } from './_helpers.mjs';
+import { createRequire } from 'node:module';
+import { cleanup, launch, makeMapPackZip, navigate, readSettings, ROOT, safeClose, tempDir } from './_helpers.mjs';
+const { readZroxTheme } = createRequire(import.meta.url)(path.join(ROOT, 'build/shared/zroxTheme.js'));
 
 after(cleanup);
 
@@ -55,7 +57,33 @@ describe('Mapa interativo', { timeout: 240000 }, () => {
       assert.equal((await progressText(page)).trim(), '0/3 · 0%');
       // A imagem vem pelo protocolo do app (a CSP deixa).
       await page.waitForFunction(() => document.querySelector('.mapv-layer img')?.naturalWidth > 0, null, { timeout: 10000 });
-      assert.equal(await page.locator('.mapv-pin').count(), 3);
+      // Começa com tudo desligado: o usuário liga o que quer ver.
+      assert.equal(await page.locator('.mapv-pin').count(), 0);
+      await page.waitForSelector('[data-testid="map-pick"]');
+      // Ligar o grupo liga as categorias dele (só "Saltos": m1 e m3).
+      await page.click('[data-testid="map-group-0"] input');
+      await page.waitForFunction(() => document.querySelectorAll('.mapv-pin').length === 2);
+      await page.click('[data-testid="map-show-all"]');
+      await page.waitForFunction(() => document.querySelectorAll('.mapv-pin').length === 3);
+      assert.equal(await page.locator('[data-testid="map-pick"]').count(), 0);
+      // Ícone da categoria no marcador (quem é daltônico distingue pela forma); sem ícone, a inicial.
+      assert.equal(await page.locator('.mapv-pin[data-marker="m1"] svg path').count(), 1);
+      assert.equal((await page.textContent('.mapv-pin[data-marker="m2"] b')).trim(), 'S');
+      assert.equal(await page.locator('[data-testid="map-cat-stunt"] .mapv-badge svg').count(), 1);
+      // Passar o mouse mostra a região (e não mostra no buraco nem fora dela).
+      const vp = await page.locator('[data-testid="map-viewport"]').boundingBox();
+      const at = (x, y) => page.evaluate(([x, y]) => {
+        const img = document.querySelector('.mapv-layer img').getBoundingClientRect();
+        return [img.left + (x / 1000) * img.width, img.top + (y / 800) * img.height];
+      }, [x, y]);
+      await page.mouse.move(...(await at(200, 300)));
+      await page.waitForSelector('[data-testid="map-region"].on:has-text("Lado oeste")');
+      assert.equal(await page.locator('.mapv-region path').count(), 1);
+      await page.mouse.move(...(await at(350, 650)));
+      await page.waitForSelector('[data-testid="map-region"]:not(.on)');
+      await page.mouse.move(...(await at(800, 300)));
+      await page.waitForSelector('[data-testid="map-region"]:not(.on)');
+      await page.mouse.move(vp.x - 20, vp.y - 20);
 
       // Marcar como feito pelo cartão do marcador.
       await page.click('[data-marker="m1"]');
@@ -131,6 +159,45 @@ describe('Mapa interativo', { timeout: 240000 }, () => {
     }
   });
 
+  test('muitos marcadores: desenha num canvas, só o que está na tela, e o clique acha o marcador', { timeout: 90000 }, async () => {
+    const dir = seed('map-canvas');
+    const zip = path.join(tempDir('map-canvas-zip'), 'mapa.zip');
+    makeMapPackZip(zip, { id: 'big-map', markers: 2000 });
+    const { app, page, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_TEST_MAP_IMPORT: zip, VICE_STATION_SECOND_SCREEN_PORT: String(await freePort()) });
+    try {
+      await navigate(page, 'map', 'Mapa');
+      await page.click('[data-testid="map-empty"] [data-testid="map-import-zip"]');
+      await page.waitForSelector('[data-testid="map-view"]');
+      await page.waitForSelector('[data-testid="map-viewport"][data-render="dom"]');
+      await page.click('[data-testid="map-show-all"]');
+      await page.waitForSelector('[data-testid="map-viewport"][data-render="canvas"]');
+      assert.equal(await page.locator('.mapv-pin').count(), 0, 'sem um botão por marcador');
+      // O canvas tem algo desenhado.
+      assert.ok(await page.evaluate(() => {
+        const c = document.querySelector('.mapv-canvas');
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        for (let i = 3; i < d.length; i += 4) if (d[i]) return true;
+        return false;
+      }));
+      // Clique no ponto do marcador m1 (100, 100) abre o cartão dele.
+      const [x, y] = await page.evaluate(() => {
+        const img = document.querySelector('.mapv-layer img').getBoundingClientRect();
+        return [img.left + (100 / 1000) * img.width, img.top + (100 / 800) * img.height];
+      });
+      await page.mouse.click(x, y);
+      await page.waitForSelector('[data-testid="map-card-name"]');
+      assert.match(await page.textContent('[data-testid="map-card-name"]'), /^Marker \d+$/);
+      // Desligando as categorias, não sobra nada para o canvas: volta para botões e o aviso de escolher.
+      await page.click('[data-testid="map-cat-shop"] input');
+      await page.click('[data-testid="map-cat-stunt"] input');
+      await page.waitForSelector('[data-testid="map-viewport"][data-render="dom"]');
+      await page.waitForSelector('[data-testid="map-pick"]');
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
   test('Visão geral: escolha do monitor do jogo e do mapa (com mais de um monitor)', { timeout: 60000 }, async () => {
     const dir = seed('map-monitors');
     const { app, page, errors } = await launch(dir, OFFLINE);
@@ -144,6 +211,31 @@ describe('Mapa interativo', { timeout: 240000 }, () => {
         assert.equal(readSettings(dir).gameMonitor, displays[1]);
         assert.ok(await page.isDisabled('[data-testid="map-monitor"]'), 'sem mapa, o monitor do mapa fica desligado');
       }
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+});
+
+describe('Mapa de Leonida que vem com o app', { timeout: 120000 }, () => {
+  test('já vem pronto, sem importar: marcadores, regiões e crédito das fontes', { timeout: 90000 }, async () => {
+    const dir = seed('map-bundled');
+    const { page, app, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_MAP_DIR: path.join(ROOT, 'assets/map') });
+    try {
+      await navigate(page, 'map', 'Mapa');
+      await page.waitForSelector('[data-testid="map-view"]');
+      assert.equal(await page.locator('[data-testid="map-empty"]').count(), 0, 'não pede para importar');
+      const state = await page.evaluate(() => window.viceStation.getMap());
+      assert.equal(state.source, 'bundled');
+      assert.equal(state.pack.id, 'leonida');
+      assert.ok(state.pack.markers.length > 9000, `${state.pack.markers.length} marcadores`);
+      assert.ok(state.pack.regions.length >= 10);
+      assert.match(await page.textContent('.mapv-credit'), /CC BY 4\.0/);
+      // Filtros começam desligados; ligar um grupo mostra os marcadores.
+      await page.waitForSelector('[data-testid="map-pick"]');
+      await page.click('[data-testid="map-show-all"]');
+      await page.waitForSelector('[data-testid="map-pick"]', { state: 'detached' });
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);
@@ -188,14 +280,39 @@ describe('Mod menu', { timeout: 120000 }, () => {
       // O executável que vem com o app é copiado para a pasta do menu.
       await page.waitForFunction(() => !document.querySelector('[data-testid="modmenu-inject"]')?.disabled, null, { timeout: 15000 });
       assert.ok(fs.existsSync(path.join(mod, 'Z-ROX.exe')));
+      // Instalado com o visual do VIceMenu no overlay; desligar volta ao original.
+      const bundled = fs.readFileSync(path.join(ROOT, 'assets/modmenu/Z-ROX.exe'));
+      await page.waitForSelector('[data-testid="modmenu-theme-state"][data-state="on"]');
+      assert.ok(readZroxTheme(fs.readFileSync(path.join(mod, 'Z-ROX.exe'))).strings.includes('VIceMenu'));
+      await page.click('[data-testid="modmenu-theme"]');
+      await page.waitForSelector('[data-testid="modmenu-theme-state"][data-state="off"]');
+      assert.ok(fs.readFileSync(path.join(mod, 'Z-ROX.exe')).equals(bundled));
+      await page.click('[data-testid="modmenu-theme"]');
+      await page.waitForSelector('[data-testid="modmenu-theme-state"][data-state="on"]');
+      assert.ok(!fs.readFileSync(path.join(mod, 'Z-ROX.exe')).equals(bundled));
+      // Abrir no jogo pelo controle: combinação extra.
+      await page.selectOption('[data-testid="modmenu-pad-open"]', 'L3+R3');
+      for (let i = 0; i < 50 && !/\r\npad\.menu = L3\+R3\r\n/.test(fs.readFileSync(settingsFile, 'utf8')); i++) await new Promise(r => setTimeout(r, 100));
+      assert.match(fs.readFileSync(settingsFile, 'utf8'), /\r\npad\.menu = L3\+R3\r\n/);
       assert.ok(await page.isDisabled('[data-testid="modmenu-unload"]'), 'descarregar só com o jogo aberto');
 
       await page.click('[data-testid="modmenu-autostart"]');
       await page.waitForFunction(() => document.querySelector('[data-testid="modmenu-autostart"]')?.checked);
       assert.equal(readSettings(dir).modMenuAutoStart, true);
 
+      // Identidade própria (VIceMenu), com crédito ao motor; a janela do Z-ROX não existe mais.
+      assert.equal(await page.textContent('[data-testid="modmenu-name"]'), 'VIceMenu');
+      assert.match(await page.textContent('[data-testid="modmenu-credit"]'), /Z-ROX/);
+      assert.equal(await page.locator('[data-testid="modmenu-window"]').count(), 0);
+      // Funções (primeira aba): ligar/desligar grava na hora, sem botão Salvar.
+      await page.click('[data-testid="zrox-start.player.1"]');
+      for (let i = 0; i < 50 && !/\r\nstart\.player\.1 = 0\r\n/.test(fs.readFileSync(settingsFile, 'utf8')); i++) await new Promise(r => setTimeout(r, 100));
+      assert.match(fs.readFileSync(settingsFile, 'utf8'), /\r\nstart\.player\.1 = 0\r\n/);
+      assert.ok(await page.isDisabled('[data-testid="modmenu-save"]'), 'funções não ficam pendentes');
       // Teclas
+      await page.click('[data-testid="modmenu-tab-keys"]');
       await page.fill('[data-testid="zrox-key.menu"]', 'F3');
+      assert.equal(await page.inputValue('[data-testid="zrox-pad.menu"]'), 'L3+R3');
       await page.fill('[data-testid="zrox-pad.menu"]', 'RB+D-pad left');
       // Valores: inválido mostra o erro e não grava
       await page.click('[data-testid="modmenu-tab-values"]');
@@ -204,9 +321,6 @@ describe('Mod menu', { timeout: 120000 }, () => {
       await page.waitForSelector('[data-testid="modmenu-save-result"].error-text');
       assert.match(fs.readFileSync(settingsFile, 'utf8'), /key\.menu = F4/);
       await page.fill('[data-testid="zrox-num.fast_run"]', '1.8');
-      // Ao iniciar
-      await page.click('[data-testid="modmenu-tab-start"]');
-      await page.click('[data-testid="zrox-start.player.1"]');
       await page.click('[data-testid="modmenu-save"]');
       await page.waitForSelector('[data-testid="modmenu-save-result"].ok-text');
       const text = fs.readFileSync(settingsFile, 'utf8');

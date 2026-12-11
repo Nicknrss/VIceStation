@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '2.2.0';
+export const APP_VERSION = '2.5.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -129,12 +129,16 @@ export interface Settings {
   secondScreen: boolean;
   /** Abrir o mod menu (Z-ROX) junto com o jogo. */
   modMenuAutoStart: boolean;
+  /** Visual do VIceMenu (nome e cores do VIceStation) no menu dentro do jogo; desligado, o visual original do Z-ROX. */
+  modMenuTheme: boolean;
   /** Mostrar no Discord que está jogando (Rich Presence), com tempo de jogo e conquistas. */
   discordPresence: boolean;
   /** Navegar pelo VIceStation com o controle. */
   gamepadNav: boolean;
   /** Modo Big Picture: tela cheia, interface maior, feita para o controle. */
   bigPicture: boolean;
+  /** Sons curtos ao navegar com o controle no Big Picture. */
+  navSounds: boolean;
   /** PC com integrada e dedicada: gravar a preferência do Windows para o jogo usar a dedicada ao jogar. */
   preferDedicatedGpu: boolean;
   /** Ajustar a configuração sozinho ao fechar o jogo, pelo FPS medido. Desligado por padrão. */
@@ -700,7 +704,6 @@ export interface ViceStationApi {
   onModMenu(cb: (s: ModMenuState) => void): () => void;
   modMenuInject(): Promise<IpcResult<null>>;
   modMenuUnload(): Promise<IpcResult<null>>;
-  modMenuSettingsWindow(): Promise<IpcResult<null>>;
   modMenuOpenFolder(): Promise<void>;
   getModMenuSettings(): Promise<ZroxSettings | null>;
   setModMenuSettings(patch: Record<string, string>): Promise<IpcResult<ZroxSettings>>;

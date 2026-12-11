@@ -1,0 +1,24 @@
+Leonida map pack for VIceStation
+
+1) Collectibles, activities and services
+   "Map data from Open GTA 6 Map (fbritoferreira), CC BY 4.0" - https://github.com/fbritoferreira/gta6
+   Copyright (c) 2026 fbritoferreira and contributors.
+
+2) Map tiles and landmarks
+   "GTA VI Landmarks Data (CC BY 4.0) - https://map.gtadb.org"
+   "GTA VI Map Tiles (CC BY 4.0) - https://map.gtadb.org"
+   Copyright (C) 2025-2026 GTADB.ORG and contributors.
+
+3) Category icons
+   Lucide (https://lucide.dev), ISC License, Copyright (c) 2026 Lucide Icons and Contributors.
+   Region outlines: Open GTA 6 Map (fbritoferreira), CC BY 4.0.
+
+License (1, 2 and region outlines): Creative Commons Attribution 4.0 International - https://creativecommons.org/licenses/by/4.0/legalcode
+
+Changes made by VIceStation: map tiles (gtadb.org, tile set "day", zoom 4) stitched into one image; both datasets
+converted to the VIceStation map format and their coordinates converted to that image; category names translated;
+screenshots not included; gtadb.org shops and services left out where the Open GTA 6 Map covers them; gtadb.org entries
+marked demolished/closed/unconfirmed, and untyped buildings, removed.
+
+Grand Theft Auto, its names and logos and the game's map art belong to Rockstar Games and Take-Two Interactive and are
+not covered by this license. This pack is not affiliated with or endorsed by them.

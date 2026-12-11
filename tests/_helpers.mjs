@@ -45,7 +45,8 @@ export async function launch(userData, extraEnv = {}) {
     executablePath: ELECTRON,
     args: [ROOT, '--lang=pt-BR'],
     // A atualização automática do LARP fica fora dos testes, menos nos que a ligam com um atraso curto.
-    env: { ...process.env, VICE_STATION_USER_DATA: userData, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '3600000', ...extraEnv },
+    // O mapa que vem com o app também (os testes partem sem mapa), menos nos que passam VICE_STATION_MAP_DIR.
+    env: { ...process.env, VICE_STATION_USER_DATA: userData, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '3600000', VICE_STATION_MAP_DIR: path.join(userData, 'no-bundled-map'), ...extraEnv },
     timeout: 30000,
   });
   running.add(app);
@@ -258,10 +259,12 @@ export function makeMapPack(dir, { id = 'test-map', markers = 3 } = {}) {
     credit: { text: 'Test credit', url: 'https://example.com/' },
     image: { file: 'map.png', width: 1000, height: 800 },
     categories: [
-      { id: 'stunt', name: { en: 'Stunt jumps', 'pt-BR': 'Saltos' }, color: '#ff8800', group: 'Collectibles' },
+      { id: 'stunt', name: { en: 'Stunt jumps', 'pt-BR': 'Saltos' }, color: '#ff8800', group: 'Collectibles', icon: ['M20 6 9 17l-5-5'] },
       { id: 'shop', name: 'Shops', color: '#33aaff' },
     ],
-    markers: Array.from({ length: markers }, (_, i) => ({ id: `m${i + 1}`, category: i % 2 ? 'shop' : 'stunt', name: `Marker ${i + 1}`, x: 100 + i * 50, y: 100 + i * 40, region: 'Vice City' })),
+    markers: Array.from({ length: markers }, (_, i) => ({ id: `m${i + 1}`, category: i % 2 ? 'shop' : 'stunt', name: `Marker ${i + 1}`, x: 100 + ((i * 50) % 800), y: 100 + ((i * 40) % 600) + Math.floor(i / 16) * 0.5, region: 'Vice City' })),
+    // Região da metade esquerda, com um buraco (regra par-ímpar).
+    regions: [{ id: 'west', name: { en: 'West side', 'pt-BR': 'Lado oeste' }, rings: [[[0, 0], [500, 0], [500, 800], [0, 800]], [[300, 600], [400, 600], [400, 700], [300, 700]]] }],
   };
   fs.writeFileSync(path.join(dir, 'map.json'), JSON.stringify(pack));
   return pack;

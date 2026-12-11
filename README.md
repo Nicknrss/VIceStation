@@ -53,6 +53,7 @@ What it is **not**:
 
 - [What is VIceStation?](#what-is-vicestation)
 - [Get started](#get-started)
+- [New in 2.5.0](#new-in-250)
 - [New in 2.2](#new-in-22)
 - [New in 2.1](#new-in-21)
 - [New in 2.0](#new-in-20)
@@ -81,6 +82,16 @@ What it is **not**:
 3. **Press Play.** The first launch of each LARP version builds the shader cache, which can take 30 to 60 minutes on the start screen. After that, it starts quickly.
 
 **You need:** Windows 10 or 11 (64-bit) and a graphics card with DirectX 12 Ultimate, which LARP City requires: NVIDIA RTX 20 or newer, AMD RX 6000 or newer, or Intel Arc ([requirements](https://github.com/larpcity/larp)). NVIDIA GTX 10/16, AMD RX 400/500, RX Vega, RX 5000 and most integrated graphics are not supported; VIceStation tells you before you play.
+
+## New in 2.5.0
+
+- **The Leonida map is built in:** open the **Map** tab and it is ready, with 9,700+ markers, 60 categories and 10 regions. Nothing to import.
+- **Regions:** hover the map to see the region's name and outline.
+- **Icons for every category**, so you can tell markers apart without relying on colour.
+- **The map starts empty:** turn categories on one by one or a whole group at once (*Collectibles*, *Activities*…).
+- **Much faster** with thousands of markers on.
+- **VIceMenu:** the mod menu with its own name and look, in VIceStation and inside the game, with features that switch on instantly and a controller combination to open it (Z-ROX runs underneath, without its window).
+- **Big Picture:** the side menu and the mouse no longer steal the focus from the controller (the pointer hides while you use the controller and comes back when you move the mouse), and there are navigation sounds (you can turn them off in Settings).
 
 ## New in 2.2
 
@@ -405,6 +416,8 @@ How to publish a version: [docs/RELEASING.md](docs/RELEASING.md).
 - VIceStation is made by [Nicknrss](https://github.com/Nicknrss).
 - [LARP City](https://git.larpcity.xyz/larpcity/larp), by the LarpCity team: the compatibility layer that makes all of this possible. VIceStation only downloads, validates and starts the official builds.
 - [VODKA](https://github.com/skuza-oss/vodka), by skuza-oss: the RTX fork of LARP City.
+- The built-in Leonida map: map image and landmarks from [GTADB.ORG](https://map.gtadb.org) (GTA VI Map Tiles and Landmarks Data, CC BY 4.0); collectibles, activities, services and region outlines from the [Open GTA 6 Map](https://github.com/fbritoferreira/gta6) by fbritoferreira and contributors (CC BY 4.0); category icons from [Lucide](https://lucide.dev) (ISC). VIceStation stitched the tiles into one image and converted both datasets to its map format. Details in `assets/map/LICENSE.txt`.
+- Z-ROX, the engine under VIceMenu, used with its author's permission.
 - VIceStation is released under the [GPL-3.0](LICENSE), the same license as LARP City.
 
 Trademarks and game names mentioned here belong to their respective owners. This project is not affiliated with them.

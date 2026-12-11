@@ -6,7 +6,22 @@
  * não depende do contexto do app: recebe o texto traduzido (t), o idioma e a função que aplica as ações.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { allMarkers, CUSTOM_CATEGORY, CUSTOM_COLOR, localText, MAX_NOTE, progressCounts, type MapAction, type MapMarker, type MapState } from '../../shared/map';
+import {
+  allMarkers,
+  CUSTOM_CATEGORY,
+  CUSTOM_COLOR,
+  CUSTOM_ICON,
+  iconInk,
+  indexRegions,
+  localText,
+  MAX_NOTE,
+  progressCounts,
+  regionAt,
+  type MapAction,
+  type MapMarker,
+  type MapRegion,
+  type MapState,
+} from '../../shared/map';
 import type { StringKey } from '../i18n';
 
 type T = (key: StringKey, vars?: Record<string, string | number>) => string;
@@ -33,18 +48,50 @@ interface View {
 
 const MIN_ZOOM_FACTOR = 0.5;
 const MAX_ZOOM = 4;
-const FILTER_KEY = 'vs-map-filters';
+/** Categorias ligadas, por pacote. Começa tudo desligado: o usuário liga o que quer ver. */
+const FILTER_KEY = 'vs-map-filters-2';
+/** Acima disso (marcadores na tela), desenha num canvas em vez de um botão por marcador. */
+const CANVAS_OVER = 600;
+const CHECK_ICON = ['M20 6 9 17l-5-5'];
+/** Folga desenhada em volta da tela no canvas: arrastar só desloca o desenho pronto até a folga acabar. */
+const OVERSCAN = 320;
+const sameDeps = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 
-function loadFilters(): { hidden: string[]; status: StatusFilter } {
+interface Filters {
+  packs: Record<string, string[]>;
+  status: StatusFilter;
+}
+function loadFilters(): Filters {
   try {
-    const raw = JSON.parse(localStorage.getItem(FILTER_KEY) ?? '{}') as { hidden?: unknown; status?: unknown };
-    return {
-      hidden: Array.isArray(raw.hidden) ? raw.hidden.filter((x): x is string => typeof x === 'string') : [],
-      status: raw.status === 'remaining' || raw.status === 'done' ? raw.status : 'all',
-    };
+    const raw = JSON.parse(localStorage.getItem(FILTER_KEY) ?? '{}') as { packs?: unknown; status?: unknown };
+    const packs: Record<string, string[]> = {};
+    if (raw.packs && typeof raw.packs === 'object')
+      for (const [k, v] of Object.entries(raw.packs as Record<string, unknown>)) if (Array.isArray(v)) packs[k] = v.filter((x): x is string => typeof x === 'string');
+    return { packs, status: raw.status === 'remaining' || raw.status === 'done' ? raw.status : 'all' };
   } catch {
-    return { hidden: [], status: 'all' };
+    return { packs: {}, status: 'all' };
   }
+}
+
+/** Contorno da região como caminho SVG (regra par-ímpar). */
+const regionPath = (r: MapRegion) => r.rings.map(ring => `M${ring.map(([x, y]) => `${x},${y}`).join('L')}Z`).join('');
+
+/** Bolinha da categoria com o ícone (ou a inicial), para a lista, a busca e o cartão. */
+function CatBadge({ color, icon, label, size = 18 }: { color: string; icon?: string[]; label: string; size?: number }) {
+  const ink = iconInk(color);
+  return (
+    <i className="mapv-badge" style={{ background: color, color: ink, width: size, height: size } as CSSProperties} aria-hidden="true">
+      {icon ? (
+        <svg viewBox="0 0 24 24">
+          {icon.map((d, i) => (
+            <path key={i} d={d} />
+          ))}
+        </svg>
+      ) : (
+        <b>{label.slice(0, 1).toLocaleUpperCase()}</b>
+      )}
+    </i>
+  );
 }
 
 export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = false, compact = false }: MapViewProps) {
@@ -55,20 +102,25 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
   const markers = useMemo(() => allMarkers(pack, progress), [pack, progress]);
   const counts = useMemo(() => progressCounts(pack, progress), [pack, progress]);
   const colors = useMemo(() => new Map([...pack.categories.map(c => [c.id, c.color] as const), [CUSTOM_CATEGORY, CUSTOM_COLOR]]), [pack]);
+  const icons = useMemo(() => new Map<string, string[] | undefined>([...pack.categories.map(c => [c.id, c.icon] as const), [CUSTOM_CATEGORY, CUSTOM_ICON]]), [pack]);
+  const regionIndex = useMemo(() => indexRegions(pack.regions), [pack]);
   const catName = useCallback(
     (id: string) => (id === CUSTOM_CATEGORY ? t('mapCustomCategory') : localText(pack.categories.find(c => c.id === id)?.name, locale)),
     [pack, locale, t],
   );
 
-  const [{ hidden, status }, setFilters] = useState(loadFilters);
-  const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
+  const [filters, setFilters] = useState(loadFilters);
+  const status = filters.status;
+  const shown = useMemo(() => filters.packs[pack.id] ?? [], [filters, pack.id]);
+  const shownSet = useMemo(() => new Set(shown), [shown]);
+  const setShown = useCallback((f: (prev: string[]) => string[]) => setFilters(x => ({ ...x, packs: { ...x.packs, [pack.id]: f(x.packs[pack.id] ?? []) } })), [pack.id]);
   useEffect(() => {
     try {
-      localStorage.setItem(FILTER_KEY, JSON.stringify({ hidden, status }));
+      localStorage.setItem(FILTER_KEY, JSON.stringify(filters));
     } catch {
       /* sem armazenamento */
     }
-  }, [hidden, status]);
+  }, [filters]);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [pending, setPending] = useState<{ x: number; y: number } | null>(null);
@@ -76,23 +128,26 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
   const [drawer, setDrawer] = useState(false);
 
   const q = query.trim().toLocaleLowerCase(locale);
-  const visible = useMemo(
-    () =>
-      markers.filter(m => {
-        if (hiddenSet.has(m.category)) return false;
-        const done = !!progress.done[m.id];
-        if (status === 'remaining' && done) return false;
-        if (status === 'done' && !done) return false;
-        if (q && !localText(m.name, locale).toLocaleLowerCase(locale).includes(q) && !localText(m.region, locale).toLocaleLowerCase(locale).includes(q)) return false;
-        return true;
-      }),
-    [markers, hiddenSet, status, q, progress.done, locale],
+  const statusOk = useCallback(
+    (m: MapMarker) => {
+      const done = !!progress.done[m.id];
+      return status === 'all' || (status === 'remaining' ? !done : done);
+    },
+    [progress.done, status],
   );
+  const matches = useCallback(
+    (m: MapMarker) => !q || localText(m.name, locale).toLocaleLowerCase(locale).includes(q) || localText(m.region, locale).toLocaleLowerCase(locale).includes(q),
+    [q, locale],
+  );
+  const visible = useMemo(() => markers.filter(m => shownSet.has(m.category) && statusOk(m) && matches(m)), [markers, shownSet, statusOk, matches]);
+  // A busca procura em tudo, mesmo nas categorias desligadas; escolher um resultado liga a categoria dele.
+  const results = useMemo(() => (q ? markers.filter(m => statusOk(m) && matches(m)).slice(0, 60) : []), [q, markers, statusOk, matches]);
   const sel = selected ? markers.find(m => m.id === selected) ?? null : null;
 
   // ---------- zoom e arraste ----------
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ s: 1, x: 0, y: 0 });
+  const [size, setSize] = useState({ w: 0, h: 0 });
   const viewRef = useRef(view);
   viewRef.current = view;
   const fitScale = useCallback(() => {
@@ -127,7 +182,10 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
     fit();
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setView(v => clamp(v)));
+    const ro = new ResizeObserver(() => {
+      setSize({ w: el.clientWidth, h: el.clientHeight });
+      setView(v => clamp(v));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, [fit, clamp, pack.id]);
@@ -170,7 +228,10 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
   }
   function onPointerMove(e: React.PointerEvent) {
     const prev = pointers.current.get(e.pointerId);
-    if (!prev || !gesture.current) return;
+    if (!prev || !gesture.current) {
+      if (e.pointerType === 'mouse') hoverRegion(e.clientX, e.clientY);
+      return;
+    }
     const cur = { x: e.clientX, y: e.clientY };
     pointers.current.set(e.pointerId, cur);
     if (pointers.current.size === 2 && gesture.current.pinch) {
@@ -185,8 +246,24 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
     const dx = cur.x - prev.x;
     const dy = cur.y - prev.y;
     gesture.current.moved += Math.abs(dx) + Math.abs(dy);
-    setView(v => clamp({ ...v, x: v.x + dx, y: v.y + dy }));
+    panBy(dx, dy);
   }
+  // Muitos eventos de movimento por quadro: soma e aplica uma vez por quadro (menos trabalho com muitos marcadores).
+  const panAcc = useRef({ dx: 0, dy: 0, raf: 0 });
+  function panBy(dx: number, dy: number) {
+    const acc = panAcc.current;
+    acc.dx += dx;
+    acc.dy += dy;
+    if (acc.raf) return;
+    acc.raf = requestAnimationFrame(() => {
+      const { dx: x, dy: y } = acc;
+      acc.dx = 0;
+      acc.dy = 0;
+      acc.raf = 0;
+      setView(v => clamp({ ...v, x: v.x + x, y: v.y + y }));
+    });
+  }
+  useEffect(() => () => cancelAnimationFrame(panAcc.current.raf), []);
   function onPointerUp(e: React.PointerEvent) {
     pointers.current.delete(e.pointerId);
     if (pointers.current.size === 0) {
@@ -194,7 +271,8 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
       gesture.current = null;
       // Clique sem arrastar: no marcador seleciona; no mapa, tira a seleção.
       if (g && g.moved < 6) {
-        const id = g.marker;
+        const id = g.marker ?? (useCanvas ? hitTest(e.clientX, e.clientY) : null);
+        if (!id) hoverRegion(e.clientX, e.clientY);
         setSelected(id);
         if (id) setPending(null);
         if (id && compact) setDrawer(true);
@@ -215,6 +293,7 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
   function centerOn(m: MapMarker) {
     const el = box.current;
     if (!el) return;
+    if (!shownSet.has(m.category)) setShown(prev => [...prev, m.category]);
     setView(v => {
       const s = Math.max(v.s, Math.min(MAX_ZOOM, fitScale() * 3));
       return clamp({ s, x: el.clientWidth / 2 - m.x * s, y: el.clientHeight / 2 - m.y * s });
@@ -229,18 +308,195 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
     return !err;
   }
   function toggleCategory(id: string) {
-    setFilters(f => ({ ...f, hidden: f.hidden.includes(id) ? f.hidden.filter(x => x !== id) : [...f.hidden, id] }));
+    setShown(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
   }
-  const categories = [...pack.categories.map(c => ({ id: c.id, name: localText(c.name, locale), group: localText(c.group, locale), color: c.color }))];
-  if (counts[CUSTOM_CATEGORY].total > 0 || allowCustom) categories.push({ id: CUSTOM_CATEGORY, name: t('mapCustomCategory'), group: '', color: CUSTOM_COLOR });
-  const groups = [...new Set(categories.map(c => c.group))];
+  function toggleGroup(ids: string[], on: boolean) {
+    setShown(prev => (on ? [...new Set([...prev, ...ids])] : prev.filter(x => !ids.includes(x))));
+  }
+  const hasCustom = counts[CUSTOM_CATEGORY].total > 0 || allowCustom;
+  const categories = useMemo(() => {
+    const list = pack.categories.map(c => ({ id: c.id, name: localText(c.name, locale), group: localText(c.group, locale), color: c.color, icon: c.icon }));
+    if (hasCustom) list.push({ id: CUSTOM_CATEGORY, name: t('mapCustomCategory'), group: '', color: CUSTOM_COLOR, icon: CUSTOM_ICON });
+    return list;
+  }, [pack, locale, hasCustom, t]);
+  const groups = useMemo(() => [...new Set(categories.map(c => c.group))], [categories]);
   const all = counts.all;
   const pct = all.total ? Math.round((all.done / all.total) * 100) : 0;
-  // Muitos marcadores à vista com zoom baixo: desenha menores e sem nome.
-  const dense = visible.length > 400 && view.s < fitScale() * 2;
 
-  const results = q ? visible.slice(0, 60) : [];
-  const sidebar = (
+  // Só o que está na tela (com folga) é desenhado.
+  const inView = useMemo(() => {
+    if (!size.w) return visible;
+    const pad = 40 / view.s;
+    const x0 = -view.x / view.s - pad;
+    const y0 = -view.y / view.s - pad;
+    const x1 = (size.w - view.x) / view.s + pad;
+    const y1 = (size.h - view.y) / view.s + pad;
+    return visible.filter(m => m.x >= x0 && m.x <= x1 && m.y >= y0 && m.y <= y1);
+  }, [visible, view, size]);
+  const useCanvas = inView.length > CANVAS_OVER;
+  // Muitos marcadores à vista com zoom baixo: desenha menores.
+  const dense = inView.length > 300 && view.s < fitScale() * 2;
+  const catName2 = useMemo(() => new Map(categories.map(c => [c.id, c.name] as const)), [categories]);
+
+  // ---------- canvas (muitos marcadores) ----------
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const paths = useMemo(() => {
+    const out = new Map<string, Path2D[]>();
+    if (typeof Path2D === 'undefined') return out;
+    for (const [id, icon] of icons) if (icon) out.set(id, icon.map(d => new Path2D(d)));
+    out.set('__check', CHECK_ICON.map(d => new Path2D(d)));
+    return out;
+  }, [icons]);
+  const pinRadius = dense ? 5 : 11;
+  const sprites = useRef(new Map<string, HTMLCanvasElement>());
+  // Cores ou ícones novos (outro pacote): carimbos novos.
+  useEffect(() => sprites.current.clear(), [colors, paths]);
+  const drawn = useRef<{ x: number; y: number; s: number; deps: unknown[] } | null>(null);
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = size.w + OVERSCAN * 2;
+    const ch = size.h + OVERSCAN * 2;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    if (!useCanvas) {
+      if (drawn.current) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, c.width, c.height);
+        drawn.current = null;
+      }
+      return;
+    }
+    // Só a posição mudou, e pouco: desloca o desenho pronto.
+    const deps = [visible, colors, paths, progress.done, selected, dense, size.w, size.h, catName2];
+    const d = drawn.current;
+    if (d && d.s === view.s && sameDeps(d.deps, deps) && Math.abs(view.x - d.x) < OVERSCAN * 0.8 && Math.abs(view.y - d.y) < OVERSCAN * 0.8) {
+      c.style.transform = `translate(${view.x - d.x}px, ${view.y - d.y}px)`;
+      return;
+    }
+    const w = Math.round(cw * dpr);
+    const h = Math.round(ch * dpr);
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
+    }
+    c.style.transform = '';
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    // Origem do canvas: a folga à esquerda e em cima.
+    const ox = view.x + OVERSCAN;
+    const oy = view.y + OVERSCAN;
+    const x0 = -ox / view.s;
+    const y0 = -oy / view.s;
+    const x1 = (cw - ox) / view.s;
+    const y1 = (ch - oy) / view.s;
+    const toDraw = visible.filter(m => m.x >= x0 && m.x <= x1 && m.y >= y0 && m.y <= y1);
+    drawn.current = { x: view.x, y: view.y, s: view.s, deps };
+    const r = pinRadius;
+    // Cada tipo de marcador (categoria × feito × tamanho) é desenhado uma vez num "carimbo" e copiado em cada posição.
+    const pad = 2;
+    const sprite = Math.ceil((r + pad) * 2 * dpr);
+    const spriteKey = (cat: string, done: boolean) => `${cat}|${done ? 1 : 0}|${r}|${dpr}`;
+    for (const m of toDraw) {
+      const done = !!progress.done[m.id];
+      const key = spriteKey(m.category, done);
+      if (sprites.current.has(key)) continue;
+      const sc = document.createElement('canvas');
+      sc.width = sprite;
+      sc.height = sprite;
+      const g = sc.getContext('2d')!;
+      g.scale(dpr, dpr);
+      const c0 = r + pad;
+      const color = colors.get(m.category) ?? CUSTOM_COLOR;
+      g.beginPath();
+      g.arc(c0, c0, r, 0, Math.PI * 2);
+      g.fillStyle = color;
+      g.fill();
+      g.lineWidth = dense ? 1 : 2;
+      g.strokeStyle = '#ffffff';
+      g.stroke();
+      if (!dense) {
+        const ink = iconInk(color);
+        const glyph = done ? paths.get('__check') : paths.get(m.category);
+        const k = (r * 1.24) / 24;
+        g.translate(c0 - r * 0.62, c0 - r * 0.62);
+        g.scale(k, k);
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        g.lineWidth = 2.6;
+        g.strokeStyle = ink;
+        g.fillStyle = ink;
+        if (glyph) for (const p of glyph) g.stroke(p);
+        else {
+          g.font = 'bold 15px sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText((catName2.get(m.category) ?? '?').slice(0, 1).toLocaleUpperCase(), 12, 13);
+        }
+      }
+      sprites.current.set(key, sc);
+    }
+    const half = sprite / dpr / 2;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (const m of toDraw) {
+      const done = !!progress.done[m.id];
+      const sc = sprites.current.get(spriteKey(m.category, done))!;
+      ctx.globalAlpha = done ? 0.45 : 1;
+      ctx.drawImage(sc, Math.round((ox + m.x * view.s - half) * dpr), Math.round((oy + m.y * view.s - half) * dpr));
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalAlpha = 1;
+    const selM = selected ? toDraw.find(m => m.id === selected) : undefined;
+    if (selM) {
+      ctx.beginPath();
+      ctx.arc(ox + selM.x * view.s, oy + selM.y * view.s, r + 4, 0, Math.PI * 2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
+  }, [useCanvas, visible, view, size, colors, paths, progress.done, selected, dense, pinRadius, catName2]);
+  /** Marcador sob o ponto da tela (modo canvas). */
+  function hitTest(clientX: number, clientY: number): string | null {
+    const el = box.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    let best: string | null = null;
+    let bestD = (pinRadius + 4) ** 2;
+    for (const m of inView) {
+      const d = (view.x + m.x * view.s - px) ** 2 + (view.y + m.y * view.s - py) ** 2;
+      if (d <= bestD) {
+        bestD = d;
+        best = m.id;
+      }
+    }
+    return best;
+  }
+
+  // ---------- regiões ----------
+  const [region, setRegion] = useState<MapRegion | null>(null);
+  const regionLabel = useRef<HTMLDivElement>(null);
+  const regionD = useMemo(() => (region ? regionPath(region) : ''), [region]);
+  function hoverRegion(clientX: number, clientY: number) {
+    if (!regionIndex.length) return;
+    const el = box.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const v = viewRef.current;
+    const found = regionAt(regionIndex, (clientX - rect.left - v.x) / v.s, (clientY - rect.top - v.y) / v.s);
+    setRegion(prev => (prev?.id === found?.id ? prev : found));
+    const label = regionLabel.current;
+    if (label) {
+      label.style.left = `${clientX - rect.left}px`;
+      label.style.top = `${clientY - rect.top}px`;
+    }
+  }
+  const regionOf = (m: MapMarker) => localText(m.region, locale) || localText(regionAt(regionIndex, m.x, m.y)?.name, locale);
+
+  // A lista lateral não depende do zoom nem da posição: não é refeita a cada quadro do arraste.
+  const sidebar = useMemo(() => (
     <aside className="mapv-side" data-testid="map-sidebar">
       <div className="mapv-progress">
         <div className="mapv-progress-top">
@@ -259,7 +515,7 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
           {results.map(m => (
             <li key={m.id}>
               <button onClick={() => centerOn(m)}>
-                <i style={{ background: colors.get(m.category) }} />
+                <CatBadge color={colors.get(m.category) ?? CUSTOM_COLOR} icon={icons.get(m.category)} label={catName2.get(m.category) ?? ''} size={16} />
                 <span>{localText(m.name, locale)}</span>
                 {progress.done[m.id] && <em>✓</em>}
               </button>
@@ -276,25 +532,44 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
         ))}
       </div>
       <div className="mapv-cat-actions">
-        <button className="button text" onClick={() => setFilters(f => ({ ...f, hidden: [] }))}>
+        <button className="button text" onClick={() => setShown(() => categories.map(c => c.id))} data-testid="map-show-all">
           {t('mapShowAll')}
         </button>
-        <button className="button text" onClick={() => setFilters(f => ({ ...f, hidden: categories.map(c => c.id) }))}>
+        <button className="button text" onClick={() => setShown(() => [])} data-testid="map-hide-all">
           {t('mapHideAll')}
         </button>
       </div>
       <div className="mapv-cats">
-        {groups.map(g => (
+        {groups.map((g, gi) => {
+          const ids = categories.filter(c => c.group === g).map(c => c.id);
+          const on = ids.filter(id => shownSet.has(id)).length;
+          return (
           <div key={g || '-'}>
-            {g && <div className="mapv-group">{g}</div>}
+            {g && (
+              <label className="mapv-group" data-testid={`map-group-${gi}`}>
+                <input
+                  type="checkbox"
+                  checked={on === ids.length}
+                  ref={el => {
+                    if (el) el.indeterminate = on > 0 && on < ids.length;
+                  }}
+                  onChange={() => toggleGroup(ids, on < ids.length)}
+                  aria-label={t('mapToggleGroup', { group: g })}
+                />
+                <span>{g}</span>
+                <small>
+                  {on}/{ids.length}
+                </small>
+              </label>
+            )}
             {categories
               .filter(c => c.group === g)
               .map(c => {
                 const n = counts[c.id] ?? { done: 0, total: 0 };
                 return (
-                  <label key={c.id} className={`mapv-cat${hiddenSet.has(c.id) ? ' off' : ''}`} data-testid={`map-cat-${c.id}`}>
-                    <input type="checkbox" checked={!hiddenSet.has(c.id)} onChange={() => toggleCategory(c.id)} />
-                    <i style={{ background: c.color }} />
+                  <label key={c.id} className={`mapv-cat${shownSet.has(c.id) ? '' : ' off'}`} data-testid={`map-cat-${c.id}`}>
+                    <input type="checkbox" checked={shownSet.has(c.id)} onChange={() => toggleCategory(c.id)} />
+                    <CatBadge color={c.color} icon={c.icon} label={c.name} />
                     <span>{c.name}</span>
                     <small>
                       {n.done}/{n.total}
@@ -303,7 +578,8 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
                 );
               })}
           </div>
-        ))}
+          );
+        })}
       </div>
       {pack.credit && (
         <p className="mapv-credit">
@@ -317,14 +593,17 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
         </p>
       )}
     </aside>
-  );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [pack, locale, all, pct, query, results, status, categories, groups, shownSet, counts, colors, icons, catName2, progress.done, t]);
 
   const card = sel ? (
     <MarkerCard
       key={sel.id}
       marker={sel}
       color={colors.get(sel.category) ?? CUSTOM_COLOR}
+      icon={icons.get(sel.category)}
       category={catName(sel.category)}
+      region={regionOf(sel)}
       done={!!progress.done[sel.id]}
       note={progress.notes[sel.id] ?? ''}
       t={t}
@@ -341,7 +620,9 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
       onCancel={() => setPending(null)}
       onSave={(name, description) =>
         void act({ type: 'add-custom', name, ...(description ? { description } : {}), x: pending.x, y: pending.y }).then(ok => {
-          if (ok) setPending(null);
+          if (!ok) return;
+          setPending(null);
+          if (!shownSet.has(CUSTOM_CATEGORY)) setShown(prev => [...prev, CUSTOM_CATEGORY]);
         })
       }
     />
@@ -360,30 +641,62 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onContextMenu={onContextMenu}
+          onPointerLeave={e => e.pointerType === 'mouse' && setRegion(null)}
           data-testid="map-viewport"
+          data-render={useCanvas ? 'canvas' : 'dom'}
         >
           <div className={`mapv-layer${dense ? ' dense' : ''}`} style={style}>
             <img src={imageUrl} width={W} height={H} alt="" draggable={false} />
-            {visible.map(m => (
-              <button
-                key={m.id}
-                type="button"
-                className={`mapv-pin${progress.done[m.id] ? ' done' : ''}${m.id === selected ? ' sel' : ''}`}
-                style={{ left: m.x, top: m.y, '--c': colors.get(m.category) ?? CUSTOM_COLOR } as CSSProperties}
-                data-marker={m.id}
-                title={localText(m.name, locale)}
-                aria-label={localText(m.name, locale)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setSelected(m.id);
-                  }
-                }}
-              />
-            ))}
+            {region && (
+              <svg className="mapv-region" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+                <path d={regionD} fillRule="evenodd" vectorEffect="non-scaling-stroke" />
+              </svg>
+            )}
+            {!useCanvas &&
+              inView.map(m => {
+                const color = colors.get(m.category) ?? CUSTOM_COLOR;
+                const done = !!progress.done[m.id];
+                const icon = done ? CHECK_ICON : icons.get(m.category);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`mapv-pin${done ? ' done' : ''}${m.id === selected ? ' sel' : ''}`}
+                    style={{ left: m.x, top: m.y, '--c': color, '--ink': iconInk(color) } as CSSProperties}
+                    data-marker={m.id}
+                    title={localText(m.name, locale)}
+                    aria-label={localText(m.name, locale)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelected(m.id);
+                      }
+                    }}
+                  >
+                    {icon ? (
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        {icon.map((d, i) => (
+                          <path key={i} d={d} />
+                        ))}
+                      </svg>
+                    ) : (
+                      <b aria-hidden="true">{(catName2.get(m.category) ?? '?').slice(0, 1).toLocaleUpperCase()}</b>
+                    )}
+                  </button>
+                );
+              })}
             {pending && <span className="mapv-pin pending" style={{ left: pending.x, top: pending.y, '--c': CUSTOM_COLOR } as CSSProperties} />}
           </div>
+          <canvas ref={canvas} className="mapv-canvas" style={{ left: -OVERSCAN, top: -OVERSCAN, width: size.w + OVERSCAN * 2, height: size.h + OVERSCAN * 2 }} aria-hidden="true" />
+          <div ref={regionLabel} className={`mapv-region-label${region ? ' on' : ''}`} data-testid="map-region" aria-live="polite">
+            {region ? localText(region.name, locale) : ''}
+          </div>
         </div>
+        {!q && !categories.some(c => shownSet.has(c.id) && (counts[c.id]?.total ?? 0) > 0) && (
+          <div className="mapv-pick" data-testid="map-pick">
+            {t('mapPickCategories')}
+          </div>
+        )}
         <div className="mapv-tools">
           {compact && (
             <button className="mapv-tool" onClick={() => setDrawer(d => !d)} aria-label={t('mapFilters')} title={t('mapFilters')} data-testid="map-drawer">
@@ -415,7 +728,9 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
 function MarkerCard(props: {
   marker: MapMarker;
   color: string;
+  icon?: string[];
   category: string;
+  region: string;
   done: boolean;
   note: string;
   t: T;
@@ -429,12 +744,12 @@ function MarkerCard(props: {
   const { marker: m, t, locale } = props;
   const [note, setNote] = useState(props.note);
   useEffect(() => setNote(props.note), [props.note]);
-  const region = localText(m.region, locale);
+  const region = props.region;
   const description = localText(m.description, locale);
   return (
     <div className="mapv-card" data-testid="map-card">
       <div className="mapv-card-head">
-        <i style={{ background: props.color }} />
+        <CatBadge color={props.color} icon={props.icon} label={props.category} size={22} />
         <div>
           <strong data-testid="map-card-name">{localText(m.name, locale)}</strong>
           <small>
