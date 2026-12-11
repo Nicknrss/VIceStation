@@ -331,6 +331,8 @@ describe('controle', () => {
       await tap(B.up);
       assert.equal(await countSounds(), sounds1, 'sem som com a opção desligada');
       // Volume: 0 deixa mudo mesmo com os sons ligados (padrão 50).
+      // Depois de navegar com o controle, o Big Picture desliga os eventos de ponteiro: acorda o mouse antes de clicar.
+      await wakeMouse(page);
       await page.click('[data-testid="nav-sounds"]');
       await until(() => readSettings(userData).navSounds === true);
       assert.equal(readSettings(userData).soundVolume, 50);

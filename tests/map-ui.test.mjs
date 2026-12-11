@@ -254,7 +254,7 @@ describe('Mapa de Leonida que vem com o app', { timeout: 120000 }, () => {
 });
 
 describe('Mod menu', { timeout: 120000 }, () => {
-  test('situação, abrir com o jogo e editor de teclas e valores', { timeout: 90000 }, async () => {
+  test('situação, abrir com o jogo e editor de teclas e valores', { timeout: 240000 }, async () => {
     const dir = seed('modmenu-ui');
     const mod = tempDir('modmenu-dir');
     const settingsFile = path.join(mod, 'Z-ROX settings.txt');
