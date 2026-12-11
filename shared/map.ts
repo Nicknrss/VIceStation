@@ -110,6 +110,34 @@ export const IMAGE_FILE_RE = /^[A-Za-z0-9_.-]{1,100}\.(png|jpe?g|webp)$/i;
 export const emptyProgress = (): MapProgress => ({ done: {}, notes: {}, custom: [] });
 
 /** Texto no idioma pedido, com recuo para o idioma base, o inglês, o português e o primeiro disponível. */
+/**
+ * Traduções das descrições dos marcadores do mapa do VIceStation (assets/map/i18n/<idioma>.json): a chave é
+ * textKey(texto em inglês), o valor o texto no idioma. Um arquivo por idioma, carregado só para o idioma em uso.
+ */
+export type MapTexts = Record<string, string>;
+
+/** Chave curta e estável de um texto (FNV-1a de 32 bits em hex, sobre o UTF-16). */
+export function textKey(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+/** Descrição de um marcador no idioma: a tradução do arquivo de textos, senão a do próprio pacote. */
+export function markerDescription(m: { description?: LocalText }, locale: string, texts?: MapTexts | null): string {
+  const d = m.description;
+  if (d === undefined) return '';
+  if (texts) {
+    const en = typeof d === 'string' ? d : d.en;
+    const tr = en ? texts[textKey(en)] : undefined;
+    if (tr) return tr;
+  }
+  return localText(d, locale);
+}
+
 export function localText(text: LocalText | undefined, locale: string): string {
   if (text === undefined) return '';
   if (typeof text === 'string') return text;

@@ -27,7 +27,7 @@ import { startAchievementWatch } from './achievement-watch';
 import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
 import { closeMapWindow, displayRects, initMap, openMapForGame, stopMap, type MapMainDeps } from './map-main';
-import { initModMenu, modMenuThemeChanged, refreshModMenu, startModMenuForGame } from './modmenu-main';
+import { initModMenu, modMenuLanguageChanged, modMenuThemeChanged, refreshModMenu, startModMenuForGame } from './modmenu-main';
 
 // Imagem do mapa interativo (vsmap://map/image): precisa ser registrado antes do app ficar pronto.
 protocol.registerSchemesAsPrivileged([{ scheme: 'vsmap', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -45,6 +45,7 @@ import { approveAndRun, getAutoUpdateState, runAutoUpdate, runCleanReinstall, ty
 import * as larpBackups from './larp-backups';
 import { configureGameDir, getStatus, launch, onStatusChange, stopGame } from './launcher';
 import { getLogFile, initLogger, log, readTail } from './logger';
+import { scanLarpLogs } from './log-scan';
 import { importLegacy, loadSettings, updateSettings } from './settings';
 import { detectSystem } from './system';
 
@@ -166,6 +167,7 @@ function registerIpc(): void {
     if (patch && 'bigPicture' in patch) mainWindow?.setFullScreen(next.bigPicture);
     if (patch && 'discordPresence' in patch) void refreshDiscord();
     if (patch && 'modMenuTheme' in patch) modMenuThemeChanged();
+    if (patch?.language) modMenuLanguageChanged(next.language);
     return next;
   });
   handle('settings:import-legacy', (_e, data: LegacyLocalData) => {
@@ -763,6 +765,11 @@ function registerIpc(): void {
       nvHeapMb: gpu?.vendor === 'NVIDIA' ? (await nvHeapStatus(larpPaths(session.larpDir).larpExe)).mb : null,
       port: info.build?.port ?? 'larpcity',
     });
+  });
+  handle('diagnosis:log', async () => {
+    const s = loadSettings();
+    if (!s.larpDir || !fs.existsSync(s.larpDir)) return null;
+    return scanLarpLogs(s.larpDir);
   });
   handle('diagnosis:checks', async () => {
     const s = loadSettings();

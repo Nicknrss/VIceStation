@@ -2,11 +2,11 @@
  * Mapa interativo no processo principal: IPC, imagem do mapa (protocolo vsmap://), janela do mapa em outro
  * monitor, lista de monitores, QR code e a segunda tela (celular pela rede local).
  */
-import { app, BrowserWindow, dialog, net, protocol, screen, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, net, protocol, screen, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import qrcode from 'qrcode-generator';
-import type { DisplayInfo, MapAction, MapState, SecondScreenState } from '../shared/map';
+import type { DisplayInfo, MapAction, MapState, MapTexts, SecondScreenState } from '../shared/map';
 import type { IpcResult } from '../shared/types';
 import { T } from './i18n';
 import { log } from './logger';
@@ -133,37 +133,13 @@ export function initMap(deps: MapMainDeps): void {
   });
 
   handle('map:get', (): MapState => mapStore().state());
+  handle('map:texts', (_e, locale: string): MapTexts | null => (typeof locale === 'string' ? mapStore().texts(locale) : null));
   handle('map:action', (_e, action: MapAction): IpcResult<MapState> => {
     try {
       return { ok: true, data: mapStore().apply(action) };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
-  });
-  handle('map:import', async (event, kind: 'folder' | 'zip'): Promise<IpcResult<MapState> | null> => {
-    const win = BrowserWindow.fromWebContents(event.sender) ?? deps.mainWindow();
-    const opts: Electron.OpenDialogOptions =
-      kind === 'zip'
-        ? { title: T('Escolha o pacote do mapa (.zip)'), properties: ['openFile'], filters: [{ name: 'ZIP', extensions: ['zip'] }] }
-        : { title: T('Escolha a pasta do pacote do mapa (com map.json)'), properties: ['openDirectory'] };
-    const forced = process.env.VICE_STATION_TEST_MAP_IMPORT;
-    const picked = forced ? { canceled: false, filePaths: [forced] } : win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
-    if (picked.canceled || !picked.filePaths[0]) return null;
-    try {
-      const state = await mapStore().importPack(picked.filePaths[0]);
-      log('info', `Pacote do mapa importado: ${state.pack?.id} (${state.pack?.markers.length} marcadores)`);
-      await syncSecondScreen();
-      return { ok: true, data: state };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      log('warn', 'Importar pacote do mapa falhou:', message);
-      return { ok: false, error: message };
-    }
-  });
-  handle('map:remove-pack', async (): Promise<MapState> => {
-    const s = mapStore().removeUserPack();
-    await syncSecondScreen();
-    return s;
   });
   handle('second-screen:get', (): SecondScreenState => second!.state());
   handle('second-screen:set', async (_e, enabled: boolean): Promise<SecondScreenState> => {

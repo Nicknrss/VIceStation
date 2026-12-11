@@ -5,7 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { createRequire } from 'node:module';
-import { cleanup, makeMapPack, makeMapPackZip, ROOT, tempDir } from './_helpers.mjs';
+import { cleanup, makeMapPack, ROOT, tempDir } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const { validatePack, applyAction, progressCounts, emptyProgress, cleanProgress, localText, indexRegions, regionAt, iconInk } = require(path.join(ROOT, 'build/shared/map.js'));
@@ -92,36 +92,23 @@ test('ações: feito, nota, marcador próprio; contagem por categoria', () => {
   assert.deepEqual(cleanProgress({ done: { m1: 'x', 5: 1 }, notes: 'a', custom: [{}] }).custom, []);
 });
 
-test('MapStore: importa .zip, grava o progresso e troca o pacote', async () => {
+test('MapStore: usa o mapa do VIceStation, grava o progresso e avisa', () => {
   const userData = tempDir('mapstore');
-  const zip = path.join(tempDir('mapzip'), 'pack.zip');
-  makeMapPackZip(zip);
-  const store = new MapStore({ userData, bundledDir: path.join(userData, 'nada'), invalidMessage: d => `inválido: ${d}` });
-  assert.equal(store.state().pack, null);
+  assert.equal(new MapStore({ userData, bundledDir: path.join(userData, 'nada') }).state().pack, null);
+  const bundledDir = tempDir('mapstore-bundled');
+  makeMapPack(bundledDir);
+  const store = new MapStore({ userData, bundledDir });
   let events = 0;
   store.onChange(() => events++);
-  const s = await store.importPack(zip);
-  assert.equal(s.source, 'user');
+  const s = store.state();
+  assert.equal(s.source, 'bundled');
   assert.equal(s.pack.markers.length, 3);
-  assert.ok(fs.existsSync(store.imagePath()));
+  assert.equal(store.imagePath(), path.join(bundledDir, 'map.png'));
   store.apply({ type: 'done', id: 'm3', done: true });
   const saved = JSON.parse(fs.readFileSync(path.join(userData, 'map-progress.json'), 'utf8'));
   assert.ok(saved.packs['test-map'].done.m3);
-  assert.equal(events, 2);
-  // Pacote ruim não substitui o bom.
-  const broken = tempDir('mapbroken');
-  fs.writeFileSync(path.join(broken, 'map.json'), '{"format":1}');
-  await assert.rejects(store.importPack(broken), /^Error: inválido: /);
-  assert.equal(store.state().pack.id, 'test-map');
-  // Sem a imagem: recusa.
-  const noImage = tempDir('mapnoimg');
-  makeMapPack(noImage);
-  fs.rmSync(path.join(noImage, 'map.png'));
-  await assert.rejects(store.importPack(noImage), /map\.png/);
-  // Remover volta a "sem mapa", mas o progresso fica guardado para quando o pacote voltar.
-  assert.equal(store.removeUserPack().pack, null);
-  await store.importPack(zip);
-  assert.ok(store.state().progress.done.m3);
+  assert.equal(events, 1);
+  assert.ok(new MapStore({ userData, bundledDir }).state().progress.done.m3, 'o progresso fica guardado');
 });
 
 function request(port, method, p, { body, type } = {}) {
@@ -137,25 +124,17 @@ function request(port, method, p, { body, type } = {}) {
   });
 }
 
-test('mapa do app x importado: cópia velha do mesmo mapa cede para o do app; outro mapa importado vale', () => {
+test('pacote importado numa versão antiga: ignorado, vale só o mapa do VIceStation', () => {
   const userData = tempDir('prio');
   const bundledDir = tempDir('prio-bundled');
   makeMapPack(bundledDir, { id: 'leonida', markers: 5 });
-  // Importado antes da 2.5: o mesmo mapa (mesmo id), versão velha.
-  makeMapPack(path.join(userData, 'map', 'pack'), { id: 'leonida', markers: 2 });
+  makeMapPack(path.join(userData, 'map', 'pack'), { id: 'outro', markers: 2 });
   let store = new MapStore({ userData, bundledDir });
   assert.equal(store.state().source, 'bundled');
-  assert.equal(store.state().pack.markers.length, 5);
-  assert.equal(store.imagePath(), path.join(bundledDir, 'map.png'));
-  // Outro mapa importado continua tendo prioridade.
-  fs.rmSync(path.join(userData, 'map', 'pack'), { recursive: true });
-  makeMapPack(path.join(userData, 'map', 'pack'), { id: 'outro', markers: 2 });
-  store = new MapStore({ userData, bundledDir });
-  assert.equal(store.state().source, 'user');
-  assert.equal(store.state().pack.id, 'outro');
-  // Sem mapa no app: o importado, mesmo com o id do mapa do app.
+  assert.equal(store.state().pack.id, 'leonida');
+  // Sem o mapa do app, não cai no importado.
   store = new MapStore({ userData, bundledDir: path.join(userData, 'nada') });
-  assert.equal(store.state().source, 'user');
+  assert.equal(store.state().pack, null);
 });
 
 test('segunda tela: página, estado, imagem, ações por JSON e eventos ao vivo', async () => {

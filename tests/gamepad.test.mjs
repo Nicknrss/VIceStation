@@ -276,7 +276,9 @@ describe('controle', () => {
       await page.locator('.bp-tile[data-page="settings"]').focus();
       await tap(B.a);
       await page.waitForSelector('[data-testid="bp-rail"] .bp-rail-item.active[data-page="settings"]');
-      await page.waitForSelector('[data-testid="gamepad-card"]');
+      // Aparência é a aba que abre primeiro: os sons ficam nela.
+      await page.waitForSelector('[data-testid="settings-tab-look"][aria-selected="true"]');
+      await page.waitForSelector('[data-testid="sounds-card"]');
       // Um item da página encostado à esquerda, no meio da página: subindo até o topo, o foco nunca vai ao menu.
       await page.locator('[data-testid="nav-sounds"]').focus();
       await page.locator('[data-testid="nav-sounds"]').evaluate(e => e.scrollIntoView({ block: 'center' }));
@@ -328,6 +330,19 @@ describe('controle', () => {
       await tap(B.down);
       await tap(B.up);
       assert.equal(await countSounds(), sounds1, 'sem som com a opção desligada');
+      // Volume: 0 deixa mudo mesmo com os sons ligados (padrão 50).
+      await page.click('[data-testid="nav-sounds"]');
+      await until(() => readSettings(userData).navSounds === true);
+      assert.equal(readSettings(userData).soundVolume, 50);
+      await page.locator('[data-testid="sound-volume"]').focus();
+      await page.keyboard.press('Home');
+      await until(() => readSettings(userData).soundVolume === 0);
+      await page.waitForFunction(() => document.querySelector('[data-testid="sound-test"]').disabled);
+      const sounds2 = await countSounds();
+      await page.locator('[data-testid="nav-sounds"]').focus();
+      await tap(B.down);
+      await tap(B.up);
+      assert.equal(await countSounds(), sounds2, 'volume 0: sem som');
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);
@@ -372,7 +387,7 @@ describe('controle', () => {
       }
       assert.equal((await shell()).pe, 'auto');
       await page.click('.bp-tile[data-page="settings"]');
-      await page.waitForSelector('[data-testid="gamepad-card"]');
+      await page.waitForSelector('[data-testid="settings-tabs"]');
       // A rodinha também devolve.
       await press(page, B.down);
       await until(async () => (await input()) === 'pad');
@@ -392,6 +407,7 @@ describe('controle', () => {
       await page.click('[data-palette-choice="xbox"]');
       await page.waitForSelector('body[data-palette="xbox"]');
       await until(() => readSettings(userData).palette === 'xbox');
+      await page.click('[data-testid="settings-tab-pad"]');
       await page.click('[data-testid="gamepad-nav"]');
       await page.waitForSelector('[data-testid="gamepad-nav"]:not(:checked)');
       await until(() => readSettings(userData).gamepadNav === false);

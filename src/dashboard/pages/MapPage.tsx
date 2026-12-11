@@ -1,69 +1,37 @@
 import { useEffect, useState } from 'react';
-import { api, errorMessage } from '../../api';
-import { localText } from '../../../shared/map';
+import { api } from '../../api';
 import { MapView } from '../../map/MapView';
-import { displayName, mapAction, mapImageUrl, useDisplays, useMapState, useSecondScreen } from '../../map/useMap';
+import { displayName, mapAction, mapImageUrl, useDisplays, useMapState, useMapTexts, useSecondScreen } from '../../map/useMap';
 import { useApp } from '../../state/AppContext';
 
 /** Aba Mapa: o tracker, a janela em outro monitor e a segunda tela (celular). */
 export function MapPage() {
   const { t, locale } = useApp();
   const state = useMapState();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-
-  async function importPack(kind: 'folder' | 'zip') {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const r = await api.importMapPack(kind);
-      if (r) setMessage(r.ok ? { ok: true, text: t('mapImported', { name: localText(r.data?.pack?.name, locale), n: r.data?.pack?.markers.length ?? 0 }) } : { ok: false, text: r.error ?? '' });
-    } catch (error) {
-      setMessage({ ok: false, text: errorMessage(error) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
+  const texts = useMapTexts(locale);
   if (!state) return <div className="map-page" aria-busy="true" />;
-  const feedback = message && (
-    <p className={message.ok ? 'ok-text' : 'error-text'} role="status" data-testid="map-message">
-      {message.text}
-    </p>
-  );
-
   if (!state.pack)
     return (
       <div className="map-page" data-testid="map-page">
         <article className="settings-card map-empty" data-testid="map-empty">
           <h2>{t('mapEmptyTitle')}</h2>
-          <p>{t('mapEmptyText')}</p>
-          <div className="button-row">
-            <button className="button primary" disabled={busy} onClick={() => void importPack('zip')} data-testid="map-import-zip">
-              {t('mapImportZip')}
-            </button>
-            <button className="button secondary" disabled={busy} onClick={() => void importPack('folder')} data-testid="map-import-folder">
-              {t('mapImportFolder')}
-            </button>
-          </div>
-          {feedback}
+          <p>{t('mapMissingText')}</p>
         </article>
       </div>
     );
 
   return (
     <div className="map-page" data-testid="map-page">
-      <MapToolbar busy={busy} onImport={k => void importPack(k)} userPack={state.source === 'user'} />
-      {feedback}
+      <MapToolbar />
       <div className="map-frame">
-        <MapView state={state} imageUrl={mapImageUrl(state)} t={t} locale={locale} onAction={mapAction} allowCustom />
+        <MapView state={state} imageUrl={mapImageUrl(state)} t={t} locale={locale} onAction={mapAction} allowCustom texts={texts} />
       </div>
       <SecondScreenCard />
     </div>
   );
 }
 
-function MapToolbar({ busy, onImport, userPack }: { busy: boolean; onImport(kind: 'folder' | 'zip'): void; userPack: boolean }) {
+function MapToolbar() {
   const { t } = useApp();
   const displays = useDisplays();
   const [target, setTarget] = useState<string>('');
@@ -83,16 +51,6 @@ function MapToolbar({ busy, onImport, userPack }: { busy: boolean; onImport(kind
         <button className="button secondary" onClick={() => void api.openMapWindow(target ? Number(target) : null)} data-testid="map-open-window">
           ⧉ {t('mapOpenWindow')}
         </button>
-      </div>
-      <div className="map-toolbar-group">
-        <button className="button text" disabled={busy} onClick={() => onImport('zip')} data-testid="map-import-other">
-          {t('mapImportOther')}
-        </button>
-        {userPack && (
-          <button className="button text" disabled={busy} onClick={() => void api.removeMapPack()} data-testid="map-remove-pack">
-            {t('mapRemovePack')}
-          </button>
-        )}
       </div>
     </div>
   );

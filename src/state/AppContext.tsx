@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { AppInfo, EffectiveTheme, Locale, Settings, SettingsPatch } from '../../shared/types';
 import { createT, matchLocale, type TFunction } from '../i18n';
 import { api } from '../api';
+import { setSoundVolume } from '../gamepad/sounds';
 
 interface AppState {
   info: AppInfo;
@@ -51,6 +52,7 @@ export function AppProvider({ info, initial, children }: { info: AppInfo; initia
   useEffect(() => {
     document.body.dataset.palette = settings.palette;
   }, [settings.palette]);
+  useEffect(() => setSoundVolume(settings.soundVolume ?? 50), [settings.soundVolume]);
 
   useEffect(() => {
     document.documentElement.lang = locale;

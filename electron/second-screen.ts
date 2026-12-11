@@ -161,6 +161,7 @@ export class SecondScreen {
       const p = url.pathname;
       if (req.method === 'GET' && p === '/api/state') return this.json(res, 200, { state: this.opts.store.state(), locale: this.opts.locale() });
       if (req.method === 'GET' && p === '/api/image') return this.image(res);
+      if (req.method === 'GET' && p === '/api/texts') return this.json(res, 200, this.opts.store.texts(url.searchParams.get('lang') ?? ''));
       if (req.method === 'GET' && p === '/api/events') return this.events(req, res);
       if (req.method === 'POST' && p === '/api/action') return await this.action(req, res);
       if (req.method === 'GET' || req.method === 'HEAD') return this.file(res, p === '/' ? '/second.html' : p);

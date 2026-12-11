@@ -16,7 +16,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyZroxPatch, parseZroxSettings, zroxLogStatus, type ModMenuState, type ZroxSettings } from '../shared/modmenu';
-import { applyZroxTheme } from '../shared/zroxTheme';
+import { applyZroxTheme, ZROX_LANGUAGE } from '../shared/zroxTheme';
+import { applyZroxRenames } from '../shared/zroxRename';
 import type { IpcResult } from '../shared/types';
 import { T } from './i18n';
 import { log } from './logger';
@@ -53,6 +54,11 @@ function sha256(data: Uint8Array | string): string | null {
   }
 }
 
+function finishTheme(data: Uint8Array): Uint8Array {
+  theme = 'on';
+  return data;
+}
+
 /**
  * O executável a instalar: o que vem com o app, com o visual do VIceMenu no overlay do jogo (nome e cores),
  * se a opção estiver ligada e a versão do Z-ROX aceitar. Senão, o original, sem mudar nada.
@@ -64,9 +70,15 @@ function wantedExe(bundled: string): Uint8Array {
     return original;
   }
   try {
-    const themed = applyZroxTheme(original);
-    theme = 'on';
-    return themed;
+    const lang = zroxLanguage();
+    const themed = applyZroxTheme(original, lang);
+    // O nome VIceMenu também nos textos do menu e nas notificações; se esta versão não tiver as frases, só o visual.
+    try {
+      return finishTheme(applyZroxRenames(themed, lang));
+    } catch (error) {
+      log('warn', 'Mod menu: os textos não foram renomeados:', error instanceof Error ? error.message : String(error));
+    }
+    return finishTheme(themed);
   } catch (error) {
     theme = 'unsupported';
     log('warn', 'Mod menu: o visual do VIceMenu não se aplica a este Z-ROX.exe:', error instanceof Error ? error.message : String(error));
@@ -151,6 +163,7 @@ function broadcast(s: ModMenuState): void {
 
 /** Abre o Z-ROX.exe com argumentos. O injetor (sem argumentos ou --early) fica registrado como "loader". */
 function run(deps: ModMenuDeps, args: string[], track: boolean): IpcResult<null> {
+  if (args[0] !== '--unload') adoptAppLanguage();
   if (!ensureModMenuInstalled()) return { ok: false, error: T('O Z-ROX.exe não foi encontrado. O antivírus pode tê-lo removido: restaure-o e permita na quarentena, ou reinstale o VIceStation.') };
   if (track && loader && loader.exitCode === null && loader.signalCode === null) return { ok: true, data: null };
   try {
@@ -176,6 +189,36 @@ function run(deps: ModMenuDeps, args: string[], track: boolean): IpcResult<null>
     lastError = error instanceof Error ? error.message : String(error);
     return { ok: false, error: lastError };
   }
+}
+
+/** Idioma do menu: o do Z-ROX settings.txt; sem o arquivo, o do VIceStation. */
+function zroxLanguage(): string {
+  const v = readZroxSettings()?.entries.find(e => e.name === 'language')?.value;
+  return v || ZROX_LANGUAGE[loadSettings().language] || 'en';
+}
+
+/** Grava o idioma do menu no Z-ROX settings.txt (o menu relê em segundos). Só se o arquivo já existe. */
+function writeZroxLanguage(lang: string): boolean {
+  const s = readZroxSettings();
+  const entry = s?.entries.find(e => e.name === 'language');
+  if (!s || !entry || entry.value === lang || !s.languages.includes(lang)) return false;
+  try {
+    const file = settingsPath();
+    const next = applyZroxPatch(fs.readFileSync(file, 'utf8'), { language: lang });
+    fs.writeFileSync(`${file}.tmp`, next, 'utf8');
+    fs.renameSync(`${file}.tmp`, file);
+    log('info', `Mod menu: idioma do menu = ${lang}`);
+    return true;
+  } catch (error) {
+    log('warn', 'Mod menu: o idioma não foi gravado:', error instanceof Error ? error.message : String(error));
+    return false;
+  }
+}
+
+/** Menu ainda no inglês padrão e o VIceStation em outro idioma: passa para o do VIceStation. */
+function adoptAppLanguage(): void {
+  const want = ZROX_LANGUAGE[loadSettings().language] ?? 'en';
+  if (want !== 'en' && readZroxSettings()?.entries.find(e => e.name === 'language')?.value === 'en') writeZroxLanguage(want);
 }
 
 function readZroxSettings(): ZroxSettings | null {
@@ -212,6 +255,8 @@ export function initModMenu(d: ModMenuDeps): void {
       fs.writeFileSync(tmp, next, 'utf8');
       fs.renameSync(tmp, file);
       log('info', `Mod menu: ${Object.keys(patch).length} configuração(ões) alterada(s)`);
+      // Outro idioma: os textos fixos do overlay acompanham (valem na próxima vez que o menu entrar no jogo).
+      if ('language' in patch) ensureModMenuInstalled();
       return { ok: true, data: parseZroxSettings(next) };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
@@ -229,6 +274,14 @@ export function startModMenuForGame(): void {
 /** A opção do visual mudou: reinstala o executável (vale a partir da próxima vez que o menu entrar no jogo). */
 export function modMenuThemeChanged(): void {
   ensureModMenuInstalled();
+  if (deps) void state(deps).then(broadcast);
+}
+
+/** O idioma do VIceStation mudou: o menu e os textos do overlay vão junto. */
+export function modMenuLanguageChanged(locale: string): void {
+  const lang = ZROX_LANGUAGE[locale];
+  if (lang) writeZroxLanguage(lang);
+  if (fs.existsSync(exePath())) ensureModMenuInstalled();
   if (deps) void state(deps).then(broadcast);
 }
 

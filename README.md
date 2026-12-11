@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/Nicknrss/VIceStation/releases/latest"><b>⬇ Download for Windows</b></a> ·
-  <a href="#whats-new-in-25">What's new</a> ·
+  <a href="#whats-new-in-26">What's new</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="#faq">FAQ</a>
 </p>
@@ -31,7 +31,7 @@
 ## Contents
 
 - [What is VIceStation?](#what-is-vicestation)
-- [What's new in 2.5](#whats-new-in-25)
+- [What's new in 2.6](#whats-new-in-26)
 - [Get started](#get-started)
 - [Install and update LARP City](#install-and-update-larp-city)
 - [Aim for 60 FPS](#aim-for-60-fps)
@@ -66,16 +66,15 @@
 
 What it is **not**: it is not the game (no game files are included or downloaded), it is not LARP City (LARP's program files are never changed) and it is not official.
 
-## What's new in 2.5
+## What's new in 2.6
 
 | | |
 | --- | --- |
-| 🗺️ **The Leonida map is built in** | Open the **Map** tab and it is there: 9,700+ markers in 60 categories and 10 regions. Nothing to download or import. |
-| 📍 **Regions and icons** | Hover the map to see which region you are in. Every category has its own icon, not just a colour, so colour-blind players can tell them apart. |
-| 🎛️ **A tidy map** | It starts with every category off: turn on what you are looking for, one by one or a whole group (*Collectibles*, *Activities*…) at a time. |
-| ⚡ **Much faster** | Thousands of markers on screen and dragging stays smooth. |
-| 🧪 **VIceMenu** | The mod menu now has its own name and look, in VIceStation and inside the game. Features switch on instantly, and you can open it in the game with a controller combination. |
-| 🎮 **Big Picture, smoother** | The side menu no longer steals the focus, the mouse pointer hides while you use the controller, and there are navigation sounds (you can turn them off). |
+| 🩺 **Game errors explained** | Diagnostics reads the logs of your last game and explains every warning and error from LARP and VODKA in your language, with what to do. |
+| 🧪 **VIceMenu everywhere** | The menu in the game says VIceMenu, its notifications and labels follow your language, and it only enters the game with it. |
+| 🟡 **Gold palette** | Black and gold, Vice City luxury. |
+| ⚙️ **Tidier settings** | Settings in tabs (Look, Playing, Controller, My PC, Help), a Sounds section with volume, and the LARP options in Game settings. |
+| 🗺️ **The map in your language** | Categories in all 14 languages, and only VIceStation's own Leonida map. |
 
 Everything else, version by version: [CHANGELOG.md](CHANGELOG.md).
 
@@ -137,7 +136,6 @@ The **Map** tab is a tracker for everything there is to find in Leonida, and it 
   - **Open in a window** puts the map in its own window, on the monitor you pick. With two or more monitors, **Play** can open the game on one and the map on the other.
   - **Second screen on your phone:** open the address shown in the Map tab (or scan its QR code) in your phone's browser, on the same Wi-Fi. What you mark on the phone shows up on the PC right away, and the other way around.
 - **Smooth with everything on.** Only what is on screen is drawn, and dragging moves a ready-made picture instead of redrawing thousands of markers.
-- **Your own map packs.** **Import another pack** (a `map.json` plus its image, as a folder or `.zip`; format in [`shared/map.ts`](shared/map.ts)) replaces the built-in map until you remove it. Your progress on each map is kept separately.
 
 The built-in map is made from open data: the map image and landmarks from [GTADB.ORG](https://map.gtadb.org), and the collectibles, activities, services and regions from the [Open GTA 6 Map](https://github.com/fbritoferreira/gta6), both under CC BY 4.0. See [Credits](#credits-and-license).
 
@@ -147,11 +145,11 @@ The built-in map is made from open data: the map image and landmarks from [GTADB
 
 **VIceMenu** is a cheat menu for **single player**: invincibility, super jump, noclip, flying car, infinite ammo, never wanted, vehicles and weapons on demand, time and weather, teleport and much more. It runs inside the game; VIceStation is where you set it up.
 
-- **Put it in the game.** **Inject now** while the game is running, or turn on **Open the mod menu with the game** so it gets in before the intro videos. **Unload** takes it out and undoes what it turned on. The tab shows whether it is in the game.
+- **Put it in the game.** Turn on **Open the mod menu with the game** and it gets in before the intro videos. **Unload** takes it out and undoes what it turned on. The tab shows whether it is in the game.
 - **Open it in the game** with **F4**, or with the controller. In the **Controller** tab, pick the combination on big cards (**RB + ←**, the default, **LB + RB**, **L3 + R3** or **View + Menu**), or choose **Make my own** and just press the buttons on your controller.
 - **Features that switch on instantly.** The **Features** tab lists everything that can stay on (player, damage proofs, vehicles, weapons, money and police, world, camera…). Flip a switch and, with the game open, it takes effect within seconds; whatever you leave on is on again next time.
 - **Values, keys and more.** Speeds, jump height, spawn distances, the menu's own keys and controller buttons, and its language, with the range the author tested next to each value.
-- **Its own look in the game.** The menu inside the game shows the **VIceMenu** name in VIceStation's Vice City colours. Turn off **VIceMenu look in the game** to use the engine's original look.
+- **Its own look in the game.** The menu inside the game shows the **VIceMenu** name in VIceStation's Vice City colours, its notifications say VIceMenu, and it speaks VIceStation's language. Turn off **VIceMenu look in the game** to use the engine's original look.
 
 Under the hood, VIceMenu runs on the **Z-ROX** engine, used with its author's permission. VIceStation starts it hidden (its own window never opens) and talks to it through its settings file.
 
@@ -228,6 +226,7 @@ All 55 achievements (1,000 G) with gamerscore, hidden secrets and an unlock noti
 
 - **Crashes explained.** When the game closes with an error, the **Troubleshooter** reads the exit code and LARP's logs, says what happened and offers the fix from LARP's guide in one click: the NVIDIA shader heap, lower texture streaming, the Series S profile, or a clean reinstall that keeps only your saves (for `-2147483645`).
 - **Problems caught before you play:** a card without DirectX 12 Ultimate, a missing texture database, the wrong GPU on laptops, VRAM limits, the blocky-shadow setting.
+- **Game errors explained.** The last game's logs (LARP and VODKA) are read and every warning or error is explained in your language, with what to do and how often it happened. The ones that can close the game come first.
 - **Logs for a bug report** packed with LARP's own `zip-logs`. Check the contents before sharing.
 
 ## Make it yours
@@ -243,7 +242,7 @@ All 55 achievements (1,000 G) with gamerscore, hidden secrets and an unlock noti
   </tr>
 </table>
 
-- **Five palettes:** Graphite, Vice City, Sunset, Leonida and XBOX, each in light and dark (colours only, no artwork or fonts from the game).
+- **Six palettes:** Graphite, Vice City, Sunset, Leonida, XBOX and Gold, each in light and dark (colours only, no artwork or fonts from the game).
 - **14 languages:** English, Português, Español, Français, Deutsch, Italiano, 日本語, 简体中文, 한국어, Русский, Polski, Türkçe, Nederlands and العربية (right-to-left), including every LARP setting and error message.
 - **Discord status:** while you play, your profile shows the game, the session time and your achievements.
 - **Stays out of the way:** it minimizes while you play and comes back when the game closes.
@@ -271,7 +270,7 @@ That depends on your card. VIceStation aims for 60 on screen (30 rendered plus 2
 <details>
 <summary><b>Do I need to download the map?</b></summary>
 
-No. The Leonida map comes with VIceStation. If you import another pack, it takes its place until you remove it.
+No. The Leonida map comes with VIceStation, ready to use.
 </details>
 
 <details>

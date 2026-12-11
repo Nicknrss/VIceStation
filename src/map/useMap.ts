@@ -3,6 +3,20 @@ import type { DisplayInfo, MapAction, MapState, SecondScreenState } from '../../
 import { api, errorMessage } from '../api';
 
 /** Estado do mapa no app, atualizado a cada mudança (de qualquer janela ou do celular). */
+/** Descrições dos marcadores no idioma do app (assets/map/i18n). */
+export function useMapTexts(locale: string): Record<string, string> | null {
+  const [texts, setTexts] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setTexts(null);
+    void api.getMapTexts(locale).then(t => alive && setTexts(t));
+    return () => {
+      alive = false;
+    };
+  }, [locale]);
+  return texts;
+}
+
 export function useMapState(): MapState | null {
   const [state, setState] = useState<MapState | null>(null);
   useEffect(() => {

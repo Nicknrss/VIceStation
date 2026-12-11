@@ -150,16 +150,6 @@ export function ModMenuPage() {
         </label>
         <div className="button-row">
           <button
-            className="button primary"
-            disabled={!state.installed || state.loaderRunning}
-            onClick={() =>
-              void run(() => api.modMenuInject(), "modInjectStarted")
-            }
-            data-testid="modmenu-inject"
-          >
-            {state.loaderRunning ? t("modInjecting") : t("modInject")}
-          </button>
-          <button
             className="button secondary"
             disabled={!state.installed || !state.gameRunning}
             onClick={() =>

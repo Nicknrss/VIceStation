@@ -21,6 +21,8 @@ import {
   type MapMarker,
   type MapRegion,
   type MapState,
+  markerDescription,
+  type MapTexts,
 } from '../../shared/map';
 import type { StringKey } from '../i18n';
 
@@ -38,6 +40,8 @@ export interface MapViewProps {
   allowCustom?: boolean;
   /** Layout de celular: lista em gaveta sobre o mapa. */
   compact?: boolean;
+  /** Descrições dos marcadores no idioma (assets/map/i18n). */
+  texts?: MapTexts | null;
 }
 
 interface View {
@@ -46,7 +50,8 @@ interface View {
   y: number;
 }
 
-const MIN_ZOOM_FACTOR = 0.5;
+/** Menor zoom: o mapa inteiro na tela (nunca menor). */
+const MIN_ZOOM_FACTOR = 1;
 const MAX_ZOOM = 4;
 /** Categorias ligadas, por pacote. Começa tudo desligado: o usuário liga o que quer ver. */
 const FILTER_KEY = 'vs-map-filters-2';
@@ -94,7 +99,7 @@ function CatBadge({ color, icon, label, size = 18 }: { color: string; icon?: str
   );
 }
 
-export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = false, compact = false }: MapViewProps) {
+export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = false, compact = false, texts = null }: MapViewProps) {
   const pack = state.pack!;
   const progress = state.progress;
   const W = pack.image.width;
@@ -165,9 +170,9 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
       const ch = el.clientHeight;
       const iw = W * s;
       const ih = H * s;
-      // Sempre sobra parte da imagem à vista.
-      const x = iw <= cw ? (cw - iw) / 2 : Math.min(cw * 0.5, Math.max(cw * 0.5 - iw, v.x));
-      const y = ih <= ch ? (ch - ih) / 2 : Math.min(ch * 0.5, Math.max(ch * 0.5 - ih, v.y));
+      // Sem borda vazia: no eixo em que a imagem é maior que a tela, ela sempre cobre a tela; no outro, fica no meio.
+      const x = iw <= cw ? (cw - iw) / 2 : Math.min(0, Math.max(cw - iw, v.x));
+      const y = ih <= ch ? (ch - ih) / 2 : Math.min(0, Math.max(ch - ih, v.y));
       return { s, x, y };
     },
     [W, H, fitScale],
@@ -608,6 +613,7 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
       note={progress.notes[sel.id] ?? ''}
       t={t}
       locale={locale}
+      texts={texts}
       canRemove={allowCustom && sel.category === CUSTOM_CATEGORY}
       onClose={() => setSelected(null)}
       onToggle={() => void act({ type: 'done', id: sel.id, done: !progress.done[sel.id] })}
@@ -646,7 +652,7 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
           data-render={useCanvas ? 'canvas' : 'dom'}
         >
           <div className={`mapv-layer${dense ? ' dense' : ''}`} style={style}>
-            <img src={imageUrl} width={W} height={H} alt="" draggable={false} />
+            <img src={imageUrl} width={W} height={H} alt="" draggable={false} onLoad={e => edgeColor(e.currentTarget, box.current)} />
             {region && (
               <svg className="mapv-region" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
                 <path d={regionD} fillRule="evenodd" vectorEffect="non-scaling-stroke" />
@@ -735,6 +741,7 @@ function MarkerCard(props: {
   note: string;
   t: T;
   locale: string;
+  texts: MapTexts | null;
   canRemove: boolean;
   onClose(): void;
   onToggle(): void;
@@ -745,7 +752,7 @@ function MarkerCard(props: {
   const [note, setNote] = useState(props.note);
   useEffect(() => setNote(props.note), [props.note]);
   const region = props.region;
-  const description = localText(m.description, locale);
+  const description = markerDescription(m, locale, props.texts);
   return (
     <div className="mapv-card" data-testid="map-card">
       <div className="mapv-card-head">
@@ -808,4 +815,29 @@ function NewMarkerCard({ t, onCancel, onSave }: { t: T; onCancel(): void; onSave
       </div>
     </form>
   );
+}
+
+/**
+ * Pinta o fundo do mapa com a cor da borda da imagem (o mar, no de Leonida): as faixas ao lado, quando a tela
+ * tem outro formato que o mapa, parecem continuação dele em vez de cinza.
+ */
+function edgeColor(img: HTMLImageElement, el: HTMLElement | null) {
+  if (!el) return;
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 8;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) return;
+    let r = 0, gr = 0, b = 0, n = 0;
+    for (const [sx, sy] of [[0, 0], [img.naturalWidth - 4, 0], [0, img.naturalHeight - 4], [img.naturalWidth - 4, img.naturalHeight - 4], [0, img.naturalHeight / 2], [img.naturalWidth - 4, img.naturalHeight / 2]]) {
+      g.clearRect(0, 0, 8, 8);
+      g.drawImage(img, sx, sy, 4, 4, 0, 0, 8, 8);
+      const d = g.getImageData(4, 4, 1, 1).data;
+      if (d[3] < 200) continue;
+      r += d[0]; gr += d[1]; b += d[2]; n++;
+    }
+    if (n) el.style.setProperty('--map-edge', `rgb(${Math.round(r / n)}, ${Math.round(gr / n)}, ${Math.round(b / n)})`);
+  } catch {
+    // imagem de outra origem: fica o fundo padrão
+  }
 }

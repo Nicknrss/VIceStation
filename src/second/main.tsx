@@ -23,6 +23,18 @@ function Second() {
   const [locale, setLocale] = useState<Locale>(matchLocale(navigator.language));
   const [online, setOnline] = useState(true);
   const t = useMemo(() => createT(locale), [locale]);
+  const [texts, setTexts] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setTexts(null);
+    fetch(`/api/texts?lang=${encodeURIComponent(locale)}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => alive && setTexts(j && typeof j === 'object' ? j : null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [locale]);
 
   useEffect(() => {
     let alive = true;
@@ -98,7 +110,7 @@ function Second() {
   return (
     <div className="map-window second" data-testid="second-map">
       {banner}
-      <MapView state={state} imageUrl={`/api/image?v=${encodeURIComponent(state.imageVersion ?? '')}`} t={t} locale={locale} onAction={onAction} compact />
+      <MapView state={state} imageUrl={`/api/image?v=${encodeURIComponent(state.imageVersion ?? '')}`} t={t} locale={locale} onAction={onAction} compact texts={texts} />
     </div>
   );
 }

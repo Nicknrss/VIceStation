@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '2.5.1';
+export const APP_VERSION = '2.6.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -31,8 +31,8 @@ export type Locale = (typeof LOCALES)[number];
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 /** Paleta de cores do VIceStation, combinada com o modo claro/escuro. */
-export type Palette = 'graphite' | 'vice-city' | 'sunset' | 'leonida' | 'xbox';
-export const PALETTES: Palette[] = ['graphite', 'vice-city', 'sunset', 'leonida', 'xbox'];
+export type Palette = 'graphite' | 'vice-city' | 'sunset' | 'leonida' | 'xbox' | 'gold';
+export const PALETTES: Palette[] = ['graphite', 'vice-city', 'sunset', 'leonida', 'xbox', 'gold'];
 export type Profile = 'series-x' | 'series-s';
 export type GpuVendor = 'NVIDIA' | 'AMD' | 'Intel' | 'Outro';
 export type EffectiveTheme = 'light' | 'dark';
@@ -139,6 +139,8 @@ export interface Settings {
   bigPicture: boolean;
   /** Sons curtos ao navegar com o controle no Big Picture. */
   navSounds: boolean;
+  /** Volume dos sons do VIceStation (navegação e conquistas), 0 a 100. */
+  soundVolume: number;
   /** PC com integrada e dedicada: gravar a preferência do Windows para o jogo usar a dedicada ao jogar. */
   preferDedicatedGpu: boolean;
   /** Ajustar a configuração sozinho ao fechar o jogo, pelo FPS medido. Desligado por padrão. */
@@ -548,6 +550,28 @@ export interface TroubleshootCheck {
   actions: DiagnosisAction[];
 }
 
+/** Um grupo de linhas do log do LARP/VODKA com a mesma explicação (catálogo do Diagnóstico). */
+export interface LogFinding {
+  id: string;
+  /** crash: pode fechar o jogo · problem: algo não funciona ou fica pior · info: pode ignorar. */
+  severity: 'crash' | 'problem' | 'info';
+  title: string;
+  text: string;
+  count: number;
+  /** Quantas dessas linhas eram ERROR (o resto, WARN). */
+  errors: number;
+  /** Até 3 linhas originais, como exemplo. */
+  samples: string[];
+}
+
+export interface LogReport {
+  files: string[];
+  /** Quando o log foi escrito pela última vez. */
+  at: string | null;
+  lines: number;
+  findings: LogFinding[];
+}
+
 export interface Diagnosis {
   /** Identificador do problema conhecido ou "unknown". */
   id: string;
@@ -685,10 +709,10 @@ export interface ViceStationApi {
   onAchievementsDetected(cb: (r: { state: AchievementsState; newly: string[]; pendingAdded: string[] }) => void): () => void;
   // ---------- Mapa interativo ----------
   getMap(): Promise<MapState>;
+  /** Descrições dos marcadores do mapa no idioma (null: sem arquivo, fica o texto do pacote). */
+  getMapTexts(locale: string): Promise<Record<string, string> | null>;
   mapAction(action: MapAction): Promise<IpcResult<MapState>>;
   /** Escolhe uma pasta ou um .zip com o pacote do mapa e importa. null = cancelado. */
-  importMapPack(kind: 'folder' | 'zip'): Promise<IpcResult<MapState> | null>;
-  removeMapPack(): Promise<MapState>;
   onMapChanged(cb: (s: MapState) => void): () => void;
   getSecondScreen(): Promise<SecondScreenState>;
   setSecondScreen(enabled: boolean): Promise<SecondScreenState>;
@@ -713,6 +737,7 @@ export interface ViceStationApi {
   resetGameSettings(): Promise<IpcResult<GameSettingsInfo>>;
   diagnoseLastExit(): Promise<Diagnosis | null>;
   troubleshootChecks(): Promise<TroubleshootCheck[]>;
+  scanGameLog(): Promise<LogReport | null>;
   runDiagnosisAction(id: DiagnosisActionId): Promise<IpcResult<string>>;
   readLogTail(lines: number): Promise<string>;
   openLogFolder(): Promise<void>;

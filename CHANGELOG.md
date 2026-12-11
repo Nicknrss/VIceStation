@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.6.0 (2026-12-11)
+
+### Added
+- **Gold palette.** A new colour palette in **Settings › Look**: black and gold, Vice City luxury. Works with the light and dark themes.
+- **Game errors explained in Diagnostics.** A new **Errors and warnings from the last game** card reads the logs of the last game (`play.log`, `play.log.err` and `crashes.log` in the LARP folder; VODKA's output goes to `play.log` too). Each warning or error is matched against a catalog built from the LARP and VODKA sources: about 50 known families, from *the graphics card stopped responding* to *settings file key ignored*. Each one shows, in your language, what it means and what to do, with how many times it happened and the original log lines. Problems that can close the game come first; the ones that can be ignored are hidden until you ask.
+- **Sounds section.** **Settings › Look › Sounds** has a **volume** slider for VIceStation's own sounds (0 mutes them), a **Test** button, the navigation sounds switch (it used to be under *Controller*) and the achievement sound switch.
+- **The map in every language.** Category and group names on the map are now in all 14 languages.
+
+### Changed
+- **Settings are split into tabs.** **Look** (theme, colours, language, sounds), **Playing** (what happens when you play), **Controller**, **My PC** and **Help & about**, each with a short line saying what is in it. VIceStation remembers the last tab you opened.
+- **LARP options moved to Game settings.** Frame rate, streaming budget and FSR Frame Generation version (`options.ini`) are now in their own **LARP options** tab in **Game settings**, next to the other game settings.
+- **My Game is simpler.** It no longer has the **Play** button (play from the **Overview**), the recommended setup or settings import/export (both are in **Game settings**).
+- **VIceMenu is VIceMenu in the game too.** With **VIceMenu look in the game** on, the menu's texts say VIceMenu instead of Z-ROX, including the notification when the menu enters the game (*VIceMenu: settings restored*), which is also in the menu's language. The menu's fixed labels (*MOD MENU*, *MAIN MENU*, *SEARCH*, *No matches*) are translated too. Only texts change, each one in place with the same size; file names such as `Z-ROX settings.txt` stay as they are.
+- **The VIceMenu language follows VIceStation.** Changing VIceStation's language changes the in-game menu's language too (Dutch and Arabic, which Z-ROX doesn't have, use English).
+- **VIceMenu only enters the game with it.** The **Inject now** button is gone: it opened Z-ROX on its own. Use **Start with the game**.
+- **Only VIceStation's map.** The map always uses the Leonida map that comes with VIceStation. Importing other map packs is gone, and a pack imported in an older version is ignored (your progress is kept, since it is saved per map).
+
+### Fixed
+- **VIceMenu controller combination recording** no longer depends on the window being visible (it could stop recording when the window was in the background).
+
 ## 2.5.1 (2026-12-11)
 
 ### Changed

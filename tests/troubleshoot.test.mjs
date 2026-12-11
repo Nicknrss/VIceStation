@@ -194,8 +194,27 @@ describe('páginas Ajustes do jogo e Diagnóstico', () => {
       assert.match(text, /^frame_generation = 2x ; meu comentário\r$/m);
       assert.equal(fs.readFileSync(path.join(title, 'settings.ini.bak'), 'utf8'), SAMPLE, 'cópia anterior');
 
+      // Erros e avisos do log, já explicados (catálogo do LARP/VODKA).
+      fs.mkdirSync(path.join(larp, 'logs'), { recursive: true });
+      fs.writeFileSync(
+        path.join(larp, 'logs', 'play.log.err'),
+        [
+          '\x1b[2m2026-12-11T18:13:16Z\x1b[0m \x1b[33m WARN\x1b[0m larp_hle::settings: settings: x\\settings.ini line 3: unknown key `darner_mouse`, ignored',
+          '2026-12-11T18:13:17Z  WARN larp_hle::modules::gameinput: host pads: from XInput, which sees no DualShock 4 or DualSense: SDL3.dll not loaded',
+          '2026-12-11T18:13:18Z ERROR larp_gpu::copyback: (WaterTarget): no host copy of the texture; stopping',
+          '2026-12-11T18:13:18Z  INFO larp_gpu::pipeline: tudo certo',
+        ].join('\r\n'),
+      );
       await navigate(page, 'troubleshoot', 'Diagnóstico');
       await page.waitForSelector('[data-diagnosis="water-target"]');
+      await page.waitForSelector('[data-testid="ts-log-water-target"][data-severity="crash"]:has-text("Faltou memória de vídeo")');
+      await page.waitForSelector('[data-testid="ts-log-pads"][data-severity="problem"]');
+      // O que pode ser ignorado fica escondido até pedir.
+      assert.equal(await page.locator('[data-testid="ts-log-settings-ignored"]').count(), 0);
+      await page.click('[data-testid="ts-log-minor"]');
+      await page.waitForSelector('[data-testid="ts-log-settings-ignored"]:has-text("1×")');
+      // A primeira é a que pode fechar o jogo.
+      assert.equal(await page.locator('.ts-log-list > li').first().getAttribute('data-testid'), 'ts-log-water-target');
       await page.click('[data-testid="ts-action-stream-budget-2000"]');
       await page.waitForSelector('[data-testid="ts-result"]:has-text("stream_budget = 2000")');
       assert.match(fs.readFileSync(path.join(larp, 'options.ini'), 'utf8'), /^stream_budget = 2000$/m);
@@ -213,6 +232,46 @@ describe('páginas Ajustes do jogo e Diagnóstico', () => {
     } finally {
       await safeClose(app);
     }
+  });
+});
+
+describe('erros e avisos do log (catálogo)', () => {
+  const ls = require(path.join(ROOT, 'build/electron/log-scan.js'));
+  const { setMainLocale } = require(path.join(ROOT, 'build/electron/i18n.js'));
+  test('lê WARN/ERROR e "Error:", tira as cores e ignora INFO', () => {
+    const lines = ls.parseLogLines('\x1b[2mT\x1b[0m \x1b[33m WARN\x1b[0m larp_gpu::x: a\nT  INFO larp_gpu::x: b\nError: no replacement shaders: none of these folders exists\n');
+    assert.deepEqual(lines.map(l => [l.level, l.module, l.message]), [['warn', 'larp_gpu::x', 'a'], ['error', null, 'no replacement shaders: none of these folders exists']]);
+  });
+  test('agrupa pela família, conta, guarda exemplos e põe o que fecha o jogo primeiro; traduz pelo idioma', () => {
+    setMainLocale('en');
+    const g = ls.groupLogLines(
+      ls.parseLogLines(
+        [
+          'T  WARN larp_hle::settings: settings: a.ini line 3: unknown key `x`, ignored',
+          'T  WARN larp_hle::settings: settings: a.ini line 4: unknown key `y`, ignored',
+          'T  WARN larp_gpu::slfg: Streamline frame generation (LARP_FG_BACKEND=streamline): no sl.interposer.dll found (<exe>\\dlss)',
+          'T ERROR larp_gpu::device: device removed: 0x887A0005',
+          'T  WARN larp_hle::modules::kernel: host DLL: outside the host policy, refused dll="rpcrt4.dll"',
+          'T  WARN larp_gpu::descriptor::host: host view heap: title slots past 1 read a null slot',
+          'T  WARN larp_hle::modules::xyz: something brand new',
+        ].join('\n'),
+      ),
+    );
+    setMainLocale('pt-BR');
+    assert.deepEqual(
+      g.map(f => [f.id, f.severity, f.count]),
+      [
+        ['gpu-removed', 'crash', 1],
+        ['settings-ignored', 'info', 2],
+        ['streamline', 'info', 1],
+        ['host-policy', 'info', 1],
+        ['gpu-internal', 'info', 1],
+        ['console-internal', 'info', 1],
+      ],
+    );
+    assert.equal(g[0].errors, 1);
+    assert.equal(g[1].samples.length, 2);
+    assert.match(g[0].title, /graphics card stopped responding/);
   });
 });
 

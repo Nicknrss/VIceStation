@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Diagnosis, DiagnosisAction, TroubleshootCheck } from '../../../shared/types';
+import type { Diagnosis, DiagnosisAction, LogReport, TroubleshootCheck } from '../../../shared/types';
 import { api, errorMessage } from '../../api';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
@@ -15,6 +15,8 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
   const running = !!status?.running;
   const [diag, setDiag] = useState<Diagnosis | null>(null);
   const [checks, setChecks] = useState<TroubleshootCheck[] | null>(null);
+  const [logReport, setLogReport] = useState<LogReport | null>(null);
+  const [showMinor, setShowMinor] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -23,9 +25,10 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [d, c] = await Promise.all([api.diagnoseLastExit(), api.troubleshootChecks()]);
+      const [d, c, l] = await Promise.all([api.diagnoseLastExit(), api.troubleshootChecks(), api.scanGameLog()]);
       setDiag(d);
       setChecks(c);
+      setLogReport(l);
     } catch (e) {
       setMsg({ ok: false, text: errorMessage(e) });
     } finally {
@@ -146,6 +149,66 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
           ))}
         </ul>
       </article>
+
+      {logReport && (
+        <article className="settings-card" data-testid="ts-log">
+          <div className="ts-head">
+            <div>
+              <h2>{t('tsLogTitle')}</h2>
+              <div className="muted-note">
+                {logReport.at ? t('tsLogWhen', { date: new Date(logReport.at).toLocaleString(locale) }) : t('tsLogNone')}
+              </div>
+            </div>
+            <button className="button secondary" onClick={() => void refresh()} disabled={loading || !!busy}>
+              {loading ? t('tsChecking') : t('tsRecheck')}
+            </button>
+          </div>
+          {logReport.findings.length === 0 && logReport.at && <div className="inline-result ok">{t('tsLogClean')}</div>}
+          {logReport.findings.length > 0 && (
+            <div className="ts-log-summary" data-testid="ts-log-summary">
+              {(['crash', 'problem', 'info'] as const).map(sv => {
+                const n = logReport.findings.filter(f => f.severity === sv).length;
+                return (
+                  n > 0 && (
+                    <span key={sv} className={`ts-log-pill ts-log-${sv}`}>
+                      {t(sv === 'crash' ? 'tsLogCrash' : sv === 'problem' ? 'tsLogProblem' : 'tsLogInfo')} · {n}
+                    </span>
+                  )
+                );
+              })}
+            </div>
+          )}
+          <ul className="ts-checks ts-log-list">
+            {logReport.findings
+              .filter(f => showMinor || f.severity !== 'info')
+              .map(f => (
+                <li key={f.id} data-testid={`ts-log-${f.id}`} data-severity={f.severity}>
+                  <div className="ts-check-title">
+                    <span className={`badge ts-log-${f.severity}`}>{t(f.severity === 'crash' ? 'tsLogCrash' : f.severity === 'problem' ? 'tsLogProblem' : 'tsLogInfo')}</span>
+                    <strong>{f.title}</strong>
+                    <span className="ts-log-count">{t('tsLogTimes', { n: f.count })}</span>
+                  </div>
+                  <p>{f.text}</p>
+                  <details className="ts-evidence">
+                    <summary>{t('tsLogLines')}</summary>
+                    <ul>
+                      {f.samples.map(x => (
+                        <li key={x}>
+                          <code>{x}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </li>
+              ))}
+          </ul>
+          {logReport.findings.some(f => f.severity === 'info') && (
+            <button className="link-button" onClick={() => setShowMinor(!showMinor)} data-testid="ts-log-minor">
+              {showMinor ? t('tsLogHideMinor') : t('tsLogShowMinor', { n: logReport.findings.filter(f => f.severity === 'info').length })}
+            </button>
+          )}
+        </article>
+      )}
 
       <div className="muted-note">{t('tsNotOfficial')}</div>
     </div>

@@ -113,6 +113,7 @@ describe('integrada + dedicada no app', () => {
       await page.waitForSelector('[data-testid="rec-hybrid"]');
       await page.waitForSelector('[data-testid="rec-upscaler"]:has-text("DLSS")');
       await navigate(page, 'settings', 'Configurações');
+      await page.click('[data-testid="settings-tab-play"]');
       await page.waitForSelector('[data-testid="prefer-dedicated-gpu"]:checked');
       assert.deepEqual(errors, []);
     } finally {
@@ -140,6 +141,8 @@ describe('integrada + dedicada no app', () => {
     const second = await launch(single.userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
     try {
       await navigate(second.page, 'settings', 'Configurações');
+      await second.page.click('[data-testid="settings-tab-play"]');
+      await second.page.waitForSelector('[data-testid="minimize-on-launch"]');
       assert.equal(await second.page.locator('[data-testid="prefer-dedicated-gpu"]').count(), 0);
     } finally {
       await safeClose(second.app);

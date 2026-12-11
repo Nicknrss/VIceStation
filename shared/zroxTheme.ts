@@ -28,6 +28,47 @@ const TEXTS: [string, string][] = [
   ['Z-ROX  ·  ', `${MENU_NAME}  ·  `],
 ];
 
+/**
+ * Idioma do menu do Z-ROX (linha language do Z-ROX settings.txt) para cada idioma do VIceStation. O Z-ROX
+ * não tem holandês nem árabe (e a fonte do menu não desenha árabe): nesses fica em inglês.
+ */
+export const ZROX_LANGUAGE: Record<string, string> = {
+  'pt-BR': 'pt-BR',
+  en: 'en',
+  es: 'es-ES',
+  fr: 'fr',
+  de: 'de',
+  it: 'it',
+  nl: 'en',
+  pl: 'pl',
+  ru: 'ru',
+  tr: 'tr',
+  ja: 'ja',
+  ko: 'ko',
+  'zh-CN': 'zh-Hans',
+  ar: 'en',
+};
+
+type OverlayText = 'MOD MENU' | 'MAIN MENU' | 'SEARCH: ' | 'No matches';
+/**
+ * Textos fixos do overlay, que o Z-ROX não traduz (estão no código do movie). Em chinês, japonês e coreano
+ * só entram letras que o Z-ROX já usa nos textos dele: a fonte do menu só desenha essas (zrox.log:
+ * "letters needed … made"); por isso "SEARCH:" fica em inglês nesses três. Cabem na folga do movie.
+ */
+export const OVERLAY_TEXTS: Record<string, Partial<Record<OverlayText, string>>> = {
+  'pt-BR': { 'MOD MENU': 'MENU DE MODS', 'MAIN MENU': 'MENU PRINCIPAL', 'SEARCH: ': 'BUSCAR: ', 'No matches': 'Nada encontrado' },
+  'es-ES': { 'MOD MENU': 'MENÚ MODS', 'MAIN MENU': 'MENÚ PRINCIPAL', 'SEARCH: ': 'BUSCAR: ', 'No matches': 'Sin resultados' },
+  fr: { 'MOD MENU': 'MENU MODS', 'MAIN MENU': 'MENU PRINCIPAL', 'SEARCH: ': 'RECHERCHE: ', 'No matches': 'Rien trouvé' },
+  de: { 'MOD MENU': 'MOD-MENÜ', 'MAIN MENU': 'HAUPTMENÜ', 'SEARCH: ': 'SUCHE: ', 'No matches': 'Keine Treffer' },
+  it: { 'MOD MENU': 'MENU MOD', 'MAIN MENU': 'MENU PRINCIPALE', 'SEARCH: ': 'CERCA: ', 'No matches': 'Nessun risultato' },
+  pl: { 'MOD MENU': 'MENU MODÓW', 'MAIN MENU': 'MENU GŁÓWNE', 'SEARCH: ': 'SZUKAJ: ', 'No matches': 'Brak wyników' },
+  ru: { 'MOD MENU': 'МОД-МЕНЮ', 'MAIN MENU': 'МЕНЮ', 'SEARCH: ': 'ПОИСК: ', 'No matches': 'Пусто' },
+  tr: { 'MOD MENU': 'MOD MENÜSÜ', 'MAIN MENU': 'ANA MENÜ', 'SEARCH: ': 'ARA: ', 'No matches': 'Sonuç yok' },
+  ja: { 'MOD MENU': 'MODメニュー', 'MAIN MENU': 'メニュー', 'No matches': 'なし' },
+  ko: { 'MOD MENU': 'MOD 메뉴', 'MAIN MENU': '메인 메뉴', 'No matches': '없음' },
+  'zh-Hans': { 'MOD MENU': 'MOD 菜单', 'MAIN MENU': '主菜单', 'No matches': '没有' },
+};
+
 /** Texto de erro de data do Haxe (nunca aparece no menu): absorve a diferença de tamanho. */
 const FILLER = 'Invalid date format : ';
 
@@ -116,7 +157,7 @@ function readTags(movie: Uint8Array): Tag[] {
 }
 
 /** Troca valores no constant pool de um bloco ABC (DoABC2). Os índices do pool não mudam. */
-function rethemeAbc(tag: Uint8Array): Uint8Array {
+function rethemeAbc(tag: Uint8Array, extra: [string, string][] = []): Uint8Array {
   let p = 4;
   while (tag[p] !== 0) p++;
   p += 1 + 4; // nome\0, minor/major
@@ -154,7 +195,7 @@ function rethemeAbc(tag: Uint8Array): Uint8Array {
     if (i < 0 || ints.indexOf(c.from, i + 1) >= 0) throw new Error(`color ${c.name} not found`);
     ints[i] = c.to;
   }
-  for (const [from, to] of TEXTS) {
+  for (const [from, to] of [...TEXTS, ...extra]) {
     const i = strings.indexOf(from);
     if (i < 0) throw new Error(`text "${from}" not found`);
     strings[i] = to;
@@ -190,14 +231,29 @@ function rethemeAbc(tag: Uint8Array): Uint8Array {
   return out;
 }
 
-/** Devolve uma cópia do Z-ROX.exe com o tema do VIceMenu no overlay (mesmo tamanho). */
-export function applyZroxTheme(exe: Uint8Array): Uint8Array {
+/**
+ * Devolve uma cópia do Z-ROX.exe com o tema do VIceMenu no overlay (mesmo tamanho). Com o idioma do Z-ROX
+ * (ZROX_LANGUAGE), traduz também os textos fixos do overlay; se não couberem, fica só o tema.
+ */
+export function applyZroxTheme(exe: Uint8Array, zroxLanguage?: string): Uint8Array {
+  const texts = Object.entries(OVERLAY_TEXTS[zroxLanguage ?? ''] ?? {}) as [string, string][];
+  if (texts.length) {
+    try {
+      return themeExe(exe, texts);
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'theme too large') throw error;
+    }
+  }
+  return themeExe(exe, []);
+}
+
+function themeExe(exe: Uint8Array, extra: [string, string][]): Uint8Array {
   const { offset, length } = findMenuMovie(exe);
   const movie = exe.subarray(offset, offset + length);
   const abcTags = readTags(movie).filter(t => t.code === 82);
   if (abcTags.length !== 1) throw new Error('menu code not found');
   const t = abcTags[0];
-  const themed = rethemeAbc(movie.subarray(t.body, t.body + t.length));
+  const themed = rethemeAbc(movie.subarray(t.body, t.body + t.length), extra);
   const out = new Uint8Array(exe);
   out.set(themed, offset + t.body);
   if (u32(out, offset + 4) !== length) putU32(out, offset + 4, length);

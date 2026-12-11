@@ -5,7 +5,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { createRequire } from 'node:module';
-import { cleanup, launch, makeMapPackZip, navigate, readSettings, ROOT, safeClose, tempDir } from './_helpers.mjs';
+import { cleanup, launch, makeMapPack, navigate, readSettings, ROOT, safeClose, tempDir } from './_helpers.mjs';
 const { readZroxTheme } = createRequire(import.meta.url)(path.join(ROOT, 'build/shared/zroxTheme.js'));
 
 after(cleanup);
@@ -38,22 +38,33 @@ const freePort = () =>
 const progressText = page => page.textContent('[data-testid="map-progress"]');
 
 describe('Mapa interativo', { timeout: 240000 }, () => {
-  test('importar, marcar feito, nota, marcador próprio, janela do mapa e segunda tela', { timeout: 150000 }, async () => {
-    const dir = seed('map-ui');
-    const zip = path.join(tempDir('map-ui-zip'), 'mapa.zip');
-    makeMapPackZip(zip, { markers: 3 });
+  test('sem mapa: só o aviso, sem importar nem rede', { timeout: 60000 }, async () => {
+    const dir = seed('map-none');
     const port = await freePort();
-    const { app, page, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_TEST_MAP_IMPORT: zip, VICE_STATION_SECOND_SCREEN_PORT: String(port) });
-    const base = `http://127.0.0.1:${port}`;
+    const { app, page, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_SECOND_SCREEN_PORT: String(port) });
     try {
       await navigate(page, 'map', 'Mapa');
       await page.waitForSelector('[data-testid="map-empty"]');
+      assert.equal(await page.locator('[data-testid="map-empty"] button').count(), 0, 'sem botões de importar');
       // Sem mapa, nada escuta na rede.
-      await assert.rejects(fetch(`${base}/api/state`));
+      await assert.rejects(fetch(`http://127.0.0.1:${port}/api/state`));
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
 
-      await page.click('[data-testid="map-empty"] [data-testid="map-import-zip"]');
+  test('marcar feito, nota, marcador próprio, janela do mapa e segunda tela', { timeout: 150000 }, async () => {
+    const dir = seed('map-ui');
+    const pack = tempDir('map-ui-pack');
+    makeMapPack(pack, { markers: 3 });
+    const port = await freePort();
+    const { app, page, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_MAP_DIR: pack, VICE_STATION_SECOND_SCREEN_PORT: String(port) });
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      await navigate(page, 'map', 'Mapa');
       await page.waitForSelector('[data-testid="map-view"]');
-      assert.match(await page.textContent('[data-testid="map-message"]'), /Mapa de teste.*3 marcadores/);
+      assert.equal(await page.locator('[data-testid="map-import-other"], [data-testid="map-remove-pack"]').count(), 0, 'só o mapa do VIceStation');
       assert.equal((await progressText(page)).trim(), '0/3 · 0%');
       // A imagem vem pelo protocolo do app (a CSP deixa).
       await page.waitForFunction(() => document.querySelector('.mapv-layer img')?.naturalWidth > 0, null, { timeout: 10000 });
@@ -161,12 +172,11 @@ describe('Mapa interativo', { timeout: 240000 }, () => {
 
   test('muitos marcadores: desenha num canvas, só o que está na tela, e o clique acha o marcador', { timeout: 90000 }, async () => {
     const dir = seed('map-canvas');
-    const zip = path.join(tempDir('map-canvas-zip'), 'mapa.zip');
-    makeMapPackZip(zip, { id: 'big-map', markers: 2000 });
-    const { app, page, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_TEST_MAP_IMPORT: zip, VICE_STATION_SECOND_SCREEN_PORT: String(await freePort()) });
+    const pack = tempDir('map-canvas-pack');
+    makeMapPack(pack, { id: 'big-map', markers: 2000 });
+    const { app, page, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_MAP_DIR: pack, VICE_STATION_SECOND_SCREEN_PORT: String(await freePort()) });
     try {
       await navigate(page, 'map', 'Mapa');
-      await page.click('[data-testid="map-empty"] [data-testid="map-import-zip"]');
       await page.waitForSelector('[data-testid="map-view"]');
       await page.waitForSelector('[data-testid="map-viewport"][data-render="dom"]');
       await page.click('[data-testid="map-show-all"]');
@@ -278,7 +288,9 @@ describe('Mod menu', { timeout: 120000 }, () => {
       await page.waitForSelector('[data-testid="modmenu-status"][data-state="off"]');
       assert.match(await page.textContent('[data-testid="modmenu-page"]'), /F4/);
       // O executável que vem com o app é copiado para a pasta do menu.
-      await page.waitForFunction(() => !document.querySelector('[data-testid="modmenu-inject"]')?.disabled, null, { timeout: 15000 });
+      // Sem botão de injetar: o menu só entra no jogo junto com ele (Iniciar com o jogo).
+      assert.equal(await page.locator('[data-testid="modmenu-inject"]').count(), 0);
+      for (let i = 0; i < 150 && !fs.existsSync(path.join(mod, 'Z-ROX.exe')); i++) await new Promise(r => setTimeout(r, 100));
       assert.ok(fs.existsSync(path.join(mod, 'Z-ROX.exe')));
       // Instalado com o visual do VIceMenu no overlay; desligar volta ao original.
       const bundled = fs.readFileSync(path.join(ROOT, 'assets/modmenu/Z-ROX.exe'));
@@ -305,12 +317,11 @@ describe('Mod menu', { timeout: 120000 }, () => {
         const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
         const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons };
         navigator.getGamepads = () => [pad, null, null, null];
-        const frames = n => new Promise(r => { const f = k => (k ? requestAnimationFrame(() => f(k - 1)) : r()); f(n); });
+        // Aperta um por um, esperando o VIceStation ver cada botão (sem contar tempo: na CI a janela fica fora de vista).
+        const seen = n => new Promise(r => { const f = () => (document.querySelector('[data-testid="modmenu-pad-recording"]')?.dataset.held === String(n) ? r() : setTimeout(f, 20)); f(); });
         window.__combo = async list => {
-          for (const i of list) { buttons[i] = { pressed: true, touched: true, value: 1 }; await frames(2); }
-          await frames(3);
+          for (const [k, i] of list.entries()) { buttons[i] = { pressed: true, touched: true, value: 1 }; await seen(k + 1); }
           for (const i of list) buttons[i] = { pressed: false, touched: false, value: 0 };
-          await frames(3);
         };
       });
       await page.click('[data-testid="modmenu-pad-create"]');

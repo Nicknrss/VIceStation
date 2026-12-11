@@ -106,10 +106,12 @@ export function PadComboPicker({
 
   // Gravação: guarda todos os botões apertados juntos; quando todos são soltos, mostra a combinação.
   const recRef = useRef(rec);
+  const recEl = useRef<HTMLDivElement>(null);
   recRef.current = rec;
   useEffect(() => {
     if (rec.state !== "recording") return;
-    let raf = 0;
+    // Timer fixo, não requestAnimationFrame: o Chromium pausa os quadros com a janela fora de vista.
+    let timer = 0;
     let held = new Set<number>();
     let started = false;
     // Botões já apertados ao começar (o A que escolheu "Criar a minha"): só contam depois de soltos.
@@ -125,7 +127,6 @@ export function PadComboPicker({
           !recRef.current.error
         )
           setRec({ state: "recording", error: "nopad" });
-        raf = requestAnimationFrame(loop);
         return;
       }
       setKind(padKind(pad.id));
@@ -139,24 +140,27 @@ export function PadComboPicker({
       if (now.size) {
         started = true;
         for (const i of now) held.add(i);
+        // Quantos botões já foram vistos juntos (os testes esperam por isso, em vez de contar tempo).
+        if (recEl.current) recEl.current.dataset.held = String(held.size);
       } else if (started) {
         const buttons = [...held]
           .sort((a, b) => a - b)
           .map((i) => ZROX_NAME[i]);
         held = new Set();
         started = false;
+        if (recEl.current) recEl.current.dataset.held = "0";
         if (buttons.length < 2) setRec({ state: "recording", error: "few" });
         else if (buttons.length > 3)
           setRec({ state: "recording", error: "many" });
         else {
+          window.clearInterval(timer);
           setRec({ state: "done", buttons });
           return;
         }
       }
-      raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    timer = window.setInterval(loop, 16);
+    return () => window.clearInterval(timer);
   }, [rec.state]);
 
   async function choose(value: string, buttons: string[]) {
@@ -246,6 +250,7 @@ export function PadComboPicker({
       {rec.state === "recording" && (
         <div
           className="pad-record"
+          ref={recEl}
           data-gamepad-capture="on"
           data-testid="modmenu-pad-recording"
           role="status"

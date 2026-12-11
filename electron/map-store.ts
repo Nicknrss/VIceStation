@@ -1,20 +1,16 @@
 /**
  * Pacote do mapa e progresso do tracker, no processo principal.
  *
- *   <userData>\map\pack\map.json + imagem   pacote importado pelo usuário (tem prioridade)
- *   <app>\assets\map\map.json + imagem       pacote que vem com o VIceStation, se houver
+ *   <app>\assets\map\map.json + imagem       o mapa do VIceStation (o único usado; desde a 2.6 não há importação)
  *   <userData>\map-progress.json             { packs: { <id do pacote>: { done, notes, custom } } }
  *
  * Toda mudança de progresso avisa os ouvintes (janelas do app e segunda tela), para tudo ficar igual na hora.
  * Não depende de 'electron': as pastas vêm de fora, e assim o módulo roda nos testes com node --test.
  */
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import { applyAction, cleanProgress, emptyProgress, IMAGE_FILE_RE, validatePack, type MapAction, type MapPack, type MapProgress, type MapState } from '../shared/map';
+import { applyAction, cleanProgress, emptyProgress, validatePack, type MapTexts, type MapAction, type MapPack, type MapProgress, type MapState } from '../shared/map';
 
-const execFileAsync = promisify(execFile);
 const MAX_IMAGE_BYTES = 200 * 1024 * 1024;
 
 export interface MapStoreOptions {
@@ -28,13 +24,11 @@ export interface MapStoreOptions {
 type Listener = (state: MapState) => void;
 
 export class MapStore {
-  private readonly userPackDir: string;
   private readonly progressFile: string;
   private cache: { pack: MapPack; dir: string; source: 'user' | 'bundled'; imageVersion: string } | null | undefined;
   private listeners = new Set<Listener>();
 
   constructor(private readonly opts: MapStoreOptions) {
-    this.userPackDir = path.join(opts.userData, 'map', 'pack');
     this.progressFile = path.join(opts.userData, 'map-progress.json');
   }
 
@@ -72,12 +66,7 @@ export class MapStore {
     return pack;
   }
 
-  /**
-   * O pacote ativo: o do usuário; se não houver (ou estiver quebrado), o que vem com o app.
-   * Exceção: se o do usuário for o mesmo mapa que vem com o app (mesmo id), vale o do app, que é o atualizado.
-   * Ex.: quem importou o Mapa-Leonida.zip antes da 2.5 ficava com a cópia velha, sem ícones nem regiões.
-   * O progresso é guardado pelo id, então continua o mesmo.
-   */
+  /** O pacote ativo: o que vem com o VIceStation. Um pacote importado numa versão antiga é ignorado. */
   private active(): { pack: MapPack; dir: string; source: 'user' | 'bundled'; imageVersion: string } | null {
     if (this.cache !== undefined) return this.cache;
     const load = (dir: string, source: 'user' | 'bundled') => {
@@ -90,10 +79,28 @@ export class MapStore {
         return null; // pacote quebrado: fica o outro
       }
     };
-    const user = load(this.userPackDir, 'user');
-    const bundled = load(this.opts.bundledDir, 'bundled');
-    this.cache = user && !(bundled && bundled.pack.id === user.pack.id) ? user : (bundled ?? user);
+    this.cache = load(this.opts.bundledDir, 'bundled');
     return this.cache;
+  }
+
+  private textsCache = new Map<string, MapTexts | null>();
+
+  /** Descrições dos marcadores num idioma (i18n/<idioma>.json ao lado do map.json), ou null se não houver. */
+  texts(locale: string): MapTexts | null {
+    if (!/^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$/.test(locale)) return null;
+    if (this.textsCache.has(locale)) return this.textsCache.get(locale) ?? null;
+    let texts: MapTexts | null = null;
+    try {
+      const raw = JSON.parse(fs.readFileSync(path.join(this.opts.bundledDir, 'i18n', `${locale}.json`), 'utf8')) as unknown;
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        texts = {};
+        for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (/^[0-9a-f]{8}$/.test(k) && typeof v === 'string' && v.length <= 4000) texts[k] = v;
+      }
+    } catch {
+      texts = null;
+    }
+    this.textsCache.set(locale, texts);
+    return texts;
   }
 
   /** Caminho da imagem do pacote ativo (para o protocolo do app e a segunda tela). */
@@ -135,55 +142,4 @@ export class MapStore {
     this.emit();
     return this.state();
   }
-
-  /**
-   * Importa um pacote de uma pasta ou de um .zip (map.json na raiz ou numa pasta logo abaixo). Copia só o
-   * map.json e a imagem que ele cita; o pacote anterior do usuário é trocado só depois que o novo foi conferido.
-   */
-  async importPack(source: string): Promise<MapState> {
-    const work = path.join(this.opts.userData, 'map', `import-${Date.now()}`);
-    fs.mkdirSync(work, { recursive: true });
-    try {
-      let dir = source;
-      if (fs.statSync(source).isFile()) {
-        if (!/\.zip$/i.test(source)) throw this.invalid('choose a folder or a .zip file.');
-        const unzip = path.join(work, 'zip');
-        fs.mkdirSync(unzip);
-        const tar = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
-        await execFileAsync(tar, ['-xf', source, '-C', unzip], { windowsHide: true, timeout: 5 * 60000 });
-        dir = unzip;
-      }
-      const found = findPackDir(dir);
-      if (!found) throw this.invalid('map.json not found in the folder or in a folder right below it.');
-      const pack = this.readPackDir(found);
-      if (!IMAGE_FILE_RE.test(pack.image.file)) throw this.invalid('invalid image file name.');
-      const staged = path.join(work, 'pack');
-      fs.mkdirSync(staged);
-      fs.copyFileSync(path.join(found, 'map.json'), path.join(staged, 'map.json'));
-      fs.copyFileSync(path.join(found, pack.image.file), path.join(staged, pack.image.file));
-      this.readPackDir(staged);
-      fs.rmSync(this.userPackDir, { recursive: true, force: true });
-      fs.mkdirSync(path.dirname(this.userPackDir), { recursive: true });
-      fs.renameSync(staged, this.userPackDir);
-    } finally {
-      fs.rmSync(work, { recursive: true, force: true });
-    }
-    this.cache = undefined;
-    this.emit();
-    return this.state();
-  }
-
-  /** Remove o pacote importado (volta ao que vem com o app, se houver). O progresso fica guardado. */
-  removeUserPack(): MapState {
-    fs.rmSync(this.userPackDir, { recursive: true, force: true });
-    this.cache = undefined;
-    this.emit();
-    return this.state();
-  }
-}
-
-function findPackDir(dir: string): string | null {
-  if (fs.existsSync(path.join(dir, 'map.json'))) return dir;
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) if (e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'map.json'))) return path.join(dir, e.name);
-  return null;
 }

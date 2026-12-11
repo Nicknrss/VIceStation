@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { AchievementIcon } from './AchievementIcon';
 import { ACHIEVEMENTS_BY_ID } from '../../shared/achievements';
 import { useApp } from '../state/AppContext';
+import { soundFactor } from '../gamepad/sounds';
 
 export const ACH_SOUND_KEY = 'vicestation.achievementSound';
 
 /** Toque curto sintetizado na hora (arte sonora própria; nenhum som da Microsoft). */
 function chime(mythic: boolean) {
+  if (soundFactor() <= 0) return;
   try {
     const ctx = new AudioContext();
     const notes = mythic ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 987.77];
@@ -18,7 +20,7 @@ function chime(mythic: boolean) {
       o.frequency.value = f;
       const t0 = ctx.currentTime + i * 0.09;
       g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(0.12, t0 + 0.02);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, 0.12 * soundFactor()), t0 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
       o.connect(g).connect(ctx.destination);
       o.start(t0);

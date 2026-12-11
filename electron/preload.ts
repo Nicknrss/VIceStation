@@ -106,9 +106,8 @@ const api: ViceStationApi = {
     return () => ipcRenderer.removeListener('achievements:detected', fn);
   },
   getMap: () => ipcRenderer.invoke('map:get'),
+  getMapTexts: locale => ipcRenderer.invoke('map:texts', locale),
   mapAction: action => ipcRenderer.invoke('map:action', action),
-  importMapPack: kind => ipcRenderer.invoke('map:import', kind),
-  removeMapPack: () => ipcRenderer.invoke('map:remove-pack'),
   onMapChanged: cb => {
     const fn = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
     ipcRenderer.on('map:changed', fn);
@@ -151,6 +150,7 @@ const api: ViceStationApi = {
   resetGameSettings: () => ipcRenderer.invoke('game-settings:reset'),
   diagnoseLastExit: () => ipcRenderer.invoke('diagnosis:last'),
   troubleshootChecks: () => ipcRenderer.invoke('diagnosis:checks'),
+  scanGameLog: () => ipcRenderer.invoke('diagnosis:log'),
   runDiagnosisAction: id => ipcRenderer.invoke('diagnosis:action', id),
   readLogTail: lines => ipcRenderer.invoke('logs:tail', lines),
   openLogFolder: () => ipcRenderer.invoke('logs:open-folder'),

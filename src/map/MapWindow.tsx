@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { useApp } from '../state/AppContext';
 import { MapView } from './MapView';
-import { mapAction, mapImageUrl, useMapState } from './useMap';
+import { mapAction, mapImageUrl, useMapState, useMapTexts } from './useMap';
 
 /** Janela só do mapa (aberta em outro monitor ao jogar ou pela aba Mapa). */
 export function MapWindow() {
   const { t, locale } = useApp();
   const state = useMapState();
+  const texts = useMapTexts(locale);
   useEffect(() => {
     document.title = `VIceStation · ${t('map')}`;
   }, [t]);
@@ -22,7 +23,7 @@ export function MapWindow() {
     );
   return (
     <div className="map-window" data-testid="map-window">
-      <MapView state={state} imageUrl={mapImageUrl(state)} t={t} locale={locale} onAction={mapAction} allowCustom />
+      <MapView state={state} imageUrl={mapImageUrl(state)} t={t} locale={locale} onAction={mapAction} allowCustom texts={texts} />
     </div>
   );
 }

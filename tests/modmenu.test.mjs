@@ -99,7 +99,7 @@ test('o instalador leva só o executável do Z-ROX (sem saves, roupas ou logs de
   assert.deepEqual(fs.readdirSync(path.join(ROOT, 'assets/modmenu')), ['Z-ROX.exe']);
 });
 
-const { applyZroxTheme, readZroxTheme, findMenuMovie, ZROX_COLORS, MENU_NAME } = require(path.join(ROOT, 'build/shared/zroxTheme.js'));
+const { applyZroxTheme, readZroxTheme, findMenuMovie, ZROX_COLORS, MENU_NAME, ZROX_LANGUAGE, OVERLAY_TEXTS } = require(path.join(ROOT, 'build/shared/zroxTheme.js'));
 
 test('visual do VIceMenu: troca nome e cores só no código do overlay, sem mudar o tamanho', () => {
   const original = fs.readFileSync(path.join(ROOT, 'assets/modmenu/Z-ROX.exe'));
@@ -119,4 +119,38 @@ test('visual do VIceMenu: troca nome e cores só no código do overlay, sem muda
   // Já com o visual (ou outra versão): recusa, e o app usa o executável como está.
   assert.throws(() => applyZroxTheme(themed));
   assert.throws(() => applyZroxTheme(new Uint8Array(4096)));
+});
+
+test('overlay do VIceMenu no idioma do menu: os textos fixos cabem em todos, sem mudar o tamanho', async () => {
+  const { LOCALES } = await import('../shared/types.ts');
+  for (const l of LOCALES) assert.ok(ZROX_LANGUAGE[l], `idioma do Z-ROX para ${l}`);
+  const original = fs.readFileSync(path.join(ROOT, 'assets/modmenu/Z-ROX.exe'));
+  const movie = findMenuMovie(original);
+  for (const [lang, texts] of Object.entries(OVERLAY_TEXTS)) {
+    const out = applyZroxTheme(original, lang);
+    assert.equal(out.length, original.length);
+    assert.deepEqual(findMenuMovie(out), movie);
+    const strings = readZroxTheme(out).strings;
+    for (const [from, to] of Object.entries(texts)) assert.ok(strings.includes(to) && !strings.includes(from), `${lang}: ${from} → ${to}`);
+    assert.ok(strings.includes(MENU_NAME));
+  }
+  // Inglês (e os idiomas que o Z-ROX não tem): só o tema.
+  assert.ok(readZroxTheme(applyZroxTheme(original, 'en')).strings.includes('MAIN MENU'));
+});
+
+test('nome VIceMenu nos textos do menu: mesmo tamanho, notificação no idioma, nomes de arquivo intactos', () => {
+  const { applyZroxRenames, ZROX_RENAMES, ZROX_NOTICES } = require(path.join(ROOT, 'build/shared/zroxRename.js'));
+  const original = fs.readFileSync(path.join(ROOT, 'assets/modmenu/Z-ROX.exe'));
+  for (const [from, to] of ZROX_RENAMES) assert.equal(Buffer.byteLength(from), Buffer.byteLength(to), from);
+  for (const list of Object.values(ZROX_NOTICES)) for (const [from, to] of list) assert.equal(Buffer.byteLength(from), Buffer.byteLength(to), to);
+  const has = (buf, s) => Buffer.from(buf).includes(Buffer.from(s));
+  const pt = applyZroxRenames(applyZroxTheme(original, 'pt-BR'), 'pt-BR');
+  assert.equal(pt.length, original.length);
+  assert.ok(!has(pt, 'Saved Z-ROX settings restored'));
+  assert.ok(has(pt, 'VIceMenu: ajustes restaurados'), 'notificação de entrada em português');
+  assert.ok(has(pt, 'Desligar VIceMenu'));
+  assert.ok(has(pt, 'Z-ROX settings.txt') && has(pt, 'zrox.log'), 'os nomes de arquivo continuam');
+  const en = applyZroxRenames(original);
+  assert.ok(has(en, 'VIceMenu: settings restored') && has(en, 'VIceMenu off'));
+  assert.throws(() => applyZroxRenames(new Uint8Array(4096)));
 });

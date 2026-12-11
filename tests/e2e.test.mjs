@@ -184,7 +184,8 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
       await page.waitForFunction(b => document.body.dataset.theme !== b, before, { timeout: 5000 });
       assert.equal(readSettings(userData).themeMode, before === 'dark' ? 'light' : 'dark');
 
-      // Logs: a página de configurações mostra o log real.
+      // Logs: a página de configurações mostra o log real (aba Ajuda e sobre).
+      await page.click('[data-testid="settings-tab-help"]');
       const logText = await page.locator('[data-testid="log-view"]').innerText();
       assert.match(logText, new RegExp(`VIceStation ${VERSION.replace(/\./g, '\\.')} iniciado`));
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
@@ -228,7 +229,11 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
   test('Opções do options.ini: salva preservando comentários e com cópia .bak', { timeout: 90000 }, async () => {
     const { app, page } = await launch(userData);
     try {
+      // As opções do LARP ficam em Ajustes do jogo › Opções do LARP (não mais em Meu jogo).
       await navigate(page, 'game', 'Meu jogo');
+      assert.equal(await page.locator('[data-testid="options-card"], [data-testid="launch"], .launch-card').count(), 0, 'Meu jogo sem opções nem Jogar');
+      await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      await page.click('[data-testid="gs-tab-larp"]');
       await page.waitForSelector('[data-testid="options-card"]');
       await page.selectOption('[data-option="frame_rate"]', '40');
       await page.fill('[data-option="fsr_fg_version"]', 'abc');
@@ -253,6 +258,9 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
     try {
       await navigate(page, 'game', 'Meu jogo');
       await page.waitForSelector('[data-testid="larp-integrity"]:has-text("não confere")');
+      // Jogar fica só na Visão geral.
+      assert.equal(await page.locator('[data-testid="play"]').count(), 0);
+      await navigate(page, 'overview', 'Visão geral');
       await page.click('[data-testid="play"]');
       await page.waitForSelector('[data-testid="launch-result"]');
       assert.match(await page.locator('[data-testid="launch-result"]').innerText(), /SHA-256/);
@@ -267,6 +275,7 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
     try {
       await navigate(page, 'settings', 'Configurações');
       await autoConfirm(page);
+      await page.click('[data-testid="settings-tab-help"]');
       await page.click('[data-testid="redo-setup"]');
       await page.waitForSelector('[data-testid="wizard"]');
       const s = readSettings(userData);
@@ -310,6 +319,7 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
       assert.equal(s.systemInfo.cpuName, 'AMD Ryzen 7 5800X');
       assert.match(await page.locator('[data-testid="dash-gpu"]').innerText(), /RTX 3070/);
       await navigate(page, 'settings', 'Settings');
+      await page.click('[data-testid="settings-tab-system"]');
       await page.waitForSelector('[data-testid="hardware-grid"]');
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
     } finally {

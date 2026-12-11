@@ -6,6 +6,16 @@ export type NavSound = 'move' | 'select' | 'back' | 'page' | 'edge';
 
 let ctx: AudioContext | null = null;
 let last = 0;
+/** Multiplica o volume de todos os sons do app: 50 (padrão) é 1×, 100 é 2×, 0 é mudo. */
+let factor = 1;
+
+export function setSoundVolume(volume: number): void {
+  factor = Math.max(0, Math.min(100, volume)) / 50;
+}
+
+export function soundFactor(): number {
+  return factor;
+}
 
 function audio(): AudioContext | null {
   if (typeof AudioContext === 'undefined') return null;
@@ -16,6 +26,8 @@ function audio(): AudioContext | null {
 
 /** Um bipe: frequência inicial e final (Hz), duração (s), forma e volume. */
 function blip(c: AudioContext, at: number, from: number, to: number, dur: number, type: OscillatorType, vol: number) {
+  vol *= factor;
+  if (vol <= 0) return;
   const osc = c.createOscillator();
   const gain = c.createGain();
   osc.type = type;

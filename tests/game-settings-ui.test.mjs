@@ -161,11 +161,12 @@ describe('Ajustes do jogo', () => {
     }
   });
 
-  test('Meu jogo: opções do options.ini também perguntam antes de sair', { timeout: 90000 }, async () => {
+  test('Opções do LARP: options.ini também pergunta antes de sair', { timeout: 90000 }, async () => {
     const { userData, larp } = seed();
     const { app, page } = await launch(userData, env);
     try {
-      await navigate(page, 'game', 'Meu jogo');
+      await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      await page.click('[data-testid="gs-tab-larp"]');
       await page.selectOption('[data-option="frame_rate"]', '40');
       await page.click('.nav-item[data-page="overview"]');
       await page.waitForSelector('[data-testid="unsaved-dialog"]');

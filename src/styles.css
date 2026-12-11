@@ -1420,6 +1420,13 @@ details .text-input { margin: 12px 0 4px; width: 100%; }
 .badge.ts-ok { color: var(--ok); }
 .badge.ts-warn { color: var(--warn); }
 .badge.ts-problem { color: var(--error); }
+.ts-log-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.ts-log-pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); }
+.ts-log-crash { color: var(--error); }
+.ts-log-problem { color: var(--warn); }
+.ts-log-info { color: var(--text-3); }
+.ts-log-count { margin-inline-start: auto; color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.ts-log-list + .link-button { margin-top: 10px; }
 /* 9 itens na barra: abaixo de 1500 px os ícones saem e o espaçamento diminui para caber numa linha. */
 @media (max-width: 1500px) {
   .top-nav { gap: 2px; }
@@ -1778,6 +1785,24 @@ body[data-palette='xbox'][data-theme='light'] {
   --tint-a: rgba(16, 124, 16, 0.16); --tint-b: rgba(155, 240, 11, 0.12);
 }
 
+/* Gold (2.6.0): preto e dourado, o luxo de Vice City */
+body[data-palette='gold'] {
+  --accent: #e8b84a; --accent-2: #fff0b8; --primary-fg: #1a1205;
+  --solid-bg: #0f0d08; --shell: rgba(34, 27, 12, 0.36); --topbar: rgba(38, 30, 12, 0.58);
+  --tint-a: rgba(232, 184, 74, 0.2); --tint-b: rgba(160, 110, 30, 0.16);
+}
+body[data-palette='gold'][data-theme='light'] {
+  --accent: #8a6100; --accent-2: #b07d12; --primary-fg: #fff;
+  --solid-bg: #fbf6e9; --shell: rgba(250, 242, 222, 0.44); --topbar: rgba(252, 246, 230, 0.68);
+  --tint-a: rgba(232, 184, 74, 0.22); --tint-b: rgba(176, 125, 18, 0.14);
+}
+body[data-palette='gold'] .play-button,
+body[data-palette='gold'] .button.primary { background-image: linear-gradient(135deg, #f7dc8c, #d9a53a 55%, #b07d12); }
+
+/* Configurações (2.6.0): abas com ícone e uma frase do que tem em cada uma. */
+.set-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.set-tab-hint { margin: -4px 4px 14px; color: var(--text-2); font-size: 13px; }
+
 /* Controle (1.2.0): foco bem visível, barra de botões e Big Picture */
 body.pad-active :focus-visible,
 body.pad-active :focus { outline: 3px solid var(--accent, var(--text)); outline-offset: 3px; border-radius: 8px; }
@@ -2122,7 +2147,7 @@ body:not([data-input="pad"]) .bp-rail-item:hover { background: var(--hover); col
 .mapv-credit a { color: inherit; }
 
 .mapv-stage { flex: 1; position: relative; min-width: 0; overflow: hidden; }
-.mapv-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background: #101418; user-select: none; }
+.mapv-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background: var(--map-edge, #101418); user-select: none; }
 .mapv-viewport:active { cursor: grabbing; }
 .mapv-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .mapv-layer img { display: block; pointer-events: none; }
@@ -2137,8 +2162,9 @@ body:not([data-input="pad"]) .bp-rail-item:hover { background: var(--hover); col
 .mapv-layer.dense .mapv-pin svg, .mapv-layer.dense .mapv-pin b { display: none; }
 .mapv-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
 .mapv-region { position: absolute; left: 0; top: 0; pointer-events: none; }
-.mapv-region path { fill: rgba(255, 255, 255, 0.12); stroke: #fff; stroke-width: 2; stroke-dasharray: 6 4; }
-.mapv-region-label { position: absolute; transform: translate(14px, 14px); padding: 4px 9px; border-radius: 6px; background: rgba(0, 0, 0, 0.75); color: #fff; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.12s; z-index: 3; }
+.mapv-region { filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.85)); }
+.mapv-region path { fill: color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.18)); stroke: #fff; stroke-width: 3.5; stroke-linejoin: round; }
+.mapv-region-label { position: absolute; transform: translate(16px, 16px); padding: 6px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.82); border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); color: #fff; font-size: 15px; font-weight: 700; letter-spacing: 0.02em; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.12s; z-index: 3; }
 .mapv-region-label.on { opacity: 1; }
 .mapv-pick { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); max-width: calc(100% - 120px); padding: 8px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 13px; text-align: center; pointer-events: none; }
 .mapv-badge { display: inline-grid; place-items: center; border-radius: 50%; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
@@ -2281,3 +2307,9 @@ select.mod-input { width: 160px; }
 .top-nav.tight .nav-item .bp-icon { display: none; }
 .top-nav.tight .nav-item.group-start { margin-inline-start: 9px; }
 .top-nav.tight .nav-item.group-start::before { inset-inline-start: -6px; }
+
+/* Sons (2.6.0): volume dos sons do VIceStation */
+.sound-volume { display: grid; grid-template-columns: auto minmax(120px, 1fr) 64px auto; align-items: center; gap: 12px; margin: 10px 0 14px; }
+.sound-volume label { font-weight: 600; font-size: 13px; }
+.sound-volume input[type='range'] { width: 100%; accent-color: var(--accent); }
+.sound-volume output { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 13px; text-align: end; }
