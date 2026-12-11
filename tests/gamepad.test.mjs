@@ -353,8 +353,16 @@ describe('controle', () => {
       await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
       assert.equal(await input(), 'pad');
       // Mexer o mouse de verdade devolve o cursor e os cliques.
-      await page.mouse.move(tile.x + tile.width / 2 + 30, tile.y + tile.height / 2 + 10);
-      await until(async () => (await input()) === 'mouse');
+      await page.evaluate(() => {
+        window.__moves = [];
+        window.addEventListener('mousemove', e => window.__moves.push([e.clientX, e.clientY, e.screenX, e.screenY, e.movementX, e.movementY]));
+      });
+      await page.mouse.move(tile.x + tile.width / 2 + 30, tile.y + tile.height / 2 + 10, { steps: 3 });
+      try {
+        await until(async () => (await input()) === 'mouse');
+      } catch (error) {
+        throw new Error(`o mouse não voltou; mousemove recebidos: ${JSON.stringify(await page.evaluate(() => window.__moves))}`, { cause: error });
+      }
       assert.equal((await shell()).pe, 'auto');
       await page.click('.bp-tile[data-page="settings"]');
       await page.waitForSelector('[data-testid="gamepad-card"]');

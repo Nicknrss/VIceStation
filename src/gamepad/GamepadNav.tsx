@@ -247,12 +247,12 @@ export function GamepadNav() {
       setActive(false);
       document.body.dataset.input = 'mouse';
     };
-    // Movimento de verdade = o cursor mudou de lugar. Quando a página rola sob o cursor parado, o Chromium manda
-    // mousemove na mesma posição: não conta. (movementX/Y não serve: nem sempre vem preenchido.)
+    // Movimento de verdade = o cursor mudou de lugar na janela. Quando a página rola sob o cursor parado, o Chromium
+    // manda mousemove na mesma posição: não conta. (movementX/Y e screenX/Y não servem: no CI vêm zerados.)
     let last: { x: number; y: number } | null = null;
     const move = (e: MouseEvent) => {
-      if (last && Math.abs(e.screenX - last.x) + Math.abs(e.screenY - last.y) > 2) toMouse();
-      last = { x: e.screenX, y: e.screenY };
+      if (last && Math.abs(e.clientX - last.x) + Math.abs(e.clientY - last.y) > 2) toMouse();
+      last = { x: e.clientX, y: e.clientY };
     };
     window.addEventListener('mousemove', move);
     window.addEventListener('mousedown', toMouse);
