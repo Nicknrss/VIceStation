@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import type { InstallDirChoice, InstallProgress, LarpAutoUpdateState, LarpBackup } from '../../../shared/types';
-import { compareVersions, coreVersion } from '../../../shared/versions';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { AppUpdateState, InstallDirChoice, InstallProgress, LarpAutoUpdateState, LarpBackup, LarpPort, LarpRelease } from '../../../shared/types';
+import { compareVersions, coreVersion, pickFull } from '../../../shared/versions';
 import { PORT_NAMES, PORT_RELEASES } from '../../../shared/types';
 import { PortChoice } from '../../components/PortChoice';
+import { AppUpdateCard, useAppUpdate } from '../../components/AppUpdateCard';
 import { api } from '../../api';
 import { InstallLarp, variantLabel } from '../../components/InstallLarp';
 import { buildChoices } from '../../../shared/gpu';
@@ -24,11 +25,23 @@ export function UpdatesPage() {
   const [picked, setPicked] = useState<string | null>(null);
   const auto = useLarpAutoUpdate();
   const autoRunning = auto?.status === 'installing';
+  const [appState, setAppState] = useAppUpdate();
+  const [checkingAll, setCheckingAll] = useState(false);
+  const [allHistory, setAllHistory] = useState(false);
 
   async function checkNow() {
     setChecked(false);
     await refresh(true);
     setChecked(true);
+  }
+  /** "Procurar atualizações" do topo: o jogo e o VIceStation de uma vez. */
+  async function checkAll() {
+    setCheckingAll(true);
+    setChecked(false);
+    const appCanCheck = !appState || appState.status === 'not-available' || appState.status === 'available' || appState.status === 'error';
+    await Promise.all([refresh(true), appCanCheck ? api.checkAppUpdate().then(setAppState) : null]);
+    setChecked(true);
+    setCheckingAll(false);
   }
 
   const installed = larp.info?.build?.version ?? null;
@@ -43,31 +56,86 @@ export function UpdatesPage() {
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale) : '?');
   const history = (data?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port && (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.variant === vendor)));
 
+  // Resumo do topo: um cartão para o jogo e outro para o VIceStation, cada um com o estado e o próximo passo.
+  const gamePill: Pill = autoRunning
+    ? ['busy', t('pillInstalling')]
+    : loading && !data
+      ? ['busy', t('pillChecking')]
+      : !installed
+        ? ['warn', t('notInstalled')]
+        : switchBuild
+          ? ['accent', t('pillSwitch')]
+          : newer
+            ? ['accent', t('pillAvailable')]
+            : data?.error && !recommended
+              ? ['error', t('pillError')]
+              : ['ok', t('pillUpToDate')];
+  const gameAction = !installed ? t('pillInstall') : newer ? t('pillUpdateTo', { version: latest ?? '' }) : t('pillDetails');
+  const goTo = (id: string, focus?: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (focus) window.setTimeout(() => document.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true }), 350);
+  };
+  const appReady = appState?.status === 'available' || (appState?.status === 'downloaded' && !appState.waitingGame);
+
   return (
     <div data-testid="updates-page">
-      <article className="settings-card">
-        <div className="eyebrow" data-testid="port-eyebrow">{PORT_NAMES[port].toUpperCase()}</div>
-        <div className="hardware-grid">
-          <div className="hardware-item">
-            <small>{t('installedVersion')}</small>
-            <strong data-testid="installed-version">{installed ? `v${installed}` : t('notInstalled')}</strong>
-            {larp.info?.build?.vendor && (
-              <span className="hardware-sub">
-                {installedPort ? `${PORT_NAMES[installedPort]} · ` : ''}
-                {larp.info.build.vendor}
-              </span>
-            )}
-          </div>
-          <div className="hardware-item">
-            <small>{t('latestVersion')}</small>
-            <strong data-testid="latest-version">{loading && !data ? t('checkingReleases') : latest ?? '—'}</strong>
-            {recommended && (
-              <span className="hardware-sub">
-                {recommended.asset.variant} · FULL · {formatBytes(recommended.asset.size)}
-                {recommended.release.prerelease ? ` · ${t('testBuild')}` : ''}
-              </span>
-            )}
-          </div>
+      <section className="update-overview" data-testid="update-overview">
+        <div className="update-overview-head">
+          <p>{data?.fetchedAt ? t('lastChecked', { date: date(data.fetchedAt) }) : ''}</p>
+          <button className="button primary" onClick={() => void checkAll()} disabled={checkingAll || loading} data-testid="check-all-updates">
+            {checkingAll ? t('checkingReleases') : t('checkForUpdates')}
+          </button>
+        </div>
+        <div className="update-tiles">
+          <UpdateTile
+            testid="update-tile-game"
+            eyebrow={t('tileGame')}
+            title={PORT_NAMES[installedPort ?? port]}
+            pill={gamePill}
+            version={<span data-testid="installed-version">{installed ? `v${installed}` : t('notInstalled')}</span>}
+            sub={
+              <>
+                <span data-testid="latest-version">{loading && !data ? t('checkingReleases') : latest ? t('tileLatest', { version: latest }) : '—'}</span>
+                {settings.includePrereleases && <span className="channel-note" data-testid="channel-note">{t('channelTestOn')}</span>}
+                {recommended && (
+                  <span>
+                    {recommended.asset.variant} · {formatBytes(recommended.asset.size)}
+                    {recommended.release.prerelease ? ` · ${t('testBuild')}` : ''}
+                  </span>
+                )}
+              </>
+            }
+            action={
+              <button className={`button ${!installed || newer ? 'primary' : 'secondary'}`} onClick={() => goTo('updates-game', '[data-testid="start-install"]')} data-testid="update-tile-game-go">
+                {gameAction}
+              </button>
+            }
+          />
+          <UpdateTile
+            testid="update-tile-app"
+            eyebrow={t('tileApp')}
+            title="VIceStation"
+            pill={appPill(t, appState)}
+            version={<span>{appState ? `v${appState.currentVersion}` : '—'}</span>}
+            sub={appState?.version && (appState.status === 'available' || appState.status === 'downloaded') ? <span>{t('tileLatest', { version: `v${appState.version}` })}</span> : null}
+            action={
+              appReady ? (
+                <button className="button primary" onClick={() => void api.updateAndRestart().then(setAppState)} data-testid="update-tile-app-go">
+                  {t('appRestart')}
+                </button>
+              ) : (
+                <button className="button secondary" onClick={() => goTo('updates-app')} data-testid="update-tile-app-go">
+                  {t('pillDetails')}
+                </button>
+              )
+            }
+          />
+        </div>
+      </section>
+
+      <article className="settings-card" id="updates-game" data-testid="updates-game">
+        <div className="eyebrow" data-testid="port-eyebrow">
+          {t('tileGame')} · {PORT_NAMES[port].toUpperCase()}
         </div>
 
         {data?.error && (
@@ -90,6 +158,7 @@ export function UpdatesPage() {
             onChange={p => void update({ larpPort: p })}
           />
         )}
+        <ReleaseChannel releases={data?.releases ?? []} vendor={vendor} port={port} />
         {settings.larpHoldVersion && installed && coreVersion(settings.larpHoldVersion) === coreVersion(installed) && (
           <div className="inline-result ok" data-testid="larp-hold">
             {t('larpHoldNote', { version: settings.larpHoldVersion })}{' '}
@@ -195,6 +264,8 @@ export function UpdatesPage() {
         )}
       </article>
 
+      <AppUpdateCard state={appState} setState={setAppState} />
+
       {installed && <LarpBackupsCard version={installed} onRestored={() => void larp.refresh()} />}
 
       {recommended?.release.body && (
@@ -209,7 +280,7 @@ export function UpdatesPage() {
       <article className="settings-card">
         <h2>{t('releaseHistory')}</h2>
         <ul className="release-list">
-          {history.map(r => {
+          {(allHistory ? history : history.filter((r, i) => i < HISTORY_SHORT || r.tag === picked)).map(r => {
             const asset = r.assets.find(a => a.kind === 'FULL' && (!vendor || a.variant === vendor));
             const isInstalled = !portSwitch && !!installed && coreVersion(r.tag) === coreVersion(installed) && (!installedVendor || asset?.variant === installedVendor);
             const older = !!latest && compareVersions(latest, r.tag) > 0;
@@ -252,13 +323,11 @@ export function UpdatesPage() {
             );
           })}
         </ul>
-        <label className="check-row">
-          <input type="checkbox" checked={settings.includePrereleases} onChange={e => void update({ includePrereleases: e.target.checked })} data-testid="include-prereleases" />
-          <span>
-            <strong>{t('includePrereleases')}</strong>
-            <small>{t('includePrereleasesHint')}</small>
-          </span>
-        </label>
+        {history.length > HISTORY_SHORT && (
+          <button className="button text" onClick={() => setAllHistory(!allHistory)} data-testid="history-toggle">
+            {allHistory ? t('historyShowFewer') : t('historyShowAll', { count: history.length })}
+          </button>
+        )}
         <div className="button-row">
           <button className="button secondary" onClick={() => void refresh(true)} disabled={loading}>
             {loading ? t('checkingReleases') : t('refreshList')}
@@ -268,6 +337,94 @@ export function UpdatesPage() {
           </button>
         </div>
       </article>
+    </div>
+  );
+}
+
+/**
+ * Canal de versões, bem à vista no cartão do jogo: Estável (padrão) ou Builds de teste, cada um com a versão
+ * mais recente que ele traria para esta placa. Trocar só muda o que é oferecido; nada é instalado sozinho.
+ */
+function ReleaseChannel({ releases, vendor, port }: { releases: LarpRelease[]; vendor: ReturnType<typeof useReleases>['vendor']; port: LarpPort }) {
+  const { t, settings, update } = useApp();
+  const stable = vendor ? pickFull(releases, vendor, false, port) : null;
+  const test = vendor ? pickFull(releases, vendor, true, port) : null;
+  const hasTest = !!test?.release.prerelease;
+  const options = [
+    { id: 'stable', on: !settings.includePrereleases, title: t('channelStable'), text: t('channelStableText'), pick: stable, testid: 'channel-stable' },
+    { id: 'test', on: settings.includePrereleases, title: t('channelTest'), text: t('includePrereleasesHint'), pick: hasTest ? test : null, testid: 'include-prereleases' },
+  ] as const;
+  return (
+    <fieldset className="port-choice release-channel" data-testid="release-channel" data-channel={settings.includePrereleases ? 'test' : 'stable'}>
+      <legend>{t('channelTitle')}</legend>
+      <div className="larp-answers" role="radiogroup">
+        {options.map(o => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={o.on}
+            className={`larp-answer port-option${o.on ? ' active' : ''}${o.id === 'test' ? ' channel-test' : ''}`}
+            onClick={() => void update({ includePrereleases: o.id === 'test' })}
+            data-testid={o.testid}
+          >
+            <strong>
+              {o.title}
+              {o.id === 'test' && <span className="badge channel-badge">{t('testBuild')}</span>}
+            </strong>
+            <span className="port-version">{o.pick ? t('tileLatest', { version: o.pick.release.tag }) : t('channelNone')}</span>
+            <span>{o.text}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Quantas releases o histórico mostra antes de "Mostrar todas". */
+const HISTORY_SHORT = 5;
+
+type Tone = 'ok' | 'accent' | 'warn' | 'error' | 'busy';
+type Pill = [Tone, string];
+
+function appPill(t: ReturnType<typeof useApp>['t'], s: AppUpdateState | null): Pill {
+  switch (s?.status) {
+    case undefined:
+    case 'checking':
+      return ['busy', t('pillChecking')];
+    case 'unsupported':
+      return ['warn', t('pillManual')];
+    case 'not-available':
+      return ['ok', t('pillUpToDate')];
+    case 'available':
+      return ['accent', t('pillAvailable')];
+    case 'downloading':
+      return ['busy', t('pillDownloading', { percent: s.percent ?? 0 })];
+    case 'downloaded':
+      return ['accent', s.waitingGame ? t('pillAfterGame') : t('pillReady')];
+    case 'restarting':
+      return ['busy', t('pillRestarting')];
+    default:
+      return ['error', t('pillError')];
+  }
+}
+
+/** Cartão do resumo: o que é, em que versão está, o estado em um selo e o próximo passo. */
+function UpdateTile({ testid, eyebrow, title, pill, version, sub, action }: { testid: string; eyebrow: string; title: string; pill: Pill; version: ReactNode; sub: ReactNode; action: ReactNode }) {
+  return (
+    <div className={`update-tile tone-${pill[0]}`} data-testid={testid}>
+      <div className="update-tile-top">
+        <div>
+          <div className="eyebrow">{eyebrow}</div>
+          <strong className="update-tile-title">{title}</strong>
+        </div>
+        <span className={`status-pill tone-${pill[0]}`} data-testid={`${testid}-status`} data-tone={pill[0]}>
+          {pill[1]}
+        </span>
+      </div>
+      <div className="update-tile-version">{version}</div>
+      <div className="update-tile-sub">{sub}</div>
+      <div className="update-tile-action">{action}</div>
     </div>
   );
 }

@@ -10,8 +10,16 @@
   - Updates, clean reinstall, version history, crash diagnosis and the NVIDIA heap fix know about VODKA. On VODKA, the recommendations turn on DLSS frame generation on every RTX card, and **Controls** explains that key bindings are set in-game (F10 → Controls).
   - A VODKA folder extracted by hand can be selected like a LARP folder.
 
+- **Skip the Rockstar intro, or not.** A switch under **Play** on the Overview page. It's on by default, as both ports have always done (`-skipToIIS`). Turned off, the opening videos play before the start screen: LARP City gets `-Intro` and VODKA no longer gets `-skipToIIS`. It applies from the next launch.
+
 ### Changed
+- **All updates in one place.** VIceStation's own updates moved from **Settings** to **Updates**, next to the game's. The page opens with a summary: one card for the game (LARP City or VODKA) and one for VIceStation, each with its version, a status badge (*Up to date*, *Update available*, *Not installed*, *Ready to install*…) and the next step as a button. **Check for updates** at the top checks both. The update prompt, the banner and the menu dot for a new VIceStation version now lead to **Updates**.
+- **Test builds are easier to find.** The game card now starts with a **Release channel** choice, **Stable** or **Test builds**, each showing the newest version it would bring for your card. The summary card says when you're on the test channel. (It used to be a checkbox at the bottom of the release history.)
+- The release history shows the 5 most recent releases, with **Show all** for the rest.
 - **LARP City's new site.** Releases are now read from [git.larpcity.xyz](https://git.larpcity.xyz/larpcity/larp/releases) with a single request; the SHA-256 of each package comes from the release notes or its `SHA256SUMS.txt`. If the site is down, VIceStation falls back to the github.com pages as before. Links to LARP City's releases and issues point to the new site.
+
+### Fixed
+- **Achievements: the page no longer jumps up when you unlock one.** Unlocked achievements are listed first, so the one you had just marked moved to the top of the list and the page scrolled up after it. Now the list keeps its order while the page is open; it's sorted again when you change the filter or come back to the page.
 
 ## 2.0.1 (2026-12-10)
 

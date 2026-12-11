@@ -180,7 +180,7 @@ export function Dashboard() {
 
   const updatePrompt = !leaving && (
     <>
-      <UpdatePrompt larp={larpUpdate} app={appUpdate} onOpenLarp={() => go('updates')} onOpenApp={() => go('settings')} />
+      <UpdatePrompt larp={larpUpdate} app={appUpdate} onOpenLarp={() => go('updates')} onOpenApp={() => go('updates')} />
       {page !== 'updates' && <PortPrompt onOpenUpdates={() => go('updates')} />}
     </>
   );
@@ -190,7 +190,7 @@ export function Dashboard() {
       id: n.id,
       label: n.label,
       subtitle: n.subtitle,
-      dot: (n.id === 'updates' && larpDot) || (n.id === 'settings' && appDot) || (n.id === 'achievements' && achPending > 0),
+      dot: (n.id === 'updates' && (larpDot || appDot)) || (n.id === 'achievements' && achPending > 0),
     }));
     return (
       <UnsavedContext.Provider value={registry}>
@@ -204,7 +204,7 @@ export function Dashboard() {
             <>
               <div className="bp-banners">
                 {page !== 'updates' && <AutoUpdateBanner onOpen={() => go('updates')} />}
-                {page !== 'settings' && <AppUpdateBanner state={appUpdate} onOpen={() => go('settings')} />}
+                {page !== 'updates' && <AppUpdateBanner state={appUpdate} onOpen={() => go('updates')} />}
               </div>
               {achToasts.length > 0 && <AchievementToast queue={achToasts} onDone={clearAchToasts} />}
               <AutoTuneBanner onDetails={() => go('gameSettings')} />
@@ -235,7 +235,7 @@ export function Dashboard() {
             >
               <span className="ico">{n.icon}</span>
               <span>{t(n.label)}</span>
-              {((n.id === 'updates' && larpDot) || (n.id === 'settings' && appDot) || (n.id === 'achievements' && achPending > 0)) && <span className="nav-dot" data-testid={`nav-dot-${n.id}`} aria-hidden="true" />}
+              {((n.id === 'updates' && (larpDot || appDot)) || (n.id === 'achievements' && achPending > 0)) && <span className="nav-dot" data-testid={`nav-dot-${n.id}`} aria-hidden="true" />}
             </button>
           ))}
         </nav>
@@ -262,7 +262,7 @@ export function Dashboard() {
           </div>
         </div>
         {page !== 'updates' && <AutoUpdateBanner onOpen={() => go('updates')} />}
-        {page !== 'settings' && <AppUpdateBanner state={appUpdate} onOpen={() => go('settings')} />}
+        {page !== 'updates' && <AppUpdateBanner state={appUpdate} onOpen={() => go('updates')} />}
         {pageBody}
         {achToasts.length > 0 && <AchievementToast queue={achToasts} onDone={clearAchToasts} />}
         <AutoTuneBanner onDetails={() => go('gameSettings')} />

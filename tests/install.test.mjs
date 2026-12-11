@@ -152,8 +152,14 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await navigate(page, 'updates', 'Atualizações');
       await page.waitForSelector('[data-testid="latest-version"]:has-text("v9.9.9")');
       // O estado da caixa vem das configurações salvas: espera o efeito do clique, não a caixa em si.
+      // Canal de versões no cartão do jogo: cada opção mostra a versão que traria para esta placa.
+      await page.waitForSelector('[data-testid="release-channel"][data-channel="stable"]');
+      assert.match(await page.locator('[data-testid="channel-stable"]').innerText(), /v9\.9\.9/);
+      assert.match(await page.locator('[data-testid="include-prereleases"]').innerText(), /v10\.0\.0-amd-rc\.1/);
       await page.click('[data-testid="include-prereleases"]');
       await page.waitForSelector('[data-testid="latest-version"]:has-text("v10.0.0-amd-rc.1")');
+      await page.waitForSelector('[data-testid="release-channel"][data-channel="test"]');
+      await page.waitForSelector('[data-testid="channel-note"]');
       assert.match(await page.locator('[data-testid="update-status"]').innerText(), /Nova versão disponível/);
       // Atualizar não pergunta a pasta: já vem a da instalação atual.
       await page.waitForSelector('[data-testid="start-install"]:not([disabled])');
@@ -507,10 +513,18 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
   test('atualização do VIceStation: desativada fora do app instalado, com aviso claro', { timeout: 60000 }, async () => {
     const { app, page } = await launch(userData, env());
     try {
-      await navigate(page, 'settings', 'Configurações');
+      // 2.1.0: a atualização do VIceStation fica em Atualizações, junto com a do jogo; não está mais em Configurações.
+      await navigate(page, 'updates', 'Atualizações');
       await page.waitForSelector('[data-testid="app-update-status"]');
       assert.match(await page.locator('[data-testid="app-update-status"]').innerText(), /VIceStation-Setup\.exe/);
       assert.equal(await page.locator('[data-testid="check-app-update"]').isDisabled(), true);
+      await page.waitForSelector('[data-testid="update-tile-app-status"]:has-text("Atualização manual")');
+      await page.waitForSelector('[data-testid="update-tile-game-status"]');
+      // "Procurar atualizações" do topo confere o jogo; o app, fora do instalador, não é consultado.
+      await page.click('[data-testid="check-all-updates"]');
+      await page.waitForSelector('[data-testid="check-all-updates"]:not([disabled])');
+      await navigate(page, 'settings', 'Configurações');
+      assert.equal(await page.locator('[data-testid="app-update-card"]').count(), 0);
     } finally {
       await safeClose(app);
     }

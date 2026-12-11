@@ -46,7 +46,7 @@ function Ring({ value }: { value: number }) {
 }
 
 export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void }) {
-  const { t, settings, locale } = useApp();
+  const { t, settings, locale, update } = useApp();
   const sys = settings.systemInfo;
   const gpu = primaryGpu(sys?.gpuDetails);
   const { info: larp } = useLarpInfo();
@@ -99,6 +99,14 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
               <span>{t('viewGame')}</span> <span>→</span>
             </button>
           </div>
+          {/* Vale na próxima abertura do jogo, nos dois ports (-skipToIIS). */}
+          <label className="intro-toggle" title={t('skipIntroHint')}>
+            <input type="checkbox" checked={settings.skipIntro} onChange={e => void update({ skipIntro: e.target.checked })} data-testid="skip-intro" />
+            <span>
+              <strong>{t('skipIntroLabel')}</strong>
+              <small>{settings.skipIntro ? t('skipIntroOn') : t('skipIntroOff')}</small>
+            </span>
+          </label>
         </div>
         {art?.square ? (
           <div className="welcome-cover">

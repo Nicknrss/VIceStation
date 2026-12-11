@@ -23,6 +23,12 @@ export function AchievementsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sound, setSound] = useState(() => localStorage.getItem(ACH_SOUND_KEY) !== 'off');
+  /**
+   * Desbloqueios que valem para a ORDEM da lista: os de quando a página abriu ou o filtro mudou. Uma conquista
+   * marcada agora fica no mesmo lugar; se pulasse para o topo, a rolagem do navegador iria atrás dela e a
+   * página subiria a cada clique.
+   */
+  const [sortBase, setSortBase] = useState<AchievementsState['unlocked'] | null>(null);
 
   useEffect(() => {
     // Lê o play.log ao abrir a página (pega o que o jogo reportou desde a última leitura).
@@ -31,6 +37,13 @@ export function AchievementsPage() {
   }, []);
 
   const unlocked = state?.unlocked ?? {};
+  useEffect(() => {
+    if (state && !sortBase) setSortBase(state.unlocked);
+  }, [state, sortBase]);
+  const changeFilter = (f: Filter) => {
+    setFilter(f);
+    setSortBase(unlocked);
+  };
   const earnedG = ACHIEVEMENTS.reduce((sum, a) => sum + (unlocked[a.id] ? a.gamerscore : 0), 0);
   const count = ACHIEVEMENTS.filter(a => unlocked[a.id]).length;
   const pct = Math.round((earnedG / ACHIEVEMENTS_TOTAL_G) * 100);
@@ -47,13 +60,14 @@ export function AchievementsPage() {
     }).sort((a, b) => {
       // Mítica primeiro; depois desbloqueadas (mais recentes antes) e então a ordem da lista.
       if (a.mythic !== b.mythic) return a.mythic ? -1 : 1;
-      const ua = unlocked[a.id]?.at;
-      const ub = unlocked[b.id]?.at;
+      const order = sortBase ?? unlocked;
+      const ua = order[a.id]?.at;
+      const ub = order[b.id]?.at;
       if (ua && ub) return ub.localeCompare(ua);
       if (ua || ub) return ua ? -1 : 1;
       return 0;
     });
-  }, [filter, query, unlocked, revealed, locale]);
+  }, [filter, query, unlocked, revealed, locale, sortBase]);
 
   const clearToasts = useCallback(() => setToasts([]), []);
 
@@ -164,7 +178,7 @@ export function AchievementsPage() {
       <div className="ach-toolbar">
         <div className="segmented" role="tablist">
           {(['all', 'unlocked', 'locked'] as Filter[]).map(f => (
-            <button key={f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)} data-testid={`ach-filter-${f}`}>
+            <button key={f} className={filter === f ? 'active' : ''} onClick={() => changeFilter(f)} data-testid={`ach-filter-${f}`}>
               {t(f === 'all' ? 'achFilterAll' : f === 'unlocked' ? 'achFilterUnlocked' : 'achFilterLocked')}
             </button>
           ))}

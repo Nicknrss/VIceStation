@@ -141,7 +141,16 @@ export async function configureGameDir(larpDir: string, gameDir: string): Promis
   }
 }
 
-export async function launch(larpDir: string, profile: Profile): Promise<LaunchResult> {
+/** O launch.ps1 aceita -Intro (mostra a intro; sem ele, pula)? Pacotes antigos não têm o parâmetro. */
+function acceptsIntro(script: string): boolean {
+  try {
+    return /\[switch\]\s*\$Intro\b/i.test(fs.readFileSync(script, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+export async function launch(larpDir: string, profile: Profile, { skipIntro = true }: { skipIntro?: boolean } = {}): Promise<LaunchResult> {
   const current = await getStatus();
   if (current.running) {
     return { ok: false, message: current.source === 'external' ? T('O jogo já está aberto (iniciado fora do VIceStation).') : T('O jogo já está em execução.') };
@@ -154,7 +163,7 @@ export async function launch(larpDir: string, profile: Profile): Promise<LaunchR
     const prepared = await prepareVodkaLaunch(larpDir);
     if (!prepared.ok) return prepared;
     scriptNote = prepared.note;
-    const { exe, args, env } = vodkaCommand(larpDir, prepared.gameDir, profile);
+    const { exe, args, env } = vodkaCommand(larpDir, prepared.gameDir, profile, process.env, skipIntro);
     log('info', `Iniciando o jogo pelo VODKA: vodka.exe ${args.join(' ')} em ${larpDir}`);
     // logs\play.log: o mesmo lugar do LARP City (o launch.ps1 grava lá). Cada abertura recomeça o arquivo.
     fs.mkdirSync(larpPaths(larpDir).logsDir, { recursive: true });
@@ -164,8 +173,12 @@ export async function launch(larpDir: string, profile: Profile): Promise<LaunchR
   } else {
     const launchScript = await launchScriptFor(larpDir);
     scriptNote = launchScript.note;
-    const args = [...PS_ARGS, launchScript.script, ...(profile === 'series-s' ? ['-SeriesS'] : [])];
-    log('info', `Iniciando o jogo: ${path.basename(launchScript.script)} ${profile === 'series-s' ? '-SeriesS' : ''} em ${larpDir}`);
+    // O launch.ps1 pula a intro por padrão; -Intro a mantém. Num pacote sem o parâmetro, a intro segue pulada.
+    const intro = !skipIntro && acceptsIntro(launchScript.script);
+    if (!skipIntro && !intro) log('warn', 'Este launch.ps1 não tem -Intro: a intro continua pulada.');
+    const extra = [...(profile === 'series-s' ? ['-SeriesS'] : []), ...(intro ? ['-Intro'] : [])];
+    const args = [...PS_ARGS, launchScript.script, ...extra];
+    log('info', `Iniciando o jogo: ${path.basename(launchScript.script)} ${extra.join(' ')} em ${larpDir}`);
     child = spawn('powershell.exe', args, { cwd: larpDir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   }
   const started = Date.now();

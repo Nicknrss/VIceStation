@@ -124,6 +124,8 @@ describe('VODKA: pasta e abertura', () => {
     const x = vodkaMod.vodkaCommand(dir, game, 'series-x', {});
     assert.deepEqual(x.args.slice(3, 6), ['--console', 'series-x', '--']);
     assert.equal(x.env.LARP_FRAME_RATE, undefined);
+    // "Pular a intro" desligado: sem -skipToIIS depois do --.
+    assert.deepEqual(vodkaMod.vodkaCommand(dir, game, 'series-x', {}, false).args.slice(-1), ['--']);
   });
 
   test('componentes: o get-runtimes.ps1 do pacote recebe a lista certa; launcher-config.json mantém as escolhas do usuário', async () => {

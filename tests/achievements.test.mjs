@@ -138,6 +138,34 @@ describe('interface', () => {
     }
   });
 
+  test('desbloquear uma conquista lá embaixo não mexe na página: ela fica no mesmo lugar até reabrir', { timeout: 90000 }, async () => {
+    const userData = seed();
+    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
+    try {
+      await navigate(page, 'achievements', 'Conquistas');
+      await page.click('[data-testid="ach-sound"]');
+      const ids = () => page.locator('[data-testid="ach-list"] > li').evaluateAll(els => els.map(e => e.getAttribute('data-testid')));
+      const before = await ids();
+      const target = before[before.length - 3];
+      const item = page.locator(`[data-testid="${target}"]`);
+      await item.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const y0 = (await item.boundingBox()).y;
+      await item.locator('[data-testid^="ach-unlock-"]').click();
+      await page.waitForSelector(`[data-testid="${target}"][data-unlocked="true"]`);
+      await page.waitForTimeout(500);
+      assert.ok(Math.abs((await item.boundingBox()).y - y0) < 4, `a conquista saiu do lugar: ${y0} → ${(await item.boundingBox()).y}`);
+      assert.deepEqual(await ids(), before, 'a ordem não muda enquanto a página está aberta');
+      // Ao trocar o filtro (ou reabrir a página), as desbloqueadas vão para o topo, como antes.
+      await page.click('[data-testid="ach-filter-unlocked"]');
+      await page.click('[data-testid="ach-filter-all"]');
+      assert.equal((await ids())[1], target, 'depois da Mítica, a desbloqueada');
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
   test('a última conquista dispara também a Mítica, uma notificação depois da outra', { timeout: 90000 }, async () => {
     const pre = Object.fromEntries(others.slice(0, -1).map(a => [a.id, { at: '2026-12-01T00:00:00Z', source: 'manual' }]));
     const last = others.at(-1);

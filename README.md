@@ -87,6 +87,7 @@ What it is **not**:
 | --- | --- |
 | 🍸 **VODKA for NVIDIA RTX** | With an RTX card, **Updates**, the setup assistant and a one-time prompt at startup show both ports side by side: [LARP City](https://git.larpcity.xyz/larpcity/larp/releases) and [VODKA](https://github.com/skuza-oss/vodka/releases), each with its version and date, and the newest one marked. GTX, AMD and Intel Arc go straight to LARP City. |
 | 📦 **VODKA installed the VIceStation way** | Download, SHA-256 check, extraction, its runtimes (Direct3D 12, DLSS, Streamline, FSR) through VODKA's own `get-runtimes.ps1`, then **Play**. Switching ports installs the other one in its own folder and brings your saves. |
+| 🔄 **All updates in one place** | **Updates** now covers the game and VIceStation itself, with a summary card for each (version, status, next step), one **Check for updates** for both, and a clear **Stable / Test builds** channel choice. |
 | 🌐 **LARP City's new site** | Releases now come from [git.larpcity.xyz](https://git.larpcity.xyz/larpcity/larp/releases), with github.com as a fallback. |
 
 ## New in 2.0

@@ -94,6 +94,11 @@ export interface Settings {
   /** O aviso de que a placa RTX também roda o VODKA já foi mostrado na inicialização. */
   portPromptSeen: boolean;
   /**
+   * Pular a intro (vídeos de abertura da Rockstar) ao jogar: -skipToIIS para o jogo. É o padrão dos dois ports
+   * (launch.ps1 sem -Intro; launcher do VODKA). Desligado, o LARP City recebe -Intro e o VODKA não passa -skipToIIS.
+   */
+  skipIntro: boolean;
+  /**
    * Versão anterior do LARP que o usuário escolheu instalar em Atualizações (tag). Enquanto a instalada for
    * essa, não há aviso nem atualização automática; "Voltar a receber atualizações" limpa. null = normal.
    */

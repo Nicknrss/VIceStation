@@ -406,7 +406,7 @@ function registerIpc(): void {
       minimizedForGame = true;
       mainWindow!.minimize();
     }
-    const result = await launch(info.dir, s.profile ?? 'series-x');
+    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro });
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: [path.basename(larpPaths(info.dir).larpExe)] });
     return backupNote && result.ok ? { ...result, message: result.message + backupNote } : result;

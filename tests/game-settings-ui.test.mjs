@@ -179,7 +179,7 @@ describe('Ajustes do jogo', () => {
 });
 
 describe('avisos de atualização', () => {
-  test('versão nova do VIceStation: aviso em todas as páginas e ponto no menu; abre as Configurações', { timeout: 90000 }, async () => {
+  test('versão nova do VIceStation: aviso em todas as páginas e ponto no menu; abre Atualizações', { timeout: 90000 }, async () => {
     const { userData } = seed();
     const { app, page, errors } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
     try {
@@ -189,12 +189,17 @@ describe('avisos de atualização', () => {
       await page.click('[data-testid="update-prompt-no"]');
       await page.waitForSelector('[data-testid="update-prompt"]', { state: 'detached' });
       await page.waitForSelector('[data-testid="app-update-banner"]:has-text("Nova versão do VIceStation disponível: 9.9.9")');
-      await page.waitForSelector('[data-testid="nav-dot-settings"]');
+      await page.waitForSelector('[data-testid="nav-dot-updates"]');
+      assert.equal(await page.locator('[data-testid="nav-dot-settings"]').count(), 0);
       await navigate(page, 'saves', 'Saves');
       await page.waitForSelector('[data-testid="app-update-banner"]');
       await page.click('[data-testid="app-update-banner"]');
-      await page.waitForFunction(() => document.querySelector('[data-testid="page-title"]')?.textContent === 'Configurações');
+      await page.waitForFunction(() => document.querySelector('[data-testid="page-title"]')?.textContent === 'Atualizações');
       assert.equal(await page.locator('[data-testid="app-update-banner"]').count(), 0);
+      // Resumo do topo: o cartão do VIceStation mostra a versão nova e o botão de atualizar.
+      await page.waitForSelector('[data-testid="update-tile-app-status"]:has-text("Atualização disponível")');
+      await page.waitForSelector('[data-testid="update-tile-app"]:has-text("Mais recente: v9.9.9")');
+      await page.waitForSelector('[data-testid="update-tile-app-go"]:has-text("Reiniciar e atualizar")');
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);
@@ -225,7 +230,7 @@ describe('avisos de atualização', () => {
       await page.waitForSelector('[data-testid="app-update-banner"]');
       await page.waitForTimeout(1000);
       assert.equal(await page.locator('[data-testid="update-prompt"]').count(), 0);
-      await navigate(page, 'settings', 'Configurações');
+      await navigate(page, 'updates', 'Atualizações');
       await page.waitForSelector('[data-testid="ask-before-update"]:not(:checked)');
     } finally {
       await safeClose(app);
@@ -237,7 +242,7 @@ describe('avisos de atualização', () => {
     const { app, page, errors } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
     try {
       await page.click('[data-testid="update-prompt-no"]');
-      await navigate(page, 'settings', 'Configurações');
+      await navigate(page, 'updates', 'Atualizações');
       await page.click('[data-testid="app-update-restart"]');
       await page.waitForSelector('[data-testid="app-update-status"]:has-text("Reiniciando para instalar a versão 9.9.9")', { timeout: 10000 });
       assert.equal(await page.locator('[data-testid="app-update-restart"]').count(), 0);
@@ -257,7 +262,7 @@ describe('avisos de atualização', () => {
       await page.click('[data-testid="update-prompt-no"]');
       await page.click('[data-testid="play"]');
       await page.waitForSelector('[data-testid="game-indicator"].running', { timeout: 20000 });
-      await navigate(page, 'settings', 'Configurações');
+      await navigate(page, 'updates', 'Atualizações');
       await page.click('[data-testid="app-update-restart"]');
       await page.waitForSelector('[data-testid="app-update-status"]:has-text("assim que o jogo fechar")', { timeout: 10000 });
       assert.doesNotMatch(appLog(userData), /Reiniciando para instalar/);

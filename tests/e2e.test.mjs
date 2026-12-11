@@ -93,7 +93,7 @@ function makeFakeLarp(root) {
   fs.writeFileSync(path.join(dir, 'BUILD.txt'), `LarpCity v9.9.9-amd - Windows AMD (FULL)\nOfficial LarpCity builds come only from https://github.com/larpcity/larp/releases\nBranch: release/amd-v9.9.9\nCommit: 0123456789abcdef0123456789abcdef01234567\nShader Cache Impact: NONE\nlarp.exe SHA-256: ${sha}\n`);
   fs.writeFileSync(path.join(dir, 'options.ini'), '; comentário preservado\nframe_rate = 60\n\n; outro comentário\nstream_budget = default\nfsr_fg_version = default\n');
   fs.writeFileSync(path.join(dir, 'bin', 'configure.ps1'), `param([string]$GameDir)\n$ErrorActionPreference = 'Stop'\n$here = Split-Path -Parent $PSScriptRoot\nif (-not (Test-Path (Join-Path $GameDir 'game_scarlett_master.exe'))) { throw "no game_scarlett_master.exe in $GameDir" }\n$GameDir | Set-Content -Encoding utf8 (Join-Path $here 'game-dir.txt')\nWrite-Host "game folder: $GameDir"\n`);
-  fs.writeFileSync(path.join(dir, 'bin', 'launch.ps1'), `param([switch]$Intro, [switch]$SeriesS)\n$ErrorActionPreference = 'Stop'\n$here = Split-Path -Parent $PSScriptRoot\n$gameDir = (Get-Content (Join-Path $here 'game-dir.txt') -TotalCount 1).Trim()\nNew-Item -ItemType Directory -Force (Join-Path $here 'logs') | Out-Null\n"fake run $gameDir series-$(if ($SeriesS) {'s'} else {'x'})" | Set-Content (Join-Path $here 'logs\\play.log')\nWrite-Host "game: $gameDir"\nStart-Sleep -Seconds 8\nexit 0\n`);
+  fs.writeFileSync(path.join(dir, 'bin', 'launch.ps1'), `param([switch]$Intro, [switch]$SeriesS)\n$ErrorActionPreference = 'Stop'\n$here = Split-Path -Parent $PSScriptRoot\n$gameDir = (Get-Content (Join-Path $here 'game-dir.txt') -TotalCount 1).Trim()\nNew-Item -ItemType Directory -Force (Join-Path $here 'logs') | Out-Null\n"fake run $gameDir series-$(if ($SeriesS) {'s'} else {'x'}) intro-$([bool]$Intro)" | Set-Content (Join-Path $here 'logs\\play.log')\nWrite-Host "game: $gameDir"\nStart-Sleep -Seconds 8\nexit 0\n`);
   for (const f of ['series-x.cmd', 'series-s.cmd', 'configure.cmd']) fs.writeFileSync(path.join(dir, f), '@echo off\r\n');
   return dir;
 }
@@ -197,6 +197,11 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
     page.on('dialog', d => d.accept()); // aceita aviso de build de outro fabricante, se a placa não for AMD
     try {
       await page.waitForSelector('[data-testid="dash-larp-version"]:has-text("v9.9.9-amd")', { timeout: 10000 });
+      // Visão geral: "Pular a intro da Rockstar" vem ligado (padrão dos ports); desligado, o launch.ps1 recebe -Intro.
+      await page.waitForSelector('[data-testid="skip-intro"]:checked');
+      await page.click('[data-testid="skip-intro"]');
+      await page.waitForSelector('[data-testid="skip-intro"]:not(:checked)');
+      assert.equal(readSettings(userData).skipIntro, false);
       await page.click('[data-testid="play"]');
       await page.waitForSelector('[data-testid="launch-result"]', { timeout: 20000 });
       assert.match(await page.locator('[data-testid="launch-result"]').innerText(), /Jogo iniciado/);
@@ -207,6 +212,9 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
       const profile = readSettings(userData).profile;
       await page.waitForFunction(() => !document.querySelector('[data-testid="game-indicator"]')?.classList.contains('running'), null, { timeout: 20000 });
       assert.match(fs.readFileSync(path.join(larpDir, 'logs', 'play.log'), 'utf8'), new RegExp(`series-${profile === 'series-s' ? 's' : 'x'}`));
+      assert.match(fs.readFileSync(path.join(larpDir, 'logs', 'play.log'), 'utf8'), /intro-True/);
+      await page.click('[data-testid="skip-intro"]');
+      await page.waitForSelector('[data-testid="skip-intro"]:checked');
       await page.waitForSelector('text=/código de saída 0/');
       await navigate(page, 'game', 'Meu jogo');
       await page.waitForSelector('.log-view:has-text("fake run")');

@@ -123,7 +123,13 @@ function gameExeIn(gameDir: string): string {
 const MANAGED = ['LARP_LOG', 'LARP_GAME_DIR', 'LARP_CACHE_DIR', 'LARP_SHADER_REPLACE', 'LARP_DATA_DIR', 'LARP_DLSS_PATH', 'LARP_FSR_PATH', 'LARP_XESS_PATH', 'LARP_STREAMLINE_DIR', 'LARP_MNK_BINDINGS', 'LARP_MFG_UNLOCKER', 'LARP_FRAME_RATE'];
 
 /** Comando e ambiente para abrir o jogo pelo VODKA, como o vodka-launcher.exe monta. */
-export function vodkaCommand(dir: string, gameDir: string, profile: Profile, env: NodeJS.ProcessEnv = process.env): { exe: string; args: string[]; env: NodeJS.ProcessEnv } {
+export function vodkaCommand(
+  dir: string,
+  gameDir: string,
+  profile: Profile,
+  env: NodeJS.ProcessEnv = process.env,
+  skipIntro = true,
+): { exe: string; args: string[]; env: NodeJS.ProcessEnv } {
   const p = larpPaths(dir);
   const out: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(env)) if (!MANAGED.includes(k.toUpperCase())) out[k] = v;
@@ -162,7 +168,8 @@ export function vodkaCommand(dir: string, gameDir: string, profile: Profile, env
   }
   if (options.frame_rate && /^(20|30|40|60)$/.test(options.frame_rate)) out.LARP_FRAME_RATE = options.frame_rate;
   if (options.stream_budget && /^\d+$/.test(options.stream_budget)) args.push('--stream-budget', options.stream_budget);
-  args.push('--', '-skipToIIS');
+  // Depois de --, os argumentos vão para o jogo: -skipToIIS pula a intro (o launcher do VODKA sempre passa).
+  args.push('--', ...(skipIntro ? ['-skipToIIS'] : []));
   return { exe: p.vodkaExe, args, env: out };
 }
 
