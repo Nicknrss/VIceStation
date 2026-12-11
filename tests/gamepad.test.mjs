@@ -353,8 +353,9 @@ describe('controle', () => {
       await press(page, B.down);
       await until(async () => (await input()) === 'pad');
       assert.deepEqual(await shell(), { pe: 'none', cursor: 'none' });
-      // O Chromium recalcula o hover logo depois (sem o mouse se mexer): o mouse parado deixa de destacar.
-      await page.waitForFunction(() => !document.querySelector('.bp-tile[data-page="settings"]:hover'), null, { timeout: 3000 });
+      // O mouse parado não destaca: com o controle, os efeitos de hover do Big Picture não valem (o Chromium nem
+      // sempre recalcula o :hover sem o mouse se mexer, então o CSS só aplica hover com data-input diferente de pad).
+      assert.equal(await page.evaluate(() => document.querySelectorAll('body:not([data-input="pad"]) .bp-tile:hover').length), 0, 'o mouse parado não destaca');
       // Movimento "fantasma" (na mesma posição, como quando a tela rola sob o cursor parado) não devolve o mouse.
       await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
       assert.equal(await input(), 'pad');

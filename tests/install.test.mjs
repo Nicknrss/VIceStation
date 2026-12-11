@@ -369,7 +369,7 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     }
   });
 
-  test('integrada AMD + RTX: Atualizações pergunta qual build, indica a NVIDIA; trocar para AMD instala ao lado com os saves', { timeout: 150000 }, async () => {
+  test('integrada AMD + RTX: Atualizações pergunta qual build, indica a NVIDIA; trocar para AMD instala ao lado com os saves', { timeout: 220000 }, async () => {
     const ud = prepared('hybrid');
     const s = JSON.parse(fs.readFileSync(path.join(ud, 'settings.json'), 'utf8'));
     s.systemInfo.cpu = s.systemInfo.cpuName = 'AMD Ryzen 7 5800H with Radeon Graphics';
@@ -410,7 +410,8 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
           /* tenta de novo */
         }
       }
-      await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.9-amd")', { timeout: 60000 });
+      // No CI (máquina lenta) a instalação ao lado passa de 60 s.
+      await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.9-amd")', { timeout: 120000 });
       const amd = path.join(dest, 'Larp AMD');
       assert.equal(readSettings(ud).larpDir, amd);
       assert.equal(fs.readFileSync(path.join(amd, 'data', '7952987A', 'saves', 'blob'), 'utf8'), 'meu save', 'saves vieram junto');
@@ -452,6 +453,9 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await navigate(page, 'updates', 'Atualizações');
       const item = page.locator('[data-testid="release-item"][data-tag="v9.8.0"]');
       await item.waitFor();
+      // Espera o app ler a versão instalada (no CI, mais lento, a lista chega antes).
+      await page.waitForSelector('[data-testid="installed-version"]:has-text("v9.9.9")', { timeout: 30000 });
+      await page.locator('[data-testid="release-item"][data-tag="v9.9.9"] [data-testid="release-install"]').waitFor({ state: 'detached', timeout: 15000 });
       // A instalada não tem o botão.
       assert.equal(await page.locator('[data-testid="release-item"][data-tag="v9.9.9"] [data-testid="release-install"]').count(), 0);
       await item.locator('[data-testid="release-install"]').click();

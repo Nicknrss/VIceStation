@@ -1866,7 +1866,7 @@ body[data-big-picture][data-input="pad"] .modal-backdrop { pointer-events: none;
 }
 .bp-tile strong { font-size: 21px; }
 .bp-tile small { font-size: 14px; color: var(--text-2); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.bp-tile:hover, .bp-tile:focus-visible, body.pad-active .bp-tile:focus {
+body:not([data-input="pad"]) .bp-tile:hover, .bp-tile:focus-visible, body.pad-active .bp-tile:focus {
   transform: scale(1.045); border-color: var(--accent); outline: none;
   background: color-mix(in srgb, var(--accent) 16%, var(--surface)); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35), 0 0 0 3px var(--accent);
 }
@@ -1959,7 +1959,7 @@ body[data-big-picture] .pad-glyph { min-width: 28px; height: 28px; font-size: 13
 .bp-recent-item span { display: grid; min-width: 0; }
 .bp-recent-item strong { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bp-recent-item small { color: var(--accent); font-weight: 700; }
-.bp-recent-item:hover, .bp-recent-item:focus-visible, body.pad-active .bp-recent-item:focus { transform: scale(1.03); border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent); }
+body:not([data-input="pad"]) .bp-recent-item:hover, .bp-recent-item:focus-visible, body.pad-active .bp-recent-item:focus { transform: scale(1.03); border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent); }
 .bp-recent-none { display: inline-block; margin: 0; padding: 12px 18px; border-radius: 14px; border: 1px solid var(--border); background: color-mix(in srgb, var(--solid-bg) 84%, transparent); backdrop-filter: blur(12px); color: var(--text-2); font-size: 15px; }
 .bp-pad { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: color-mix(in srgb, var(--solid-bg) 70%, transparent); color: var(--text); font-size: 14px; }
 .bp-pad svg { width: 20px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 1.8; }
@@ -2003,7 +2003,7 @@ body[data-big-picture] .pad-glyph { min-width: 28px; height: 28px; font-size: 13
   font: inherit; font-size: 17px; text-align: start; cursor: pointer; transition: background 0.15s, color 0.15s, transform 0.15s;
 }
 .bp-rail-item .bp-icon { width: 26px; height: 26px; margin: 0; flex: none; }
-.bp-rail-item:hover { background: var(--hover); color: var(--text); }
+body:not([data-input="pad"]) .bp-rail-item:hover { background: var(--hover); color: var(--text); }
 .bp-rail-item.active { background: var(--active); color: var(--text); border-color: var(--border-strong); }
 .bp-rail-item:focus-visible, body.pad-active .bp-rail-item:focus { outline: none; color: var(--text); box-shadow: 0 0 0 3px var(--accent); transform: translateX(4px); }
 .bp-rail-item .bp-tile-dot { position: absolute; top: 10px; inset-inline-end: 12px; }
