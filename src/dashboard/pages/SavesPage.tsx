@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../api';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
 import { formatBytes } from '../../state/useReleases';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 /** Saves reais da instalação do LARP (somente leitura) e atalho para backup. */
 export function SavesPage({ onBackups }: { onBackups(): void }) {
@@ -38,7 +39,7 @@ export function SavesPage({ onBackups }: { onBackups(): void }) {
   }
 
   async function transfer(kind: 'export' | 'zip' | 'folder' | 'create') {
-    if ((kind === 'zip' || kind === 'folder') && saves && saves.totalBytes > 0 && !window.confirm(t('savesImportConfirm'))) return;
+    if ((kind === 'zip' || kind === 'folder') && saves && saves.totalBytes > 0 && !(await askConfirm(t('savesImportConfirm')))) return;
     setBusy(true);
     setMsg(null);
     try {

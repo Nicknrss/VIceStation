@@ -158,6 +158,45 @@ describe('controle', () => {
     }
   });
 
+  test('Big Picture: a confirmação (desmarcar conquista) responde ao controle: A confirma, B cancela', { timeout: 90000 }, async () => {
+    const userData = seed({ bigPicture: true });
+    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
+    const unlocked = () => page.getAttribute('[data-testid="ach-baited-my-tackle"]', 'data-unlocked');
+    try {
+      await page.waitForSelector('[data-testid="bp-home"]');
+      await fakePad(page);
+      await page.locator('.bp-tile[data-page="achievements"]').focus();
+      await press(page, B.a);
+      await page.waitForSelector('[data-testid="bp-rail"] .bp-rail-item.active[data-page="achievements"]');
+      await page.click('[data-testid="ach-unlock-baited-my-tackle"]');
+      await page.waitForSelector('[data-testid="ach-baited-my-tackle"][data-unlocked="true"]');
+      await page.waitForSelector('[data-testid="ach-toast"]', { state: 'detached', timeout: 15000 });
+      // A no "Desmarcar": abre a pergunta do próprio app (não a janela do Windows), com o foco no "Sim".
+      await page.locator('[data-testid="ach-relock-baited-my-tackle"]').focus();
+      await press(page, B.a);
+      await page.waitForSelector('[data-testid="confirm-dialog"]');
+      await until(async () => (await activeTestId(page)) === 'confirm-yes');
+      // B cancela: nada muda e o foco volta ao botão.
+      await press(page, B.b);
+      await page.waitForSelector('[data-testid="confirm-dialog"]', { state: 'detached' });
+      assert.equal(await unlocked(), 'true');
+      await until(async () => (await activeTestId(page)) === 'ach-relock-baited-my-tackle');
+      // O direcional fica dentro da pergunta; A confirma.
+      await press(page, B.a);
+      await page.waitForSelector('[data-testid="confirm-dialog"]');
+      await press(page, B.right);
+      await until(async () => (await activeTestId(page)) === 'confirm-no');
+      await press(page, B.left);
+      await until(async () => (await activeTestId(page)) === 'confirm-yes');
+      await press(page, B.a);
+      await page.waitForSelector('[data-testid="ach-baited-my-tackle"][data-unlocked="false"]');
+      assert.equal(await page.locator('[data-testid="confirm-dialog"]').count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
   test('Big Picture: menu lateral; nas páginas longas o direcional desce até o fim e volta ao topo; analógico direito rola', { timeout: 120000 }, async () => {
     const userData = seed({ bigPicture: true });
     const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });

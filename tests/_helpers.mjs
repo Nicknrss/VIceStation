@@ -274,3 +274,29 @@ export function makeMapPackZip(zipFile, opts) {
   execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-cf', zipFile, '-C', src, 'pack']);
   fs.rmSync(src, { recursive: true, force: true });
 }
+
+/**
+ * Aceita sozinho as confirmações do app (janela "Sim/Não" do VIceStation, que substituiu o window.confirm).
+ * As mensagens ficam em window.__vsConfirms (confirmMessages).
+ */
+export async function autoConfirm(page) {
+  const install = () => {
+    if (window.__vsConfirmObserver) return;
+    window.__vsConfirms = window.__vsConfirms ?? [];
+    const check = () => {
+      const yes = document.querySelector('[data-testid="confirm-dialog"]:not([data-auto]) [data-testid="confirm-yes"]');
+      if (!yes) return;
+      const dialog = yes.closest('[data-testid="confirm-dialog"]');
+      dialog.setAttribute('data-auto', '1');
+      window.__vsConfirms.push(dialog.querySelector('#confirm-text')?.textContent ?? '');
+      yes.click();
+    };
+    window.__vsConfirmObserver = new MutationObserver(check);
+    const start = () => window.__vsConfirmObserver.observe(document.documentElement, { childList: true, subtree: true });
+    if (document.documentElement) start();
+    else document.addEventListener('DOMContentLoaded', start);
+  };
+  await page.addInitScript(install);
+  await page.evaluate(install);
+}
+export const confirmMessages = page => page.evaluate(() => window.__vsConfirms ?? []);

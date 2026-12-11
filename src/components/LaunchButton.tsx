@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { useApp } from '../state/AppContext';
 import { formatDuration, recommendedProfile, useGameStatus } from '../state/useGame';
+import { askConfirm } from './ConfirmDialog';
 
 /**
  * Botão "Jogar" real: chama o main process, que valida a instalação (BUILD.txt, SHA-256 do larp.exe,
@@ -35,7 +36,7 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
       if (!check || check.status !== 'problem' || !fix) return;
       sessionStorage.setItem('vicestation.nvPreflightAsked', '1');
       const mb = /(\d{4})/.exec(fix.label)?.[1] ?? '2048';
-      if (!window.confirm(t('nvPreflight', { gpu: nvidia.name, mb }))) return;
+      if (!(await askConfirm(t('nvPreflight', { gpu: nvidia.name, mb })))) return;
       const r = await api.runDiagnosisAction('nv-profile');
       setResult({ ok: r.ok, text: r.ok ? (r.data ?? '') : (r.error ?? '') });
     } catch {
@@ -54,7 +55,7 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
       const support = gpuSupport(main);
       if (!ignoreVendorMismatch && main && support.status === 'unsupported' && !sessionStorage.getItem('vicestation.unsupportedAsked')) {
         sessionStorage.setItem('vicestation.unsupportedAsked', '1');
-        if (!window.confirm(t('unsupportedGpuConfirm', { gpu: main.name, family: support.family ?? '' }))) {
+        if (!(await askConfirm(t('unsupportedGpuConfirm', { gpu: main.name, family: support.family ?? '' })))) {
           setBusy(false);
           return;
         }
@@ -64,7 +65,7 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
       const mismatch = /^vendor-mismatch:(\w+):(\w+)$/.exec(r.message);
       if (mismatch) {
         setBusy(false);
-        if (window.confirm(t('vendorMismatchConfirm', { build: mismatch[1], gpu: mismatch[2] }))) await play(true);
+        if ((await askConfirm(t('vendorMismatchConfirm', { build: mismatch[1], gpu: mismatch[2] })))) await play(true);
         return;
       }
       setResult({ ok: r.ok, text: r.message });
@@ -78,7 +79,7 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
   const running = !!status?.running;
 
   async function stop() {
-    if (!window.confirm(t('stopConfirm'))) return;
+    if (!(await askConfirm(t('stopConfirm')))) return;
     setStopping(true);
     setResult(null);
     try {

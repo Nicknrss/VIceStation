@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { cleanup, launch, makeFakeLarp, makeFakeLarpZip, navigate, readSettings, safeClose, serveGithubWeb, sha256, tempDir } from './_helpers.mjs';
+import { cleanup, launch, makeFakeLarp, makeFakeLarpZip, navigate, readSettings, safeClose, serveGithubWeb, sha256, tempDir, autoConfirm } from './_helpers.mjs';
 
 let server;
 let base;
@@ -278,7 +278,7 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       assert.deepEqual(fs.readdirSync(home).sort(), ['Larp AMD', 'Larp backups']);
       // Restaurar a cópia pela página: volta a v9.9.0 e a v9.9.9 vira cópia.
       await navigate(run.page, 'updates', 'Atualizações');
-      run.page.once('dialog', d => void d.accept());
+      await autoConfirm(run.page);
       await run.page.click('[data-testid="larp-backup"] [data-testid="larp-backup-restore"]');
       await run.page.waitForSelector('[data-testid="larp-backup-result"]:has-text("de volta à v9.9.0")');
       assert.match(fs.readFileSync(path.join(current, 'BUILD.txt'), 'utf8'), /v9\.9\.0-amd/);

@@ -6,6 +6,7 @@ import { api, errorMessage } from '../../api';
 import { ACH_SOUND_KEY, AchievementToast, TrophyIcon } from '../../components/AchievementToast';
 import { AchievementIcon } from '../../components/AchievementIcon';
 import { useApp } from '../../state/AppContext';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 type Filter = 'all' | 'unlocked' | 'locked';
 
@@ -87,7 +88,7 @@ export function AchievementsPage() {
   }
 
   async function relock(a: AchievementDef) {
-    if (!window.confirm(t('achRelockConfirm', { name: achievementName(a.id, a.name, locale) }))) return;
+    if (!(await askConfirm(t('achRelockConfirm', { name: achievementName(a.id, a.name, locale) })))) return;
     setBusy(a.id);
     setError(null);
     try {

@@ -823,4 +823,6 @@ export const ko: Record<StringKey, string> = {
   modSaveN: "변경 사항 {n}개 저장",
   modSaveNone: "저장할 내용 없음",
   modSaved: "저장했습니다. 게임이 열려 있으면 몇 초 안에 메뉴에 적용됩니다.",
+  confirmYes: "예",
+  confirmNo: "아니요",
 };

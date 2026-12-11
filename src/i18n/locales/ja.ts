@@ -823,4 +823,6 @@ export const ja: Record<StringKey, string> = {
   modSaveN: "{n} 件の変更を保存",
   modSaveNone: "保存するものはありません",
   modSaved: "保存しました。ゲームが開いていれば、数秒でメニューに反映されます。",
+  confirmYes: "はい",
+  confirmNo: "いいえ",
 };

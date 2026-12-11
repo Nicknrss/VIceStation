@@ -823,4 +823,6 @@ export const tr: Record<StringKey, string> = {
   modSaveN: "{n} değişikliği kaydet",
   modSaveNone: "Kaydedilecek bir şey yok",
   modSaved: "Kaydedildi. Oyun açıksa menü birkaç saniye içinde uygular.",
+  confirmYes: "Evet",
+  confirmNo: "Hayır",
 };

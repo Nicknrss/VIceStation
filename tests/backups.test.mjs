@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
+import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir, autoConfirm, confirmMessages } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -87,7 +87,7 @@ describe('Saves e backups', { timeout: 240000 }, () => {
 
   test('Backup manual → alterar save → restaurar com backup de segurança', { timeout: 90000 }, async () => {
     const { app, page } = await launch(ctx.userData, env);
-    page.on('dialog', d => d.accept());
+    await autoConfirm(page);
     try {
       await navigate(page, 'backups', 'Backups');
       await page.fill('[data-testid="backup-note"]', 'antes da missão');
@@ -124,7 +124,7 @@ describe('Saves e backups', { timeout: 240000 }, () => {
     buf[buf.length - 30] ^= 0xff;
     fs.writeFileSync(file, buf);
     const { app, page } = await launch(ctx.userData, env);
-    page.on('dialog', d => d.accept());
+    await autoConfirm(page);
     try {
       await navigate(page, 'backups', 'Backups');
       await page.click('[data-testid="backup-item"][data-reason="before-restore"] [data-testid="backup-restore"]');
@@ -162,18 +162,14 @@ describe('Saves e backups', { timeout: 240000 }, () => {
 
   test('Apagar backup pede confirmação e não toca nos saves', { timeout: 60000 }, async () => {
     const { app, page } = await launch(ctx.userData, env);
-    const dialogs = [];
-    page.on('dialog', d => {
-      dialogs.push(d.message());
-      d.accept();
-    });
+    await autoConfirm(page);
     try {
       await navigate(page, 'backups', 'Backups');
       const count = await page.locator('[data-testid="backup-item"]').count();
       await page.click('[data-testid="backup-item"][data-reason="manual"] [data-testid="backup-delete"]');
       await page.waitForSelector('[data-testid="backup-result"]:has-text("Backup apagado")');
       assert.equal(await page.locator('[data-testid="backup-item"]').count(), count - 1);
-      assert.match(dialogs[0], /Apagar o backup/);
+      assert.match((await confirmMessages(page))[0], /Apagar o backup/);
       assert.ok(fs.existsSync(path.join(ctx.slot1, '0')), 'saves intactos');
     } finally {
       await safeClose(app);

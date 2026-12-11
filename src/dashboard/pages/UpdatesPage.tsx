@@ -11,6 +11,7 @@ import { ReleaseNotes } from '../../components/ReleaseNotes';
 import { useApp } from '../../state/AppContext';
 import { useLarpAutoUpdate, useLarpInfo } from '../../state/useGame';
 import { formatBytes, useReleases } from '../../state/useReleases';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 export function UpdatesPage() {
   const { t, settings, setSettings, update, locale } = useApp();
@@ -532,7 +533,7 @@ function LarpBackupsCard({ version, onRestored }: { version: string; onRestored(
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
 
   async function restore(b: LarpBackup) {
-    if (!window.confirm(t('larpBackupRestoreConfirm', { version: b.version ?? '?' }))) return;
+    if (!(await askConfirm(t('larpBackupRestoreConfirm', { version: b.version ?? '?' })))) return;
     setBusy(b.id);
     setMsg(null);
     const r = await api.restoreLarpBackup(b.id);
@@ -542,7 +543,7 @@ function LarpBackupsCard({ version, onRestored }: { version: string; onRestored(
     load();
   }
   async function remove(b: LarpBackup) {
-    if (!window.confirm(t('larpBackupDeleteConfirm', { version: b.version ?? '?' }))) return;
+    if (!(await askConfirm(t('larpBackupDeleteConfirm', { version: b.version ?? '?' })))) return;
     setBusy(b.id);
     const r = await api.deleteLarpBackup(b.id);
     setBusy(null);

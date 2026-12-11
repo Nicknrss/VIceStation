@@ -823,4 +823,6 @@ export const ar: Record<StringKey, string> = {
   modSaveN: "حفظ {n} تغيير",
   modSaveNone: "لا شيء للحفظ",
   modSaved: "تم الحفظ. إذا كانت اللعبة مفتوحة فستطبّقه القائمة خلال ثوانٍ.",
+  confirmYes: "نعم",
+  confirmNo: "لا",
 };

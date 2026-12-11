@@ -823,4 +823,6 @@ export const nl: Record<StringKey, string> = {
   modSaveN: "{n} wijziging(en) opslaan",
   modSaveNone: "Niets om op te slaan",
   modSaved: "Opgeslagen. Als het spel open is, past het menu het binnen een paar seconden toe.",
+  confirmYes: "Ja",
+  confirmNo: "Nee",
 };

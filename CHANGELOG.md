@@ -18,6 +18,9 @@
 - **A tidier tab bar.** Tabs have line icons and are grouped (start, game, progress, system) with a divider between groups. The bar always stays on one line: when the window is narrower, tabs drop their icons, then show only the icon (with the name on hover), while the open tab keeps its name.
 - With the controller, RB from Overview now goes to **Map** first.
 
+### Fixed
+- **Confirmations work with a controller.** Questions like *Mark this achievement as locked again?*, *Stop the game?*, *Restore this backup?* or the warnings before playing used the Windows dialog, which a controller can't reach, so in Big Picture you had to grab the mouse. They now open inside VIceStation: the D-pad picks **Yes** or **No**, A confirms and B cancels (Enter and Esc on the keyboard).
+
 ## 2.1.0 (2026-12-11)
 
 ### Added

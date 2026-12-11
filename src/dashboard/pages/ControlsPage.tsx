@@ -6,6 +6,7 @@ import { GamepadTester } from '../../components/GamepadTester';
 import { ACTION_GROUPS, actionAbout, actionGroupTitle, actionLabel, keyFromEvent, keyFromMouse, prettyKeys } from '../../i18n/larpControls';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus, useLarpInfo } from '../../state/useGame';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 type Choice = [value: string, label: StringKey];
 type Tab = 'general' | 'keys' | 'dualsense' | 'tester';
@@ -252,10 +253,10 @@ function LarpControls() {
               <div className="muted-note">{t('ctlKeysHint', { profile: profileLabel })}</div>
             </div>
             <div className="button-row">
-              <button className="button secondary" disabled={disabled || info?.profile === 'classic'} onClick={() => window.confirm(t('ctlPresetConfirm', { name: t('ctlProfileClassic') })) && void save({ profile: 'classic' })} data-testid="ctl-classic">
+              <button className="button secondary" disabled={disabled || info?.profile === 'classic'} onClick={async () => (await askConfirm(t('ctlPresetConfirm', { name: t('ctlProfileClassic') }))) && void save({ profile: 'classic' })} data-testid="ctl-classic">
                 {t('ctlProfileClassic')}
               </button>
-              <button className="button text" disabled={disabled || info?.profile === 'modern'} onClick={() => window.confirm(t('ctlPresetConfirm', { name: t('ctlProfileModern') })) && void save({ profile: 'modern' })}>
+              <button className="button text" disabled={disabled || info?.profile === 'modern'} onClick={async () => (await askConfirm(t('ctlPresetConfirm', { name: t('ctlProfileModern') }))) && void save({ profile: 'modern' })}>
                 {t('ctlProfileModern')}
               </button>
             </div>

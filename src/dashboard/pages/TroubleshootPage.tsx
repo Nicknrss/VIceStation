@@ -3,6 +3,7 @@ import type { Diagnosis, DiagnosisAction, TroubleshootCheck } from '../../../sha
 import { api, errorMessage } from '../../api';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 /**
  * Diagnóstico: lê o último fechamento (código de saída + play.log + crashes.log) e confere no PC os
@@ -37,7 +38,7 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
   }, [refresh, lastExitAt]);
 
   async function act(a: DiagnosisAction) {
-    if (a.confirm && !window.confirm(a.confirm)) return;
+    if (a.confirm && !(await askConfirm(a.confirm))) return;
     setBusy(a.id);
     setMsg(null);
     try {

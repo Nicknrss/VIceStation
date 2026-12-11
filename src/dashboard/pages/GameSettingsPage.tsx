@@ -11,6 +11,7 @@ import { RecommendedSetup } from '../../components/RecommendedSetup';
 import { SettingsTransfer } from '../../components/SettingsTransfer';
 import { SettingControl } from '../../components/SettingControl';
 import { useUnsavedGuard } from '../../state/unsaved';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 type TabId = 'recommended' | 'screen' | 'graphics' | 'interface' | 'system' | 'advanced' | 'files';
 
@@ -155,7 +156,7 @@ export function GameSettingsPage() {
   useUnsavedGuard('gameSettings', { count: changed.length, save, discard: () => setDraft({}) });
 
   async function resetAll() {
-    if (!window.confirm(t('gsResetConfirm'))) return;
+    if (!(await askConfirm(t('gsResetConfirm')))) return;
     setBusy(true);
     setMsg(null);
     try {

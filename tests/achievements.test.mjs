@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { createRequire } from 'node:module';
-import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
+import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir, autoConfirm } from './_helpers.mjs';
 import { ROOT } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
@@ -126,7 +126,7 @@ describe('interface', () => {
 
     const second = await launch(userData, env);
     try {
-      second.page.on('dialog', d => void d.accept());
+      await autoConfirm(second.page);
       await navigate(second.page, 'achievements', 'Conquistas');
       await second.page.waitForSelector('[data-testid="ach-baited-my-tackle"][data-unlocked="true"]');
       await second.page.click('[data-testid="ach-filter-unlocked"]');
@@ -286,7 +286,7 @@ describe('detecção automática (play.log)', () => {
       await page.waitForSelector('[data-testid="ach-toast"]', { state: 'detached', timeout: 10000 });
 
       // Desmarca; o jogo reporta de novo numa sessão nova: volta sozinho, sem perguntar.
-      page.on('dialog', d => void d.accept());
+      await autoConfirm(page);
       await page.click('[data-testid="ach-relock-baited-my-tackle"]');
       await page.waitForSelector('[data-testid="ach-score"]:has-text("0 / 1000 G")');
       fs.appendFileSync(playLog, '\n' + logLine('2026-12-09T19:00:00Z', '12', 100));

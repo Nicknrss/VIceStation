@@ -823,4 +823,6 @@ export const zhCN: Record<StringKey, string> = {
   modSaveN: "保存 {n} 项更改",
   modSaveNone: "没有需要保存的内容",
   modSaved: "已保存。如果游戏正在运行，菜单会在几秒内应用。",
+  confirmYes: "是",
+  confirmNo: "否",
 };

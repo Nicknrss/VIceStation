@@ -823,4 +823,6 @@ export const de: Record<StringKey, string> = {
   modSaveN: "{n} Änderung(en) speichern",
   modSaveNone: "Nichts zu speichern",
   modSaved: "Gespeichert. Das Menü übernimmt es in wenigen Sekunden, wenn das Spiel läuft.",
+  confirmYes: "Ja",
+  confirmNo: "Nein",
 };

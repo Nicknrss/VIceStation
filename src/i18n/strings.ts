@@ -837,6 +837,8 @@ const ptBR = {
   modSaveN: "Salvar {n} alteração(ões)",
   modSaveNone: "Nada a salvar",
   modSaved: "Salvo. O menu aplica em poucos segundos se o jogo estiver aberto.",
+  confirmYes: "Sim",
+  confirmNo: "Não",
 };
 
 export type StringKey = keyof typeof ptBR;
@@ -1661,6 +1663,8 @@ const en: Record<StringKey, string> = {
   modSaveN: "Save {n} change(s)",
   modSaveNone: "Nothing to save",
   modSaved: "Saved. The menu applies it within a few seconds if the game is open.",
+  confirmYes: "Yes",
+  confirmNo: "No",
 };
 
 export const dictionaries: Record<Locale, Dict> = {

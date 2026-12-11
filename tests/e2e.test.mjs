@@ -14,6 +14,7 @@ import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { _electron as electron } from 'playwright-core';
+import { autoConfirm } from './_helpers.mjs';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
@@ -194,7 +195,7 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
 
   test('Jogar: configure.ps1 + launch.ps1 reais, estado em execução e fim da sessão', { timeout: 90000 }, async () => {
     const { app, page, errors } = await launch(userData);
-    page.on('dialog', d => d.accept()); // aceita aviso de build de outro fabricante, se a placa não for AMD
+    await autoConfirm(page); // aceita aviso de build de outro fabricante, se a placa não for AMD
     try {
       await page.waitForSelector('[data-testid="dash-larp-version"]:has-text("v9.9.9-amd")', { timeout: 10000 });
       // Visão geral: "Pular a intro da Rockstar" vem ligado (padrão dos ports); desligado, o launch.ps1 recebe -Intro.
@@ -265,7 +266,7 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
     const { app, page } = await launch(userData);
     try {
       await navigate(page, 'settings', 'Configurações');
-      page.once('dialog', d => d.accept());
+      await autoConfirm(page);
       await page.click('[data-testid="redo-setup"]');
       await page.waitForSelector('[data-testid="wizard"]');
       const s = readSettings(userData);

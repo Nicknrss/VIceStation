@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { cleanup, launch, makeFakeLarp, safeClose, tempDir } from './_helpers.mjs';
+import { cleanup, launch, makeFakeLarp, safeClose, tempDir, autoConfirm } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -35,7 +35,7 @@ describe('pasta do jogo com [ ]', () => {
       }),
     );
     const { app, page, errors } = await launch(ud, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
-    page.on('dialog', d => d.accept());
+    await autoConfirm(page);
     try {
       await page.waitForSelector('[data-testid="dash-larp-version"]:has-text("v9.9.9-amd")', { timeout: 15000 });
       await page.click('[data-testid="play"]');

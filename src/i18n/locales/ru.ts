@@ -823,4 +823,6 @@ export const ru: Record<StringKey, string> = {
   modSaveN: "Сохранить изменения: {n}",
   modSaveNone: "Нечего сохранять",
   modSaved: "Сохранено. Если игра запущена, меню применит это через несколько секунд.",
+  confirmYes: "Да",
+  confirmNo: "Нет",
 };

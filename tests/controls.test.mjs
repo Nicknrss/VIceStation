@@ -9,7 +9,7 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { cleanup, gsTab, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
+import { cleanup, gsTab, launch, makeFakeLarp, navigate, safeClose, tempDir, autoConfirm } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -216,7 +216,7 @@ describe('páginas Controles e Visão geral', () => {
       const r = await page.evaluate(() => window.viceStation.launchGame({ ignoreVendorMismatch: true }));
       assert.equal(r.ok, true, r.message);
       await page.waitForSelector('[data-testid="stop"]', { timeout: 15000 });
-      page.once('dialog', d => void d.accept());
+      await autoConfirm(page);
       await page.click('[data-testid="stop"]');
       await page.waitForSelector('[data-testid="launch-result"]', { timeout: 40000 });
       assert.match(await page.locator('[data-testid="launch-result"]').innerText(), /Jogo fechado|à força/);

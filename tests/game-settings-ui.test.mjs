@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { cleanup, gsTab, launch, makeFakeLarp, navigate, safeClose, tempDir, setGameSetting } from './_helpers.mjs';
+import { cleanup, gsTab, launch, makeFakeLarp, navigate, safeClose, tempDir, setGameSetting, autoConfirm } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -257,7 +257,7 @@ describe('avisos de atualização', () => {
   test('Atualizar e reiniciar com o jogo aberto: espera o jogo fechar e então reinicia', { timeout: 90000 }, async () => {
     const { userData } = seed();
     const { app, page, errors } = await launch(userData, { ...env, VICE_STATION_TEST_APP_UPDATE_VERSION: '9.9.9' });
-    page.on('dialog', d => void d.accept());
+    await autoConfirm(page);
     try {
       await page.click('[data-testid="update-prompt-no"]');
       await page.click('[data-testid="play"]');

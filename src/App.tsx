@@ -17,6 +17,7 @@ import { Onboarding } from './onboarding/Onboarding';
 import { AppProvider, useApp } from './state/AppContext';
 import { GamepadNav } from './gamepad/GamepadNav';
 import { MapWindow } from './map/MapWindow';
+import { ConfirmHost } from './components/ConfirmDialog';
 
 type Boot = { status: 'loading' } | { status: 'ready'; info: AppInfo; settings: Settings } | { status: 'error'; message: string };
 
@@ -91,6 +92,7 @@ function Root() {
     <>
       {settings.onboarding.completed ? <Dashboard /> : <Onboarding />}
       <GamepadNav />
+      <ConfirmHost />
     </>
   );
 }

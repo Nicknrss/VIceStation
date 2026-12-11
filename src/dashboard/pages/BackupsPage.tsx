@@ -5,6 +5,7 @@ import { api, errorMessage } from '../../api';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
 import { formatBytes } from '../../state/useReleases';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 const REASON: Record<BackupEntry['reason'], StringKey> = {
   manual: 'backupReasonManual',
@@ -59,7 +60,7 @@ export function BackupsPage() {
 
   const restore = (b: BackupEntry) =>
     run(b.id, async () => {
-      if (!window.confirm(t('restoreConfirm', { date: date(b.createdAt) }))) return null;
+      if (!(await askConfirm(t('restoreConfirm', { date: date(b.createdAt) })))) return null;
       const r = await api.restoreBackup(b.id);
       if (!r.ok) return { ok: false, text: r.error ?? '' };
       const safety = r.data?.safetyBackup;
@@ -68,7 +69,7 @@ export function BackupsPage() {
 
   const remove = (b: BackupEntry) =>
     run(b.id, async () => {
-      if (!window.confirm(t('deleteConfirm', { date: date(b.createdAt) }))) return null;
+      if (!(await askConfirm(t('deleteConfirm', { date: date(b.createdAt) })))) return null;
       const r = await api.deleteBackup(b.id);
       return r.ok ? { ok: true, text: t('backupDeleted') } : { ok: false, text: r.error ?? '' };
     });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, errorMessage } from '../api';
 import { useApp } from '../state/AppContext';
 import { useGameStatus } from '../state/useGame';
+import { askConfirm } from './ConfirmDialog';
 
 /** Exportar e importar as configurações do jogo no formato do F10 (larp-settings-export.ini). */
 export function SettingsTransfer({ onImported }: { onImported?(): void }) {
@@ -12,7 +13,7 @@ export function SettingsTransfer({ onImported }: { onImported?(): void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string; details?: string } | null>(null);
 
   async function run(kind: 'export' | 'import') {
-    if (kind === 'import' && !window.confirm(t('xferImportConfirm'))) return;
+    if (kind === 'import' && !(await askConfirm(t('xferImportConfirm')))) return;
     setBusy(true);
     setMsg(null);
     try {

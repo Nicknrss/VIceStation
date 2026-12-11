@@ -6,6 +6,7 @@ import { HardwareGrid } from '../../components/HardwareGrid';
 import { LanguageSelect } from '../../onboarding/Onboarding';
 import { useApp } from '../../state/AppContext';
 import type { StringKey } from '../../i18n';
+import { askConfirm } from '../../components/ConfirmDialog';
 
 export function SettingsPage() {
   const { t, settings, update, setSettings, locale, info } = useApp();
@@ -34,7 +35,7 @@ export function SettingsPage() {
   }
 
   async function redoOnboarding() {
-    if (!window.confirm(t('redoConfirm'))) return;
+    if (!(await askConfirm(t('redoConfirm')))) return;
     setSettings(await api.resetOnboarding());
   }
 

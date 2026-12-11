@@ -149,8 +149,8 @@ let deps: ModMenuDeps | null = null;
 export function initModMenu(d: ModMenuDeps): void {
   deps = d;
   const handle = d.handle;
-  // Copia o executável em segundo plano (5 MB; não atrasa a abertura).
-  setTimeout(() => ensureModMenuInstalled(), 3000);
+  // O executável só é copiado quando a aba Mod menu abre ou o menu é usado: quem não usa o mod menu não
+  // fica com um injetor na pasta de dados (e o antivírus não o analisa a cada abertura do app).
 
   handle('modmenu:get', () => state(d));
   handle('modmenu:inject', () => run(d, [], true));

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { cleanup, gsTab, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
+import { cleanup, gsTab, launch, makeFakeLarp, navigate, safeClose, tempDir, autoConfirm } from './_helpers.mjs';
 const { LARP_SETTINGS_BY_KEY } = await import('../shared/larp/catalog.ts');
 
 const require = createRequire(import.meta.url);
@@ -372,7 +372,7 @@ describe('interface', () => {
       assert.match(fs.readFileSync(out, 'utf8'), /^upscaler = dlss$/m);
       // Muda o arquivo e importa de volta.
       fs.writeFileSync(out, fs.readFileSync(out, 'utf8').replace('upscaler = dlss', 'upscaler = fsr'));
-      page.once('dialog', d => void d.accept());
+      await autoConfirm(page);
       await page.click('[data-testid="xfer-import"]');
       await page.waitForSelector('[data-testid="xfer-result"]:has-text("importados")');
       assert.match(fs.readFileSync(path.join(title(dir), 'settings.ini'), 'utf8'), /^upscaler = fsr$/m);
