@@ -382,4 +382,5 @@ export const ja: Record<string, string> = {
   "O site do VODKA respondeu {v0}.": "VODKA サイトから {v0} が返されました。",
   "Resposta inesperada do site do VODKA.": "VODKA サイトからの予期しない応答です。",
   "Tempo esgotado ao consultar o site do VODKA.": "VODKA サイトの確認がタイムアウトしました。",
+  "O VODKA RDNA só funciona em placas AMD Radeon. Com {v0}, use o LARP City.": "Vodka AMD は AMD Radeon カードでのみ動作します。{v0} では LARP City を使用してください。",
 };

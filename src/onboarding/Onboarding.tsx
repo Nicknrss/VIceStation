@@ -276,7 +276,11 @@ export function Onboarding() {
                 <div>
                   <small>{t('recommendedBuild')}</small>
                   <strong>
-                    {vendor ? (releases.port === 'vodka' ? `${PORT_NAMES.vodka} · NVIDIA RTX` : t('buildForVendor', { vendor })) : t('vendorUnknown')}
+                    {vendor
+                      ? releases.port !== 'larpcity'
+                        ? `${PORT_NAMES[releases.port]} · ${releases.port === 'vodka' ? 'NVIDIA RTX' : 'AMD Radeon'}`
+                        : t('buildForVendor', { vendor })
+                      : t('vendorUnknown')}
                     {releases.recommended ? ` · ${releases.recommended.release.tag}` : ''}
                   </strong>
                 </div>
@@ -309,7 +313,7 @@ export function Onboarding() {
                   <LarpPicker info={larp.info} onInfo={larp.setInfo} />
                 </>
               ) : null}
-              {larpMode === 'download' && releases.rtx && (
+              {larpMode === 'download' && (releases.rtx || releases.rdna) && (
                 <PortChoice
                   picks={releases.picks}
                   newest={releases.newest}
@@ -329,11 +333,13 @@ export function Onboarding() {
                       ? t('vendorNoGpu')
                       : releases.port === 'vodka' && releases.data.vodkaError
                         ? t('vodkaReleasesError', { error: releases.data.vodkaError })
-                        : releases.data.error
-                          ? t('releasesError', { error: releases.data.error })
-                          : releases.port === 'vodka'
-                            ? t('noVodkaRelease')
-                            : t('noBuildForGpu', { vendor })}
+                        : releases.port === 'vodka-rdna' && releases.data.vodkaRdnaError
+                          ? t('vodkaReleasesError', { error: releases.data.vodkaRdnaError })
+                          : releases.data.error
+                            ? t('releasesError', { error: releases.data.error })
+                            : releases.port !== 'larpcity'
+                              ? t('noVodkaRelease')
+                              : t('noBuildForGpu', { vendor })}
                 </div>
               )}
               {larpMode === 'download' && larp.info?.ok && <div className="inline-result ok">{t('larpValid', { title: larp.info.build?.title ?? '' })}</div>}

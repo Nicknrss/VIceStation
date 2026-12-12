@@ -382,4 +382,5 @@ export const zhCN: Record<string, string> = {
   "O site do VODKA respondeu {v0}.": "VODKA 网站返回了 {v0}。",
   "Resposta inesperada do site do VODKA.": "VODKA 网站的响应异常。",
   "Tempo esgotado ao consultar o site do VODKA.": "查询 VODKA 网站超时。",
+  "O VODKA RDNA só funciona em placas AMD Radeon. Com {v0}, use o LARP City.": "Vodka AMD 仅适用于 AMD Radeon 显卡。对于 {v0}，请使用 LARP City。",
 };

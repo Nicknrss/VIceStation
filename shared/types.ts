@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '2.6.2';
+export const APP_VERSION = '2.8.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -19,13 +19,16 @@ export const VODKA_REPO = { owner: 'skuza-oss', repo: 'vodka' } as const;
 /** Espelho oficial do VODKA (git.gtahub.st, Forgejo): código e releases, usado quando o github.com cai. */
 export const VODKA_FORGE = 'https://git.gtahub.st';
 export const VODKA_MIRROR_REPO = { owner: 'skuza', repo: 'vodka' } as const;
-/** Os ports do jogo que o VIceStation instala e abre: o LARP City (NVIDIA, AMD, Intel Arc) e o VODKA (só RTX). */
-export type LarpPort = 'larpcity' | 'vodka';
-export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'VODKA' };
+/** VODKA RDNA: fork do VODKA para placas AMD Radeon (github.com/VGLALALA/vodka-rdna). */
+export const VODKA_RDNA_REPO = { owner: 'VGLALALA', repo: 'vodka-rdna' } as const;
+/** Os ports do jogo que o VIceStation instala e abre: o LARP City (NVIDIA, AMD, Intel Arc), o VODKA (só RTX) e o VODKA RDNA (só AMD Radeon). */
+export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna';
+export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD' };
 /** Página de releases de cada port (o que a tela abre no navegador). */
 export const PORT_RELEASES: Record<LarpPort, string> = {
   larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}/releases`,
   vodka: `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases`,
+  'vodka-rdna': `https://github.com/${VODKA_RDNA_REPO.owner}/${VODKA_RDNA_REPO.repo}/releases`,
 };
 export const GAME_EXE = 'Game_Scarlett_Master.exe';
 
@@ -99,6 +102,8 @@ export interface Settings {
   larpPort: LarpPort | null;
   /** O aviso de que a placa RTX também roda o VODKA já foi mostrado na inicialização. */
   portPromptSeen: boolean;
+  /** O aviso de que a placa AMD também roda o VODKA RDNA já foi mostrado na inicialização. */
+  vodkaRdnaPromptSeen: boolean;
   /**
    * Pular a intro (vídeos de abertura da Rockstar) ao jogar: -skipToIIS para o jogo. É o padrão dos dois ports
    * (launch.ps1 sem -Intro; launcher do VODKA). Desligado, o LARP City recebe -Intro e o VODKA não passa -skipToIIS.
@@ -351,6 +356,8 @@ export interface LarpReleasesResult {
   error?: string;
   /** Falha ao consultar as releases do VODKA (as do LARP City podem ter vindo normalmente). */
   vodkaError?: string;
+  /** Falha ao consultar as releases do VODKA RDNA. */
+  vodkaRdnaError?: string;
 }
 
 export interface InstallDirChoice {

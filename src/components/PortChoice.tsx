@@ -4,12 +4,12 @@ import { api } from '../api';
 import { useApp } from '../state/AppContext';
 import type { PortPick } from '../state/useReleases';
 
-const PORTS: LarpPort[] = ['larpcity', 'vodka'];
+const PORT_ORDER: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna'];
 
 /**
- * Placa NVIDIA RTX: as duas opções lado a lado, LARP City e VODKA, cada uma com a versão mais nova e a
- * data; a que saiu por último ganha o selo "Mais recente". Sem RTX este componente não aparece: o
- * VODKA só roda em RTX, e o LARP City tem builds para NVIDIA, AMD e Intel Arc.
+ * Os ports que rodam na placa, lado a lado (LARP City sempre; Vodka Nvidia na RTX; Vodka AMD na AMD
+ * dedicada), cada um com a versão mais nova e a data; a que saiu por último ganha o selo "Mais recente".
+ * Sem segundo port este componente não aparece.
  */
 export function PortChoice({
   picks,
@@ -28,12 +28,13 @@ export function PortChoice({
 }) {
   const { t, locale } = useApp();
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const ports = PORT_ORDER.filter(p => p === 'larpcity' || picks[p] || p === current || p === installed);
   return (
     <fieldset className="port-choice" data-testid="port-choice">
       <legend>{t('portChoiceTitle')}</legend>
       <p className="muted-note">{t('portChoiceHint')}</p>
       <div className="larp-answers" role="radiogroup">
-        {PORTS.map(port => {
+        {ports.map(port => {
           const pick = picks[port];
           return (
             <button
@@ -57,7 +58,7 @@ export function PortChoice({
               <span className="port-version" data-testid={`port-version-${port}`}>
                 {pick ? `${pick.release.tag} · ${day(pick.release.publishedAt)}${pick.release.prerelease ? ` · ${t('testBuild')}` : ''}` : loading ? t('checkingReleases') : '—'}
               </span>
-              <span>{t(port === 'vodka' ? 'portVodkaText' : 'portLarpText')}</span>
+              <span>{t(port === 'vodka' ? 'portVodkaText' : port === 'vodka-rdna' ? 'portVodkaRdnaText' : 'portLarpText')}</span>
               <span
                 className="port-link"
                 role="link"

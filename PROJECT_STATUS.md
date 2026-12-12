@@ -1,4 +1,7 @@
-# VIceStation — status 2.6.2
+# VIceStation — status 2.8.0
+
+## 2.8.0 (2026-12-12)
+- **Terceiro port: Vodka AMD** (`vodka-rdna`, github.com/VGLALALA/vodka-rdna; nomes exibidos: Vodka Nvidia = `vodka`, Vodka AMD = `vodka-rdna`). Pasta "Vodka AMD", pacote `vodka-rdna-win64.zip`, componentes próprios (Shaders+D3D12+FSR+SDL3 via `vodkaRuntimeList` em `electron/vodka.ts`; sem DLSS/Streamline/MFG e sem `nvprofile`), `shader-replace` não exigido no pacote (o get-runtimes baixa). Elegibilidade em `shared/gpu.ts`: `canUseVodkaRdna` (AMD dedicada, não integrada) + `effectivePort` dos três ports. Notícias em `larp-releases.ts` (`vodkaRdnaBase`, cache `vodkaRdnaWeb`, `vodkaRdnaError`; sem espelho próprio). Inspeção/instalação/abertura/backups tratam a família VODKA (`port !== 'larpcity'`) com detalhes por port em `larp.ts`/`larp-install.ts`/`launcher.ts`/`larp-backups.ts` ("Vodka AMD backups"). Interface: `useReleases.rdna`, `PortChoice` filtrando pelos ports com pick, `PortPrompt` generalizado (selo AMD Radeon, `vodkaRdnaPromptSeen`), onboarding e Atualizações com o erro próprio. Passos NVIDIA-only (nvprofile) ficam só no `vodka`.
 
 ## 2.6.2 (2026-12-12)
 - **Nomes fixos no mapa** (`src/map/MapView.tsx`, pedido do usuário): as regiões ganharam nome em destaque fixo no centroide (`regionCentroid` em `shared/map.ts`, pelo maior anel) em vez de só seguir o mouse; marcadores ganham o nome ao lado do pin com zoom ≥ 2,5× e até 80 na tela (sem sobrepor, via lista de caixas colocadas) e o selecionado sempre. Camada `.mapv-names` em espaço de tela (fora da camada escalada e do canvas, vale nos modos DOM/canvas, janela do mapa e segunda tela); botão **Aa** (`map-names-toggle`, `aria-pressed`, ligado por padrão via `showNames`).

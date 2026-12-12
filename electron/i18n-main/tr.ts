@@ -382,4 +382,5 @@ export const tr: Record<string, string> = {
   "O site do VODKA respondeu {v0}.": "VODKA sitesi {v0} yanıtını verdi.",
   "Resposta inesperada do site do VODKA.": "VODKA sitesinden beklenmeyen yanıt.",
   "Tempo esgotado ao consultar o site do VODKA.": "VODKA sitesi kontrol edilirken zaman aşımı oldu.",
+  "O VODKA RDNA só funciona em placas AMD Radeon. Com {v0}, use o LARP City.": "Vodka AMD yalnızca AMD Radeon kartlarında çalışır. {v0} ile LARP City kullan.",
 };

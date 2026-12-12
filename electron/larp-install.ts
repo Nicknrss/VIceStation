@@ -113,8 +113,8 @@ function antivirusMessage(detail: string): string {
 /** Copia da instalação anterior o que é do usuário. A instalação anterior não é alterada. */
 async function migrate(from: string, to: string): Promise<string[]> {
   const copied: string[] = [];
-  // VODKA → VODKA: os componentes já baixados (DLSS, Streamline...), mods e as configs do launcher dele.
-  if (larpPaths(from).port === 'vodka' && larpPaths(to).port === 'vodka') {
+  // VODKA → VODKA (e RDNA → RDNA): os componentes já baixados (DLSS, shaders...), mods e as configs do launcher.
+  if (larpPaths(from).port !== 'larpcity' && larpPaths(from).port === larpPaths(to).port) {
     for (const name of VODKA_KEEP) {
       const src = path.join(from, name);
       if (!fs.existsSync(src) || fs.existsSync(path.join(to, name))) continue;
@@ -152,17 +152,19 @@ async function migrate(from: string, to: string): Promise<string[]> {
 
 export function larpFolderName(variant: LarpVariant, port: LarpPort = 'larpcity'): string {
   if (port === 'vodka') return 'VODKA';
+  if (port === 'vodka-rdna') return 'Vodka AMD';
   return `Larp ${variant === 'Intel' ? 'Intel Arc' : variant}`;
 }
 
-/** Validação de um vodka-win64.zip extraído; grava o BUILD.txt e o options.ini do VIceStation. */
-async function prepareVodka(root: string, version: string): Promise<{ dir: string } | { problem: string }> {
+/** Validação de um vodka-win64.zip / vodka-rdna-win64.zip extraído; grava o BUILD.txt e o options.ini do VIceStation. */
+async function prepareVodka(root: string, version: string, port: 'vodka' | 'vodka-rdna'): Promise<{ dir: string } | { problem: string }> {
   const dir = await findBuildDir(root, 3, 'vodka.exe');
   if (!dir) return { problem: T('O pacote do VODKA não contém o vodka.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.') };
   const p = larpPaths(dir);
-  if (!fs.existsSync(p.shaderReplace)) return { problem: T('O pacote do VODKA não tem a pasta shader-replace. Nada foi instalado.') };
+  // No RDNA os shaders não vêm no zip: o get-runtimes baixa o componente Shaders logo em seguida.
+  if (port !== 'vodka-rdna' && !fs.existsSync(p.shaderReplace)) return { problem: T('O pacote do VODKA não tem a pasta shader-replace. Nada foi instalado.') };
   if (!fs.existsSync(p.runtimesScript)) return { problem: T('O scripts\\get-runtimes.ps1 do VODKA não está na pasta. Reinstale o VODKA pela página Atualizações.') };
-  await writeVodkaBuild(dir, version.replace(/^v/i, ''), version);
+  await writeVodkaBuild(dir, version.replace(/^v/i, ''), version, port);
   if (!fs.existsSync(p.options)) await fsp.writeFile(p.options, VODKA_OPTIONS_INI, 'utf8');
   return { dir };
 }
@@ -290,8 +292,8 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
 
     // 5. Validação pelo BUILD.txt (no VODKA, pelos arquivos do pacote; o BUILD.txt é gravado aqui)
     onProgress({ phase: 'validating' });
-    if (port === 'vodka') {
-      const prepared = await prepareVodka(extractDir, job.version);
+    if (port !== 'larpcity') {
+      const prepared = await prepareVodka(extractDir, job.version, port);
       if ('problem' in prepared) return fail(prepared.problem);
     }
     const buildDir = await findBuildDir(extractDir);
@@ -316,7 +318,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     // 6b. VODKA: componentes de terceiros, pelo get-runtimes.ps1 do pacote (confere hash e assinatura).
     // Uma falha aqui não desfaz a instalação: o VIceStation tenta de novo antes de abrir o jogo.
     let runtimesNote = '';
-    if (port === 'vodka') {
+    if (port !== 'larpcity') {
       onProgress({ phase: 'runtimes' });
       try {
         await installRuntimes(buildDir, controller.signal);
@@ -343,11 +345,11 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     }
     await fsp.rm(staging, { recursive: true, force: true });
 
-    // VODKA: o cache de shaders da versão anterior segue para a nova (mesmo disco: só muda de pasta).
-    if (port === 'vodka' && keptAs && fs.existsSync(path.join(keptAs, 'cache')) && !fs.existsSync(path.join(finalDir, 'cache'))) {
+    // VODKA/RDNA: o cache de shaders da versão anterior segue para a nova (mesmo disco: só muda de pasta).
+    if (port !== 'larpcity' && keptAs && fs.existsSync(path.join(keptAs, 'cache')) && !fs.existsSync(path.join(finalDir, 'cache'))) {
       await fsp.rename(path.join(keptAs, 'cache'), path.join(finalDir, 'cache')).catch(error => log('warn', 'Cache de shaders do VODKA não foi reaproveitado:', error));
     }
-    if (port === 'vodka') {
+    if (port !== 'larpcity') {
       const gameDir = fs.existsSync(larpPaths(finalDir).gameDirTxt) ? fs.readFileSync(larpPaths(finalDir).gameDirTxt, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)[0].trim() || null : null;
       await syncLauncherConfig(finalDir, gameDir);
     }

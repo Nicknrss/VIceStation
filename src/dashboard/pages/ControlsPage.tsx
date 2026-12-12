@@ -42,7 +42,7 @@ const ON_OFF_AUTO: Choice[] = [
 /** No VODKA os controles são os dele (bindings.ini, editados no jogo em F10 → Controls): o editor abaixo é do LARP City. */
 export function ControlsPage() {
   const larp = useLarpInfo();
-  if (larp.info?.build?.port === 'vodka') return <VodkaControls />;
+  if (larp.info?.build?.port && larp.info.build.port !== 'larpcity') return <VodkaControls />;
   return <LarpControls />;
 }
 

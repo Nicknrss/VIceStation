@@ -95,8 +95,8 @@ export async function stopGame(): Promise<LaunchResult> {
 }
 
 export async function configureGameDir(larpDir: string, gameDir: string): Promise<LaunchResult> {
-  // VODKA: não tem configure.ps1. O VIceStation grava o game-dir.txt e o launcher-config.json.
-  if (larpPaths(larpDir).port === 'vodka') {
+  // VODKA e VODKA RDNA: não têm configure.ps1. O VIceStation grava o game-dir.txt e o launcher-config.json.
+  if (larpPaths(larpDir).port !== 'larpcity') {
     if (!fs.existsSync(path.join(gameDir, 'game_scarlett_master.exe')) && !fs.existsSync(path.join(gameDir, 'Game_Scarlett_Master.exe'))) {
       return { ok: false, message: T('O game_scarlett_master.exe não está em {v0}.', { v0: gameDir }) };
     }
@@ -155,7 +155,7 @@ export async function launch(larpDir: string, profile: Profile, { skipIntro = tr
   if (current.running) {
     return { ok: false, message: current.source === 'external' ? T('O jogo já está aberto (iniciado fora do VIceStation).') : T('O jogo já está em execução.') };
   }
-  const vodka = larpPaths(larpDir).port === 'vodka';
+  const vodka = larpPaths(larpDir).port !== 'larpcity';
   let child: ReturnType<typeof spawn>;
   let scriptNote: string | null = null;
   let playLog: fs.WriteStream | null = null;
@@ -246,10 +246,13 @@ async function prepareVodkaLaunch(dir: string): Promise<{ ok: true; gameDir: str
     }
   }
   let note: string | null = null;
-  const nv = await vodkaNvProfile(dir);
-  if (nv === 2) {
-    note = T('O perfil de shaders do driver NVIDIA para o vodka.exe ainda não foi gravado (precisa de administrador): use o Diagnóstico se o jogo travar ou fechar.');
-    log('warn', 'VODKA: vodka.exe nvprofile pede administrador (código 2).');
+  // O perfil do driver NVIDIA (nvprofile) é só do VODKA: o RDNA roda em AMD e não tem esse comando.
+  if (p.port === 'vodka') {
+    const nv = await vodkaNvProfile(dir);
+    if (nv === 2) {
+      note = T('O perfil de shaders do driver NVIDIA para o vodka.exe ainda não foi gravado (precisa de administrador): use o Diagnóstico se o jogo travar ou fechar.');
+      log('warn', 'VODKA: vodka.exe nvprofile pede administrador (código 2).');
+    }
   }
   return { ok: true, gameDir, note };
 }

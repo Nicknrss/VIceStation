@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.8.0 (2026-12-12)
+
+### Added
+- **Vodka AMD for AMD Radeon cards.** AMD users now get the same choice NVIDIA RTX users get: in Updates (and in the first-run assistant) a dedicated AMD card can install and play with **Vodka AMD** (github.com/VGLALALA/vodka-rdna, the AMD fork of VODKA) instead of the LARP City, with its own versions checked on every update — the two VODKA ports are now named **Vodka Nvidia** and **Vodka AMD** wherever they appear. Saves and settings carry over when switching ports, the previous version is kept apart in "Vodka AMD backups", and the first start downloads the replacement shaders and the Direct3D 12, FSR and SDL3 components from their publishers, checked by the package's own script. Integrated AMD graphics stay on the LARP City.
+
 ## 2.6.2 (2026-12-12)
 
 ### Added

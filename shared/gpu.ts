@@ -113,8 +113,24 @@ export function canUseVodka(gpus: GpuDetails[] | null | undefined, chosen?: Larp
 }
 
 /**
- * O port que vale neste PC: com placa RTX, o escolhido em Atualizações (ou o da instalação atual);
- * sem RTX (GTX, AMD, Intel), sempre o LARP City, que tem builds para NVIDIA, AMD e Intel Arc.
+ * Placa AMD dedicada (Radeon RX/PRO de verdade, não a integrada dos Ryzen): o VODKA RDNA roda nela.
+ * Integrada AMD ("Radeon Graphics") fica fora: memória compartilhada não sustenta a compilação de shaders.
+ */
+export function isRdna(g: GpuDetails | null | undefined): boolean {
+  return !!g && g.vendor === 'AMD' && !isIntegrated(g);
+}
+
+/** Este PC pode usar o VODKA RDNA? Só se a build escolhida for a AMD e essa placa for dedicada. */
+export function canUseVodkaRdna(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): boolean {
+  if (chosenVariant(gpus, chosen) !== 'AMD') return false;
+  const amd = buildChoices(gpus).find(c => c.variant === 'AMD');
+  return !!amd && isRdna(amd.gpu);
+}
+
+/**
+ * O port que vale neste PC: com RTX ou AMD dedicada, o escolhido em Atualizações (ou o da instalação
+ * atual) quando esse port roda na placa da build escolhida; senão, sempre o LARP City, que tem builds
+ * para NVIDIA, AMD e Intel Arc.
  */
 export function effectivePort(
   gpus: GpuDetails[] | null | undefined,
@@ -122,6 +138,8 @@ export function effectivePort(
   chosenPort: LarpPort | null | undefined,
   installedPort?: LarpPort | null,
 ): LarpPort {
-  if (!canUseVodka(gpus, chosenVendor)) return 'larpcity';
-  return chosenPort ?? installedPort ?? 'larpcity';
+  const wanted = chosenPort ?? installedPort;
+  if (wanted === 'vodka' && canUseVodka(gpus, chosenVendor)) return 'vodka';
+  if (wanted === 'vodka-rdna' && canUseVodkaRdna(gpus, chosenVendor)) return 'vodka-rdna';
+  return 'larpcity';
 }

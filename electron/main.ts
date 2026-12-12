@@ -315,6 +315,7 @@ function registerIpc(): void {
       `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`,
       PORT_PAGES.larpcity,
       PORT_PAGES.vodka,
+      PORT_PAGES['vodka-rdna'],
       `${VODKA_FORGE}/${VODKA_MIRROR_REPO.owner}/${VODKA_MIRROR_REPO.repo}`,
     ];
     if (typeof url === 'string' && allowed.some(a => url === a || url.startsWith(a + '/'))) await shell.openExternal(url);
@@ -330,10 +331,10 @@ function registerIpc(): void {
       : (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths[0];
     if (!picked) return null;
     let info = await inspectLarp(picked, gpuVendor());
-    // VODKA extraído à mão (sem BUILD.txt): o VIceStation grava o dele, com a versão do CHANGELOG.md.
-    if (info.ok && info.build?.port === 'vodka' && info.build.version && !fs.existsSync(path.join(info.dir, 'BUILD.txt'))) {
+    // VODKA/RDNA extraído à mão (sem BUILD.txt): o VIceStation grava o dele, com a versão do CHANGELOG.md.
+    if (info.ok && info.build?.port && info.build.port !== 'larpcity' && info.build.version && !fs.existsSync(path.join(info.dir, 'BUILD.txt'))) {
       try {
-        await writeVodkaBuild(info.dir, info.build.version);
+        await writeVodkaBuild(info.dir, info.build.version, undefined, info.build.port);
         info = await inspectLarp(info.dir, gpuVendor());
       } catch (error) {
         log('warn', 'Não foi possível gravar o BUILD.txt do VODKA:', error);
@@ -825,7 +826,7 @@ function registerIpc(): void {
         }
         case 'gpu-high-performance':
           await ensureDedicatedGpu([exe, s.gameExePath]);
-          return larpPaths(ctx.dir).port === 'vodka' ? T('O Windows vai usar a GPU de alto desempenho para o vodka.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
+          return larpPaths(ctx.dir).port !== 'larpcity' ? T('O Windows vai usar a GPU de alto desempenho para o vodka.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
         case 'nv-profile': {
           const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === 'NVIDIA');
           if (!gpu) throw new Error('Nenhuma placa NVIDIA detectada.');

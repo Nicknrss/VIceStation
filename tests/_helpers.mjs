@@ -196,7 +196,7 @@ export function makeFakeVodka(dir, { version = '0.9.9', exeBytes = 3 } = {}) {
   fs.writeFileSync(
     path.join(dir, 'scripts', 'get-runtimes.ps1'),
     [
-      "param([string]$Destination = (Join-Path $PSScriptRoot '..'), [ValidateSet('D3D12','DLSS','Streamline','MFG','FSR','SDL3','XeSS')][string[]]$Components)",
+      "param([string]$Destination = (Join-Path $PSScriptRoot '..'), [ValidateSet('Shaders','D3D12','DLSS','DLSSRR','DLSSINT8','Streamline','MFG','FSR','SDL3','XeSS')][string[]]$Components)",
       "foreach ($f in 'D3D12\\D3D12Core.dll','dlss\\nvngx_dlss.dll','streamline\\sl.interposer.dll','mfg\\MFGUnlocker.dll','fsr\\amd_fidelityfx_loader_dx12.dll','SDL3.dll') {",
       '  $p = Join-Path $Destination $f; New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; Set-Content -LiteralPath $p $Components.Count',
       '}',

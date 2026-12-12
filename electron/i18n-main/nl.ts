@@ -382,4 +382,5 @@ export const nl: Record<string, string> = {
   "O site do VODKA respondeu {v0}.": "De VODKA-site antwoordde {v0}.",
   "Resposta inesperada do site do VODKA.": "Onverwacht antwoord van de VODKA-site.",
   "Tempo esgotado ao consultar o site do VODKA.": "Time-out bij het controleren van de VODKA-site.",
+  "O VODKA RDNA só funciona em placas AMD Radeon. Com {v0}, use o LARP City.": "Vodka AMD werkt alleen op AMD Radeon-kaarten. Met {v0} gebruik LARP City.",
 };

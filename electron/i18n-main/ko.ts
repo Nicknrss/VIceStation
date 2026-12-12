@@ -382,4 +382,5 @@ export const ko: Record<string, string> = {
   "O site do VODKA respondeu {v0}.": "VODKA 사이트가 {v0} 응답을 반환했습니다.",
   "Resposta inesperada do site do VODKA.": "VODKA 사이트의 예상치 못한 응답입니다.",
   "Tempo esgotado ao consultar o site do VODKA.": "VODKA 사이트 확인 시간이 초과되었습니다.",
+  "O VODKA RDNA só funciona em placas AMD Radeon. Com {v0}, use o LARP City.": "Vodka AMD는 AMD Radeon 카드에서만 작동합니다. {v0}에서는 LARP City를 사용하세요.",
 };

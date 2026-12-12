@@ -126,7 +126,7 @@ export function InstallLarp({
               ? t('installInPlaceHint', { folder: dir.dir })
               : t('installFolderHint')}
       </div>
-      {asset.port === 'vodka' && (
+      {asset.port !== 'larpcity' && (
         <div className="muted-note" data-testid="vodka-install-note">
           {t('vodkaInstallNote')}
         </div>

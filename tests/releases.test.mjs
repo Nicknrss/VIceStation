@@ -25,6 +25,10 @@ describe('releases do LARP City', () => {
     assert.equal(parseAsset({ name: 'larp-v1.3.0-amd-windows-amd-UPDATE.zip', size: 1, browser_download_url: 'u' }).kind, 'UPDATE');
     assert.equal(parseAsset({ name: 'larp-v1.3.0-linux-linux-FULL.zip', size: 1, browser_download_url: 'u' }), null);
     assert.equal(parseAsset({ name: 'SHA256SUMS.txt', size: 1, browser_download_url: 'u' }), null);
+    // Vodka AMD: pacote único AMD do fork VGLALALA/vodka-rdna (o vodka-win64.zip do Nvidia não serve ali).
+    const rdna = parseAsset({ name: 'vodka-rdna-win64.zip', size: 1, browser_download_url: 'u' }, 'vodka-rdna');
+    assert.deepEqual([rdna.variant, rdna.kind, rdna.port], ['AMD', 'FULL', 'vodka-rdna']);
+    assert.equal(parseAsset({ name: 'vodka-win64.zip', size: 1, browser_download_url: 'u' }, 'vodka-rdna'), null);
   });
 
   test('lê o SHA-256 do campo digest', () => {

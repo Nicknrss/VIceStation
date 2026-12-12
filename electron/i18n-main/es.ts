@@ -382,4 +382,5 @@ export const es: Record<string, string> = {
   "O site do VODKA respondeu {v0}.": "El sitio de VODKA respondió {v0}.",
   "Resposta inesperada do site do VODKA.": "Respuesta inesperada del sitio de VODKA.",
   "Tempo esgotado ao consultar o site do VODKA.": "Tiempo agotado al consultar el sitio de VODKA.",
+  "O VODKA RDNA só funciona em placas AMD Radeon. Com {v0}, use o LARP City.": "Vodka AMD solo funciona en tarjetas AMD Radeon. Con {v0}, usa LARP City.",
 };

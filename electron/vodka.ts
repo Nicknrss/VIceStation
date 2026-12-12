@@ -30,8 +30,12 @@ const execFileAsync = promisify(execFile);
 /** Componentes que o VIceStation pede ao get-runtimes.ps1 (os mesmos do exemplo do README do VODKA). */
 export const VODKA_RUNTIMES = ['D3D12', 'DLSS', 'Streamline', 'MFG', 'FSR', 'SDL3'] as const;
 
+/** Componentes do VODKA RDNA: os shaders de substituição (não vêm no zip), D3D12, FSR e SDL3. DLSS/Streamline/MFG são do lado NVIDIA. */
+export const VODKA_RDNA_RUNTIMES = ['Shaders', 'D3D12', 'FSR', 'SDL3'] as const;
+
 /** Arquivos que mostram que cada componente está na pasta (o script confere hash e assinatura de novo). */
-const RUNTIME_MARKERS: Record<(typeof VODKA_RUNTIMES)[number], string> = {
+const RUNTIME_MARKERS: Record<string, string> = {
+  Shaders: 'shader-replace',
   D3D12: 'D3D12\\D3D12Core.dll',
   DLSS: 'dlss\\nvngx_dlss.dll',
   Streamline: 'streamline\\sl.interposer.dll',
@@ -40,11 +44,15 @@ const RUNTIME_MARKERS: Record<(typeof VODKA_RUNTIMES)[number], string> = {
   SDL3: 'SDL3.dll',
 };
 
-/** Pastas e arquivos que pertencem à instalação e passam para a versão nova numa atualização do VODKA. */
-export const VODKA_KEEP = ['D3D12', 'dlss', 'dlss-int8', 'streamline', 'mfg', 'fsr', 'xess', 'SDL3.dll', 'sdl3-license.txt', 'mods', 'ultrawide', 'launcher-config.json', 'RTX40MFG-UI.ini', 'bindings.ini'];
+/** Pastas e arquivos que pertencem à instalação e passam para a versão nova numa atualização do VODKA/RDNA. */
+export const VODKA_KEEP = ['shader-replace', 'D3D12', 'dlss', 'dlss-int8', 'streamline', 'mfg', 'fsr', 'xess', 'SDL3.dll', 'sdl3-license.txt', 'mods', 'ultrawide', 'launcher-config.json', 'RTX40MFG-UI.ini', 'bindings.ini'];
 
-export function missingRuntimes(dir: string): string[] {
-  return VODKA_RUNTIMES.filter(c => !fs.existsSync(path.join(dir, RUNTIME_MARKERS[c])));
+export function vodkaRuntimeList(port: string): readonly string[] {
+  return port === 'vodka-rdna' ? VODKA_RDNA_RUNTIMES : VODKA_RUNTIMES;
+}
+
+export function missingRuntimes(dir: string, port = larpPaths(dir).port): string[] {
+  return vodkaRuntimeList(port).filter(c => !fs.existsSync(path.join(dir, RUNTIME_MARKERS[c])));
 }
 
 /**
@@ -55,12 +63,13 @@ export async function installRuntimes(dir: string, signal?: AbortSignal): Promis
   const script = larpPaths(dir).runtimesScript;
   if (!fs.existsSync(script)) throw new Error(T('O scripts\\get-runtimes.ps1 do VODKA não está na pasta. Reinstale o VODKA pela página Atualizações.'));
   if (process.env.VICE_STATION_TEST_VODKA_RUNTIMES === 'skip') return;
-  log('info', `VODKA: baixando componentes (${VODKA_RUNTIMES.join(', ')}) com scripts\\get-runtimes.ps1 em ${dir}`);
+  const components = vodkaRuntimeList(larpPaths(dir).port);
+  log('info', `VODKA: baixando componentes (${components.join(', ')}) com scripts\\get-runtimes.ps1 em ${dir}`);
   try {
     // -Command, e não -File: com -File a lista "D3D12,DLSS,..." chega como um texto só e o ValidateSet do
     // script recusa. Caminhos entre aspas simples (aspas internas dobradas), como o PowerShell pede.
     const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
-    const command = `$ErrorActionPreference = 'Stop'; & ${q(script)} -Destination ${q(dir)} -Components ${VODKA_RUNTIMES.join(',')}`;
+    const command = `$ErrorActionPreference = 'Stop'; & ${q(script)} -Destination ${q(dir)} -Components ${components.join(',')}`;
     const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], {
       cwd: dir,
       windowsHide: true,
@@ -77,7 +86,7 @@ export async function installRuntimes(dir: string, signal?: AbortSignal): Promis
     const first = text.split(/\r?\n/).find(l => l.trim() && !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)) ?? text;
     throw new Error(T('Não foi possível baixar os componentes do VODKA (Direct3D 12, DLSS, Streamline): {v0}', { v0: first.trim() }));
   }
-  const still = missingRuntimes(dir);
+  const still = missingRuntimes(dir, larpPaths(dir).port);
   if (still.length) throw new Error(T('Os componentes do VODKA não ficaram completos (faltam: {v0}).', { v0: still.join(', ') }));
 }
 

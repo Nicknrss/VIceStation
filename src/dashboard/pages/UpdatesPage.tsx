@@ -17,7 +17,7 @@ export function UpdatesPage() {
   const { t, settings, setSettings, update, locale } = useApp();
   const larp = useLarpInfo();
   const installedPort = larp.info?.build?.port ?? null;
-  const { data, loading, refresh, vendor, recommended, port, picks, rtx, newest } = useReleases(installedPort);
+  const { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, newest } = useReleases(installedPort);
   const [showInstall, setShowInstall] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
@@ -145,11 +145,12 @@ export function UpdatesPage() {
           </div>
         )}
         {rtx && port === 'vodka' && data?.vodkaError && <div className="inline-result error">{t('vodkaReleasesError', { error: data.vodkaError })}</div>}
+        {rdna && port === 'vodka-rdna' && data?.vodkaRdnaError && <div className="inline-result error">{t('vodkaReleasesError', { error: data.vodkaRdnaError })}</div>}
         {!vendor && <div className="inline-result error">{t('vendorNoGpu')}</div>}
-        {vendor && data && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && (
-          <div className="inline-result error">{port === 'vodka' ? t('noVodkaRelease') : t('noBuildForGpu', { vendor })}</div>
+        {vendor && data && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && !(port === 'vodka-rdna' && data.vodkaRdnaError) && (
+          <div className="inline-result error">{port !== 'larpcity' ? t('noVodkaRelease') : t('noBuildForGpu', { vendor })}</div>
         )}
-        {rtx && (
+        {(rtx || rdna) && (
           <PortChoice
             picks={picks}
             newest={newest}
