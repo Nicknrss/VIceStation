@@ -1,12 +1,16 @@
 /**
  * Consulta e interpretação das releases dos dois ports que o VIceStation instala:
  *
- *  - LARP City: desde dez/2026 publica em git.larpcity.xyz (Forgejo). Uma única consulta à API JSON do
- *    Forgejo traz as 50 releases mais recentes, com notas e arquivos; o SHA-256 vem das notas ou do
- *    SHA256SUMS.txt da release. Se o site não responder, as páginas do github.com/larpcity/larp ficam
- *    como reserva.
- *  - VODKA (skuza-oss/vodka, só NVIDIA RTX): pelas páginas comuns do github.com, como o LARP era lido
- *    antes. Um pacote por release: vodka-win64.zip, com o sha256 publicado pelo GitHub.
+ *  - LARP City: desde dez/2026 publica em git.larpcity.xyz (Forgejo) — mas não só lá: a v1.3.1 oficial
+ *    saiu no github.com/larpcity/larp enquanto o Forgejo parou na v1.3.1-rc.4. Por isso as duas fontes
+ *    são consultadas a cada vez e unidas por tag (mergeReleases): nenhuma delas está sempre completa, e
+ *    tratar o github.com só como reserva para quando o Forgejo falha escondia a versão nova. Uma única
+ *    consulta à API JSON do Forgejo traz as 50 releases mais recentes, com notas e arquivos; o SHA-256
+ *    vem das notas ou do SHA256SUMS.txt da release.
+ *  - VODKA (skuza-oss/vodka, só NVIDIA RTX): pelas páginas comuns do github.com e pelo espelho oficial
+ *    git.gtahub.st/skuza/vodka (API do Forgejo, como o LARP City), unidos por tag do mesmo jeito — o
+ *    espelho é a fonte que o launcher do VODKA usa quando o GitHub cai, e uma release pode sair só lá.
+ *    Um pacote por release: vodka-win64.zip, com o sha256 publicado pelo GitHub ou pelo SHA256SUMS.txt.
  *
  * A API do GitHub (api.github.com) não é usada: sem login ela limita a 60 consultas por hora.
  *
@@ -22,7 +26,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, VODKA_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
 import { T } from './i18n';
 export { compareVersions, coreVersion, pickFull } from '../shared/versions';
 
@@ -80,12 +84,46 @@ export function parseReleases(raw: unknown, port: LarpPort = 'larpcity'): LarpRe
 }
 
 /**
+ * Une as releases das duas fontes do mesmo port (Forgejo e github.com), por tag. A primeira fonte vence
+ * nos metadados e na URL de cada arquivo; a segunda só completa o que falta (a release que só ela tem,
+ * um arquivo que só ela publicou, o sha256 que a primeira não trouxe). Marcada de teste numa fonte e
+ * estável na outra, vale como estável.
+ */
+export function mergeReleases(primary: LarpRelease[], secondary: LarpRelease[]): LarpRelease[] {
+  const byTag = new Map<string, LarpRelease>();
+  for (const r of [...primary, ...secondary]) {
+    const cur = byTag.get(r.tag);
+    if (!cur) {
+      byTag.set(r.tag, { ...r, assets: r.assets.map(a => ({ ...a })) });
+      continue;
+    }
+    cur.prerelease = cur.prerelease && r.prerelease;
+    if (!cur.name) cur.name = r.name;
+    if (!cur.body) cur.body = r.body;
+    if (!cur.htmlUrl) cur.htmlUrl = r.htmlUrl;
+    if (!cur.publishedAt) cur.publishedAt = r.publishedAt;
+    for (const a of r.assets) {
+      const own = cur.assets.find(x => x.name.toLowerCase() === a.name.toLowerCase());
+      if (!own) cur.assets.push({ ...a });
+      else {
+        if (!own.sha256 && a.sha256) own.sha256 = a.sha256;
+        if (!own.size && a.size) own.size = a.size;
+        if (!own.url && a.url) own.url = a.url;
+      }
+    }
+  }
+  return [...byTag.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+}
+
+/**
  * Endereços consultados. Nos testes automatizados, servidores locais tomam o lugar dos sites:
- *   VICE_STATION_LARP_API    páginas no formato do github.com/larpcity/larp (reserva do LARP City)
+ *   VICE_STATION_LARP_API    páginas no formato do github.com/larpcity/larp (uma das fontes do LARP City)
  *   VICE_STATION_LARP_FORGE  API do Forgejo do LARP City; com VICE_STATION_LARP_API e sem esta, o Forgejo
  *                            não é consultado (os testes antigos só imitam o github.com)
  *   VICE_STATION_VODKA_API   páginas no formato do github.com/skuza-oss/vodka; com VICE_STATION_LARP_API
- *                            e sem esta, o VODKA não é consultado (testes sem rede)
+ *                            e sem esta, o github.com do VODKA não é consultado (testes sem rede)
+ *   VICE_STATION_VODKA_FORGE API do Forgejo do espelho do VODKA (git.gtahub.st); com VICE_STATION_VODKA_API
+ *                            ou VICE_STATION_LARP_API e sem esta, o espelho não é consultado
  */
 const trim = (u: string) => u.replace(/\/+$/, '');
 export function repoBase(): string {
@@ -98,6 +136,10 @@ export function forgeBase(): string | null {
 export function vodkaBase(): string | null {
   if (process.env.VICE_STATION_VODKA_API) return trim(process.env.VICE_STATION_VODKA_API);
   return process.env.VICE_STATION_LARP_API ? null : `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}`;
+}
+export function vodkaForgeBase(): string | null {
+  if (process.env.VICE_STATION_VODKA_FORGE) return trim(process.env.VICE_STATION_VODKA_FORGE);
+  return process.env.VICE_STATION_VODKA_API || process.env.VICE_STATION_LARP_API ? null : VODKA_FORGE;
 }
 /** Páginas públicas de cada port (links "Ver releases" e o que o VIceStation deixa abrir no navegador). */
 export const PORT_PAGES: Record<LarpPort, string> = {
@@ -385,25 +427,36 @@ interface ForgeRelease {
 export const FORGE_LIMIT = 50;
 
 /**
- * Releases do LARP City pela API do Forgejo (git.larpcity.xyz). O Forgejo não publica o sha256 de cada
- * arquivo: ele vem das notas da release ou, se faltar lá, do SHA256SUMS.txt da própria release (guardado
- * por tag, porque não muda). Sem hash, o pacote ainda é validado pelo BUILD.txt depois de extraído.
+ * Releases de um port pela API do Forgejo (LARP City: git.larpcity.xyz; VODKA: espelho git.gtahub.st).
+ * O Forgejo não publica o sha256 de cada arquivo: ele vem das notas da release ou, se faltar lá, do
+ * SHA256SUMS.txt da própria release (guardado por tag, porque não muda). Sem hash, o pacote ainda é
+ * validado pelo BUILD.txt depois de extraído (e o merge com o github.com completa o hash que faltar).
  */
-async function fetchForge(base: string, sums: Record<string, Record<string, string>>): Promise<{ raw: GhRelease[]; sums: Record<string, Record<string, string>> }> {
-  const res = await fetch(`${base}/api/v1/repos/${LARP_REPO.owner}/${LARP_REPO.repo}/releases?limit=${FORGE_LIMIT}`, {
+async function fetchForge(
+  base: string,
+  sums: Record<string, Record<string, string>>,
+  repo: { owner: string; repo: string },
+  port: LarpPort,
+): Promise<{ raw: GhRelease[]; sums: Record<string, Record<string, string>> }> {
+  const res = await fetch(`${base}/api/v1/repos/${repo.owner}/${repo.repo}/releases?limit=${FORGE_LIMIT}`, {
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
     signal: AbortSignal.timeout(20000),
   });
-  if (res.status === 429) throw new Error(T('O site do LARP City pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'));
-  if (!res.ok) throw new Error(T('O site do LARP City respondeu {v0}.', { v0: res.status }));
+  if (port === 'vodka') {
+    if (res.status === 429) throw new Error(T('O site do VODKA pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'));
+    if (!res.ok) throw new Error(T('O site do VODKA respondeu {v0}.', { v0: res.status }));
+  } else {
+    if (res.status === 429) throw new Error(T('O site do LARP City pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'));
+    if (!res.ok) throw new Error(T('O site do LARP City respondeu {v0}.', { v0: res.status }));
+  }
   const list = (await res.json()) as ForgeRelease[];
-  if (!Array.isArray(list)) throw new Error(T('Resposta inesperada do site do LARP City.'));
+  if (!Array.isArray(list)) throw new Error(port === 'vodka' ? T('Resposta inesperada do site do VODKA.') : T('Resposta inesperada do site do LARP City.'));
   const nextSums: Record<string, Record<string, string>> = {};
   const raw: GhRelease[] = [];
   for (const r of list) {
     if (!r || r.draft || typeof r.tag_name !== 'string' || /linux/i.test(r.tag_name)) continue;
     const assets = r.assets ?? [];
-    const wanted = assets.filter(a => ASSET_RE.test(a.name) && /-FULL\.zip$/i.test(a.name));
+    const wanted = assets.filter(a => (port === 'vodka' ? a.name.toLowerCase() === VODKA_ASSET : ASSET_RE.test(a.name) && /-FULL\.zip$/i.test(a.name)));
     if (!wanted.length) continue;
     const hashes = hashesFromText(r.body ?? '');
     for (const [name, hash] of Object.entries(sums[r.tag_name] ?? {})) if (!hashes.has(name)) hashes.set(name, hash);
@@ -443,6 +496,8 @@ interface ReleaseCaches {
   vodkaWeb?: WebCache;
   /** Hashes do SHA256SUMS.txt das releases do Forgejo, por tag. */
   forgeSums?: Record<string, Record<string, string>>;
+  /** Hashes do SHA256SUMS.txt das releases do espelho do VODKA, por tag. */
+  vodkaForgeSums?: Record<string, Record<string, string>>;
 }
 
 /**
@@ -455,7 +510,8 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   try {
     const parsed = JSON.parse(fs.readFileSync(webFile, 'utf8')) as ReleaseCaches & WebCache;
     // Até a 2.0.1 o arquivo era só o cache das páginas do github.com/larpcity/larp, por tag.
-    caches = 'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed ? parsed : { larpWeb: parsed as WebCache };
+    caches =
+      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed ? parsed : { larpWeb: parsed as WebCache };
   } catch {
     /* sem cache ainda */
   }
@@ -468,46 +524,65 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   const fromPrevious = (port: LarpPort) => (previous?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port).map(r => ({ ...r, port }));
   const next: ReleaseCaches = { ...caches };
 
-  // LARP City: Forgejo; se falhar, as páginas do github.com.
-  let larp: LarpRelease[] | null = null;
-  let larpError: string | undefined;
+  // LARP City: as duas fontes são consultadas (em paralelo) e unidas por tag, com o github.com como fonte
+  // principal (a tag repetida baixa de lá; o Forgejo completa releases e hashes que só ele tem). Nenhuma
+  // está sempre completa — a v1.3.1 oficial saiu no github.com com o Forgejo ainda na rc.4 —, então quem
+  // responde vale e quem falha só é erro quando nenhuma das duas responde.
   const forge = forgeBase();
-  if (forge) {
+  const fetchSource = async (run: () => Promise<LarpRelease[]>, timeout: string): Promise<{ list: LarpRelease[] | null; error?: string }> => {
     try {
-      const r = await fetchForge(forge, caches.forgeSums ?? {});
-      larp = parseReleases(r.raw, 'larpcity');
-      next.forgeSums = r.sums;
+      return { list: await run() };
     } catch (error) {
-      // O github.com fica como reserva; o erro do Forgejo só aparece se a reserva também falhar.
-      larpError = errorText(error, T('Tempo esgotado ao consultar o site do LARP City.'));
+      return { list: null, error: errorText(error, timeout) };
     }
-  }
-  if (!larp) {
-    try {
+  };
+  const [fromForge, fromGithub] = await Promise.all([
+    forge
+      ? fetchSource(async () => {
+          const r = await fetchForge(forge, caches.forgeSums ?? {}, LARP_REPO, 'larpcity');
+          next.forgeSums = r.sums;
+          return parseReleases(r.raw, 'larpcity');
+        }, T('Tempo esgotado ao consultar o site do LARP City.'))
+      : Promise.resolve({ list: null } as { list: LarpRelease[] | null; error?: string }),
+    fetchSource(async () => {
       const r = await fetchGithubWeb(repoBase(), `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`, caches.larpWeb ?? {});
-      larp = parseReleases(r.raw, 'larpcity');
       next.larpWeb = r.next;
-      larpError = undefined;
-    } catch (error) {
-      larpError = errorText(error, T('Tempo esgotado ao consultar o GitHub.'));
-    }
-  }
+      return parseReleases(r.raw, 'larpcity');
+    }, T('Tempo esgotado ao consultar o GitHub.')),
+  ]);
+  const larp =
+    fromForge.list && fromGithub.list ? mergeReleases(fromGithub.list, fromForge.list) : (fromGithub.list ?? fromForge.list);
+  const larpError = larp ? undefined : (fromForge.error ?? fromGithub.error);
 
-  // VODKA: páginas do github.com/skuza-oss/vodka.
-  let vodka: LarpRelease[] | null = null;
-  let vodkaError: string | undefined;
+  // VODKA: github.com e o espelho oficial git.gtahub.st, unidos por tag — com o github.com como fonte
+  // principal (é ele que publica o sha256 de cada arquivo) e o espelho completando o que só ele tem ou
+  // valendo sozinho quando o github.com não responde.
   const vb = vodkaBase();
-  if (vb) {
-    try {
-      const r = await fetchGithubWeb(vb, `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}`, caches.vodkaWeb ?? {});
-      vodka = parseReleases(r.raw, 'vodka');
-      next.vodkaWeb = r.next;
-    } catch (error) {
-      vodkaError = errorText(error, T('Tempo esgotado ao consultar o GitHub.'));
-    }
-  }
+  const vfb = vodkaForgeBase();
+  const [vodkaGithub, vodkaMirror] = await Promise.all([
+    vb
+      ? fetchSource(async () => {
+          const r = await fetchGithubWeb(vb, `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}`, caches.vodkaWeb ?? {});
+          next.vodkaWeb = r.next;
+          return parseReleases(r.raw, 'vodka');
+        }, T('Tempo esgotado ao consultar o GitHub.'))
+      : Promise.resolve({ list: null } as { list: LarpRelease[] | null; error?: string }),
+    vfb
+      ? fetchSource(async () => {
+          const r = await fetchForge(vfb, caches.vodkaForgeSums ?? {}, VODKA_MIRROR_REPO, 'vodka');
+          next.vodkaForgeSums = r.sums;
+          return parseReleases(r.raw, 'vodka');
+        }, T('Tempo esgotado ao consultar o site do VODKA.'))
+      : Promise.resolve({ list: null } as { list: LarpRelease[] | null; error?: string }),
+  ]);
+  const vodka =
+    vodkaGithub.list && vodkaMirror.list ? mergeReleases(vodkaGithub.list, vodkaMirror.list) : (vodkaGithub.list ?? vodkaMirror.list);
+  const vodkaError = vodka ? undefined : (vodkaGithub.error ?? vodkaMirror.error);
 
-  const releases = [...(larp ?? fromPrevious('larpcity')), ...(vodka ?? (vb ? fromPrevious('vodka') : []))].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const releases = [
+    ...(larp ?? fromPrevious('larpcity')),
+    ...(vodka ?? (vb || vfb ? fromPrevious('vodka') : [])),
+  ].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const fresh = !!larp;
   const result: LarpReleasesResult = {
     releases,

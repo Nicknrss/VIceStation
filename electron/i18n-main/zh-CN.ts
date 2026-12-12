@@ -378,4 +378,8 @@ export const zhCN: Record<string, string> = {
   "Aviso que o VIceStation ainda não conhece. Sozinho não costuma atrapalhar; se o jogo fechar, o pacote de logs ajuda a relatar.": "VIceStation 还不认识的警告。单独出现很少造成影响；如果游戏关闭，日志包有助于反馈。",
   "Um mod não carregou": "有一个 mod 未加载",
   "Um mod ou DLL extra (como um winmm.dll ao lado do larp.exe) não foi carregado. Se você não instalou mods, pode ignorar; se instalou, confira se é compatível com esta versão do LARP.": "某个 mod 或额外的 DLL（例如 larp.exe 旁的 winmm.dll）没有加载。如果你没有安装 mod，可以忽略；如果装了，请确认它兼容此 LARP 版本。",
+  "O site do VODKA pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.": "VODKA 网站要求稍等一会儿再查询。请过几分钟后再试。",
+  "O site do VODKA respondeu {v0}.": "VODKA 网站返回了 {v0}。",
+  "Resposta inesperada do site do VODKA.": "VODKA 网站的响应异常。",
+  "Tempo esgotado ao consultar o site do VODKA.": "查询 VODKA 网站超时。",
 };

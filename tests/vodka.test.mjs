@@ -235,7 +235,7 @@ after(async () => {
 });
 
 describe('releases: LARP City no Forgejo, VODKA no GitHub', () => {
-  test('uma consulta ao Forgejo; sha256 das notas e do SHA256SUMS.txt; Linux de fora; VODKA com o port certo', async () => {
+  test('Forgejo e github.com unidos por tag; sha256 das notas e do SHA256SUMS.txt; Linux de fora; VODKA com o port certo', async () => {
     const saved = { ...process.env };
     Object.assign(process.env, { VICE_STATION_LARP_API: `${base}/larpgh`, VICE_STATION_LARP_FORGE: `${base}/forge`, VICE_STATION_VODKA_API: `${base}/vodka` });
     try {
@@ -246,7 +246,7 @@ describe('releases: LARP City no Forgejo, VODKA no GitHub', () => {
       assert.equal(r.vodkaError, undefined);
       const larp = r.releases.filter(x => x.port === 'larpcity');
       const vodka = r.releases.filter(x => x.port === 'vodka');
-      assert.deepEqual(larp.map(x => x.tag), ['v9.9.9'], 'do Forgejo, sem Linux e sem a reserva do github.com');
+      assert.deepEqual(larp.map(x => x.tag), ['v9.9.9', 'v9.9.8'], 'do Forgejo e do github.com, unidas por tag, sem Linux');
       const nv = larp[0].assets.find(a => a.variant === 'NVIDIA');
       const amd = larp[0].assets.find(a => a.variant === 'AMD');
       assert.equal(nv.sha256, sha256(files.get('larp-v9.9.9-windows-FULL.zip')), 'das notas');
@@ -256,7 +256,7 @@ describe('releases: LARP City no Forgejo, VODKA no GitHub', () => {
       assert.deepEqual(vodka[0].assets.map(a => [a.name, a.variant, a.kind, a.port]), [['vodka-win64.zip', 'NVIDIA', 'FULL', 'vodka']]);
       assert.equal(vodka[0].htmlUrl, 'https://github.com/skuza-oss/vodka/releases/tag/v0.9.9');
       assert.equal(hits.filter(h => h.startsWith('/forge/')).length, 1, `uma só consulta ao Forgejo: ${hits.join(' ')}`);
-      assert.ok(!hits.some(h => h.startsWith('/larpgh/')), 'a reserva não é usada com o Forgejo no ar');
+      assert.ok(hits.some(h => h.startsWith('/larpgh/releases/latest')), 'o github.com também é consultado com o Forgejo no ar (as fontes são unidas)');
       // Na segunda consulta o SHA256SUMS.txt já está guardado.
       hits.length = 0;
       await releasesMod.fetchReleases(cache);

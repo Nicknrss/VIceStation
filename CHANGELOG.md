@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.6.1 (2026-12-12)
+
+### Fixed
+- **New LARP City and VODKA versions are found again.** VIceStation now checks every source each port publishes to — github.com **and** the project's own site (git.larpcity.xyz for the LARP City, the git.gtahub.st mirror for VODKA) — and merges the two lists by tag, instead of only asking GitHub when the other site failed to answer. The official LARP 1.3.1 was published on GitHub while the Forgejo still stopped at 1.3.1-rc.4, so 2.6.0 never saw it; a VODKA release published only on the mirror would have had the same problem.
+
 ## 2.6.0 (2026-12-11)
 
 ### Added

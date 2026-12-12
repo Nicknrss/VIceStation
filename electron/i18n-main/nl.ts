@@ -378,4 +378,8 @@ export const nl: Record<string, string> = {
   "Aviso que o VIceStation ainda não conhece. Sozinho não costuma atrapalhar; se o jogo fechar, o pacote de logs ajuda a relatar.": "Een waarschuwing die VIceStation nog niet kent. Op zich hindert die zelden; sluit het spel, dan helpt het logpakket bij het melden.",
   "Um mod não carregou": "Een mod is niet geladen",
   "Um mod ou DLL extra (como um winmm.dll ao lado do larp.exe) não foi carregado. Se você não instalou mods, pode ignorar; se instalou, confira se é compatível com esta versão do LARP.": "Een mod of extra DLL (zoals een winmm.dll naast larp.exe) is niet geladen. Heb je geen mods geïnstalleerd, negeer het dan; anders controleer je of hij werkt met deze LARP-versie.",
+  "O site do VODKA pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.": "De VODKA-site vroeg om even te wachten voordat opnieuw wordt gecontroleerd. Probeer het over een paar minuten opnieuw.",
+  "O site do VODKA respondeu {v0}.": "De VODKA-site antwoordde {v0}.",
+  "Resposta inesperada do site do VODKA.": "Onverwacht antwoord van de VODKA-site.",
+  "Tempo esgotado ao consultar o site do VODKA.": "Time-out bij het controleren van de VODKA-site.",
 };

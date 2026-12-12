@@ -6,10 +6,11 @@ import http from 'node:http';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { createRequire } from 'node:module';
-import { ROOT, cleanup, serveGithubWeb, tempDir } from './_helpers.mjs';
+import { ROOT, cleanup, serveForge, serveGithubWeb, tempDir } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
-const { fetchReleases, versionTags, htmlToNotes, parseExpandedAssets } = require(path.join(ROOT, 'build/electron/larp-releases.js'));
+const { fetchReleases, mergeReleases, versionTags, htmlToNotes, parseExpandedAssets } = require(path.join(ROOT, 'build/electron/larp-releases.js'));
+const { pickFull } = require(path.join(ROOT, 'build/shared/versions.js'));
 
 const rel = (tag, prerelease, published, body = '') => ({
   tag_name: tag, name: `LarpCity ${tag}${prerelease ? ' [Test]' : ''}`, draft: false, prerelease, published_at: published, body,
@@ -132,5 +133,144 @@ describe('releases do LARP', () => {
     assert.equal(a.browser_download_url, 'https://github.com/larpcity/larp/releases/download/v1.3.0/larp-v1.3.0-windows-FULL.zip');
     assert.equal(a.digest, 'sha256:' + 'b'.repeat(64));
     assert.equal(a.size, 127 * 1024 * 1024);
+  });
+
+  test('mergeReleases: une por tag, completa sha256/tamanho e trata estável numa fonte como estável', () => {
+    const asset = (name, sha256, size, url) => ({ name, size, url, sha256, variant: 'NVIDIA', kind: 'FULL', port: 'larpcity' });
+    const merged = mergeReleases(
+      [{ tag: 'v1', name: '', prerelease: true, publishedAt: '2026-12-01T00:00:00Z', body: '', htmlUrl: '', assets: [asset('a.zip', null, 0, 'forge/a.zip')], port: 'larpcity' }],
+      [{ tag: 'v1', name: 'um', prerelease: false, publishedAt: '2026-12-01T00:00:00Z', body: '', htmlUrl: 'gh/v1', assets: [asset('a.zip', 'f'.repeat(64), 5, 'gh/a.zip'), asset('b.zip', null, 7, 'gh/b.zip')], port: 'larpcity' }],
+    );
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].prerelease, false);
+    assert.equal(merged[0].assets[0].url, 'forge/a.zip', 'a primeira fonte vence na URL');
+    assert.equal(merged[0].assets[0].sha256, 'f'.repeat(64), 'sha256 completado pela segunda fonte');
+    assert.equal(merged[0].assets[0].size, 5);
+    assert.deepEqual(merged[0].assets.map(a => a.name), ['a.zip', 'b.zip']);
+  });
+
+  test('a 1.3.1 oficial só no github.com (Forgejo parado na rc.4) é identificada mesmo com o Forgejo no ar', async () => {
+    const ghAsset = (name, digest) => ({ name, size: 10, browser_download_url: `https://github.com/larpcity/larp/releases/download/v1.3.1/${name}`, digest });
+    const githubReleases = [
+      {
+        ...rel('v1.3.1', false, '2026-12-11T20:04:54Z'),
+        assets: [
+          ghAsset('larp-v1.3.1-windows-FULL.zip', `sha256:${'b'.repeat(64)}`),
+          ghAsset('larp-v1.3.1-amd-windows-amd-FULL.zip', `sha256:${'c'.repeat(64)}`),
+          ghAsset('larp-v1.3.1-arc-windows-arc-FULL.zip', `sha256:${'d'.repeat(64)}`),
+          ghAsset('larp-v1.3.1-linux-linux-FULL.zip', `sha256:${'0'.repeat(64)}`),
+        ],
+      },
+      rel('v1.3.1-rc.4', true, '2026-12-10T16:56:29Z'),
+    ];
+    githubReleases[1].assets = [{ name: 'larp-v1.3.1-rc.4-windows-FULL.zip', size: 10, browser_download_url: 'https://github.com/larpcity/larp/releases/download/v1.3.1-rc.4/larp-v1.3.1-rc.4-windows-FULL.zip', digest: `sha256:${'e'.repeat(64)}` }];
+    const forgeReleases = [
+      {
+        tag_name: 'v1.3.1-rc.4', name: 'LarpCity v1.3.1-rc.4', draft: false, prerelease: true, published_at: '2026-12-10T16:56:29Z',
+        html_url: 'https://git.larpcity.xyz/larpcity/larp/releases/tag/v1.3.1-rc.4', body: '',
+        assets: [{ name: 'larp-v1.3.1-rc.4-windows-FULL.zip', size: 10, browser_download_url: 'https://git.larpcity.xyz/larpcity/larp/releases/download/v1.3.1-rc.4/larp-v1.3.1-rc.4-windows-FULL.zip' }],
+      },
+      rel('v1.3.0', false, '2026-12-09T00:39:33Z'),
+    ];
+    const forgeServer = http.createServer((req, res) => { if (!serveForge(req, res, forgeReleases)) res.writeHead(404).end(); });
+    const ghServer = http.createServer((req, res) => { if (!serveGithubWeb(req, res, githubReleases)) res.writeHead(404).end(); });
+    await Promise.all([
+      new Promise(r => forgeServer.listen(0, '127.0.0.1', r)),
+      new Promise(r => ghServer.listen(0, '127.0.0.1', r)),
+    ]);
+    const saved = { api: process.env.VICE_STATION_LARP_API, forge: process.env.VICE_STATION_LARP_FORGE, vodka: process.env.VICE_STATION_VODKA_API };
+    process.env.VICE_STATION_LARP_API = `http://127.0.0.1:${ghServer.address().port}`;
+    process.env.VICE_STATION_LARP_FORGE = `http://127.0.0.1:${forgeServer.address().port}`;
+    delete process.env.VICE_STATION_VODKA_API;
+    try {
+      const cache = path.join(tempDir('rel131'), 'c.json');
+      const r = await fetchReleases(cache);
+      assert.equal(r.error, undefined, JSON.stringify(r).slice(0, 400));
+      assert.deepEqual(r.releases.map(x => x.tag), ['v1.3.1', 'v1.3.1-rc.4', 'v1.3.0']);
+      for (const vendor of ['NVIDIA', 'AMD', 'Intel']) {
+        const pick = pickFull(r.releases, vendor, false);
+        assert.equal(pick?.release.tag, 'v1.3.1', `${vendor}: estável mais recente é a 1.3.1 do github.com`);
+        assert.ok(pick.asset.url.includes('github.com/larpcity/larp/'), `${vendor}: download pela fonte que tem a release`);
+      }
+      const rc4 = r.releases.filter(x => x.tag === 'v1.3.1-rc.4');
+      assert.equal(rc4.length, 1, 'tag igual nas duas fontes conta uma vez');
+      assert.ok(rc4[0].assets[0].url.includes('github.com/larpcity/larp/'), 'o github.com vence na URL da tag repetida');
+      assert.equal(rc4[0].assets[0].sha256, 'e'.repeat(64), 'sha256 publicado pelo github.com');
+      fs.rmSync(path.dirname(cache), { recursive: true, force: true });
+    } finally {
+      forgeServer.close();
+      ghServer.close();
+      for (const [key, val] of [['VICE_STATION_LARP_API', saved.api], ['VICE_STATION_LARP_FORGE', saved.forge], ['VICE_STATION_VODKA_API', saved.vodka]]) {
+        if (val === undefined) delete process.env[key];
+        else process.env[key] = val;
+      }
+    }
+  });
+
+  test('VODKA: release só no espelho git.gtahub.st é identificada mesmo com o github.com no ar', async () => {
+    const githubVodka = [
+      {
+        tag_name: 'v0.5.9', name: 'VODKA v0.5.9', draft: false, prerelease: false, published_at: '2026-12-10T00:00:00Z', body: '',
+        assets: [{ name: 'vodka-win64.zip', size: 10, browser_download_url: 'https://github.com/skuza-oss/vodka/releases/download/v0.5.9/vodka-win64.zip', digest: null }],
+      },
+    ];
+    const mirrorVodka = [
+      {
+        tag_name: 'v0.6.0', name: 'VODKA v0.6.0', draft: false, prerelease: false, published_at: '2026-12-11T23:18:19Z',
+        html_url: 'https://git.gtahub.st/skuza/vodka/releases/tag/v0.6.0', body: '',
+        assets: [
+          { name: 'vodka-win64.zip', size: 10, browser_download_url: 'https://git.gtahub.st/skuza/vodka/releases/download/v0.6.0/vodka-win64.zip' },
+          { name: 'SHA256SUMS.txt', size: 99, browser_download_url: 'https://git.gtahub.st/skuza/vodka/releases/download/v0.6.0/SHA256SUMS.txt' },
+        ],
+      },
+      {
+        tag_name: 'v0.5.9', name: 'VODKA v0.5.9', draft: false, prerelease: false, published_at: '2026-12-10T00:00:00Z',
+        html_url: 'https://git.gtahub.st/skuza/vodka/releases/tag/v0.5.9', body: `vodka-win64.zip  ${'a'.repeat(64)}`,
+        assets: [{ name: 'vodka-win64.zip', size: 10, browser_download_url: 'https://git.gtahub.st/skuza/vodka/releases/download/v0.5.9/vodka-win64.zip' }],
+      },
+    ];
+    const mirrorServer = http.createServer((req, res) => {
+      const url = req.url.split('?')[0];
+      if (url === '/api/v1/repos/skuza/vodka/releases') return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(mirrorVodka));
+      if (url.endsWith('/SHA256SUMS.txt')) return res.writeHead(200, { 'Content-Type': 'text/plain' }).end(`${'b'.repeat(64)}  vodka-win64.zip\n`);
+      return res.writeHead(404).end();
+    });
+    const ghServer = http.createServer((req, res) => { if (!serveGithubWeb(req, res, githubVodka)) res.writeHead(404).end(); });
+    await Promise.all([
+      new Promise(r => mirrorServer.listen(0, '127.0.0.1', r)),
+      new Promise(r => ghServer.listen(0, '127.0.0.1', r)),
+    ]);
+    // O SHA256SUMS.txt é baixado da URL do asset: aponta para o servidor local do espelho.
+    mirrorVodka[0].assets[1].browser_download_url = `http://127.0.0.1:${mirrorServer.address().port}/skuza/vodka/releases/download/v0.6.0/SHA256SUMS.txt`;
+    const saved = { ...process.env };
+    Object.assign(process.env, {
+      VICE_STATION_LARP_API: 'http://127.0.0.1:9',
+      VICE_STATION_LARP_FORGE: 'http://127.0.0.1:9',
+      VICE_STATION_VODKA_API: `http://127.0.0.1:${ghServer.address().port}`,
+      VICE_STATION_VODKA_FORGE: `http://127.0.0.1:${mirrorServer.address().port}`,
+    });
+    try {
+      const cache = path.join(tempDir('relvodka'), 'c.json');
+      const r = await fetchReleases(cache);
+      assert.equal(r.vodkaError, undefined, JSON.stringify(r).slice(0, 400));
+      const vodka = r.releases.filter(x => x.port === 'vodka');
+      assert.deepEqual(vodka.map(x => x.tag), ['v0.6.0', 'v0.5.9']);
+      const pick = pickFull(r.releases, 'NVIDIA', false, 'vodka');
+      assert.equal(pick?.release.tag, 'v0.6.0', 'a mais nova saiu só no espelho');
+      assert.ok(pick.asset.url.includes('git.gtahub.st/skuza/vodka/'), 'download pela fonte que tem a release');
+      assert.equal(pick.asset.sha256, 'b'.repeat(64), 'sha256 do SHA256SUMS.txt do espelho');
+      const dup = vodka.filter(x => x.tag === 'v0.5.9');
+      assert.equal(dup.length, 1, 'tag igual nas duas fontes conta uma vez');
+      assert.ok(dup[0].assets[0].url.includes('github.com/skuza-oss/vodka/'), 'o github.com vence na URL da tag repetida');
+      assert.equal(dup[0].assets[0].sha256, 'a'.repeat(64), 'sha256 completado pelo espelho');
+      fs.rmSync(path.dirname(cache), { recursive: true, force: true });
+    } finally {
+      mirrorServer.close();
+      ghServer.close();
+      for (const k of ['VICE_STATION_LARP_API', 'VICE_STATION_LARP_FORGE', 'VICE_STATION_VODKA_API', 'VICE_STATION_VODKA_FORGE']) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    }
   });
 });

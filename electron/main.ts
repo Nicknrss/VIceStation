@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, type AppInfo, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, type AppInfo, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
@@ -309,8 +309,14 @@ function registerIpc(): void {
   handle('app-update:install', () => installUpdate());
   handle('app-update:update-and-restart', () => updateAndRestart(async () => (await getStatus()).running));
   handle('shell:open-external', async (_e, url: unknown) => {
-    // Só links do GitHub dos dois projetos.
-    const allowed = [`https://github.com/${APP_REPO.owner}/${APP_REPO.repo}`, `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`, PORT_PAGES.larpcity, PORT_PAGES.vodka];
+    // Só links do GitHub dos dois projetos e dos sites próprios deles (Forgejo do LARP City e espelho do VODKA).
+    const allowed = [
+      `https://github.com/${APP_REPO.owner}/${APP_REPO.repo}`,
+      `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`,
+      PORT_PAGES.larpcity,
+      PORT_PAGES.vodka,
+      `${VODKA_FORGE}/${VODKA_MIRROR_REPO.owner}/${VODKA_MIRROR_REPO.repo}`,
+    ];
     if (typeof url === 'string' && allowed.some(a => url === a || url.startsWith(a + '/'))) await shell.openExternal(url);
   });
 

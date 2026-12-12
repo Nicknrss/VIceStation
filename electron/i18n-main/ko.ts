@@ -378,4 +378,8 @@ export const ko: Record<string, string> = {
   "Aviso que o VIceStation ainda não conhece. Sozinho não costuma atrapalhar; se o jogo fechar, o pacote de logs ajuda a relatar.": "VIceStation이 아직 모르는 경고입니다. 단독으로는 거의 문제가 되지 않습니다. 게임이 종료되면 로그 패키지가 보고에 도움이 됩니다.",
   "Um mod não carregou": "모드가 로드되지 않았습니다",
   "Um mod ou DLL extra (como um winmm.dll ao lado do larp.exe) não foi carregado. Se você não instalou mods, pode ignorar; se instalou, confira se é compatível com esta versão do LARP.": "모드나 추가 DLL(larp.exe 옆의 winmm.dll 등)이 로드되지 않았습니다. 모드를 설치하지 않았다면 무시해도 됩니다. 설치했다면 이 LARP 버전과 호환되는지 확인하세요.",
+  "O site do VODKA pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.": "VODKA 사이트에서 다시 확인하기 전에 잠시 기다려 달라고 합니다. 몇 분 후에 다시 시도하세요.",
+  "O site do VODKA respondeu {v0}.": "VODKA 사이트가 {v0} 응답을 반환했습니다.",
+  "Resposta inesperada do site do VODKA.": "VODKA 사이트의 예상치 못한 응답입니다.",
+  "Tempo esgotado ao consultar o site do VODKA.": "VODKA 사이트 확인 시간이 초과되었습니다.",
 };

@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '2.6.0';
+export const APP_VERSION = '2.6.1';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -16,6 +16,9 @@ export const LARP_REPO = { owner: 'larpcity', repo: 'larp' } as const;
 export const LARP_FORGE = 'https://git.larpcity.xyz';
 /** VODKA: fork do LARP só para placas NVIDIA RTX (github.com/skuza-oss/vodka). */
 export const VODKA_REPO = { owner: 'skuza-oss', repo: 'vodka' } as const;
+/** Espelho oficial do VODKA (git.gtahub.st, Forgejo): código e releases, usado quando o github.com cai. */
+export const VODKA_FORGE = 'https://git.gtahub.st';
+export const VODKA_MIRROR_REPO = { owner: 'skuza', repo: 'vodka' } as const;
 /** Os ports do jogo que o VIceStation instala e abre: o LARP City (NVIDIA, AMD, Intel Arc) e o VODKA (só RTX). */
 export type LarpPort = 'larpcity' | 'vodka';
 export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'VODKA' };

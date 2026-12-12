@@ -378,4 +378,8 @@ export const ar: Record<string, string> = {
   "Aviso que o VIceStation ainda não conhece. Sozinho não costuma atrapalhar; se o jogo fechar, o pacote de logs ajuda a relatar.": "تحذير لا يعرفه VIceStation بعد. نادرًا ما يسبب مشكلة وحده؛ وإذا أُغلقت اللعبة فإن حزمة السجلات تساعد في الإبلاغ عنه.",
   "Um mod não carregou": "لم يُحمَّل أحد التعديلات",
   "Um mod ou DLL extra (como um winmm.dll ao lado do larp.exe) não foi carregado. Se você não instalou mods, pode ignorar; se instalou, confira se é compatível com esta versão do LARP.": "لم يُحمَّل تعديل أو ملف DLL إضافي (مثل winmm.dll بجوار larp.exe). إن لم تثبّت تعديلات فتجاهل ذلك؛ وإن ثبّتها فتأكد من توافقها مع هذا الإصدار من LARP.",
+  "O site do VODKA pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.": "طلب موقع VODKA الانتظار قليلاً قبل التحقق مرة أخرى. حاول مرة أخرى بعد بضع دقائق.",
+  "O site do VODKA respondeu {v0}.": "استجاب موقع VODKA بـ {v0}.",
+  "Resposta inesperada do site do VODKA.": "استجابة غير متوقعة من موقع VODKA.",
+  "Tempo esgotado ao consultar o site do VODKA.": "انتهت مهلة التحقق من موقع VODKA.",
 };

@@ -378,4 +378,8 @@ export const ja: Record<string, string> = {
   "Aviso que o VIceStation ainda não conhece. Sozinho não costuma atrapalhar; se o jogo fechar, o pacote de logs ajuda a relatar.": "VIceStation がまだ知らない警告です。単独で問題になることはまれです。ゲームが終了する場合は、ログパッケージが報告に役立ちます。",
   "Um mod não carregou": "MOD が読み込まれませんでした",
   "Um mod ou DLL extra (como um winmm.dll ao lado do larp.exe) não foi carregado. Se você não instalou mods, pode ignorar; se instalou, confira se é compatível com esta versão do LARP.": "MOD または追加の DLL（larp.exe の隣の winmm.dll など）が読み込まれませんでした。MOD を入れていなければ無視して大丈夫です。入れた場合は、この LARP のバージョンに対応しているか確認してください。",
+  "O site do VODKA pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.": "VODKA サイトから、再確認する前に少し待つよう求められました。数分後にもう一度お試しください。",
+  "O site do VODKA respondeu {v0}.": "VODKA サイトから {v0} が返されました。",
+  "Resposta inesperada do site do VODKA.": "VODKA サイトからの予期しない応答です。",
+  "Tempo esgotado ao consultar o site do VODKA.": "VODKA サイトの確認がタイムアウトしました。",
 };
