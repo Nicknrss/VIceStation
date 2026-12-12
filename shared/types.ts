@@ -374,6 +374,8 @@ export interface LarpBackup {
   id: string;
   version: string | null;
   vendor: LarpVariant | null;
+  /** Port da instalação de onde veio a cópia (LARP City ou VODKA): as cópias dos dois ports não se misturam. */
+  port: LarpPort;
   createdAt: string;
   expiresAt: string;
   sizeBytes: number;

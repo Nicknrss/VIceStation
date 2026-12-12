@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { after, describe, test } from 'node:test';
-import { ROOT, cleanup, makeFakeLarp, tempDir } from './_helpers.mjs';
+import { ROOT, cleanup, makeFakeLarp, makeFakeVodka, tempDir } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const lb = require(path.join(ROOT, 'build/electron/larp-backups.js'));
@@ -111,5 +111,30 @@ describe('cópias do LARP', () => {
     const [again] = await lb.listBackups(fresh);
     await lb.restoreBackup(fresh, again.id);
     assert.match(fs.readFileSync(path.join(fresh, 'BUILD.txt'), 'utf8'), /v9\.9\.9-amd/);
+  });
+
+  test('a versão anterior do VODKA é guardada como VODKA (pasta e lista próprias), não como LARP', async () => {
+    const home = tempDir('lb-vodka');
+    const { fresh: larpFresh, old: larpOld } = pair(home);
+    await lb.slimPrevious(larpOld, larpFresh, 'Larp AMD', new Date('2026-12-10T12:00:00Z'));
+    const vodkaBuild = v => `VODKA v${v} - Windows NVIDIA (FULL)\r\nPort: vodka\r\nvodka.exe SHA-256: ${'A'.repeat(64)}\r\n`;
+    const vodkaFresh = makeFakeVodka(path.join(home, 'VODKA'), { version: '0.6.0' });
+    const vodkaOld = makeFakeVodka(path.join(home, 'VODKA (v0.5.9 anterior)'), { version: '0.5.9' });
+    write(path.join(vodkaFresh, 'BUILD.txt'), vodkaBuild('0.6.0'));
+    write(path.join(vodkaOld, 'BUILD.txt'), vodkaBuild('0.5.9'));
+    const r = await lb.slimPrevious(vodkaOld, vodkaFresh, 'VODKA', new Date('2026-12-11T12:00:00Z'));
+    assert.equal(path.basename(path.dirname(r.backup)), 'VODKA backups', 'a cópia do VODKA fica na pasta do VODKA');
+    assert.deepEqual((await lb.listBackups(vodkaFresh)).map(b => [b.version, b.port]), [['0.5.9', 'vodka']]);
+    assert.deepEqual((await lb.listBackups(larpFresh)).map(b => [b.version, b.port]), [['9.9.0', 'larpcity']], 'a lista do LARP City não mostra a cópia do VODKA');
+    // Cópia antiga (2.6.0): marcador sem port, guardada em "Larp backups" — o port vem do BUILD.txt da cópia.
+    const legacySrc = makeFakeVodka(path.join(tempDir('lb-vodka-legacy'), 'VODKA'), { version: '0.5.8' });
+    write(path.join(legacySrc, 'BUILD.txt'), vodkaBuild('0.5.8'));
+    const legacy = await lb.moveIntoBackup(legacySrc, path.join(home, 'Larp backups'), 'VODKA', new Date('2026-12-01T12:00:00Z'));
+    const markerFile = path.join(legacy, 'vicestation-backup.json');
+    const marker = JSON.parse(fs.readFileSync(markerFile, 'utf8'));
+    delete marker.port;
+    fs.writeFileSync(markerFile, JSON.stringify(marker));
+    assert.deepEqual((await lb.listBackups(vodkaFresh)).map(b => [b.version, b.port]), [['0.5.9', 'vodka'], ['0.5.8', 'vodka']]);
+    assert.deepEqual((await lb.listBackups(larpFresh)).map(b => b.version), ['9.9.0']);
   });
 });

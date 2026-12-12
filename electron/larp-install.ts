@@ -28,7 +28,7 @@ import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { InstallProgress, InstallResult, LarpPort, LarpReleaseAsset, LarpVariant } from '../shared/types';
 import { applyOptions, inspectLarp, larpPaths, parseOptions, VODKA_OPTIONS_INI, writeVodkaBuild } from './larp';
 import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
-import { pruneBackups, slimPrevious, BACKUPS_DIR } from './larp-backups';
+import { pruneBackups, slimPrevious } from './larp-backups';
 import { coreVersion, USER_AGENT } from './larp-releases';
 import { log } from './logger';
 
@@ -352,13 +352,13 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
       await syncLauncherConfig(finalDir, gameDir);
     }
 
-    // A versão anterior vira uma cópia leve (bin\ e arquivos; sem shaders, saves e logs) em "Larp backups".
+    // A versão anterior vira uma cópia leve (bin\ e arquivos; sem shaders, saves e logs) na pasta de cópias do port dela.
     let backupNote = '';
     if (keptAs) {
       try {
         const slim = await slimPrevious(keptAs, finalDir, path.basename(finalDir));
         backupNote =
-          (slim.backup ? T(' A versão anterior foi guardada em "{v0}" (só bin e arquivos).', { v0: `${BACKUPS_DIR}\\${path.basename(slim.backup)}` }) : '') +
+          (slim.backup ? T(' A versão anterior foi guardada em "{v0}" (só bin e arquivos).', { v0: `${path.basename(path.dirname(slim.backup))}\\${path.basename(slim.backup)}` }) : '') +
           (slim.keptData ? T(' Saves da versão anterior que não estavam na nova ficaram em "{v0}".', { v0: path.basename(slim.keptData) }) : '');
         await pruneBackups(finalDir);
       } catch (error) {

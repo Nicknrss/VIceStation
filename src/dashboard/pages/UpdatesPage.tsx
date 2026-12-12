@@ -533,12 +533,12 @@ function LarpBackupsCard({ version, onRestored }: { version: string; onRestored(
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
 
   async function restore(b: LarpBackup) {
-    if (!(await askConfirm(t('larpBackupRestoreConfirm', { version: b.version ?? '?' })))) return;
+    if (!(await askConfirm(t('larpBackupRestoreConfirm', { version: b.version ?? '?', name: PORT_NAMES[b.port] })))) return;
     setBusy(b.id);
     setMsg(null);
     const r = await api.restoreLarpBackup(b.id);
     setBusy(null);
-    setMsg(r.ok ? { ok: true, text: t('larpBackupRestored', { version: r.data ?? '?' }) } : { ok: false, text: r.error ?? '' });
+    setMsg(r.ok ? { ok: true, text: t('larpBackupRestored', { version: r.data ?? '?', name: PORT_NAMES[b.port] }) } : { ok: false, text: r.error ?? '' });
     if (r.ok) onRestored();
     load();
   }
@@ -562,6 +562,7 @@ function LarpBackupsCard({ version, onRestored }: { version: string; onRestored(
             <li key={b.id} data-testid="larp-backup" data-id={b.id}>
               <div>
                 <strong>{b.version ? `v${b.version}` : '?'}</strong>
+                <span className="badge">{PORT_NAMES[b.port]}</span>
                 {b.vendor && <span className="badge">{b.vendor}</span>}
               </div>
               <span>

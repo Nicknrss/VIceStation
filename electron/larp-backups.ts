@@ -1,9 +1,11 @@
 /**
- * Cópias de segurança do LARP City (1.5.0).
+ * Cópias de segurança das versões anteriores (1.5.0; VODKA distinguido do LARP City na 2.6.1).
  *
- * Ao atualizar, a versão que estava instalada vira uma cópia leve em "<pasta-mãe>\Larp backups\":
- * só a pasta bin\ e os arquivos da raiz (BUILD.txt, .cmd, options.ini...). Ficam de fora o cache de
- * shaders (cache\, vários GB, que o LARP refaz), os saves (data\) e os logs.
+ * Ao atualizar, a versão que estava instalada vira uma cópia leve em "<pasta-mãe>\Larp backups\" (LARP
+ * City) ou "<pasta-mãe>\VODKA backups\" (VODKA): só a pasta bin\ e os arquivos da raiz (BUILD.txt, .cmd,
+ * options.ini...). Ficam de fora o cache de shaders (cache\, vários GB, que o LARP refaz), os saves
+ * (data\) e os logs. Cada cópia guarda o port no marcador, e a lista de uma instalação só mostra as
+ * cópias daquele port (as cópias antigas, sem port no marcador, têm o port lido do BUILD.txt da cópia).
  *
  * - No máximo 2 cópias por pasta do LARP, e cada uma vence em 30 dias.
  * - Só são apagadas pastas com o marcador vicestation-backup.json que o próprio VIceStation grava.
@@ -16,13 +18,15 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import type { LarpBackup, LarpVariant } from '../shared/types';
+import { PORT_NAMES, type LarpBackup, type LarpPort, type LarpVariant } from '../shared/types';
 import { applyOptions, inspectLarp, parseOptions } from './larp';
 import { coreVersion } from './larp-releases';
 import { log } from './logger';
 
 import { T } from './i18n';
 export const BACKUPS_DIR = 'Larp backups';
+/** Pasta das cópias de cada port: "Larp backups" (LARP City) ou "VODKA backups" (VODKA). */
+export const backupsDirName = (port: LarpPort): string => (port === 'vodka' ? 'VODKA backups' : BACKUPS_DIR);
 export const MARKER = 'vicestation-backup.json';
 export const KEEP = 2;
 export const MAX_AGE_DAYS = 30;
@@ -36,12 +40,25 @@ interface Marker {
   kind: 'vicestation-larp-backup';
   version: string | null;
   vendor: LarpVariant | null;
+  /** Port de onde veio a cópia. Ausente nas cópias de antes da 2.6.1: vale o lido do BUILD.txt da cópia. */
+  port?: LarpPort;
   /** Nome da pasta do LARP de onde veio ("Larp AMD"). */
   folder: string;
   createdAt: string;
 }
 
-export const backupsRoot = (larpDir: string) => path.join(path.dirname(larpDir), BACKUPS_DIR);
+export const backupsRoot = (larpDir: string, port: LarpPort = 'larpcity') => path.join(path.dirname(larpDir), backupsDirName(port));
+
+/** Port de uma pasta de jogo: o do BUILD.txt (VODKA traz "Port: vodka") ou, sem ele, o nome da pasta. */
+async function portOf(dir: string): Promise<LarpPort> {
+  try {
+    const p = (await inspectLarp(dir, null)).build?.port;
+    if (p) return p;
+  } catch {
+    /* sem BUILD.txt legível: vale o nome da pasta */
+  }
+  return /vodka/i.test(path.basename(dir)) ? 'vodka' : 'larpcity';
+}
 
 async function readVersion(dir: string): Promise<string | null> {
   try {
@@ -98,6 +115,7 @@ export async function moveIntoBackup(sourceDir: string, root: string, folder: st
   if (!entries.length) return null;
   const version = await readVersion(sourceDir);
   const vendor = await readVendor(sourceDir);
+  const port = await portOf(sourceDir);
   await fsp.mkdir(root, { recursive: true });
   const dest = backupName(folder, version, now, root);
   await fsp.mkdir(dest);
@@ -107,7 +125,7 @@ export async function moveIntoBackup(sourceDir: string, root: string, folder: st
       await fsp.rename(path.join(sourceDir, name), path.join(dest, name));
       moved.push(name);
     }
-    const marker: Marker = { kind: 'vicestation-larp-backup', version, vendor, folder, createdAt: now.toISOString() };
+    const marker: Marker = { kind: 'vicestation-larp-backup', version, vendor, port, folder, createdAt: now.toISOString() };
     await fsp.writeFile(path.join(dest, MARKER), JSON.stringify(marker, null, 1), 'utf8');
   } catch (error) {
     // Devolve o que já tinha sido movido.
@@ -145,7 +163,7 @@ export interface SlimResult {
  * nova, apaga a anterior; senão ela fica só com data\.
  */
 export async function slimPrevious(oldDir: string, newDir: string, folder: string, now = new Date()): Promise<SlimResult> {
-  const backup = await moveIntoBackup(oldDir, backupsRoot(newDir), folder, now);
+  const backup = await moveIntoBackup(oldDir, backupsRoot(oldDir, await portOf(oldDir)), folder, now);
   await fsp.rm(path.join(oldDir, 'cache'), { recursive: true, force: true });
   await fsp.rm(path.join(oldDir, 'logs'), { recursive: true, force: true });
   const oldData = path.join(oldDir, 'data');
@@ -159,26 +177,33 @@ export async function slimPrevious(oldDir: string, newDir: string, folder: strin
 
 export async function listBackups(larpDir: string | null, now = Date.now()): Promise<LarpBackup[]> {
   if (!larpDir) return [];
-  const root = backupsRoot(larpDir);
   const folder = path.basename(larpDir);
+  const port = await portOf(larpDir);
   const out: LarpBackup[] = [];
-  for (const e of await fsp.readdir(root, { withFileTypes: true }).catch(() => [])) {
-    if (!e.isDirectory()) continue;
-    const dir = path.join(root, e.name);
-    const m = await readMarker(dir);
-    if (!m || m.folder.toLowerCase() !== folder.toLowerCase()) continue;
-    const created = Date.parse(m.createdAt);
-    out.push({
-      id: e.name,
-      version: m.version,
-      vendor: m.vendor,
-      createdAt: m.createdAt,
-      expiresAt: new Date(created + MAX_AGE_DAYS * DAY).toISOString(),
-      sizeBytes: await dirSize(dir),
-      path: dir,
-      expired: now - created > MAX_AGE_DAYS * DAY,
-      hasSaves: fs.existsSync(path.join(dir, 'data')),
-    });
+  // As duas pastas de cópias são lidas (as do VODKA ficaram em "Larp backups" até a 2.6.1) e só entram
+  // as cópias desta pasta e deste port: cópia de VODKA nunca aparece como cópia do LARP City nem vice-versa.
+  for (const root of [backupsRoot(larpDir, 'larpcity'), backupsRoot(larpDir, 'vodka')]) {
+    for (const e of await fsp.readdir(root, { withFileTypes: true }).catch(() => [])) {
+      if (!e.isDirectory()) continue;
+      const dir = path.join(root, e.name);
+      const m = await readMarker(dir);
+      if (!m || m.folder.toLowerCase() !== folder.toLowerCase()) continue;
+      const backupPort = m.port ?? (await portOf(dir));
+      if (backupPort !== port) continue;
+      const created = Date.parse(m.createdAt);
+      out.push({
+        id: e.name,
+        version: m.version,
+        vendor: m.vendor,
+        port: backupPort,
+        createdAt: m.createdAt,
+        expiresAt: new Date(created + MAX_AGE_DAYS * DAY).toISOString(),
+        sizeBytes: await dirSize(dir),
+        path: dir,
+        expired: now - created > MAX_AGE_DAYS * DAY,
+        hasSaves: fs.existsSync(path.join(dir, 'data')),
+      });
+    }
   }
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -191,7 +216,7 @@ export async function pruneBackups(larpDir: string | null, now = Date.now()): Pr
     if (b.hasSaves || (!b.expired && i < KEEP)) continue;
     await fsp.rm(b.path, { recursive: true, force: true });
     removed.push(b.id);
-    log('info', `Cópia do LARP apagada (${b.expired ? `mais de ${MAX_AGE_DAYS} dias` : `mais de ${KEEP} cópias`}): ${b.path}`);
+    log('info', `Cópia do ${PORT_NAMES[b.port]} apagada (${b.expired ? `mais de ${MAX_AGE_DAYS} dias` : `mais de ${KEEP} cópias`}): ${b.path}`);
   }
   return removed;
 }
@@ -206,7 +231,7 @@ export async function deleteBackup(larpDir: string | null, id: unknown): Promise
   const b = findBackup(await listBackups(larpDir), id);
   if (b.hasSaves) throw new Error(T('Esta cópia contém saves (data\\) e não é apagada pelo VIceStation.'));
   await fsp.rm(b.path, { recursive: true, force: true });
-  log('info', `Cópia do LARP apagada pelo usuário: ${b.path}`);
+  log('info', `Cópia do ${PORT_NAMES[b.port]} apagada pelo usuário: ${b.path}`);
 }
 
 /** controls.ini e game-dir.txt da instalação seguem; options.ini recebe os valores atuais das chaves que ele conhece. */
@@ -233,7 +258,7 @@ async function carryUserFiles(from: string, to: string): Promise<void> {
 export async function restoreBackup(larpDir: string, id: unknown, now = new Date()): Promise<{ version: string | null; savedCurrent: string | null }> {
   const b = findBackup(await listBackups(larpDir), id);
   const folder = path.basename(larpDir);
-  const savedCurrent = await moveIntoBackup(larpDir, backupsRoot(larpDir), folder, now);
+  const savedCurrent = await moveIntoBackup(larpDir, backupsRoot(larpDir, b.port), folder, now);
   const entries = (await fsp.readdir(b.path)).filter(n => n !== MARKER && !EXCLUDED.has(n.toLowerCase()));
   const moved: string[] = [];
   try {
@@ -255,7 +280,7 @@ export async function restoreBackup(larpDir: string, id: unknown, now = new Date
     throw error;
   }
   await fsp.rm(b.path, { recursive: true, force: true });
-  log('info', `LARP restaurado para v${b.version ?? '?'} a partir de ${b.path}; versão anterior guardada em ${savedCurrent ?? '(nada)'}.`);
+  log('info', `${PORT_NAMES[b.port]} restaurado para v${b.version ?? '?'} a partir de ${b.path}; versão anterior guardada em ${savedCurrent ?? '(nada)'}.`);
   await pruneBackups(larpDir, now.getTime());
   return { version: b.version, savedCurrent };
 }
