@@ -783,6 +783,7 @@ export const de: Record<StringKey, string> = {
   mapZoomIn: "Vergrößern",
   mapZoomOut: "Verkleinern",
   mapFit: "Ganze Karte anzeigen",
+  mapNamesToggle: "Namen auf der Karte anzeigen",
   mapRightClickHint: "Rechtsklick auf die Karte, um eine eigene Markierung anzulegen.",
   mapCustomCategory: "Meine Markierungen",
   mapClose: "Schließen",

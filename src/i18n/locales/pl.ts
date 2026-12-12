@@ -783,6 +783,7 @@ export const pl: Record<StringKey, string> = {
   mapZoomIn: "Przybliż",
   mapZoomOut: "Oddal",
   mapFit: "Pokaż całą mapę",
+  mapNamesToggle: "Pokaż nazwy na mapie",
   mapRightClickHint: "Kliknij mapę prawym przyciskiem, aby dodać własny znacznik.",
   mapCustomCategory: "Moje znaczniki",
   mapClose: "Zamknij",

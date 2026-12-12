@@ -2166,6 +2166,14 @@ body:not([data-input="pad"]) .bp-rail-item:hover { background: var(--hover); col
 .mapv-region path { fill: color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.18)); stroke: #fff; stroke-width: 3.5; stroke-linejoin: round; }
 .mapv-region-label { position: absolute; transform: translate(16px, 16px); padding: 6px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.82); border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); color: #fff; font-size: 15px; font-weight: 700; letter-spacing: 0.02em; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.12s; z-index: 3; }
 .mapv-region-label.on { opacity: 1; }
+.mapv-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
+.mapv-name { position: absolute; transform: translate(-50%, -130%); padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.78); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); color: #fff; font-weight: 700; white-space: nowrap; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); }
+.mapv-name-region { font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; }
+.mapv-name-marker { transform: translate(14px, -50%); display: flex; align-items: center; gap: 5px; font-size: 11px; border-color: rgba(255, 255, 255, 0.35); }
+.mapv-name-marker i { width: 7px; height: 7px; border-radius: 50%; background: var(--c, #fff); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); flex-shrink: 0; }
+.mapv-name-marker.done { opacity: 0.55; }
+.mapv-card-wrap { z-index: 5; }
+.mapv-tool-text { font-size: 13px; font-weight: 700; }
 .mapv-pick { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); max-width: calc(100% - 120px); padding: 8px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 13px; text-align: center; pointer-events: none; }
 .mapv-badge { display: inline-grid; place-items: center; border-radius: 50%; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
 .mapv-badge svg { width: 66%; height: 66%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }

@@ -783,6 +783,7 @@ export const nl: Record<StringKey, string> = {
   mapZoomIn: "Inzoomen",
   mapZoomOut: "Uitzoomen",
   mapFit: "Hele kaart tonen",
+  mapNamesToggle: "Namen op de kaart tonen",
   mapRightClickHint: "Klik met rechts op de kaart om een eigen markering te maken.",
   mapCustomCategory: "Mijn markeringen",
   mapClose: "Sluiten",

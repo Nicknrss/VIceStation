@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '2.6.1';
+export const APP_VERSION = '2.6.2';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;

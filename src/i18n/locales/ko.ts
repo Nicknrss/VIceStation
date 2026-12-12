@@ -783,6 +783,7 @@ export const ko: Record<StringKey, string> = {
   mapZoomIn: "확대",
   mapZoomOut: "축소",
   mapFit: "지도 전체 보기",
+  mapNamesToggle: "지도에 이름 표시",
   mapRightClickHint: "지도를 마우스 오른쪽 버튼으로 클릭해 나만의 마커를 만드세요.",
   mapCustomCategory: "내 마커",
   mapClose: "닫기",

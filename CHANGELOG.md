@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.6.2 (2026-12-12)
+
+### Added
+- **Fixed names on the map.** Place names (Vice City, Vice Beach, Hamlet…) are now shown highlighted on the map itself, instead of only following the cursor on hover. Marker names also stay fixed next to their pins when you zoom in (and always for the selected marker), without overlapping each other. The **Aa** button on the map toolbar turns the names off or on; they start on.
+
 ## 2.6.1 (2026-12-12)
 
 ### Fixed

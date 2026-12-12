@@ -783,6 +783,7 @@ export const ar: Record<StringKey, string> = {
   mapZoomIn: "تكبير",
   mapZoomOut: "تصغير",
   mapFit: "عرض الخريطة كاملة",
+  mapNamesToggle: "إظهار الأسماء على الخريطة",
   mapRightClickHint: "انقر بزر الماوس الأيمن على الخريطة لإنشاء علامة خاصة بك.",
   mapCustomCategory: "علاماتي",
   mapClose: "إغلاق",

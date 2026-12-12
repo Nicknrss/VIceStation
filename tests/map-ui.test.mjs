@@ -205,6 +205,9 @@ describe('Mapa interativo', { timeout: 240000 }, () => {
       }
       await page.waitForSelector('[data-testid="map-card-name"]');
       assert.match(await page.textContent('[data-testid="map-card-name"]'), /^Marker \d+$/);
+      // O nome do marcador selecionado fica fixo ao lado do pin (mesmo com milhares na tela).
+      await page.waitForSelector('[data-testid="map-marker-name"]');
+      assert.match(await page.locator('[data-testid="map-marker-name"]').first().innerText(), /^Marker \d+$/);
       // Desligando as categorias, não sobra nada para o canvas: volta para botões e o aviso de escolher.
       await page.click('[data-testid="map-cat-shop"] input');
       await page.click('[data-testid="map-cat-stunt"] input');
@@ -254,6 +257,15 @@ describe('Mapa de Leonida que vem com o app', { timeout: 120000 }, () => {
       await page.waitForSelector('[data-testid="map-pick"]');
       await page.click('[data-testid="map-show-all"]');
       await page.waitForSelector('[data-testid="map-pick"]', { state: 'detached' });
+      // Nomes fixos das regiões em destaque, sem precisar passar o mouse; o botão Aa desliga e religa.
+      await page.waitForSelector('[data-testid="map-region-name"]');
+      const regionNames = await page.locator('[data-testid="map-region-name"]').allTextContents();
+      assert.ok(regionNames.length >= 8, `nomes das regiões visíveis: ${regionNames.join(', ')}`);
+      assert.ok(regionNames.some(n => /Vice City/i.test(n)), 'Vice City em destaque no mapa');
+      await page.click('[data-testid="map-names-toggle"]');
+      await page.waitForSelector('[data-testid="map-region-name"]', { state: 'detached' });
+      await page.click('[data-testid="map-names-toggle"]');
+      await page.waitForSelector('[data-testid="map-region-name"]');
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);

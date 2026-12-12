@@ -783,6 +783,7 @@ export const es: Record<StringKey, string> = {
   mapZoomIn: "Acercar",
   mapZoomOut: "Alejar",
   mapFit: "Ver el mapa entero",
+  mapNamesToggle: "Mostrar nombres en el mapa",
   mapRightClickHint: "Clic derecho en el mapa para crear tu propio marcador.",
   mapCustomCategory: "Mis marcadores",
   mapClose: "Cerrar",

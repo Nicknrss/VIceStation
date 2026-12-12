@@ -783,6 +783,7 @@ export const it: Record<StringKey, string> = {
   mapZoomIn: "Ingrandisci",
   mapZoomOut: "Riduci",
   mapFit: "Vedi tutta la mappa",
+  mapNamesToggle: "Mostra i nomi sulla mappa",
   mapRightClickHint: "Clic destro sulla mappa per creare un tuo segnaposto.",
   mapCustomCategory: "I miei segnaposti",
   mapClose: "Chiudi",

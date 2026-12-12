@@ -783,6 +783,7 @@ export const zhCN: Record<StringKey, string> = {
   mapZoomIn: "放大",
   mapZoomOut: "缩小",
   mapFit: "查看整张地图",
+  mapNamesToggle: "在地图上显示名称",
   mapRightClickHint: "在地图上右键单击可创建自己的标记。",
   mapCustomCategory: "我的标记",
   mapClose: "关闭",

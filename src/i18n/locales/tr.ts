@@ -783,6 +783,7 @@ export const tr: Record<StringKey, string> = {
   mapZoomIn: "Yakınlaştır",
   mapZoomOut: "Uzaklaştır",
   mapFit: "Haritanın tamamını göster",
+  mapNamesToggle: "Haritada adları göster",
   mapRightClickHint: "Kendi işaretini oluşturmak için haritaya sağ tıkla.",
   mapCustomCategory: "İşaretlerim",
   mapClose: "Kapat",

@@ -783,6 +783,7 @@ export const fr: Record<StringKey, string> = {
   mapZoomIn: "Zoom avant",
   mapZoomOut: "Zoom arrière",
   mapFit: "Voir toute la carte",
+  mapNamesToggle: "Afficher les noms sur la carte",
   mapRightClickHint: "Clic droit sur la carte pour créer votre propre repère.",
   mapCustomCategory: "Mes repères",
   mapClose: "Fermer",

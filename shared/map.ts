@@ -326,6 +326,35 @@ export function regionAt(index: RegionIndex[], x: number, y: number): MapRegion 
   return null;
 }
 
+/** Centro do maior anel da região (centroide pela área), onde o nome fixo dela é desenhado. */
+export function regionCentroid(region: MapRegion): [number, number] {
+  let best: { cx: number; cy: number; area: number } | null = null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const ring of region.rings) {
+    for (const [x, y] of ring) {
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+    if (ring.length < 3) continue;
+    let a = 0, cx = 0, cy = 0;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i];
+      const [xj, yj] = ring[j];
+      const f = xi * yj - xj * yi;
+      a += f;
+      cx += (xi + xj) * f;
+      cy += (yi + yj) * f;
+    }
+    if (!a) continue;
+    const area = a / 2;
+    if (!best || Math.abs(area) > Math.abs(best.area)) best = { cx: cx / (6 * area), cy: cy / (6 * area), area };
+  }
+  if (best) return [best.cx, best.cy];
+  return Number.isFinite(minX) ? [(minX + maxX) / 2, (minY + maxY) / 2] : [0, 0];
+}
+
 /** Marcadores do pacote mais os do usuário, no mesmo formato. */
 export function allMarkers(pack: MapPack, progress: MapProgress): MapMarker[] {
   return [...pack.markers, ...progress.custom.map(c => ({ id: c.id, category: CUSTOM_CATEGORY, name: c.name, ...(c.description ? { description: c.description } : {}), x: c.x, y: c.y }))];

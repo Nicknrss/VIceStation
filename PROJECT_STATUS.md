@@ -1,4 +1,7 @@
-# VIceStation — status 2.6.1
+# VIceStation — status 2.6.2
+
+## 2.6.2 (2026-12-12)
+- **Nomes fixos no mapa** (`src/map/MapView.tsx`, pedido do usuário): as regiões ganharam nome em destaque fixo no centroide (`regionCentroid` em `shared/map.ts`, pelo maior anel) em vez de só seguir o mouse; marcadores ganham o nome ao lado do pin com zoom ≥ 2,5× e até 80 na tela (sem sobrepor, via lista de caixas colocadas) e o selecionado sempre. Camada `.mapv-names` em espaço de tela (fora da camada escalada e do canvas, vale nos modos DOM/canvas, janela do mapa e segunda tela); botão **Aa** (`map-names-toggle`, `aria-pressed`, ligado por padrão via `showNames`).
 
 ## 2.6.1 (hotfix, 2026-12-12)
 - **Detecção de versões novas do LARP City e do VODKA** (`electron/larp-releases.ts`): a 2.6.0 só olhava o Forgejo do LARP City e só ia ao GitHub se ele falhasse — mas a 1.3.1 oficial saiu no github.com com o Forgejo parado na rc.4, então nunca foi vista. Agora cada port consulta **as duas fontes em paralelo** (LARP City: github.com/larpcity/larp + git.larpcity.xyz; VODKA: github.com/skuza-oss/vodka + espelho git.gtahub.st/skuza/vodka, novo `VODKA_FORGE`/`VODKA_MIRROR_REPO` em `shared/types.ts` e env `VICE_STATION_VODKA_FORGE`) e **une por tag** (`mergeReleases`, exportada): o github.com vence na URL/metadados, a outra fonte completa releases e sha256 que só ela tem (pedido do usuário, `sites.txt`); falha de uma fonte só vira erro quando nenhuma responde. `fetchForge` generalizado (repo/port, mensagens do site do VODKA nos 13 idiomas do main, cache `vodkaForgeSums`); link de release do espelho liberado no `shell:open-external`. Testes: caso real da 1.3.1 só no GitHub e do VODKA só no espelho em `larp-releases.test.mjs`.

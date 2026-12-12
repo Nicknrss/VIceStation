@@ -783,6 +783,7 @@ export const ru: Record<StringKey, string> = {
   mapZoomIn: "Приблизить",
   mapZoomOut: "Отдалить",
   mapFit: "Показать всю карту",
+  mapNamesToggle: "Показывать названия на карте",
   mapRightClickHint: "Щёлкните правой кнопкой по карте, чтобы создать свою метку.",
   mapCustomCategory: "Мои метки",
   mapClose: "Закрыть",

@@ -17,6 +17,7 @@ import {
   MAX_NOTE,
   progressCounts,
   regionAt,
+  regionCentroid,
   type MapAction,
   type MapMarker,
   type MapRegion,
@@ -109,6 +110,10 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
   const colors = useMemo(() => new Map([...pack.categories.map(c => [c.id, c.color] as const), [CUSTOM_CATEGORY, CUSTOM_COLOR]]), [pack]);
   const icons = useMemo(() => new Map<string, string[] | undefined>([...pack.categories.map(c => [c.id, c.icon] as const), [CUSTOM_CATEGORY, CUSTOM_ICON]]), [pack]);
   const regionIndex = useMemo(() => indexRegions(pack.regions), [pack]);
+  const regionAnchors = useMemo(
+    () => regionIndex.map(r => ({ region: r.region, at: regionCentroid(r.region) })).filter(a => a.region.rings.length > 0),
+    [regionIndex],
+  );
   const catName = useCallback(
     (id: string) => (id === CUSTOM_CATEGORY ? t('mapCustomCategory') : localText(pack.categories.find(c => c.id === id)?.name, locale)),
     [pack, locale, t],
@@ -131,6 +136,8 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
   const [pending, setPending] = useState<{ x: number; y: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
+  /** Nomes fixos no mapa (regiões sempre; marcadores no zoom): ligado por padrão, botão na barra do mapa. */
+  const [showNames, setShowNames] = useState(true);
 
   const q = query.trim().toLocaleLowerCase(locale);
   const statusOk = useCallback(
@@ -341,6 +348,24 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
   const useCanvas = inView.length > CANVAS_OVER;
   // Muitos marcadores à vista com zoom baixo: desenha menores.
   const dense = inView.length > 300 && view.s < fitScale() * 2;
+  // Nomes dos marcadores: com zoom e poucos na tela (senão polui), mais o selecionado sempre. Sem sobrepor.
+  const markerLabels = useMemo(() => {
+    if (!showNames) return [];
+    const zoomedIn = view.s >= fitScale() * 2.5 && inView.length <= 80;
+    const pool = inView.filter(m => zoomedIn || m.id === selected);
+    const ordered = [...pool].sort((a, b) => (b.id === selected ? 1 : 0) - (a.id === selected ? 1 : 0));
+    const placed: { x: number; y: number; w: number }[] = [];
+    const out: { m: MapMarker; sx: number; sy: number }[] = [];
+    for (const m of ordered) {
+      const sx = view.x + m.x * view.s;
+      const sy = view.y + m.y * view.s;
+      const w = 26 + localText(m.name, locale).length * 6.5;
+      if (placed.some(p => Math.abs(p.x - sx) < (p.w + w) / 2 && Math.abs(p.y - sy) < 20)) continue;
+      placed.push({ x: sx, y: sy, w });
+      out.push({ m, sx, sy });
+    }
+    return out;
+  }, [showNames, inView, view, selected, locale, fitScale]);
   const catName2 = useMemo(() => new Map(categories.map(c => [c.id, c.name] as const)), [categories]);
 
   // ---------- canvas (muitos marcadores) ----------
@@ -695,6 +720,31 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
             {pending && <span className="mapv-pin pending" style={{ left: pending.x, top: pending.y, '--c': CUSTOM_COLOR } as CSSProperties} />}
           </div>
           <canvas ref={canvas} className="mapv-canvas" style={{ left: -OVERSCAN, top: -OVERSCAN, width: size.w + OVERSCAN * 2, height: size.h + OVERSCAN * 2 }} aria-hidden="true" />
+          {showNames && size.w > 0 && (
+            <div className="mapv-names" aria-hidden="true">
+              {regionAnchors.map(a => {
+                const sx = view.x + a.at[0] * view.s;
+                const sy = view.y + a.at[1] * view.s;
+                if (sx < -100 || sy < -40 || sx > size.w + 100 || sy > size.h + 40) return null;
+                return (
+                  <span key={a.region.id} className="mapv-name mapv-name-region" data-testid="map-region-name" style={{ left: sx, top: sy }}>
+                    {localText(a.region.name, locale)}
+                  </span>
+                );
+              })}
+              {markerLabels.map(({ m, sx, sy }) => (
+                <span
+                  key={m.id}
+                  className={`mapv-name mapv-name-marker${progress.done[m.id] ? ' done' : ''}`}
+                  data-testid="map-marker-name"
+                  style={{ left: sx, top: sy, '--c': colors.get(m.category) ?? CUSTOM_COLOR } as CSSProperties}
+                >
+                  <i aria-hidden="true" />
+                  {localText(m.name, locale)}
+                </span>
+              ))}
+            </div>
+          )}
           <div ref={regionLabel} className={`mapv-region-label${region ? ' on' : ''}`} data-testid="map-region" aria-live="polite">
             {region ? localText(region.name, locale) : ''}
           </div>
@@ -710,6 +760,9 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
               ☰
             </button>
           )}
+          <button className="mapv-tool mapv-tool-text" onClick={() => setShowNames(v => !v)} aria-label={t('mapNamesToggle')} title={t('mapNamesToggle')} aria-pressed={showNames} data-testid="map-names-toggle">
+            Aa
+          </button>
           <button className="mapv-tool" onClick={() => zoomAt(1.4, box.current!.clientWidth / 2, box.current!.clientHeight / 2)} aria-label={t('mapZoomIn')} title={t('mapZoomIn')}>
             +
           </button>

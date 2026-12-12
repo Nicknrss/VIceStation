@@ -783,6 +783,7 @@ export const ja: Record<StringKey, string> = {
   mapZoomIn: "拡大",
   mapZoomOut: "縮小",
   mapFit: "マップ全体を表示",
+  mapNamesToggle: "地図上の名前を表示",
   mapRightClickHint: "マップを右クリックすると自分のマーカーを作れます。",
   mapCustomCategory: "自分のマーカー",
   mapClose: "閉じる",

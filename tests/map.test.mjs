@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { cleanup, makeMapPack, ROOT, tempDir } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
-const { validatePack, applyAction, progressCounts, emptyProgress, cleanProgress, localText, indexRegions, regionAt, iconInk } = require(path.join(ROOT, 'build/shared/map.js'));
+const { validatePack, applyAction, progressCounts, emptyProgress, cleanProgress, localText, indexRegions, regionAt, regionCentroid, iconInk } = require(path.join(ROOT, 'build/shared/map.js'));
 const { MapStore } = require(path.join(ROOT, 'build/electron/map-store.js'));
 const { SecondScreen, lanAddresses } = require(path.join(ROOT, 'build/electron/second-screen.js'));
 
@@ -54,6 +54,10 @@ test('ícones e regiões: validação, região do ponto (com buraco) e cor do í
   assert.equal(regionAt(idx, 100, 100)?.id, 'west');
   assert.equal(regionAt(idx, 350, 650), null, 'buraco');
   assert.equal(regionAt(idx, 800, 100), null, 'fora');
+  // Centroide do maior anel (onde o nome fixo da região é desenhado): cai dentro da região, fora do buraco.
+  const [cx, cy] = regionCentroid(pack.regions[0]);
+  assert.ok(Math.abs(cx - 250) < 1 && Math.abs(cy - 400) < 1, `centroide ${cx},${cy}`);
+  assert.equal(regionAt(idx, cx, cy)?.id, 'west');
   // Ícone só com comandos de caminho: nada de marcação, script ou link.
   for (const bad of [['<script>'], ['M0 0" onload="x'], ['url(#x)'], [], 'M0 0'])
     assert.throws(() => validatePack({ ...base, categories: [{ ...base.categories[0], icon: bad }] }), /icon/);
