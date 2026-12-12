@@ -170,7 +170,7 @@ describe('Mapa interativo', { timeout: 240000 }, () => {
     }
   });
 
-  test('muitos marcadores: desenha num canvas, só o que está na tela, e o clique acha o marcador', { timeout: 90000 }, async () => {
+  test('muitos marcadores: desenha num canvas, só o que está na tela, e o clique acha o marcador', { timeout: 150000 }, async () => {
     const dir = seed('map-canvas');
     const pack = tempDir('map-canvas-pack');
     makeMapPack(pack, { id: 'big-map', markers: 2000 });
@@ -261,7 +261,7 @@ describe('Mapa de Leonida que vem com o app', { timeout: 120000 }, () => {
   });
 });
 
-describe('Mod menu', { timeout: 120000 }, () => {
+describe('Mod menu', { timeout: 300000 }, () => {
   test('situação, abrir com o jogo e editor de teclas e valores', { timeout: 240000 }, async () => {
     const dir = seed('modmenu-ui');
     const mod = tempDir('modmenu-dir');

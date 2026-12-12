@@ -469,7 +469,8 @@ export function MapView({ state, imageUrl, t, locale, onAction, allowCustom = fa
     const px = clientX - rect.left;
     const py = clientY - rect.top;
     let best: string | null = null;
-    let bestD = (pinRadius + 4) ** 2;
+    // No modo denso o pin é pequeno (5px), mas o clique não pode exigir pontaria de 9px: tolerância mínima de tela.
+    let bestD = Math.max(pinRadius + 4, 12) ** 2;
     for (const m of inView) {
       const d = (view.x + m.x * view.s - px) ** 2 + (view.y + m.y * view.s - py) ** 2;
       if (d <= bestD) {
