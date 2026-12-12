@@ -1,5 +1,5 @@
 import { chosenVariant, primaryGpu } from '../../shared/gpu';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameArt, GameStatus, LarpAutoUpdateState, LarpInfo, LarpVariant, Profile, SystemInfo } from '../../shared/types';
 import { api } from '../api';
 import { useApp } from './AppContext';
@@ -25,16 +25,22 @@ export function useLarpInfo() {
   const [loading, setLoading] = useState(false);
   const dir = settings.larpDir;
 
+  // Pedidos fora de ordem não valem: depois de trocar de pasta (instalar ao lado), o refresh disparado
+  // pelo fim da instalação ainda pergunta pela pasta antiga e pode responder depois do refresh da nova,
+  // deixando a tela com a versão anterior até reabrir o app. Só o pedido mais recente atualiza a tela.
+  const requestRef = useRef(0);
   const refresh = useCallback(async () => {
+    const mine = ++requestRef.current;
     if (!dir) {
       setInfo(null);
       return;
     }
     setLoading(true);
     try {
-      setInfo(await api.inspectLarp(dir));
+      const next = await api.inspectLarp(dir);
+      if (requestRef.current === mine) setInfo(next);
     } finally {
-      setLoading(false);
+      if (requestRef.current === mine) setLoading(false);
     }
   }, [dir]);
 
