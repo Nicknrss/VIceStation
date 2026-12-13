@@ -889,4 +889,5 @@ export const ko: Record<StringKey, string> = {
   setAchOverlay: "게임 위 도전 과제 알림",
   setAchOverlayHint: "플레이 중 화면 모서리에 도전 과제를 표시합니다(몇 초 지연). VIceStation이 열려 있으면 앱 내 알림이 대신 표시됩니다.",
   portInstallTitle: "포트 설치",
+  modMenuVodkaNote: "VODKA/Vodka AMD에서는 메뉴가 게임과 함께 시작되지 않습니다. 인젝터가 해당 포트에서 게임을 닫을 수 있습니다. 게임이 열려 있을 때 이 탭의 버튼을 사용하세요.",
 };

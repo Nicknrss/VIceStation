@@ -1,5 +1,18 @@
 /** Mensagens do processo principal (ko). Gerado a partir de scratchpad/mi18n/ko.json. */
 export const ko: Record<string, string> = {
+  "O jogo fechou com o VIceMenu ativo": "VIceMenu가 활성화된 상태에서 게임이 닫혔습니다",
+  "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "VIceMenu 로그는 메뉴가 닫힐 때 게임 안에 있었음을 보여줍니다. 인젝터는 일부 포트/버전/백신 조합에서 게임을 닫을 수 있습니다. 다른 것을 바꾸기 전에 메뉴 없이 한 세션을 테스트해 보세요.",
+  "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log: 세션 중 메뉴가 게임 안에 있었습니다.",
+  "Desligue \"Abrir o mod menu com o jogo\" e jogue uma sessão sem o menu.": "\"게임과 함께 모드 메뉴 열기\"를 끄고 메뉴 없이 한 세션을 플레이하세요.",
+  "Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.": "메뉴가 이미 열려 있었다면 테스트 전에 Mod 메뉴 탭에서 언로드하세요.",
+  "Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.": "메뉴가 있을 때만 닫힌다면 자동 시작을 꺼 두세요. 메뉴 없이도 닫힌다면 원인이 다른 곳에 있습니다. 메뉴를 끈 상태로 이 진단으로 돌아오세요.",
+  "Desligar o autostart do VIceMenu": "VIceMenu 자동 시작 끄기",
+  "Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.": "modMenuAutoStart = false를 기록합니다. 플레이할 때 메뉴가 자동으로 들어가지 않습니다.",
+  "Descarregar o VIceMenu do jogo": "게임에서 VIceMenu 언로드",
+  "Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).": "Z-ROX.exe --unload를 실행합니다(열린 게임에서 메뉴를 제거).",
+  "Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.": "VIceMenu 자동 시작이 꺼졌습니다. 테스트를 위해 메뉴 없이 플레이해 보세요.",
+  "Comando de descarregar o VIceMenu enviado.": "VIceMenu 언로드 명령을 전송했습니다.",
+  "O mod menu não foi inicializado.": "모드 메뉴가 초기화되지 않았습니다.",
   "Conquista desbloqueada": "도전 과제 달성",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "에디션 언록 다운로드 실패: 서버가 {v0} 응답을 보냈습니다.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "에디션 언록 다운로드가 일치하지 않습니다(SHA-256). 아무것도 설치되지 않았습니다.",

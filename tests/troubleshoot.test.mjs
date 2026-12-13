@@ -92,6 +92,21 @@ describe('diagnóstico (crashes.txt)', () => {
     assert.equal(dg.diagnose(ctx(0)), null);
   });
 
+  test('fechou com o VIceMenu dentro do jogo: diagnóstico do menu, com autostart desligável', () => {
+    log('ok\n');
+    const zroxLog = path.join(tempDir('zrox-dg'), 'Data', 'zrox.log');
+    fs.mkdirSync(path.dirname(zroxLog), { recursive: true });
+    fs.writeFileSync(zroxLog, '[  0.0] Z-ROX loader\nmenu: movie loaded\n');
+    const withMenu = dg.diagnose(ctx(-1073741819, { modMenuLogFile: zroxLog, modMenuAutoStart: true }));
+    assert.equal(withMenu.id, 'modmenu-crash');
+    assert.deepEqual(withMenu.actions.map(a => a.id), ['disable-modmenu-autostart', 'unload-modmenu', 'open-logs']);
+    assert.equal(withMenu.actions[0].done, false);
+    assert.equal(dg.diagnose(ctx(-1073741819, { modMenuLogFile: zroxLog, modMenuAutoStart: false })).actions[0].done, true);
+    // Sem o log do menu na sessão, o mesmo código cai no diagnóstico genérico.
+    assert.equal(dg.diagnose(ctx(-1073741819)).id, 'unknown');
+    fs.rmSync(path.dirname(path.dirname(zroxLog)), { recursive: true, force: true });
+  });
+
   test('Device Removed em NVIDIA de 8 GB: nv-profile 1024 MiB + Series S + stream_budget 2500', () => {
     log('game: x\n');
     const d = dg.diagnose(ctx(2289696773));

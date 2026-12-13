@@ -1,5 +1,18 @@
 /** Mensagens do processo principal (de). Gerado a partir de scratchpad/mi18n/de.json. */
 export const de: Record<string, string> = {
+  "O jogo fechou com o VIceMenu ativo": "Das Spiel wurde mit aktivem VIceMenu geschlossen",
+  "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "Das VIceMenu-Protokoll zeigt das Menü beim Schließen im Spiel. Der Injektor kann das Spiel in bestimmten Port-/Versions-/Antivirus-Kombinationen schließen – teste eine Sitzung ohne ihn, bevor du etwas anderes änderst.",
+  "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log: Das Menü war während der Sitzung im Spiel.",
+  "Desligue \"Abrir o mod menu com o jogo\" e jogue uma sessão sem o menu.": "Schalte „Mod-Menü mit dem Spiel öffnen“ aus und spiele eine Sitzung ohne Menü.",
+  "Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.": "Wenn das Menü schon offen war, entlade es vorher über die Registerkarte Mod-Menü.",
+  "Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.": "Schließt es nur mit Menü, lasse den Autostart aus. Schließt es auch ohne, ist das Problem ein anderes: Komm mit deaktiviertem Menü zu diesem Diagnoseschritt zurück.",
+  "Desligar o autostart do VIceMenu": "VIceMenu-Autostart ausschalten",
+  "Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.": "Schreibt modMenuAutoStart = false; das Menü startet beim Spielen nicht mehr von selbst.",
+  "Descarregar o VIceMenu do jogo": "VIceMenu aus dem Spiel entladen",
+  "Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).": "Führt Z-ROX.exe --unload aus (entfernt das Menü aus dem offenen Spiel, falls vorhanden).",
+  "Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.": "VIceMenu-Autostart ist aus. Spiele eine Sitzung ohne Menü zum Testen.",
+  "Comando de descarregar o VIceMenu enviado.": "Befehl zum Entladen von VIceMenu gesendet.",
+  "O mod menu não foi inicializado.": "Das Mod-Menü wurde nicht initialisiert.",
   "Conquista desbloqueada": "Erfolg freigeschaltet",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Download des Editions-Unlockers fehlgeschlagen: Der Server antwortete {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Der Download des Editions-Unlockers stimmt nicht überein (SHA-256). Nichts wurde installiert.",

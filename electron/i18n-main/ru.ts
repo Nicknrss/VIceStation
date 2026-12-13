@@ -1,5 +1,18 @@
 /** Mensagens do processo principal (ru). Gerado a partir de scratchpad/mi18n/ru.json. */
 export const ru: Record<string, string> = {
+  "O jogo fechou com o VIceMenu ativo": "Игра закрылась при активном VIceMenu",
+  "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "Лог VIceMenu показывает, что меню было в игре при закрытии. Инжектор может закрывать игру в некоторых сочетаниях порта, версии и антивируса — сначала протестируйте сессию без него, прежде чем менять что-то ещё.",
+  "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log: меню было в игре во время сессии.",
+  "Desligue \"Abrir o mod menu com o jogo\" e jogue uma sessão sem o menu.": "Отключите «Открывать мод-меню вместе с игрой» и сыграйте сессию без меню.",
+  "Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.": "Если меню уже было открыто, перед тестом выгрузите его на вкладке «Мод-меню».",
+  "Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.": "Если игра закрывается только с меню, оставьте автозапуск отключённым. Если и без него — проблема в другом: вернитесь к этому диагнозу с отключённым меню.",
+  "Desligar o autostart do VIceMenu": "Отключить автозапуск VIceMenu",
+  "Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.": "Записывает modMenuAutoStart = false; меню больше не входит само при игре.",
+  "Descarregar o VIceMenu do jogo": "Выгрузить VIceMenu из игры",
+  "Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).": "Запускает Z-ROX.exe --unload (убирает меню из открытой игры, если оно есть).",
+  "Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.": "Автозапуск VIceMenu отключён. Сыграйте сессию без меню для проверки.",
+  "Comando de descarregar o VIceMenu enviado.": "Команда выгрузки VIceMenu отправлена.",
+  "O mod menu não foi inicializado.": "Мод-меню не инициализировано.",
   "Conquista desbloqueada": "Достижение разблокировано",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Не удалось скачать разблокировку изданий: сервер ответил {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Скачивание разблокировки изданий не совпадает (SHA-256). Ничего не установлено.",

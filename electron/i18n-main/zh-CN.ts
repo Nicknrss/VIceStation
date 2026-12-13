@@ -1,5 +1,18 @@
 /** Mensagens do processo principal (zh-CN). Gerado a partir de scratchpad/mi18n/zh-CN.json. */
 export const zhCN: Record<string, string> = {
+  "O jogo fechou com o VIceMenu ativo": "游戏在 VIceMenu 激活时关闭",
+  "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "VIceMenu 日志显示关闭时菜单在游戏内。注入器在某些端口/版本/杀毒软件组合下可能导致游戏关闭——在改动其他内容前，先试一局不带菜单的会话。",
+  "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log：会话期间菜单位于游戏内。",
+  "Desligue \"Abrir o mod menu com o jogo\" e jogue uma sessão sem o menu.": "关闭“随游戏打开模组菜单”，然后不带菜单玩一局。",
+  "Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.": "如果菜单已打开，测试前先从“模组菜单”标签页卸载它。",
+  "Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.": "如果只在有菜单时关闭，请保持自动启动关闭。如果没有菜单也关闭，问题在别处：关闭菜单后回到此诊断。",
+  "Desligar o autostart do VIceMenu": "关闭 VIceMenu 自动启动",
+  "Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.": "写入 modMenuAutoStart = false；游玩时菜单不再自动进入。",
+  "Descarregar o VIceMenu do jogo": "从游戏中卸载 VIceMenu",
+  "Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).": "运行 Z-ROX.exe --unload（如有，将菜单从打开的游戏中移除）。",
+  "Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.": "VIceMenu 自动启动已关闭。请玩一局不带菜单的游戏进行测试。",
+  "Comando de descarregar o VIceMenu enviado.": "已发送卸载 VIceMenu 的命令。",
+  "O mod menu não foi inicializado.": "模组菜单未初始化。",
   "Conquista desbloqueada": "成就已解锁",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "版本解锁下载失败：服务器回复 {v0}。",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "版本解锁下载不一致（SHA-256）。未安装任何内容。",

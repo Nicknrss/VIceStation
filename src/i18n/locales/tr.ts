@@ -889,4 +889,5 @@ export const tr: Record<StringKey, string> = {
   setAchOverlay: "Oyun üzerinde başarım bildirimi",
   setAchOverlayHint: "Oynarken başarımı ekranın köşesinde gösterir (birkaç saniye gecikmeyle). VIceStation açıkken bunun yerine uygulama içi bildirim gösterir.",
   portInstallTitle: "Port kurulumu",
+  modMenuVodkaNote: "VODKA/Vodka AMD'de menü oyunla birlikte başlamaz: enjektör bu portlarda oyunu kapatabilir. Oyun açıkken bu sekmedeki düğmeyi kullanın.",
 };

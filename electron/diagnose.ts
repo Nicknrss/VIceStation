@@ -23,6 +23,7 @@ import { promisify } from 'node:util';
 import type { Diagnosis, DiagnosisAction, GpuDetails, LarpPort, LarpVariant, Profile, TroubleshootCheck } from '../shared/types';
 import { parseSettings, settingsFile } from './game-settings';
 import { larpPaths, parseOptions } from './larp';
+import { zroxLogStatus } from '../shared/modmenu';
 import { titleDir } from './saves';
 
 import { mainLocale, T } from './i18n';
@@ -114,6 +115,10 @@ export interface DiagnoseContext {
   nvHeapMb: number | null;
   /** Port da instalação: o VODKA tem outro comando de perfil NVIDIA e não tem zip-logs. */
   port?: LarpPort;
+  /** zrox.log do VIceMenu (Data\zrox.log da pasta do menu): prova de que ele estava no jogo. */
+  modMenuLogFile?: string | null;
+  /** O autostart do VIceMenu está ligado (para a ação de desligar mostrar o estado). */
+  modMenuAutoStart?: boolean;
 }
 
 const isVodkaExe = (exe: string) => path.basename(exe).toLowerCase() === 'vodka.exe';
@@ -152,6 +157,19 @@ export function ttdbStatus(gameExePath: string | null): { file: string | null; o
 }
 
 /** Diagnóstico da última sessão. No VODKA não há "zip-logs": essa ação sai da lista. */
+/** O VIceMenu estava dentro do jogo durante a sessão? (zrox.log escrito na janela da sessão) */
+function modMenuWasInGame(ctx: DiagnoseContext): boolean {
+  const file = ctx.modMenuLogFile;
+  if (!file) return false;
+  try {
+    const started = Date.parse(ctx.session.at) - ctx.session.durationSec * 1000 - 60_000;
+    if (fs.statSync(file).mtimeMs < started) return false;
+  } catch {
+    return false;
+  }
+  return zroxLogStatus(tail(file), true, true).inGame === 'loaded';
+}
+
 export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
   const d = diagnoseRules(ctx);
   if (ctx.port !== 'vodka' || !d) return d;
@@ -427,6 +445,38 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
         evidence,
       };
     }
+  }
+
+  // O VIceMenu estava dentro do jogo quando ele fechou: o injetor pode fechar o jogo em algumas
+  // combinações (port, versão, antivírus). Antes de mexer no resto, o teste barato é jogar sem ele.
+  if (modMenuWasInGame(ctx)) {
+    evidence.push(T('zrox.log: o menu estava dentro do jogo durante a sessão.'));
+    return {
+      ...base,
+      id: 'modmenu-crash',
+      title: T('O jogo fechou com o VIceMenu ativo'),
+      cause: T('O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.'),
+      steps: [
+        T('Desligue "Abrir o mod menu com o jogo" e jogue uma sessão sem o menu.'),
+        T('Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.'),
+        T('Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.'),
+      ],
+      actions: [
+        {
+          id: 'disable-modmenu-autostart',
+          label: T('Desligar o autostart do VIceMenu'),
+          description: T('Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.'),
+          done: ctx.modMenuAutoStart === false,
+        },
+        {
+          id: 'unload-modmenu',
+          label: T('Descarregar o VIceMenu do jogo'),
+          description: T('Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).'),
+        },
+        { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },
+      ],
+      evidence,
+    };
   }
 
   // Parada do jogo (int3) num ponto que o guia não lista: com stream_budget manual, vale testar o automático,

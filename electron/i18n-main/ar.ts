@@ -1,5 +1,18 @@
 /** Mensagens do processo principal (ar). Gerado a partir de scratchpad/mi18n/ar.json. */
 export const ar: Record<string, string> = {
+  "O jogo fechou com o VIceMenu ativo": "أُغلقت اللعبة مع تنشيط VIceMenu",
+  "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "يُظهر سجل VIceMenu القائمة داخل اللعبة عند الإغلاق. قد يُغلق الحاقن اللعبة في بعض توليفات المنفذ والإصدار ومكافح الفيروسات — جرّب جلسة بدونه قبل تغيير أي شيء آخر.",
+  "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log: كانت القائمة داخل اللعبة أثناء الجلسة.",
+  "Desligue \"Abrir o mod menu com o jogo\" e jogue uma sessão sem o menu.": "أوقف «فتح قائمة التعديل مع اللعبة» والعب جلسة بدون القائمة.",
+  "Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.": "إذا كانت القائمة مفتوحة بالفعل، فرّغها من تبويبة قائمة التعديل قبل الاختبار.",
+  "Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.": "إذا أُغلقت مع القائمة فقط، اترك التشغيل التلقائي متوقفًا. وإذا أُغلقت بدونها أيضًا فالمشكلة في شيء آخر: عُد إلى هذا التشخيص مع إيقاف القائمة.",
+  "Desligar o autostart do VIceMenu": "إيقاف التشغيل التلقائي لـ VIceMenu",
+  "Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.": "يكتب modMenuAutoStart = false؛ لن تدخل القائمة تلقائيًا عند اللعب بعد الآن.",
+  "Descarregar o VIceMenu do jogo": "تفريغ VIceMenu من اللعبة",
+  "Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).": "يشغّل Z-ROX.exe --unload (يزيل القائمة من اللعبة المفتوحة إن وُجدت).",
+  "Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.": "تم إيقاف التشغيل التلقائي لـ VIceMenu. العب جلسة بدون القائمة للاختبار.",
+  "Comando de descarregar o VIceMenu enviado.": "تم إرسال أمر تفريغ VIceMenu.",
+  "O mod menu não foi inicializado.": "لم يتم تهيئة قائمة التعديل.",
   "Conquista desbloqueada": "تم فتح الإنجاز",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "فشل تنزيل فتح الإصدارات: رد الخادم بـ {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "تنزيل فتح الإصدارات غير مطابق (SHA-256). لم يتم تثبيت أي شيء.",

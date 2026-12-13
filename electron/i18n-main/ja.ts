@@ -1,5 +1,18 @@
 /** Mensagens do processo principal (ja). Gerado a partir de scratchpad/mi18n/ja.json. */
 export const ja: Record<string, string> = {
+  "O jogo fechou com o VIceMenu ativo": "VIceMenu が有効な状態でゲームが閉じました",
+  "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "VIceMenu のログは、閉じた時点でメニューがゲーム内にあったことを示しています。インジェクターはポート、バージョン、アンチウイルスの組み合わせによってゲームを閉じることがあります。何かを変更する前に、メニューなしで1セッション試してください。",
+  "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log：セッション中、メニューがゲーム内にありました。",
+  "Desligue \"Abrir o mod menu com o jogo\" e jogue uma sessão sem o menu.": "「ゲームと一緒にメニューを開く」をオフにして、メニューなしでセッションをプレイしてください。",
+  "Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.": "メニューがすでに開いていた場合は、テスト前に「Mod メニュー」タブからアンロードしてください。",
+  "Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.": "メニューがあるときだけ閉じる場合は自動起動をオフのままにしてください。メニューなしでも閉じる場合は別の問題です。メニューをオフにしてこの診断に戻ってください。",
+  "Desligar o autostart do VIceMenu": "VIceMenu の自動起動をオフにする",
+  "Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.": "modMenuAutoStart = false を記録します。プレイ時にメニューが自動で入りません。",
+  "Descarregar o VIceMenu do jogo": "ゲームから VIceMenu をアンロードする",
+  "Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).": "Z-ROX.exe --unload を実行します（開いているゲームからメニューを取り除きます）。",
+  "Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.": "VIceMenu の自動起動はオフです。テストのためにメニューなしでプレイしてください。",
+  "Comando de descarregar o VIceMenu enviado.": "VIceMenu のアンロードコマンドを送信しました。",
+  "O mod menu não foi inicializado.": "モッドメニューは初期化されませんでした。",
   "Conquista desbloqueada": "実績の解除",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "エディション解除のダウンロードに失敗しました。サーバーは {v0} を返しました。",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "エディション解除のダウンロードが一致しません（SHA-256）。何もインストールされていません。",

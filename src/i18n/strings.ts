@@ -903,6 +903,7 @@ const ptBR = {
   setAchOverlay: "Aviso de conquista sobre o jogo",
   setAchOverlayHint: "Mostra a conquista no canto da tela enquanto você joga (com alguns segundos de atraso). Com o VIceStation aberto, quem avisa é o aviso interno.",
   portInstallTitle: "Instalação do port",
+  modMenuVodkaNote: "No VODKA/Vodka AMD, o menu não entra sozinho ao jogar: o injetor pode fechar o jogo nesses ports. Use o botão desta aba com o jogo aberto.",
 };
 
 export type StringKey = keyof typeof ptBR;
@@ -1793,6 +1794,7 @@ const en: Record<StringKey, string> = {
   setAchOverlay: "Achievement notice over the game",
   setAchOverlayHint: "Shows the achievement in the corner of the screen while you play (a few seconds late). With VIceStation open, the in-app notice shows instead.",
   portInstallTitle: "Port installation",
+  modMenuVodkaNote: "On VODKA/Vodka AMD the menu does not start with the game: the injector can close the game on those ports. Use this tab's button with the game open.",
 };
 
 export const dictionaries: Record<Locale, Dict> = {

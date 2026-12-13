@@ -889,4 +889,5 @@ export const ar: Record<StringKey, string> = {
   setAchOverlay: "إشعار الإنجاز فوق اللعبة",
   setAchOverlayHint: "يُظهر الإنجاز في زاوية الشاشة أثناء اللعب (بتأخير بضع ثوانٍ). وعند فتح VIceStation يُظهر الإشعار الداخلي بدلًا منه.",
   portInstallTitle: "تثبيت المنفذ",
+  modMenuVodkaNote: "في VODKA/Vodka AMD لا يبدأ القائمة مع اللعبة: قد يُغلق الحاقن اللعبة على تلك المنافذ. استخدم زر هذه التبويبة مع فتح اللعبة.",
 };

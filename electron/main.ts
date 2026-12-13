@@ -29,7 +29,7 @@ import { AchievementOverlay, overlayPayloads } from './overlay';
 import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
 import { closeMapWindow, displayRects, initMap, openMapForGame, stopMap, type MapMainDeps } from './map-main';
-import { initModMenu, modMenuLanguageChanged, modMenuThemeChanged, refreshModMenu, startModMenuForGame } from './modmenu-main';
+import { initModMenu, modMenuLanguageChanged, modMenuThemeChanged, refreshModMenu, startModMenuForGame, unloadModMenu } from './modmenu-main';
 
 // Imagem do mapa interativo (vsmap://map/image): precisa ser registrado antes do app ficar pronto.
 protocol.registerSchemesAsPrivileged([{ scheme: 'vsmap', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -447,7 +447,7 @@ function registerIpc(): void {
     const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro });
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok) openMapForGame(mapDeps);
-    if (result.ok) startModMenuForGame();
+    if (result.ok) startModMenuForGame(info.build?.port);
     if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: [path.basename(larpPaths(info.dir).larpExe)] });
     return backupNote && result.ok ? { ...result, message: result.message + backupNote + editionsNote } : editionsNote && result.ok ? { ...result, message: result.message + editionsNote } : result;
   });
@@ -849,6 +849,8 @@ function registerIpc(): void {
       gpuHighPerformance: await gpuHighPerformance(larpPaths(session.larpDir).larpExe),
       nvHeapMb: gpu?.vendor === 'NVIDIA' ? (await nvHeapStatus(larpPaths(session.larpDir).larpExe)).mb : null,
       port: info.build?.port ?? 'larpcity',
+      modMenuLogFile: path.join(process.env.VICE_STATION_MODMENU_DIR || path.join(app.getPath('userData'), 'modmenu'), 'Data', 'zrox.log'),
+      modMenuAutoStart: s.modMenuAutoStart,
     });
   });
   handle('diagnosis:log', async () => {
@@ -922,6 +924,14 @@ function registerIpc(): void {
           if (!larpUpdateDeps) throw new Error(T('Ação desconhecida.'));
           const st = await runCleanReinstall(larpUpdateDeps);
           return T('Reinstalação do LARP City {v0} iniciada. O andamento aparece no topo da página e em Atualizações.', { v0: st.version ?? '' });
+        }
+        case 'disable-modmenu-autostart':
+          updateSettings({ modMenuAutoStart: false });
+          return T('Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.');
+        case 'unload-modmenu': {
+          const r = unloadModMenu();
+          if (!r.ok) throw new Error(r.error ?? '');
+          return T('Comando de descarregar o VIceMenu enviado.');
         }
         case 'enable-test-builds':
           updateSettings({ includePrereleases: true });

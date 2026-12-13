@@ -889,4 +889,5 @@ export const zhCN: Record<StringKey, string> = {
   setAchOverlay: "游戏上方成就提示",
   setAchOverlayHint: "游玩时在屏幕角落显示成就（延迟几秒）。VIceStation 打开时由应用内提示代替。",
   portInstallTitle: "移植安装",
+  modMenuVodkaNote: "在 VODKA/Vodka AMD 上，菜单不会随游戏自动启动：注入器可能导致这些端口的游戏关闭。请在游戏打开时使用本标签页的按钮。",
 };

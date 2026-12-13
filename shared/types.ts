@@ -568,7 +568,9 @@ export type DiagnosisActionId =
   | 'open-logs'
   | 'open-game-folder'
   | 'rt-local-low'
-  | 'reinstall-larp';
+  | 'reinstall-larp'
+  | 'disable-modmenu-autostart'
+  | 'unload-modmenu';
 
 export interface DiagnosisAction {
   id: DiagnosisActionId;

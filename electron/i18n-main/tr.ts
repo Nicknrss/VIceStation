@@ -1,5 +1,18 @@
 /** Mensagens do processo principal (tr). Gerado a partir de scratchpad/mi18n/tr.json. */
 export const tr: Record<string, string> = {
+  "O jogo fechou com o VIceMenu ativo": "Oyun VIceMenu aktifken kapandı",
+  "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "VIceMenu günlüğü, kapanışta menünün oyun içinde olduğunu gösteriyor. Enjektör bazı port/sürüm/antivirüs kombinasyonlarında oyunu kapatabilir — başka bir şeyi değiştirmeden önce menusüz bir oturum deneyin.",
+  "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log: menü oturum boyunca oyunun içindeydi.",
+  "Desligue \"Abrir o mod menu com o jogo\" e jogue uma sessão sem o menu.": "\"Oyunla birlikte mod menüyü aç\"ı kapatın ve menüsüz bir oturum oynayın.",
+  "Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.": "Menü zaten açıksa testten önce Mod menü sekmesinden boşaltın.",
+  "Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.": "Yalnızca menüyle kapanıyorsa otomatik başlatmayı kapalı bırakın. Menüsüz de kapanıyorsa sorun başkadır: bu tanıya menü kapalıyken geri dönün.",
+  "Desligar o autostart do VIceMenu": "VIceMenu otomatik başlatmasını kapat",
+  "Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.": "modMenuAutoStart = false yazar; menü artık oynarken kendi başına girmez.",
+  "Descarregar o VIceMenu do jogo": "VIceMenu'yu oyundan boşalt",
+  "Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).": "Z-ROX.exe --unload çalıştırır (varsa menüyü açık oyundan kaldırır).",
+  "Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.": "VIceMenu otomatik başlatması kapalı. Test için menüsüz bir oturum oynayın.",
+  "Comando de descarregar o VIceMenu enviado.": "VIceMenu boşaltma komutu gönderildi.",
+  "O mod menu não foi inicializado.": "Mod menü başlatılmadı.",
   "Conquista desbloqueada": "Başarım açıldı",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Sürüm kilidi açma indirilemiyor: sunucu {v0} yanıtını verdi.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Sürüm kilidi açma indirmesi eşleşmiyor (SHA-256). Hiçbir şey kurulmadı.",

@@ -889,4 +889,5 @@ export const es: Record<StringKey, string> = {
   setAchOverlay: "Aviso de logro sobre el juego",
   setAchOverlayHint: "Muestra el logro en la esquina de la pantalla mientras juegas (con unos segundos de retraso). Con VIceStation abierto, avisa el aviso interno.",
   portInstallTitle: "Instalación del port",
+  modMenuVodkaNote: "En VODKA/Vodka AMD, el menú no entra solo al jugar: el inyector puede cerrar el juego en esos ports. Usa el botón de esta pestaña con el juego abierto.",
 };

@@ -1,5 +1,18 @@
 /** Mensagens do processo principal (nl). Gerado a partir de scratchpad/mi18n/nl.json. */
 export const nl: Record<string, string> = {
+  "O jogo fechou com o VIceMenu ativo": "Het spel sloot met VIceMenu actief",
+  "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "Het VIceMenu-log toont het menu in het spel bij het sluiten. De injector kan het spel sluiten bij sommige combinaties van poort, versie en antivirus — test een sessie zonder voordat je iets anders wijzigt.",
+  "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log: het menu was tijdens de sessie in het spel.",
+  "Desligue \"Abrir o mod menu com o jogo\" e jogue uma sessão sem o menu.": "Schakel \"Open het modmenu met het spel\" uit en speel een sessie zonder menu.",
+  "Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.": "Als het menu al open was, ontlaad het dan vóór het testen via het tabblad Modmenu.",
+  "Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.": "Sluit het alleen mét het menu, laat autostart dan uit. Sluit het ook zonder, dan is het probleem iets anders: kom met uitgeschakeld menu naar deze diagnose terug.",
+  "Desligar o autostart do VIceMenu": "VIceMenu-autostart uitschakelen",
+  "Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.": "Schrijft modMenuAutoStart = false; het menu komt niet meer vanzelf bij het spelen.",
+  "Descarregar o VIceMenu do jogo": "VIceMenu uit het spel ontladen",
+  "Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).": "Voert Z-ROX.exe --unload uit (verwijdert het menu uit het geopende spel, indien aanwezig).",
+  "Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.": "VIceMenu-autostart is uit. Speel een sessie zonder menu om te testen.",
+  "Comando de descarregar o VIceMenu enviado.": "Ontlading commando voor VIceMenu verzonden.",
+  "O mod menu não foi inicializado.": "Het modmenu is niet geïnitialiseerd.",
   "Conquista desbloqueada": "Prestatie ontgrendeld",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Download van de editie-ontgrendeling mislukt: de server antwoordde {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "De download van de editie-ontgrendeling komt niet overeen (SHA-256). Er is niets geïnstalleerd.",

@@ -382,5 +382,18 @@
 "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.",
 "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).",
 "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".",
-"Conquista desbloqueada"
+"Conquista desbloqueada",
+"O jogo fechou com o VIceMenu ativo",
+"O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.",
+"zrox.log: o menu estava dentro do jogo durante a sessão.",
+"Desligue \"Abrir o mod menu com o jogo\" e jogue uma sessão sem o menu.",
+"Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.",
+"Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.",
+"Desligar o autostart do VIceMenu",
+"Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.",
+"Descarregar o VIceMenu do jogo",
+"Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).",
+"Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.",
+"Comando de descarregar o VIceMenu enviado.",
+"O mod menu não foi inicializado."
 ]

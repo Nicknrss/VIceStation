@@ -889,4 +889,5 @@ export const nl: Record<StringKey, string> = {
   setAchOverlay: "Prestatie melding over het spel",
   setAchOverlayHint: "Toont de prestatie in de hoek van het scherm terwijl je speelt (enkele seconden later). Met VIceStation open meldt in plaats daarvan de interne melding.",
   portInstallTitle: "Portinstallatie",
+  modMenuVodkaNote: "Bij VODKA/Vodka AMD start het menu niet met het spel: de injector kan het spel op die poorten sluiten. Gebruik de knop van dit tabblad met het spel open.",
 };

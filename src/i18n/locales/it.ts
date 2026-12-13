@@ -889,4 +889,5 @@ export const it: Record<StringKey, string> = {
   setAchOverlay: "Avviso obiettivo sul gioco",
   setAchOverlayHint: "Mostra l'obiettivo nell'angolo dello schermo mentre giochi (con qualche secondo di ritardo). Con VIceStation aperto, avvisa invece l'avviso interno.",
   portInstallTitle: "Installazione del port",
+  modMenuVodkaNote: "Su VODKA/Vodka AMD il menu non si avvia con il gioco: l'iniettore può chiudere il gioco su quei port. Usa il pulsante di questa scheda con il gioco aperto.",
 };

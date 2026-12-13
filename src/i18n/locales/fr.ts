@@ -889,4 +889,5 @@ export const fr: Record<StringKey, string> = {
   setAchOverlay: "Avis de succès sur le jeu",
   setAchOverlayHint: "Affiche le succès dans le coin de l'écran pendant que vous jouez (avec quelques secondes de retard). Avec VIceStation ouvert, c'est l'avis interne qui prévient.",
   portInstallTitle: "Installation du port",
+  modMenuVodkaNote: "Sur VODKA/Vodka AMD, le menu ne démarre pas avec le jeu : l'injecteur peut fermer le jeu sur ces ports. Utilisez le bouton de cet onglet avec le jeu ouvert.",
 };
