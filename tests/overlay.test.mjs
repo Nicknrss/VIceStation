@@ -64,10 +64,12 @@ describe('Overlay de conquistas: preferência', () => {
       await page.click('[data-testid="settings-tab-play"]');
       await page.waitForSelector('[data-testid="achievement-overlay"]');
       assert.equal(await page.locator('[data-testid="achievement-overlay"]').isChecked(), true);
-      await page.uncheck('[data-testid="achievement-overlay"]');
+      // Clique + espera (não uncheck/check): a caixa é controlada pelo settings do processo
+      // principal, e a ida-e-volta do IPC pode passar da janela de verificação do Playwright na CI.
+      await page.click('[data-testid="achievement-overlay"]');
       await page.waitForFunction(() => document.querySelector('[data-testid="achievement-overlay"]') && !document.querySelector('[data-testid="achievement-overlay"]').checked);
       assert.equal(readSettings(userData).achievementOverlay, false);
-      await page.check('[data-testid="achievement-overlay"]');
+      await page.click('[data-testid="achievement-overlay"]');
       await page.waitForFunction(() => document.querySelector('[data-testid="achievement-overlay"]')?.checked);
       assert.equal(readSettings(userData).achievementOverlay, true);
       assert.deepEqual(errors, []);
