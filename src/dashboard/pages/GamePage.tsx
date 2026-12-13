@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { EditionsState, ExeResult } from "../../../shared/types";
+import { PORT_NAMES, type EditionsState, type ExeResult } from "../../../shared/types";
 import { api, errorMessage } from "../../api";
 import { LarpPicker, ProfilePicker } from "../../components/LarpPicker";
 import { useApp } from "../../state/AppContext";
@@ -95,8 +95,8 @@ export function GamePage() {
       </article>
 
       <article className="settings-card" data-testid="larp-card">
-        <div className="eyebrow">LARP CITY</div>
-        <h2>{t("larpSection")}</h2>
+        <div className="eyebrow">{PORT_NAMES[info?.build?.port ?? settings.larpPort ?? 'larpcity'].toUpperCase()}</div>
+        <h2>{t("portInstallTitle")}</h2>
         <LarpPicker info={info} onInfo={larp.setInfo} />
         {info?.build && (
           <div className="hardware-grid">

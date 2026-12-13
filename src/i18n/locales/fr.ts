@@ -888,4 +888,5 @@ export const fr: Record<StringKey, string> = {
   edDocs: "Comment ça marche (page Otter Larp Unlocker)",
   setAchOverlay: "Avis de succès sur le jeu",
   setAchOverlayHint: "Affiche le succès dans le coin de l'écran pendant que vous jouez (avec quelques secondes de retard). Avec VIceStation ouvert, c'est l'avis interne qui prévient.",
+  portInstallTitle: "Installation du port",
 };

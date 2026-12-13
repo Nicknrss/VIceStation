@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ControlsInfo, ControlsPatch } from '../../../shared/types';
+import { PORT_NAMES, type ControlsInfo, type ControlsPatch } from '../../../shared/types';
+import { VODKA_ACTION_GROUPS, vodkaActionLabel } from '../../../shared/vodka/controls';
 import type { StringKey } from '../../i18n';
 import { api, errorMessage } from '../../api';
 import { GamepadTester } from '../../components/GamepadTester';
 import { ACTION_GROUPS, actionAbout, actionGroupTitle, actionLabel, keyFromEvent, keyFromMouse, prettyKeys } from '../../i18n/larpControls';
 import { useApp } from '../../state/AppContext';
-import { useGameStatus, useLarpInfo } from '../../state/useGame';
+import { useGameStatus } from '../../state/useGame';
 import { askConfirm } from '../../components/ConfirmDialog';
 
 type Choice = [value: string, label: StringKey];
@@ -36,42 +37,16 @@ const ON_OFF_AUTO: Choice[] = [
 ];
 
 /**
- * Controles do LARP City (os mesmos do F10 → Controles): modo teclado/controle, ícones dos botões,
- * mouse, teclas do teclado e mouse, DualSense e um teste do controle.
+ * Controles dos três ports, como o F10 → Controles os grava: modo teclado/controle, ícones dos
+ * botões, mouse, teclas do teclado e mouse, DualSense e um teste do controle.
+ * O LARP City guarda em controls.ini + menu_style.ini; o VODKA/Vodka AMD, em bindings.ini
+ * (na pasta do jogo) + menu_style.ini — a tela é a mesma, quem muda é o arquivo gravado.
  */
-/** No VODKA os controles são os dele (bindings.ini, editados no jogo em F10 → Controls): o editor abaixo é do LARP City. */
 export function ControlsPage() {
-  const larp = useLarpInfo();
-  if (larp.info?.build?.port && larp.info.build.port !== 'larpcity') return <VodkaControls />;
-  return <LarpControls />;
+  return <ControlsEditor />;
 }
 
-function VodkaControls() {
-  const { t } = useApp();
-  return (
-    <article className="settings-card" data-testid="vodka-controls">
-      <div className="eyebrow">VODKA</div>
-      <h2>{t('vodkaControlsTitle')}</h2>
-      <p className="muted-note">{t('vodkaControlsText')}</p>
-      <ul className="vodka-keys">
-        <li>
-          <kbd>F10</kbd> {t('vodkaKeyF10')}
-        </li>
-        <li>
-          <kbd>F9</kbd> {t('vodkaKeyF9')}
-        </li>
-        <li>
-          <kbd>F6</kbd> {t('vodkaKeyF6')}
-        </li>
-        <li>
-          <kbd>Alt</kbd>+<kbd>Enter</kbd> {t('vodkaKeyAltEnter')}
-        </li>
-      </ul>
-    </article>
-  );
-}
-
-function LarpControls() {
+function ControlsEditor() {
   const { t, settings, locale } = useApp();
   const status = useGameStatus();
   const running = !!status?.running;
@@ -172,6 +147,12 @@ function LarpControls() {
   }
 
   const disabled = busy || running || !info;
+  const isVodka = !!info && info.port !== 'larpcity';
+  const groups = isVodka ? VODKA_ACTION_GROUPS : ACTION_GROUPS;
+  const labelOf = (key: string) => (isVodka ? vodkaActionLabel(key) : actionLabel(key, locale));
+  const sensitivityChoices = isVodka
+    ? [...new Set([info?.options.sensitivity, '0.045', '0.09', '0.135', '0.25', '0.5', '0.75', '1', '1.5', '2', '3'].filter(Boolean) as string[])].sort((a, b) => Number(a) - Number(b))
+    : ['1', '0.25', '0.5', '0.75', '1.25', '1.5', '2', '3'];
   const select = (field: 'menu' | 'options', key: string, choices: Choice[] | string[], testId?: string) => (
     <select
       value={info?.[field][key] ?? ''}
@@ -198,12 +179,17 @@ function LarpControls() {
       {control}
     </div>
   );
-  const profileLabel = info ? t(info.profile === 'classic' ? 'ctlProfileClassic' : info.profile === 'modern' ? 'ctlProfileModern' : 'ctlProfileCustom') : '…';
+  const profileLabel = !info ? '…' : isVodka ? PORT_NAMES[info.port] : t(info.profile === 'classic' ? 'ctlProfileClassic' : info.profile === 'modern' ? 'ctlProfileModern' : 'ctlProfileCustom');
 
   return (
     <div data-testid="controls-page">
       <article className="settings-card">
         <p className="path-line">{info ? `${info.controlsFile} · ${info.menuFile}` : '…'}</p>
+        {isVodka && (
+          <p className="muted-note">
+            <kbd>F10</kbd> {t('vodkaKeyF10')} · <kbd>F9</kbd> {t('vodkaKeyF9')} · <kbd>F6</kbd> {t('vodkaKeyF6')} · <kbd>Alt</kbd>+<kbd>Enter</kbd> {t('vodkaKeyAltEnter')}
+          </p>
+        )}
         {running && <div className="inline-result error">{t('ctlRunning')}</div>}
         {msg && (
           <div className={`inline-result ${msg.ok ? 'ok' : 'error'}`} data-testid="ctl-result">
@@ -235,9 +221,9 @@ function LarpControls() {
           <article className="settings-card">
             <h2>{t('ctlMouseTitle')}</h2>
             <div className="gs-list">
-              {row(t('ctlSensitivity'), t('ctlSensitivityHint'), select('options', 'sensitivity', ['1', '0.25', '0.5', '0.75', '1.25', '1.5', '2', '3'], 'ctl-sensitivity'))}
+              {row(t('ctlSensitivity'), t('ctlSensitivityHint'), select('options', 'sensitivity', sensitivityChoices, 'ctl-sensitivity'))}
               {row(t('ctlInvertY'), t('ctlInvertYHint'), select('options', 'invert_y', [['0', 'ctlOff'], ['1', 'ctlOn']]))}
-              {row(t('ctlWheelInvert'), t('ctlWheelInvertHint'), select('options', 'wheel_invert', [['0', 'ctlOff'], ['1', 'ctlOn']]))}
+              {!isVodka && row(t('ctlWheelInvert'), t('ctlWheelInvertHint'), select('options', 'wheel_invert', [['0', 'ctlOff'], ['1', 'ctlOn']]))}
               {row(t('ctlKeyboardDriving'), t('ctlKeyboardDrivingHint'), select('options', 'keyboard_driving', [['1', 'ctlOn'], ['0', 'ctlOff']]))}
               {row(t('ctlAutoCenter'), t('ctlAutoCenterHint'), select('options', 'vehicle_auto_center', [['1', 'ctlOn'], ['auto', 'ctlAuto'], ['0', 'ctlOff']]))}
             </div>
@@ -252,18 +238,20 @@ function LarpControls() {
               <h2>{t('ctlKeysTitle')}</h2>
               <div className="muted-note">{t('ctlKeysHint', { profile: profileLabel })}</div>
             </div>
-            <div className="button-row">
-              <button className="button secondary" disabled={disabled || info?.profile === 'classic'} onClick={async () => (await askConfirm(t('ctlPresetConfirm', { name: t('ctlProfileClassic') }))) && void save({ profile: 'classic' })} data-testid="ctl-classic">
-                {t('ctlProfileClassic')}
-              </button>
-              <button className="button text" disabled={disabled || info?.profile === 'modern'} onClick={async () => (await askConfirm(t('ctlPresetConfirm', { name: t('ctlProfileModern') }))) && void save({ profile: 'modern' })}>
-                {t('ctlProfileModern')}
-              </button>
-            </div>
+            {!isVodka && (
+              <div className="button-row">
+                <button className="button secondary" disabled={disabled || info?.profile === 'classic'} onClick={async () => (await askConfirm(t('ctlPresetConfirm', { name: t('ctlProfileClassic') }))) && void save({ profile: 'classic' })} data-testid="ctl-classic">
+                  {t('ctlProfileClassic')}
+                </button>
+                <button className="button text" disabled={disabled || info?.profile === 'modern'} onClick={async () => (await askConfirm(t('ctlPresetConfirm', { name: t('ctlProfileModern') }))) && void save({ profile: 'modern' })}>
+                  {t('ctlProfileModern')}
+                </button>
+              </div>
+            )}
           </div>
           {capture && (
             <div className="inline-result ok capture-banner" data-testid="ctl-capturing">
-              {t('ctlPressKey', { action: actionLabel(capture.key, locale) })}
+              {t('ctlPressKey', { action: labelOf(capture.key) })}
               <button className="button text" data-capture-cancel onClick={() => setCapture(null)}>
                 {t('ctlCancel')}
               </button>
@@ -271,18 +259,18 @@ function LarpControls() {
           )}
           {/* Um grupo de ações por vez, escolhido nos chips; as linhas ficam em duas colunas em telas largas. */}
           <div className="gs-subtabs" role="radiogroup" aria-label={t('ctlKeysTitle')}>
-            {ACTION_GROUPS.map(g => (
+            {groups.map(g => (
               <button key={g.id} type="button" role="radio" aria-checked={group === g.id} className={`gs-chip${group === g.id ? ' active' : ''}`} onClick={() => setGroup(g.id)} data-testid={`ctl-group-${g.id}`}>
                 {actionGroupTitle(g.id, locale)} <span className="gs-chip-n">{g.keys.length}</span>
               </button>
             ))}
           </div>
-          {ACTION_GROUPS.filter(g => g.id === group).map(g => (
+          {groups.filter(g => g.id === group).map(g => (
             <div key={g.id} className="gs-list bind-grid">
               {g.keys.map(k => (
                 <div key={k} className={`gs-row bind-row${capture?.key === k ? ' dirty' : ''}`} data-testid={`bind-${k}`}>
                   <div className="gs-text" title={actionAbout(k)}>
-                    <strong>{actionLabel(k, locale)}</strong>
+                    <strong>{labelOf(k)}</strong>
                     <span className="gs-meta">
                       <code>{k}</code>
                     </span>

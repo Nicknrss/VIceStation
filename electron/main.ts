@@ -631,7 +631,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
-      await writeControls(ctx.dir, validateControlsPatch(patch));
+      await writeControls(ctx.dir, validateControlsPatch(patch, larpPaths(ctx.dir).port));
       return readControls(ctx.dir);
     }),
   );

@@ -4,6 +4,7 @@
 
 ### Added
 - **Achievement notice over the game.** When an achievement is detected while you play (or with VIceStation minimized), a small dark card appears in the corner of the screen — achievement name, "Achievement unlocked" and its gamerscore — without stealing focus from the game. Detection keeps its few-seconds delay (it reads what LARP reports), and it also catches up: VIceStation re-reads your save files (`achievements.txt` and `play.log`) when it opens and when you start playing again, so achievements unlocked while the app was closed are registered, and mapping a pending Xbox ID celebrates it the same way. Turn it off in **Settings → Playing** ("Achievement notice over the game").
+- **The interface adapts to your port, and achievements work on every port.** **My game** now names the installed port (LARP City, Vodka Nvidia or Vodka AMD) instead of always saying LARP City. **Controls** is the same editor on every port — tabs for General, Keys, DualSense and the controller test — writing to each port's own files (`controls.ini` on LARP City, `bindings.ini` in the game folder on VODKA/Vodka AMD, byte-for-byte the format the VODKA launcher uses, with unknown lines preserved). Achievement detection (including the over-game notice) reads the same save/log files on all three ports.
 
 ## 2.9.0 (2026-12-13)
 

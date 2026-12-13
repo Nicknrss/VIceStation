@@ -301,3 +301,20 @@ describe('detecção automática (play.log)', () => {
     }
   });
 });
+
+describe('detecção em todos os ports (VODKA)', () => {
+  test('pasta do VODKA: play.log.err e achievements.txt alternativo contam como o save', () => {
+    const dir = tempDir('vodka-ach');
+    const ud = tempDir('ud-vodka-ach');
+    fs.writeFileSync(path.join(dir, 'vodka.exe'), 'x');
+    fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log.err'), logLine('2026-12-10T09:00:00.5Z', '12', 100));
+    fs.writeFileSync(path.join(dir, 'data', 'achievements.txt'), '50\t100\n');
+    const r = watch.scanPlayLog(dir, ud, new Date('2026-12-10T10:00:00Z'));
+    assert.deepEqual(r.pendingAdded, ['12', '50']);
+    const assigned = store.assignXboxId(ud, '12', 'baited-my-tackle');
+    assert.deepEqual(assigned.newly, ['baited-my-tackle']);
+    assert.equal(store.assignXboxId(ud, '50', 'trust').newly.length, 1);
+  });
+});

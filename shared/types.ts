@@ -583,11 +583,13 @@ export interface DiagnosisAction {
 export type ControlsProfile = 'classic' | 'modern' | 'custom';
 
 export interface ControlsInfo {
+  /** Port da instalação: define onde as opções vivem (controls.ini no LARP City, bindings.ini no VODKA). */
+  port: LarpPort;
   controlsFile: string;
   controlsExists: boolean;
   menuFile: string;
   profile: ControlsProfile;
-  /** Tecla(s) efetiva(s) de cada ação do controls.ini (ex.: "F, E" ou "none"). */
+  /** Tecla(s) efetiva(s) de cada ação (controls.ini no LARP City; bindings.ini no VODKA: "F, E" ou "none"). */
   bindings: Record<string, string>;
   /** sensitivity, invert_y, wheel_invert, vehicle_auto_center, keyboard_driving. */
   options: Record<string, string>;

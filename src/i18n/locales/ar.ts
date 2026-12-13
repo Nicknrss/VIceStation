@@ -888,4 +888,5 @@ export const ar: Record<StringKey, string> = {
   edDocs: "كيف يعمل (صفحة Otter Larp Unlocker)",
   setAchOverlay: "إشعار الإنجاز فوق اللعبة",
   setAchOverlayHint: "يُظهر الإنجاز في زاوية الشاشة أثناء اللعب (بتأخير بضع ثوانٍ). وعند فتح VIceStation يُظهر الإشعار الداخلي بدلًا منه.",
+  portInstallTitle: "تثبيت المنفذ",
 };

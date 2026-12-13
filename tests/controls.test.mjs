@@ -14,6 +14,7 @@ import { cleanup, gsTab, launch, makeFakeLarp, navigate, safeClose, tempDir, aut
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const c = require(path.join(ROOT, 'build/electron/controls.js'));
+const vb = require(path.join(ROOT, 'build/electron/vodka-bindings.js'));
 
 after(cleanup);
 
@@ -227,6 +228,80 @@ describe('páginas Controles e Visão geral', () => {
       const st = await page.evaluate(() => window.viceStation.getGameStatus());
       assert.equal(st.running, false);
       assert.equal(st.lastExit.stoppedByUser, true);
+    } finally {
+      await safeClose(app);
+    }
+  });
+});
+
+describe('Controles do VODKA (bindings.ini, mesmo editor)', () => {
+  const VODKA_INI = '# editado no jogo\r\nEnabled = 1\r\nSensitivity = 0.25\r\nPrompts = xbox\r\nInvertY = 1\r\nMoveUp = W\r\nHorn = H\r\nCustomThing = keep-me\r\n';
+
+  function vodkaWith(bindingsText) {
+    const dir = tempDir('vodka-ctl');
+    fs.writeFileSync(path.join(dir, 'vodka.exe'), 'x');
+    const game = tempDir('jogo-vodka-ctl');
+    fs.writeFileSync(path.join(dir, 'game-dir.txt'), `${game}\r\n`, 'utf8');
+    if (bindingsText !== undefined) fs.writeFileSync(path.join(game, 'bindings.ini'), bindingsText, 'utf8');
+    const title = path.join(dir, 'data', '7952987A');
+    fs.mkdirSync(title, { recursive: true });
+    fs.writeFileSync(path.join(title, 'menu_style.ini'), 'ds_lightbar = off\n', 'utf8');
+    return { dir, game, bindingsFile: path.join(game, 'bindings.ini') };
+  }
+
+  test('bindings.ini: parse dos campos e ações, padrões com backfill, extras preservados ao gravar', () => {
+    const s = vb.parseVodkaBindings(VODKA_INI);
+    assert.equal(s.sensitivity, 0.25);
+    assert.equal(s.prompts, 'xbox');
+    assert.equal(s.invertY, true);
+    assert.equal(s.keys.MoveUp.join(','), 'W');
+    assert.equal(s.keys.Horn.join(','), 'H');
+    assert.equal(s.keys.RT.join(','), 'Mouse1', 'ação ausente ganha o padrão');
+    assert.deepEqual(s.extras, ['CustomThing = keep-me']);
+    const out = vb.formatVodkaBindings(s);
+    assert.match(out, /CustomThing = keep-me/);
+    assert.match(out, /MoveUp = W/);
+    assert.equal(vb.parseVodkaBindings(out).keys.MoveUp.join(','), 'W', 'ida e volta estável');
+  });
+
+  test('readControls/writeControls de pasta do VODKA gravam no bindings.ini da pasta do jogo', async () => {
+    const { dir, bindingsFile } = vodkaWith(VODKA_INI);
+    const info = c.readControls(dir);
+    assert.equal(info.port, 'vodka');
+    assert.equal(info.controlsFile, bindingsFile);
+    assert.equal(info.bindings.MoveUp, 'W');
+    assert.equal(info.bindings.RT, 'Mouse1');
+    assert.equal(info.options.sensitivity, '0.25');
+    assert.equal(info.options.invert_y, '1');
+    assert.equal(info.menu.prompts, 'xbox', 'prompts vem do bindings.ini');
+
+    await c.writeControls(dir, c.validateControlsPatch({ bindings: { MoveUp: 'T', Horn: 'H, N' }, options: { sensitivity: '0.5', invert_y: '0' }, menu: { prompts: 'playstation', ds_lightbar: 'red' } }, 'vodka'));
+    const text = fs.readFileSync(bindingsFile, 'utf8');
+    assert.match(text, /MoveUp = T/);
+    assert.match(text, /Horn = N/, 'ação de uma tecla só fica com a última');
+    assert.match(text, /Sensitivity = 0\.5/);
+    assert.match(text, /Prompts = playstation/);
+    assert.match(text, /CustomThing = keep-me/, 'linha desconhecida preservada');
+    const menu = fs.readFileSync(path.join(dir, 'data', '7952987A', 'menu_style.ini'), 'utf8');
+    assert.match(menu, /ds_lightbar = red/);
+    assert.doesNotMatch(menu, /prompts/, 'prompts do VODKA mora no bindings.ini');
+
+    assert.throws(() => c.validateControlsPatch({ bindings: { MoveUp: 'tecla errada!' } }, 'vodka'), /Tecla inválida/);
+    assert.throws(() => c.validateControlsPatch({ options: { sensitivity: '99' } }, 'vodka'), /Valor inválido/);
+    assert.throws(() => c.validateControlsPatch({ bindings: { move_up: 'T' } }, 'vodka'), /Ação desconhecida/);
+  });
+
+  test('página Controles no VODKA: mesmo editor, com as ações do bindings.ini', { timeout: 90000 }, async () => {
+    const { dir } = vodkaWith(VODKA_INI);
+    const { app, page, errors } = await launch(seedUserData(dir), { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
+    try {
+      await navigate(page, 'controls', 'Controles');
+      await page.waitForSelector('[data-testid="ctl-tabs"]');
+      assert.equal(await page.locator('[data-testid="vodka-controls"]').count(), 0);
+      await page.click('[data-testid="ctl-tab-keys"]');
+      await page.waitForSelector('[data-testid="bind-value-MoveUp"]');
+      assert.equal(await page.locator('[data-testid="bind-value-MoveUp"]').innerText(), 'W');
+      assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);
     }

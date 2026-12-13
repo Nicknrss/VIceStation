@@ -59,9 +59,15 @@ function readText(file: string): string | null {
  */
 export function scanPlayLog(larpDir: string, userData: string, now = new Date()): DetectResult | null {
   const events: DetectedEvent[] = [];
-  const log_ = readText(larpPaths(larpDir).playLog);
-  if (log_ && LINE.test(log_)) events.push(...parseAchievementLines(log_));
-  const file = readText(path.join(larpDir, 'data', TITLE_ID, 'achievements.txt'));
+  // Todos os ports gravam logs\play.log (o VIceStation junta a saída do vodka.exe ali também);
+  // o log de erros do motor (play.log.err) entra junto para o VODKA não ficar de fora.
+  for (const name of ['play.log', 'play.log.err']) {
+    const text = readText(path.join(larpPaths(larpDir).logsDir, name));
+    if (text && LINE.test(text)) events.push(...parseAchievementLines(text));
+  }
+  // O arquivo do save: data\<TITLE>\achievements.txt (proposta #3313); sem ele, data\achievements.txt.
+  let file = readText(path.join(larpDir, 'data', TITLE_ID, 'achievements.txt'));
+  if (!file) file = readText(path.join(larpDir, 'data', 'achievements.txt'));
   if (file) for (const id of parseAchievementsFile(file)) events.push({ xboxId: id, percent: 100, at: now.toISOString(), once: true });
   if (!events.length) return null;
   const result = applyDetected(userData, events);

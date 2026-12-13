@@ -414,9 +414,10 @@ describe('VODKA na interface', { timeout: 300000 }, () => {
       assert.equal(cfg.paths.dataDir, path.join(vodkaDir, 'data'));
       assert.deepEqual(fs.readdirSync(parent).sort(), ['Larp NVIDIA', 'VODKA'], 'sem temporários');
 
-      // Controles: no VODKA aparece a explicação, não o editor do LARP City.
+      // Controles: o mesmo editor do LARP City, gravando no bindings.ini do VODKA.
       await navigate(page, 'controls', 'Controles');
-      await page.waitForSelector('[data-testid="vodka-controls"]');
+      await page.waitForSelector('[data-testid="ctl-tabs"]');
+      assert.equal(await page.locator('[data-testid="vodka-controls"]').count(), 0);
       assert.deepEqual(errors, [], errors.join('\n'));
     } finally {
       await safeClose(app);
@@ -455,7 +456,8 @@ describe('VODKA na interface', { timeout: 300000 }, () => {
       assert.deepEqual(vodkaMod.missingRuntimes(rdnaDir), [], 'componentes do RDNA (Shaders, D3D12, FSR, SDL3)');
       assert.deepEqual(fs.readdirSync(parent).sort(), ['Larp NVIDIA', 'Vodka AMD'], 'sem temporários');
       await navigate(page, 'controls', 'Controles');
-      await page.waitForSelector('[data-testid="vodka-controls"]');
+      await page.waitForSelector('[data-testid="ctl-tabs"]');
+      assert.equal(await page.locator('[data-testid="vodka-controls"]').count(), 0);
       assert.deepEqual(errors, [], errors.join('\n'));
     } finally {
       await safeClose(app);
