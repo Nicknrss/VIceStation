@@ -371,13 +371,25 @@ async function fetchGithubWeb(base: string, htmlBase: string, web: WebCache): Pr
   const raw: GhRelease[] = [];
   for (const [tag, entry] of wanted) {
     const cached = web[tag];
-    if (cached && (!entry || cached.updated === entry.updated)) {
+    // Cache sem nenhum arquivo não vale como leitura: uma resposta vazia transitória do
+    // expanded_assets gravada aqui apagava a build FULL da tag até a data mudar ("Build FULL
+    // não encontrada na release escolhida", raro e persistente). Vazio se relê na próxima vez.
+    if (cached && cached.release.assets?.length && (!entry || cached.updated === entry.updated)) {
       next[tag] = cached;
       raw.push({ ...cached.release, prerelease: tag !== stable && cached.release.prerelease });
       continue;
     }
     const assetsHtml = await getText(`${base}/releases/expanded_assets/${encodeURIComponent(tag)}`, true);
     if (assetsHtml === null) continue;
+    const assets = parseExpandedAssets(assetsHtml, base);
+    if (!assets.length) {
+      // Página sem arquivos: não grava o vazio; se já havia leitura boa, ela fica valendo.
+      if (cached?.release.assets?.length) {
+        next[tag] = cached;
+        raw.push({ ...cached.release, prerelease: tag !== stable && cached.release.prerelease });
+      }
+      continue;
+    }
     let title = entry?.title ?? null;
     let published = entry?.updated ?? null;
     let notes = entry?.notes ?? '';
@@ -393,14 +405,15 @@ async function fetchGithubWeb(base: string, htmlBase: string, web: WebCache): Pr
       published_at: published,
       body: notes,
       html_url: `${htmlBase}/releases/tag/${encodeURIComponent(tag)}`,
-      assets: parseExpandedAssets(assetsHtml, base),
+      assets,
     };
     next[tag] = { updated: entry?.updated ?? published ?? '', release };
     raw.push(release);
   }
-  // Releases antigas que saíram das páginas continuam disponíveis pelo que já foi lido.
+  // Releases antigas que saíram das páginas continuam disponíveis pelo que já foi lido
+  // (menos as leituras vazias, que se perdem de uma vez em vez de voltar para sempre).
   for (const [tag, c] of Object.entries(web)) {
-    if (!next[tag] && !/linux/i.test(tag)) {
+    if (!next[tag] && !/linux/i.test(tag) && c.release.assets?.length) {
       next[tag] = c;
       raw.push({ ...c.release, prerelease: tag !== stable && isTest(tag, c.release.name ?? '') });
     }

@@ -46,7 +46,7 @@ export async function launch(userData, extraEnv = {}) {
     args: [ROOT, '--lang=pt-BR'],
     // A atualização automática do LARP fica fora dos testes, menos nos que a ligam com um atraso curto.
     // O mapa que vem com o app também (os testes partem sem mapa), menos nos que passam VICE_STATION_MAP_DIR.
-    env: { ...process.env, VICE_STATION_USER_DATA: userData, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '3600000', VICE_STATION_MAP_DIR: path.join(userData, 'no-bundled-map'), ...extraEnv },
+    env: { ...process.env, VICE_STATION_USER_DATA: userData, VICE_STATION_TEST_DISABLE_THROTTLING: '1', VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '3600000', VICE_STATION_MAP_DIR: path.join(userData, 'no-bundled-map'), ...extraEnv },
     timeout: 30000,
   });
   running.add(app);
@@ -133,7 +133,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
  * releases/expanded_assets/<tag>, releases/tag/<tag>) a partir de releases no formato da API.
  * Devolve true se respondeu. feedLimit imita o feed do GitHub, que só traz as mais recentes.
  */
-export function serveGithubWeb(req, res, releases, { feedLimit = 10, noLatest = false } = {}) {
+export function serveGithubWeb(req, res, releases, { feedLimit = 10, noLatest = false, emptyAssetsFor = [] } = {}) {
   const url = req.url.split('?')[0];
   const list = releases.filter(r => !r.draft).sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''));
   const byTag = tag => list.find(r => r.tag_name === decodeURIComponent(tag));
@@ -166,6 +166,8 @@ export function serveGithubWeb(req, res, releases, { feedLimit = 10, noLatest = 
   if (m) {
     const r = byTag(m[1]);
     if (!r) return res.writeHead(404).end(), true;
+    // emptyAssetsFor imita uma resposta transitória sem arquivos (cache envenenado).
+    if (emptyAssetsFor.includes(r.tag_name)) return res.writeHead(200, { 'Content-Type': 'text/html' }).end('<ul></ul>'), true;
     const items = r.assets.map(a =>
       `<li class="Box-row"><a href="${esc(a.browser_download_url)}"><span>${esc(a.name)}</span></a>` +
       `${a.digest ? `<span class="Truncate-text">${esc(a.digest)}</span>` : ''}<span class="color-fg-muted">${a.size} Bytes</span></li>`).join('');

@@ -80,6 +80,23 @@ describe('releases do LARP', () => {
     fs.rmSync(path.dirname(cache), { recursive: true, force: true });
   });
 
+  test('expanded_assets vazio uma vez não apaga a build FULL da tag nas próximas consultas', async () => {
+    ALL = [rel('v1.3.0', false, '2026-12-01T00:00:00Z')];
+    const cache = path.join(tempDir('rel'), 'c.json');
+    opts = { emptyAssetsFor: ['v1.3.0'] };
+    const bad = await fetchReleases(cache);
+    assert.ok(!bad.releases.some(x => x.tag === 'v1.3.0'), 'sem arquivos, a release não aparece');
+    // A leitura seguinte (servidor são de novo) busca os arquivos de novo em vez de reusar o vazio.
+    opts = {};
+    hits.length = 0;
+    const good = await fetchReleases(cache);
+    const stable = good.releases.find(x => x.tag === 'v1.3.0');
+    assert.ok(stable, 'a release volta com arquivos');
+    assert.ok(pickFull(good.releases, 'AMD', false), 'build FULL escolhível de novo');
+    assert.ok(hits.some(h => h.includes('/expanded_assets/v1.3.0')), 'arquivos relidos, não o vazio do cache');
+    fs.rmSync(path.dirname(cache), { recursive: true, force: true });
+  });
+
   test('a build de teste mais recente de um fabricante na página 2 ou 3 (fora das 10 últimas) é encontrada', async () => {
     // Como no GitHub real em 12/2026: as 10 últimas são rc da 1.3.1 de NVIDIA, Arc e Linux; a da AMD está na página 2.
     const amdRc = rel('v1.3.1-amd-rc.3', true, '2026-12-08T00:00:00Z');

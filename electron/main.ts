@@ -61,6 +61,13 @@ import { compareVersions, pickFull } from '../shared/versions';
 const isDev = process.argv.includes('--dev');
 const DEV_URL = 'http://localhost:5173';
 
+// Testes: a janela fica fora de vista no runner e o Chromium freia os timers da página
+// (a gravação de combinação de controle parava de andar). Só com a env dos testes.
+if (process.env.VICE_STATION_TEST_DISABLE_THROTTLING) {
+  app.commandLine.appendSwitch('disable-background-timer-throttling');
+  app.commandLine.appendSwitch('disable-renderer-backgrounding');
+}
+
 // Pasta de dados fixa em %APPDATA%\vice-station, independente do nome exibido (productName "VIceStation"):
 // trocar o nome do produto nunca pode mudar onde ficam configurações, logs e backups.
 // Nos testes automatizados, VICE_STATION_USER_DATA isola os dados sem tocar nos reais do usuário.
