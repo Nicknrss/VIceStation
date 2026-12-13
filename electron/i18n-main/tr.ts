@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (tr). Gerado a partir de scratchpad/mi18n/tr.json. */
 export const tr: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Sürüm kilidi açma indirilemiyor: sunucu {v0} yanıtını verdi.",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Sürüm kilidi açma indirmesi eşleşmiyor (SHA-256). Hiçbir şey kurulmadı.",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Sürüm kilidi açma dosyalarından biri eşleşmiyor (SHA-256). Hiçbir şey kurulmadı.",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "Kilidi açma dosyaları port klasörüne yazılamıyor. Oyunu kapatıp yeniden deneyin ({v0}).",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "Sürüm paketleri açık ama bu port klasöründe kilidi açma eksik: Oyunun bölümünü açıp \"Sürüm kilidi açmayı kur\" öğesini kullanın.",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "Efsanevi başarım, diğerlerinin hepsi açıldığında kendiliğinden açılır.",
   "Esta conquista não está mais pendente.": "Bu başarım artık beklemede değil.",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "Bu başarım zaten oyundaki {v0} numarasına karşılık geliyor.",

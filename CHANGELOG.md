@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.9.0 (2026-12-13)
+
+### Added
+- **Xbox edition packs you bought can now be turned on.** Players with the Xbox game files report that the **Ultimate Edition Upgrade** and **Vintage Vice City Pack** bonuses don't show up, because LARP runs offline and can't confirm an Xbox purchase. In **My game → Editions bought on Xbox** you turn on only the packs you bought (each has its own switch, both off by default): VIceStation records their Store IDs in `bin\mods\durables.txt` and in `LARP_OWNED` in `user.env` (for builds that read it), and installs the **UE + VCC Otter Larp Unlocker** v1.0.0, checked by SHA-256 file by file. Turning a pack off comments its code out again, `larp.exe` is never changed, and Store IDs you added to durables.txt by hand are kept.
+
 ## 2.8.0 (2026-12-12)
 
 ### Added

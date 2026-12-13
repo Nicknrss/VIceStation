@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (ru). Gerado a partir de scratchpad/mi18n/ru.json. */
 export const ru: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Не удалось скачать разблокировку изданий: сервер ответил {v0}.",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Скачивание разблокировки изданий не совпадает (SHA-256). Ничего не установлено.",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Один из файлов разблокировки изданий не совпадает (SHA-256). Ничего не установлено.",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "Не удалось записать файлы разблокировки в папку порта. Закройте игру и попробуйте снова ({v0}).",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "Пакеты изданий включены, но разблокировка в этой папке порта неполная: откройте «Моя игра» и используйте «Установить разблокировку изданий».",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "Мифическое достижение открывается само, когда открыты все остальные.",
   "Esta conquista não está mais pendente.": "Это достижение больше не ждёт сопоставления.",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "Это достижение уже соответствует № {v0} в игре.",

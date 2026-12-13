@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (ko). Gerado a partir de scratchpad/mi18n/ko.json. */
 export const ko: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "에디션 언록 다운로드 실패: 서버가 {v0} 응답을 보냈습니다.",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "에디션 언록 다운로드가 일치하지 않습니다(SHA-256). 아무것도 설치되지 않았습니다.",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "에디션 언록 파일 중 하나가 일치하지 않습니다(SHA-256). 아무것도 설치되지 않았습니다.",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "언록 파일을 포트 폴더에 쓸 수 없습니다. 게임을 닫고 다시 시도하세요({v0}).",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "에디션 팩이 켜져 있지만 이 포트 폴더에서는 언록이 완성되지 않았습니다. '내 게임'을 열고 \"에디션 언록 설치\"를 사용하세요.",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "신화 업적은 나머지가 모두 잠금 해제되면 자동으로 잠금 해제됩니다.",
   "Esta conquista não está mais pendente.": "이 업적은 더 이상 확인 대기 중이 아닙니다.",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "이 업적은 이미 게임 번호 {v0}에 해당합니다.",

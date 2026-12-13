@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (es). Gerado a partir de scratchpad/mi18n/es.json. */
 export const es: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Error al descargar el desbloqueo de ediciones: el servidor respondió {v0}.",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "La descarga del desbloqueo de ediciones no coincide (SHA-256). No se instaló nada.",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Uno de los archivos del desbloqueo de ediciones no coincide (SHA-256). No se instaló nada.",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "No se pudieron escribir los archivos del desbloqueo en la carpeta del port. Cierra el juego y vuelve a intentarlo ({v0}).",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "Los packs de edición están activados, pero el desbloqueo no está completo en esta carpeta del port: abre Mi juego y usa «Instalar desbloqueo de ediciones».",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "El logro Mítico se desbloquea solo cuando todos los demás están desbloqueados.",
   "Esta conquista não está mais pendente.": "Este logro ya no está pendiente.",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "Este logro ya corresponde al n.º {v0} del juego.",

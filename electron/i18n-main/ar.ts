@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (ar). Gerado a partir de scratchpad/mi18n/ar.json. */
 export const ar: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "فشل تنزيل فتح الإصدارات: رد الخادم بـ {v0}.",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "تنزيل فتح الإصدارات غير مطابق (SHA-256). لم يتم تثبيت أي شيء.",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "أحد ملفات فتح الإصدارات غير مطابق (SHA-256). لم يتم تثبيت أي شيء.",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "تعذر كتابة ملفات الفتح في مجلد المنفذ. أغلق اللعبة وحاول مرة أخرى ({v0}).",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "حزم الإصدارات مفعلة، لكن الفتح غير مكتمل في مجلد هذا المنفذ: افتح لعبتي واستخدم \"تثبيت فتح الإصدارات\".",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "يُفتح الإنجاز الأسطوري تلقائيًا عند فتح جميع الإنجازات الأخرى.",
   "Esta conquista não está mais pendente.": "لم يعد هذا الإنجاز بانتظار التحديد.",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "هذا الإنجاز مرتبط بالفعل بالرقم {v0} في اللعبة.",

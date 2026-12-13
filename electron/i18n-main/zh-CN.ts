@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (zh-CN). Gerado a partir de scratchpad/mi18n/zh-CN.json. */
 export const zhCN: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "版本解锁下载失败：服务器回复 {v0}。",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "版本解锁下载不一致（SHA-256）。未安装任何内容。",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "版本解锁文件之一不一致（SHA-256）。未安装任何内容。",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "无法将解锁文件写入移植文件夹。请关闭游戏后重试（{v0}）。",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "版本包已开启，但此移植文件夹中的解锁不完整：请打开“我的游戏”并使用“安装版本解锁”。",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "其他成就全部解锁后，神话成就会自动解锁。",
   "Esta conquista não está mais pendente.": "此成就已不再待识别。",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "此成就已对应游戏中的编号 {v0}。",

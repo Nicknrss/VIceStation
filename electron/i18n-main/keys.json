@@ -376,5 +376,10 @@
 "Outro aviso do LARP",
 "Aviso que o VIceStation ainda não conhece. Sozinho não costuma atrapalhar; se o jogo fechar, o pacote de logs ajuda a relatar.",
 "Um mod não carregou",
-"Um mod ou DLL extra (como um winmm.dll ao lado do larp.exe) não foi carregado. Se você não instalou mods, pode ignorar; se instalou, confira se é compatível com esta versão do LARP."
+"Um mod ou DLL extra (como um winmm.dll ao lado do larp.exe) não foi carregado. Se você não instalou mods, pode ignorar; se instalou, confira se é compatível com esta versão do LARP.",
+"Falha no download do desbloqueio de edições: o servidor respondeu {v0}.",
+"O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.",
+"Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.",
+"Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).",
+"Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\"."
 ]

@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (pl). Gerado a partir de scratchpad/mi18n/pl.json. */
 export const pl: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Pobieranie odblokowania edycji nie powiodło się: serwer odpowiedział {v0}.",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Pobrany plik odblokowania edycji nie pasuje (SHA-256). Nic nie zainstalowano.",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Jeden z plików odblokowania edycji nie pasuje (SHA-256). Nic nie zainstalowano.",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "Nie udało się zapisać plików odblokowania w folderze portu. Zamknij grę i spróbuj ponownie ({v0}).",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "Pakiety edycji są włączone, ale odblokowanie w tym folderze portu jest niekompletne: otwórz „Moja gra” i użyj „Zainstaluj odblokowanie edycji”.",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "Mityczne osiągnięcie odblokowuje się samo, gdy wszystkie pozostałe są odblokowane.",
   "Esta conquista não está mais pendente.": "To osiągnięcie nie czeka już na rozpoznanie.",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "To osiągnięcie odpowiada już nr {v0} w grze.",

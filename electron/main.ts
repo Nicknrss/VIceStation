@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, type AppInfo, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, type AppInfo, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
@@ -17,6 +17,7 @@ import { inspectLarp, larpPaths, readPlayLog, writeOptions, writeVodkaBuild } fr
 import { listSaves, titleDir } from './saves';
 import { readControls, validateControlsPatch, writeControls } from './controls';
 import { readGameSettings, settingsFile, validatePatch, writeGameSettings } from './game-settings';
+import { applyEditions, ensureEditions, inspectEditions, installUnlocker, removeUnlocker } from './editions';
 import { ensureSavesFolder, exportSaves, exportSettingsTo, importSaves, importSettingsFrom, SETTINGS_EXPORT_NAME } from './transfer';
 import { recommendFull } from './recommend';
 import { readPerf } from './perf';
@@ -401,6 +402,17 @@ function registerIpc(): void {
     }
     const configured = await ensureGameDir(false);
     if (!configured.ok) return configured;
+    // Pacotes de edição do Xbox ligados: regrava durables.txt/user.env (inclusive após atualizar
+    // o port) e completa o desbloqueio se faltar. Falha não impede o jogo; só deixa o aviso.
+    let editionsNote = '';
+    if (s.editionUltimate || s.editionVintage) {
+      try {
+        const ensured = await ensureEditions(info.dir, { ultimate: s.editionUltimate, vintage: s.editionVintage });
+        if (ensured.note) editionsNote = ` ${ensured.note}`;
+      } catch (error) {
+        log('warn', 'Não foi possível gravar os pacotes de edição antes de jogar:', error);
+      }
+    }
     // Backup automático dos saves antes de jogar (só se mudaram desde o último). Falha não impede o jogo.
     let backupNote = '';
     if (s.autoBackupBeforeLaunch && !(await getStatus()).running) {
@@ -427,7 +439,7 @@ function registerIpc(): void {
     if (result.ok) openMapForGame(mapDeps);
     if (result.ok) startModMenuForGame();
     if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: [path.basename(larpPaths(info.dir).larpExe)] });
-    return backupNote && result.ok ? { ...result, message: result.message + backupNote } : result;
+    return backupNote && result.ok ? { ...result, message: result.message + backupNote + editionsNote } : editionsNote && result.ok ? { ...result, message: result.message + editionsNote } : result;
   });
 
   // ---------- Saves e backups ----------
@@ -511,6 +523,57 @@ function registerIpc(): void {
       const patch = Object.fromEntries(Object.keys(current.values).filter(k => !current.unknownKeys.includes(k) && current.values[k] !== 'default').map(k => [k, 'default']));
       if (Object.keys(patch).length) await writeGameSettings(ctx.dir, patch);
       return readGameSettings(ctx.dir, ctx.version);
+    }),
+  );
+
+  // ---------- Pacotes de edição do Xbox (Ultimate/Vintage comprados, habilitados no PC) ----------
+  const editionsResult = async (fn: (dir: string) => Promise<EditionsState>): Promise<EditionsResult> => {
+    const s = loadSettings();
+    if (!s.larpDir) throw new Error(T('A pasta do LARP City não está configurada.'));
+    const ctx = await larpContext();
+    const state = await fn(ctx.dir);
+    return { state, settings: loadSettings() };
+  };
+  handle('editions:get', () =>
+    result(async () => {
+      const s = loadSettings();
+      const choice = { ultimate: s.editionUltimate, vintage: s.editionVintage };
+      if (!s.larpDir) return { dir: null, choice, activeIds: [], extraIds: [], unlockerInstalled: false, hasProxyDll: false, hasDurablesDll: false, hasDurablesTxt: false };
+      const ctx = await larpContext();
+      return inspectEditions(ctx.dir, choice);
+    }),
+  );
+  handle('editions:set', (_e, patch: unknown) =>
+    result(async () => {
+      const p = (patch && typeof patch === 'object' ? patch : {}) as { ultimate?: unknown; vintage?: unknown };
+      const s = loadSettings();
+      const choice = {
+        ultimate: typeof p.ultimate === 'boolean' ? p.ultimate : s.editionUltimate,
+        vintage: typeof p.vintage === 'boolean' ? p.vintage : s.editionVintage,
+      };
+      updateSettings({ editionUltimate: choice.ultimate, editionVintage: choice.vintage });
+      return editionsResult(dir => applyEditions(dir, choice));
+    }),
+  );
+  handle('editions:install-unlocker', () =>
+    result(async () => {
+      await ensureGameClosed();
+      const s = loadSettings();
+      const choice = { ultimate: s.editionUltimate, vintage: s.editionVintage };
+      return editionsResult(async dir => {
+        await installUnlocker(dir);
+        return applyEditions(dir, choice);
+      });
+    }),
+  );
+  handle('editions:remove-unlocker', () =>
+    result(async () => {
+      await ensureGameClosed();
+      return editionsResult(async dir => {
+        await removeUnlocker(dir);
+        const s = loadSettings();
+        return inspectEditions(dir, { ultimate: s.editionUltimate, vintage: s.editionVintage });
+      });
     }),
   );
 

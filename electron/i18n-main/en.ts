@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (en). Gerado a partir de scratchpad/mi18n/en.json. */
 export const en: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Edition unlocker download failed: the server replied {v0}.",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "The edition unlocker download does not match (SHA-256). Nothing was installed.",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "One of the edition unlocker files does not match (SHA-256). Nothing was installed.",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "Couldn't write the unlocker files to the port folder. Close the game and try again ({v0}).",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "Edition packs are on, but the unlocker is not complete in this port folder: open My game and use \"Install edition unlocker\".",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "The Mythic achievement unlocks on its own when all the others are unlocked.",
   "Esta conquista não está mais pendente.": "This achievement is no longer pending.",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "This achievement already matches the game's no. {v0}.",

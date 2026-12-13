@@ -63,6 +63,7 @@
 | 🧪 **VIceMenu** | A single-player mod menu with its own look, controlled from VIceStation and opened in the game with the keyboard or the controller. |
 | 🎮 **Controller and Big Picture** | Use the whole app with a controller, or switch to a full-screen console layout for the TV. |
 | 💾 **Saves, settings, diagnosis** | Automatic save backups, the F10 settings in plain menus, and crash explanations with one-click fixes. |
+| 🎁 **Edition packs you bought** | Bought **Ultimate** or **Vintage Vice City** on Xbox but the bonuses don't show with the PC files? Turn each pack on in **My game** and VIceStation enables it in this install. Off by default; only enable packs you bought. |
 
 What it is **not**: it is not the game (no game files are included or downloaded), it is not LARP City (LARP's program files are never changed) and it is not official.
 
@@ -262,6 +263,12 @@ No. Neither VIceStation nor LARP City ships game files. You need your own copy, 
 </details>
 
 <details>
+<summary><b>I bought Ultimate/Vintage on Xbox, but the bonuses don't appear.</b></summary>
+
+LARP runs offline, so it can't confirm an Xbox purchase — the game's store check sees those packs as not owned, even with your Xbox files. In **My game → Editions bought on Xbox**, turn on only the packs you actually bought and install the edition unlocker there (the [UE + VCC Otter Larp Unlocker](https://cupears.github.io/ue-vcc-otter-larp-unlocker/), downloaded and SHA-256-checked by VIceStation). Each pack is its own switch and they apply from the next launch; turn them off any time. Only enable packs you bought on Xbox.
+</details>
+
+<details>
 <summary><b>Will it reach 60 FPS on my PC?</b></summary>
 
 That depends on your card. VIceStation aims for 60 on screen (30 rendered plus 2x frame generation) and adjusts with each session, but it can't promise a number. Play a few minutes, then check the measured frame rate on the Recommended tab.
@@ -311,7 +318,7 @@ In `%APPDATA%\vice-station` (the backup folder can be changed). They're kept acr
 
 ## Privacy and security
 
-- **No account, no telemetry.** VIceStation goes online only to read the public release lists of LARP City (git.larpcity.xyz, with github.com as a fallback), VODKA and VIceStation (github.com pages, not the GitHub API), and to download from there. With VODKA, its own `get-runtimes.ps1` downloads the runtimes from the vendors it lists.
+- **No account, no telemetry.** VIceStation goes online only to read the public release lists of LARP City (git.larpcity.xyz, with github.com as a fallback), VODKA and VIceStation (github.com pages, not the GitHub API), and to download from there. With VODKA, its own `get-runtimes.ps1` downloads the runtimes from the vendors it lists. The Xbox edition packs in **My game** download one more pinned, SHA-256-checked package (the Otter Larp Unlocker) only when you click **Install edition unlocker**.
 - **It doesn't modify game files** and doesn't run commands from the internet. It runs only the LARP build's own tools (`configure.ps1`, `launch.ps1`, `larp.exe nv-profile`, `zip-logs`; with VODKA, `vodka.exe` and `get-runtimes.ps1`) and, when you use VIceMenu, its engine. Anything that needs administrator rights goes through the Windows prompt, after you click.
 - **The phone second screen** listens on your local network (port 5191 to 5199) only while a map is loaded, with no password: anyone on the same network who knows the address can see the map and mark items, nothing else. Turn it off in the Map tab.
 - **Your saves are never deleted unless you ask.** Restoring a backup always keeps your current saves first.
@@ -350,6 +357,7 @@ How to publish a version: [docs/RELEASING.md](docs/RELEASING.md). Project notes:
   
   VIceStation stitched the map tiles into one image and converted both datasets to its map format. Details in [`assets/map/LICENSE.txt`](assets/map/LICENSE.txt).
 - **Z-ROX**, the engine under VIceMenu, used with its author's permission.
+- **UE + VCC Otter Larp Unlocker** v1.0.0, by Cupears ([github.com/Cupears/ue-vcc-otter-larp-unlocker](https://github.com/Cupears/ue-vcc-otter-larp-unlocker)): the offline entitlement module behind the Xbox edition packs in **My game**. VIceStation downloads the pinned release and verifies the SHA-256 of the zip and of each DLL before installing anything.
 - VIceStation is released under the [GPL-3.0](LICENSE), the same license as LARP City.
 
 Trademarks and game names mentioned here belong to their respective owners. This project is not affiliated with them.

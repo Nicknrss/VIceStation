@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (fr). Gerado a partir de scratchpad/mi18n/fr.json. */
 export const fr: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Échec du téléchargement du déblocage d'éditions : le serveur a répondu {v0}.",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Le téléchargement du déblocage d'éditions ne correspond pas (SHA-256). Rien n'a été installé.",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "L'un des fichiers du déblocage d'éditions ne correspond pas (SHA-256). Rien n'a été installé.",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "Impossible d'écrire les fichiers de déblocage dans le dossier du port. Fermez le jeu et réessayez ({v0}).",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "Les packs d'édition sont activés, mais le déblocage est incomplet dans ce dossier du port : ouvrez Mon jeu et utilisez « Installer le déblocage d'éditions ».",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "Le succès Mythique se débloque tout seul quand tous les autres sont débloqués.",
   "Esta conquista não está mais pendente.": "Ce succès n'est plus en attente.",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "Ce succès correspond déjà au n° {v0} du jeu.",

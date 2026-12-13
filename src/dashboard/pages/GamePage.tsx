@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ExeResult } from "../../../shared/types";
+import type { EditionsState, ExeResult } from "../../../shared/types";
 import { api, errorMessage } from "../../api";
 import { LarpPicker, ProfilePicker } from "../../components/LarpPicker";
 import { useApp } from "../../state/AppContext";
 import { useGameStatus, useLarpInfo } from "../../state/useGame";
+import { askConfirm } from "../../components/ConfirmDialog";
 
 export function GamePage() {
   const { t, settings, update } = useApp();
@@ -181,6 +182,8 @@ export function GamePage() {
         <ProfilePicker />
       </article>
 
+      <EditionsCard />
+
       {info && (
         <article className="settings-card">
           <h2>{t("playLogSection")}</h2>
@@ -201,5 +204,170 @@ export function GamePage() {
         </article>
       )}
     </div>
+  );
+}
+
+/**
+ * Pacotes de edição comprados no Xbox (Ultimate / Vintage Vice City): o usuário liga só os que
+ * comprou; o VIceStation grava os Store IDs (durables.txt + LARP_OWNED) e instala o desbloqueio
+ * Otter conferido por SHA-256. Nada vem ligado por padrão.
+ */
+function EditionsCard() {
+  const { t, settings, setSettings } = useApp();
+  const [state, setState] = useState<EditionsState | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Otimista: o clique muda a caixa na hora; se a gravação falhar, volta ao valor das configurações.
+  const [ult, setUlt] = useState(settings.editionUltimate);
+  const [vin, setVin] = useState(settings.editionVintage);
+  useEffect(() => setUlt(settings.editionUltimate), [settings.editionUltimate]);
+  useEffect(() => setVin(settings.editionVintage), [settings.editionVintage]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await api.getEditions();
+      if (r.ok && r.data) setState(r.data);
+      else if (r.error) setMessage({ ok: false, text: t("edFailed", { error: r.error }) });
+    } catch (e) {
+      setMessage({ ok: false, text: t("edFailed", { error: errorMessage(e) }) });
+    }
+    // t muda com o idioma; o estado em si só depende da pasta do port.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.larpDir]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  async function apply(pack: "ultimate" | "vintage", value: boolean) {
+    setBusy(pack);
+    setMessage(null);
+    const revert = () => (pack === "ultimate" ? setUlt(settings.editionUltimate) : setVin(settings.editionVintage));
+    try {
+      const r = await api.setEditions({ [pack]: value });
+      if (r.ok && r.data) {
+        setSettings(r.data.settings);
+        setState(r.data.state);
+        setMessage({ ok: true, text: t("edSaved") });
+      } else {
+        revert();
+        setMessage({ ok: false, text: t("edFailed", { error: r.error ?? "" }) });
+      }
+    } catch (e) {
+      revert();
+      setMessage({ ok: false, text: t("edFailed", { error: errorMessage(e) }) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function install() {
+    setBusy("install");
+    setMessage(null);
+    try {
+      const r = await api.installEditionUnlocker();
+      if (r.ok && r.data) {
+        setSettings(r.data.settings);
+        setState(r.data.state);
+        setMessage({ ok: true, text: t("edSaved") });
+      } else setMessage({ ok: false, text: t("edFailed", { error: r.error ?? "" }) });
+    } catch (e) {
+      setMessage({ ok: false, text: t("edFailed", { error: errorMessage(e) }) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function remove() {
+    if (!(await askConfirm(t("edRemoveConfirm")))) return;
+    setBusy("remove");
+    setMessage(null);
+    try {
+      const r = await api.removeEditionUnlocker();
+      if (r.ok && r.data) {
+        setSettings(r.data.settings);
+        setState(r.data.state);
+        setMessage({ ok: true, text: t("edSaved") });
+      } else setMessage({ ok: false, text: t("edFailed", { error: r.error ?? "" }) });
+    } catch (e) {
+      setMessage({ ok: false, text: t("edFailed", { error: errorMessage(e) }) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const installed = state?.unlockerInstalled ?? false;
+  return (
+    <article className="settings-card" data-testid="editions-card">
+      <h2>{t("edTitle")}</h2>
+      <p>{t("edText")}</p>
+      <label className="check-row">
+        <input
+          type="checkbox"
+          checked={ult}
+          onChange={(e) => {
+            setUlt(e.target.checked);
+            void apply("ultimate", e.target.checked);
+          }}
+          disabled={busy !== null || !settings.larpDir}
+          data-testid="edition-ultimate"
+        />
+        <span>
+          <strong>{t("edUltimate")}</strong>
+          <small>{t("edUltimateHint")}</small>
+        </span>
+      </label>
+      <label className="check-row">
+        <input
+          type="checkbox"
+          checked={vin}
+          onChange={(e) => {
+            setVin(e.target.checked);
+            void apply("vintage", e.target.checked);
+          }}
+          disabled={busy !== null || !settings.larpDir}
+          data-testid="edition-vintage"
+        />
+        <span>
+          <strong>{t("edVintage")}</strong>
+          <small>{t("edVintageHint")}</small>
+        </span>
+      </label>
+      <p className="muted-note">{t("edOnlyOwned")}</p>
+      <div className={`inline-result ${installed ? "ok" : ""}`} data-testid="edition-unlocker-status">
+        {installed ? t("edUnlockerReady") : t("edUnlockerMissing")}
+      </div>
+      {message && (
+        <div className={`inline-result ${message.ok ? "ok" : "error"}`} data-testid="editions-message">
+          {message.text}
+        </div>
+      )}
+      <div className="button-row">
+        <button
+          className="button secondary"
+          onClick={() => void install()}
+          disabled={busy !== null || !settings.larpDir}
+          data-testid="edition-install"
+        >
+          {busy === "install" ? t("edInstalling") : t("edInstall")}
+        </button>
+        {installed && (
+          <button
+            className="button secondary"
+            onClick={() => void remove()}
+            disabled={busy !== null}
+            data-testid="edition-remove"
+          >
+            {t("edRemove")}
+          </button>
+        )}
+        <button
+          className="button secondary"
+          onClick={() => void api.openExternal("https://cupears.github.io/ue-vcc-otter-larp-unlocker/")}
+        >
+          {t("edDocs")}
+        </button>
+      </div>
+    </article>
   );
 }

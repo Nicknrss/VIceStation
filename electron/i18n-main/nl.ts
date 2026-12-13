@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (nl). Gerado a partir de scratchpad/mi18n/nl.json. */
 export const nl: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Download van de editie-ontgrendeling mislukt: de server antwoordde {v0}.",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "De download van de editie-ontgrendeling komt niet overeen (SHA-256). Er is niets geïnstalleerd.",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Een van de bestanden van de editie-ontgrendeling komt niet overeen (SHA-256). Er is niets geïnstalleerd.",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "De ontgrendelingsbestanden konden niet naar de portmap worden geschreven. Sluit het spel en probeer het opnieuw ({v0}).",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "Editiepakketten staan aan, maar de ontgrendeling is onvolledig in deze portmap: open Mijn spel en gebruik \"Installeer editie-ontgrendeling\".",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "De mythische prestatie wordt vanzelf ontgrendeld als alle andere ontgrendeld zijn.",
   "Esta conquista não está mais pendente.": "Deze prestatie staat niet meer open.",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "Deze prestatie hoort al bij nr. {v0} van het spel.",

@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (ja). Gerado a partir de scratchpad/mi18n/ja.json. */
 export const ja: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "エディション解除のダウンロードに失敗しました。サーバーは {v0} を返しました。",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "エディション解除のダウンロードが一致しません（SHA-256）。何もインストールされていません。",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "エディション解除のファイルの1つが一致しません（SHA-256）。何もインストールされていません。",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "ポートフォルダーに解除ファイルを書き込めませんでした。ゲームを閉じて再試行してください（{v0}）。",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "エディション パックはオンですが、このポートフォルダーでは解除が完全ではありません。「マイゲーム」を開いて「エディション解除をインストール」を使ってください。",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "ミシック実績は、ほかのすべてを解除すると自動で解除されます。",
   "Esta conquista não está mais pendente.": "この実績はもう識別待ちではありません。",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "この実績はすでにゲームの No. {v0} に対応しています。",

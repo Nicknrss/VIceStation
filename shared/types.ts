@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '2.8.0';
+export const APP_VERSION = '2.9.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -109,6 +109,15 @@ export interface Settings {
    * (launch.ps1 sem -Intro; launcher do VODKA). Desligado, o LARP City recebe -Intro e o VODKA não passa -skipToIIS.
    */
   skipIntro: boolean;
+  /**
+   * Habilitar o pacote Ultimate Edition Upgrade (Xbox) nesta instalação: o LARP roda offline e não
+   * consegue confirmar a compra, então o VIceStation grava o Store ID em durables.txt/user.env para
+   * o módulo de desbloqueio tratar como comprado. Só para quem comprou o pacote no Xbox. Desligado
+   * por padrão; cada pacote liga sozinho (editionVintage é o Vintage Vice City Pack).
+   */
+  editionUltimate: boolean;
+  /** Habilitar o Vintage Vice City Pack (Xbox); ver editionUltimate. */
+  editionVintage: boolean;
   /**
    * Versão anterior do LARP que o usuário escolheu instalar em Atualizações (tag). Enquanto a instalada for
    * essa, não há aviso nem atualização automática; "Voltar a receber atualizações" limpa. null = normal.
@@ -502,6 +511,41 @@ export interface GameSettingsInfo {
   overriddenBy: Record<string, string>;
 }
 
+/** Pacotes de edição do jogo (Xbox) que o VIceStation pode habilitar nesta instalação. */
+export type EditionPack = 'ultimate' | 'vintage';
+
+/** Escolha do usuário para os pacotes de edição (o que as chaves ligam/desligam). */
+export interface EditionsChoice {
+  ultimate: boolean;
+  vintage: boolean;
+}
+
+/** Estado dos pacotes de edição na pasta do port instalado, como o VIceStation lê do disco. */
+export interface EditionsState {
+  /** Pasta resolvida do port (a que contém BUILD.txt/vodka.exe); null sem LARP configurado. */
+  dir: string | null;
+  /** Escolha atual (a dos toggles), igual à gravada nas configurações. */
+  choice: EditionsChoice;
+  /** Store IDs que o durables.txt deixa ativos agora (inclui outros IDs manuais, se houver). */
+  activeIds: string[];
+  /** Outros Store IDs ativos no durables.txt que não são Ultimate/Vintage (preservados pelo VIceStation). */
+  extraIds: string[];
+  /** O par de DLLs do desbloqueio Otter está na pasta (xinput1_4.dll + mods\xstore-durables.dll)? */
+  unlockerInstalled: boolean;
+  /** Só o xinput1_4.dll ao lado do executável. */
+  hasProxyDll: boolean;
+  /** Só o mods\xstore-durables.dll. */
+  hasDurablesDll: boolean;
+  /** O durables.txt existe na pasta de mods. */
+  hasDurablesTxt: boolean;
+}
+
+/** Resultado de gravar a escolha / instalar ou remover o desbloqueio: estado novo + configurações. */
+export interface EditionsResult {
+  state: EditionsState;
+  settings: Settings;
+}
+
 export type DiagnosisActionId =
   | 'series-s'
   | 'stream-budget-default'
@@ -747,6 +791,10 @@ export interface ViceStationApi {
   getGameSettings(): Promise<GameSettingsInfo | null>;
   setGameSettings(patch: Record<string, string>): Promise<IpcResult<GameSettingsInfo>>;
   resetGameSettings(): Promise<IpcResult<GameSettingsInfo>>;
+  getEditions(): Promise<IpcResult<EditionsState>>;
+  setEditions(patch: Partial<EditionsChoice>): Promise<IpcResult<EditionsResult>>;
+  installEditionUnlocker(): Promise<IpcResult<EditionsResult>>;
+  removeEditionUnlocker(): Promise<IpcResult<EditionsResult>>;
   diagnoseLastExit(): Promise<Diagnosis | null>;
   troubleshootChecks(): Promise<TroubleshootCheck[]>;
   scanGameLog(): Promise<LogReport | null>;

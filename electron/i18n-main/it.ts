@@ -1,5 +1,10 @@
 /** Mensagens do processo principal (it). Gerado a partir de scratchpad/mi18n/it.json. */
 export const it: Record<string, string> = {
+  "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Download dello sblocco edizioni non riuscito: il server ha risposto {v0}.",
+  "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Il download dello sblocco edizioni non corrisponde (SHA-256). Non è stato installato nulla.",
+  "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Uno dei file dello sblocco edizioni non corrisponde (SHA-256). Non è stato installato nulla.",
+  "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).": "Impossibile scrivere i file di sblocco nella cartella del port. Chiudi il gioco e riprova ({v0}).",
+  "Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".": "I pacchetti edizione sono attivi, ma lo sblocco è incompleto in questa cartella del port: apri Il mio gioco e usa \"Installa sblocco edizioni\".",
   "A conquista Mítica desbloqueia sozinha quando todas as outras estiverem desbloqueadas.": "L'obiettivo Mitico si sblocca da solo quando tutti gli altri sono sbloccati.",
   "Esta conquista não está mais pendente.": "Questo obiettivo non è più in sospeso.",
   "Esta conquista já corresponde ao nº {v0} do jogo.": "Questo obiettivo corrisponde già al n. {v0} del gioco.",
