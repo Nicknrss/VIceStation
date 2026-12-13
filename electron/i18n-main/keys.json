@@ -381,5 +381,6 @@
 "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.",
 "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.",
 "Não foi possível gravar os arquivos do desbloqueio na pasta do port. Feche o jogo e tente de novo ({v0}).",
-"Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\"."
+"Os pacotes de edição estão ligados, mas o desbloqueio não está completo nesta pasta do port: abra Meu jogo e use \"Instalar desbloqueio de edições\".",
+"Conquista desbloqueada"
 ]

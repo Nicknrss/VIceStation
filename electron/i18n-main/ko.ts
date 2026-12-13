@@ -1,5 +1,6 @@
 /** Mensagens do processo principal (ko). Gerado a partir de scratchpad/mi18n/ko.json. */
 export const ko: Record<string, string> = {
+  "Conquista desbloqueada": "도전 과제 달성",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "에디션 언록 다운로드 실패: 서버가 {v0} 응답을 보냈습니다.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "에디션 언록 다운로드가 일치하지 않습니다(SHA-256). 아무것도 설치되지 않았습니다.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "에디션 언록 파일 중 하나가 일치하지 않습니다(SHA-256). 아무것도 설치되지 않았습니다.",

@@ -313,6 +313,20 @@ export function SettingsPage() {
               <small>{t("discordPresenceHint")}</small>
             </span>
           </label>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={settings.achievementOverlay}
+              onChange={(e) =>
+                void update({ achievementOverlay: e.target.checked })
+              }
+              data-testid="achievement-overlay"
+            />
+            <span>
+              <strong>{t("setAchOverlay")}</strong>
+              <small>{t("setAchOverlayHint")}</small>
+            </span>
+          </label>
           {isHybrid(settings.systemInfo?.gpuDetails) && (
             <label className="check-row">
               <input

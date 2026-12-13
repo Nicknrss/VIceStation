@@ -1,5 +1,6 @@
 /** Mensagens do processo principal (pl). Gerado a partir de scratchpad/mi18n/pl.json. */
 export const pl: Record<string, string> = {
+  "Conquista desbloqueada": "Odblokowano osiągnięcie",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Pobieranie odblokowania edycji nie powiodło się: serwer odpowiedział {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Pobrany plik odblokowania edycji nie pasuje (SHA-256). Nic nie zainstalowano.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Jeden z plików odblokowania edycji nie pasuje (SHA-256). Nic nie zainstalowano.",

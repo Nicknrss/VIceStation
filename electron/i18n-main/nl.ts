@@ -1,5 +1,6 @@
 /** Mensagens do processo principal (nl). Gerado a partir de scratchpad/mi18n/nl.json. */
 export const nl: Record<string, string> = {
+  "Conquista desbloqueada": "Prestatie ontgrendeld",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Download van de editie-ontgrendeling mislukt: de server antwoordde {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "De download van de editie-ontgrendeling komt niet overeen (SHA-256). Er is niets geïnstalleerd.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Een van de bestanden van de editie-ontgrendeling komt niet overeen (SHA-256). Er is niets geïnstalleerd.",

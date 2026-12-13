@@ -886,4 +886,6 @@ export const nl: Record<StringKey, string> = {
   edSaved: "Edities bijgewerkt. Ze gelden vanaf de volgende keer spelen.",
   edFailed: "Niet voltooid: {error}",
   edDocs: "Hoe het werkt (pagina van Otter Larp Unlocker)",
+  setAchOverlay: "Prestatie melding over het spel",
+  setAchOverlayHint: "Toont de prestatie in de hoek van het scherm terwijl je speelt (enkele seconden later). Met VIceStation open meldt in plaats daarvan de interne melding.",
 };

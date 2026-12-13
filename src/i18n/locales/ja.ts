@@ -886,4 +886,6 @@ export const ja: Record<StringKey, string> = {
   edSaved: "エディションを更新しました。次回プレイ時に適用されます。",
   edFailed: "完了できませんでした: {error}",
   edDocs: "仕組み（Otter Larp Unlocker ページ）",
+  setAchOverlay: "ゲーム上の実績通知",
+  setAchOverlayHint: "プレイ中に実績を画面の隅に表示します（数秒遅れます）。VIceStation を開いているときはアプリ内の通知が使われます。",
 };

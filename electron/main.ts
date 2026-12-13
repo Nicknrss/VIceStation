@@ -25,6 +25,7 @@ import { chosenVariant, isHybrid, primaryGpu } from '../shared/gpu';
 import { backupConfig, decideAutoTune, entryFor, readAutoTune, restoreConfig, writeAutoTune, type SessionEnd } from './auto-tune';
 import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlockAchievement } from './achievements';
 import { startAchievementWatch } from './achievement-watch';
+import { AchievementOverlay, overlayPayloads } from './overlay';
 import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
 import { closeMapWindow, displayRects, initMap, openMapForGame, stopMap, type MapMainDeps } from './map-main';
@@ -91,6 +92,8 @@ function applyThemeMode(mode: ThemeMode): void {
 }
 
 let achievementWatch: { scanNow: () => void; stop: () => void } | null = null;
+/** Aviso de conquista sobre o jogo (overlay), criado uma vez e reutilizado. */
+const achievementOverlay = new AchievementOverlay();
 let discord: DiscordPresence | null = null;
 
 /** Status do Discord conforme o jogo e a opção discordPresence: aberto mostra, fechado ou desligado limpa. */
@@ -735,7 +738,12 @@ function registerIpc(): void {
     void refreshDiscord();
     return r;
   }));
-  handle('achievements:assign', (_e, xboxId: unknown, id: unknown) => result(async () => assignXboxId(app.getPath('userData'), String(xboxId), String(id))));
+  handle('achievements:assign', (_e, xboxId: unknown, id: unknown) => result(async () => {
+    const r = assignXboxId(app.getPath('userData'), String(xboxId), String(id));
+    // O que estava pendente (desbloqueado antes, sem mapa) agora conta: avisa sobre o jogo também.
+    if (loadSettings().achievementOverlay) achievementOverlay.show(overlayPayloads(r));
+    return r;
+  }));
   handle('achievements:dismiss', (_e, xboxId: unknown) => result(async () => dismissPending(app.getPath('userData'), String(xboxId))));
   handle('achievements:scan', () => {
     achievementWatch?.scanNow();
@@ -1100,6 +1108,7 @@ if (!app.requestSingleInstanceLock()) {
       if (state.status === 'available' && state.version) notifyUpdate(`app:${state.version}`, T('Nova atualização do VIceStation encontrada'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: state.version }));
     });
     // Conquistas automáticas: lê o play.log enquanto o jogo roda, ao fechar e ao abrir o app.
+    // A leitura ao abrir e ao jogar de novo recupera o que passou batido (save com o app fechado).
     let gameIsRunning = false;
     achievementWatch = startAchievementWatch({
       larpDir: () => loadSettings().larpDir,
@@ -1108,17 +1117,24 @@ if (!app.requestSingleInstanceLock()) {
       emit: r => {
         mainWindow?.webContents.send('achievements:detected', r);
         void refreshDiscord();
+        // Sobre o jogo: só quando o toast interno não está à vista (jogando ou minimizado).
+        if (loadSettings().achievementOverlay && (gameIsRunning || mainWindow?.isMinimized())) {
+          achievementOverlay.show(overlayPayloads(r));
+        }
       },
       intervalMs: Number(process.env.VICE_STATION_ACH_SCAN_MS) || 4000,
     });
     discord = startDiscordPresence();
     app.on('before-quit', () => discord?.stop());
+    app.on('before-quit', () => achievementOverlay.destroy());
     app.on('before-quit', () => void stopMap());
     onStatusChange(status => {
       gameIsRunning = status.running;
       void refreshDiscord();
       if (!status.running) stopWindowPlacement();
       refreshModMenu();
+      // Ao jogar de novo, relê o arquivo do save: o que foi desbloqueado sem o app aberto entra aqui.
+      if (status.running) setTimeout(() => achievementWatch?.scanNow(), 2000);
       if (!status.running) setTimeout(() => achievementWatch?.scanNow(), 1500);
     });
     registerIpc();

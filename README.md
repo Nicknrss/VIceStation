@@ -219,7 +219,7 @@ Leave Big Picture with Start, the *Exit Big Picture* tile or **Settings › Cont
 
 <p align="center"><img src="docs/images/achievements.png" width="760" alt="Achievements (sample data)"></p>
 
-All 55 achievements (1,000 G) with gamerscore, hidden secrets and an unlock notification, each with an original icon. Mark them yourself, or let them unlock automatically from LARP's own records once a LARP version writes them. Everything stays on your PC: nothing goes to the internet or to an Xbox account.
+All 55 achievements (1,000 G) with gamerscore, hidden secrets and an unlock notification, each with an original icon. Mark them yourself, or let them unlock automatically from LARP's own records once a LARP version writes them. Everything stays on your PC: nothing goes to the internet or to an Xbox account. While you play, the unlock also appears as a small card over the game (a few seconds after LARP reports it — turn it off in **Settings → Playing**), and when the app opens or you play again it re-reads your save files, so achievements unlocked while VIceStation was closed are caught up too.
 
 ## When something goes wrong
 

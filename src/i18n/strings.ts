@@ -900,6 +900,8 @@ const ptBR = {
   edSaved: "Edições atualizadas. Valem a partir da próxima vez que você jogar.",
   edFailed: "Não foi possível concluir: {error}",
   edDocs: "Como funciona (página do Otter Larp Unlocker)",
+  setAchOverlay: "Aviso de conquista sobre o jogo",
+  setAchOverlayHint: "Mostra a conquista no canto da tela enquanto você joga (com alguns segundos de atraso). Com o VIceStation aberto, quem avisa é o aviso interno.",
 };
 
 export type StringKey = keyof typeof ptBR;
@@ -1787,6 +1789,8 @@ const en: Record<StringKey, string> = {
   edSaved: "Editions updated. They apply the next time you play.",
   edFailed: "Couldn't finish: {error}",
   edDocs: "How it works (Otter Larp Unlocker page)",
+  setAchOverlay: "Achievement notice over the game",
+  setAchOverlayHint: "Shows the achievement in the corner of the screen while you play (a few seconds late). With VIceStation open, the in-app notice shows instead.",
 };
 
 export const dictionaries: Record<Locale, Dict> = {

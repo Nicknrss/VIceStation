@@ -1,5 +1,6 @@
 /** Mensagens do processo principal (ar). Gerado a partir de scratchpad/mi18n/ar.json. */
 export const ar: Record<string, string> = {
+  "Conquista desbloqueada": "تم فتح الإنجاز",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "فشل تنزيل فتح الإصدارات: رد الخادم بـ {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "تنزيل فتح الإصدارات غير مطابق (SHA-256). لم يتم تثبيت أي شيء.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "أحد ملفات فتح الإصدارات غير مطابق (SHA-256). لم يتم تثبيت أي شيء.",

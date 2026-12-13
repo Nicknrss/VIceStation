@@ -1,5 +1,6 @@
 /** Mensagens do processo principal (ja). Gerado a partir de scratchpad/mi18n/ja.json. */
 export const ja: Record<string, string> = {
+  "Conquista desbloqueada": "実績の解除",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "エディション解除のダウンロードに失敗しました。サーバーは {v0} を返しました。",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "エディション解除のダウンロードが一致しません（SHA-256）。何もインストールされていません。",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "エディション解除のファイルの1つが一致しません（SHA-256）。何もインストールされていません。",

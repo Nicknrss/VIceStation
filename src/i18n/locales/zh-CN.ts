@@ -886,4 +886,6 @@ export const zhCN: Record<StringKey, string> = {
   edSaved: "版本已更新。下次游玩时生效。",
   edFailed: "无法完成：{error}",
   edDocs: "工作原理（Otter Larp Unlocker 页面）",
+  setAchOverlay: "游戏上方成就提示",
+  setAchOverlayHint: "游玩时在屏幕角落显示成就（延迟几秒）。VIceStation 打开时由应用内提示代替。",
 };

@@ -886,4 +886,6 @@ export const es: Record<StringKey, string> = {
   edSaved: "Ediciones actualizadas. Se aplican la próxima vez que juegues.",
   edFailed: "No se pudo completar: {error}",
   edDocs: "Cómo funciona (página de Otter Larp Unlocker)",
+  setAchOverlay: "Aviso de logro sobre el juego",
+  setAchOverlayHint: "Muestra el logro en la esquina de la pantalla mientras juegas (con unos segundos de retraso). Con VIceStation abierto, avisa el aviso interno.",
 };

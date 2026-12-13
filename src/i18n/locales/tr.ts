@@ -886,4 +886,6 @@ export const tr: Record<StringKey, string> = {
   edSaved: "Sürümler güncellendi. Bir sonraki oyunda geçerli olur.",
   edFailed: "Tamamlanamadı: {error}",
   edDocs: "Nasıl çalışır (Otter Larp Unlocker sayfası)",
+  setAchOverlay: "Oyun üzerinde başarım bildirimi",
+  setAchOverlayHint: "Oynarken başarımı ekranın köşesinde gösterir (birkaç saniye gecikmeyle). VIceStation açıkken bunun yerine uygulama içi bildirim gösterir.",
 };

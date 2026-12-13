@@ -1,5 +1,6 @@
 /** Mensagens do processo principal (zh-CN). Gerado a partir de scratchpad/mi18n/zh-CN.json. */
 export const zhCN: Record<string, string> = {
+  "Conquista desbloqueada": "成就已解锁",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "版本解锁下载失败：服务器回复 {v0}。",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "版本解锁下载不一致（SHA-256）。未安装任何内容。",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "版本解锁文件之一不一致（SHA-256）。未安装任何内容。",

@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '2.9.0';
+export const APP_VERSION = '2.9.3';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -118,6 +118,12 @@ export interface Settings {
   editionUltimate: boolean;
   /** Habilitar o Vintage Vice City Pack (Xbox); ver editionUltimate. */
   editionVintage: boolean;
+  /**
+   * Aviso de conquista sobre o jogo (overlay transparente no canto da tela) quando uma é
+   * detectada com o jogo aberto ou o VIceStation minimizado. Com a janela visível, quem avisa
+   * é o toast interno. Padrão: ligado.
+   */
+  achievementOverlay: boolean;
   /**
    * Versão anterior do LARP que o usuário escolheu instalar em Atualizações (tag). Enquanto a instalada for
    * essa, não há aviso nem atualização automática; "Voltar a receber atualizações" limpa. null = normal.

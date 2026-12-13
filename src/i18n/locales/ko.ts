@@ -886,4 +886,6 @@ export const ko: Record<StringKey, string> = {
   edSaved: "에디션이 업데이트되었습니다. 다음 플레이부터 적용됩니다.",
   edFailed: "완료할 수 없습니다: {error}",
   edDocs: "작동 방식(Otter Larp Unlocker 페이지)",
+  setAchOverlay: "게임 위 도전 과제 알림",
+  setAchOverlayHint: "플레이 중 화면 모서리에 도전 과제를 표시합니다(몇 초 지연). VIceStation이 열려 있으면 앱 내 알림이 대신 표시됩니다.",
 };

@@ -1,5 +1,6 @@
 /** Mensagens do processo principal (ru). Gerado a partir de scratchpad/mi18n/ru.json. */
 export const ru: Record<string, string> = {
+  "Conquista desbloqueada": "Достижение разблокировано",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Не удалось скачать разблокировку изданий: сервер ответил {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Скачивание разблокировки изданий не совпадает (SHA-256). Ничего не установлено.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Один из файлов разблокировки изданий не совпадает (SHA-256). Ничего не установлено.",
