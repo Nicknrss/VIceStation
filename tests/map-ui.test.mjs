@@ -333,12 +333,26 @@ describe('Mod menu', { timeout: 600000 }, () => {
       await padMenu(/\r\npad\.menu = LB\+RB\r\n/);
       await page.waitForSelector('[data-testid="modmenu-pad-LB+RB"][aria-checked="true"]');
       // Criar a minha: aperta os botões num controle (falso) e solta.
+      // Janela fora de vista na CI: Chromium freia timers de página oculta e a gravação não anda
+      // (o seen() estourava o timeout do teste inteiro). Trazer para frente + foco antes de gravar.
+      await app.evaluate(({ BrowserWindow }) => {
+        for (const w of BrowserWindow.getAllWindows()) { w.show(); w.focus(); }
+      });
       await page.evaluate(() => {
         const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
         const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons };
         navigator.getGamepads = () => [pad, null, null, null];
-        // Aperta um por um, esperando o VIceStation ver cada botão (sem contar tempo: na CI a janela fica fora de vista).
-        const seen = n => new Promise(r => { const f = () => (document.querySelector('[data-testid="modmenu-pad-recording"]')?.dataset.held === String(n) ? r() : setTimeout(f, 20)); f(); });
+        // Aperta um por um, esperando o VIceStation ver cada botão. Com prazo: sem ele, uma janela
+        // oculta demais deixava a promessa pendurada até o timeout do teste (480s queimados).
+        const seen = n => new Promise((res, rej) => {
+          const deadline = Date.now() + 90000;
+          const f = () => {
+            if (document.querySelector('[data-testid="modmenu-pad-recording"]')?.dataset.held === String(n)) res();
+            else if (Date.now() > deadline) rej(new Error(`gravação não viu o botão ${n} em 90s (janela oculta?)`));
+            else setTimeout(f, 20);
+          };
+          f();
+        });
         window.__combo = async list => {
           for (const [k, i] of list.entries()) { buttons[i] = { pressed: true, touched: true, value: 1 }; await seen(k + 1); }
           for (const i of list) buttons[i] = { pressed: false, touched: false, value: 0 };
