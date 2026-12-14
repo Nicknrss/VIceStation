@@ -998,6 +998,9 @@ function windowOptions(): BrowserWindowConstructorOptions {
       sandbox: true,
       webSecurity: true,
       spellcheck: false,
+      // Sem freio de timers com a janela minimizada/oculta: a gravação de combinação de controle
+      // e as sondagens do app (jogo, conquistas) não podem parar só porque o jogo está na frente.
+      backgroundThrottling: false,
     },
   };
 }
