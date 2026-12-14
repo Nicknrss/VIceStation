@@ -18,22 +18,23 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { PORT_NAMES, type LarpBackup, type LarpPort, type LarpVariant } from '../shared/types';
+import { PORT_NAMES, PORTS, type LarpBackup, type LarpPort, type LarpVariant } from '../shared/types';
 import { applyOptions, inspectLarp, parseOptions } from './larp';
 import { coreVersion } from './larp-releases';
 import { log } from './logger';
 
 import { T } from './i18n';
 export const BACKUPS_DIR = 'Larp backups';
-/** Pasta das cópias de cada port: "Larp backups" (LARP City), "VODKA backups" ou "Vodka AMD backups". */
-export const backupsDirName = (port: LarpPort): string => (port === 'vodka' ? 'VODKA backups' : port === 'vodka-rdna' ? 'Vodka AMD backups' : BACKUPS_DIR);
+/** Pasta das cópias de cada port: "Larp backups" (LARP City), "VODKA backups", "Vodka AMD backups" ou "Clancy backups". */
+export const backupsDirName = (port: LarpPort): string =>
+  port === 'vodka' ? 'VODKA backups' : port === 'vodka-rdna' ? 'Vodka AMD backups' : port === 'clancy' ? 'Clancy backups' : BACKUPS_DIR;
 export const MARKER = 'vicestation-backup.json';
 export const KEEP = 2;
 export const MAX_AGE_DAYS = 30;
 /** O que não entra na cópia: shaders, saves e logs. */
 export const EXCLUDED = new Set(['cache', 'data', 'logs']);
-/** Arquivos do usuário que seguem com a instalação ao restaurar. */
-const USER_FILES = ['controls.ini', 'game-dir.txt'];
+/** Arquivos do usuário que seguem com a instalação ao restaurar (launcher.ini: escolhas do Clancy). */
+const USER_FILES = ['controls.ini', 'game-dir.txt', 'launcher.ini'];
 const DAY = 24 * 60 * 60 * 1000;
 
 interface Marker {
@@ -58,6 +59,7 @@ async function portOf(dir: string): Promise<LarpPort> {
     /* sem BUILD.txt legível: vale o nome da pasta */
   }
   const base = path.basename(dir);
+  if (fs.existsSync(path.join(dir, 'bin', 'clancy.exe')) || /clancy/i.test(base)) return 'clancy';
   return /vodka[\s-]*rdna/i.test(base) ? 'vodka-rdna' : /vodka/i.test(base) ? 'vodka' : 'larpcity';
 }
 
@@ -183,7 +185,7 @@ export async function listBackups(larpDir: string | null, now = Date.now()): Pro
   const out: LarpBackup[] = [];
   // As duas pastas de cópias são lidas (as do VODKA ficaram em "Larp backups" até a 2.6.1) e só entram
   // as cópias desta pasta e deste port: cópia de VODKA nunca aparece como cópia do LARP City nem vice-versa.
-  for (const root of [backupsRoot(larpDir, 'larpcity'), backupsRoot(larpDir, 'vodka'), backupsRoot(larpDir, 'vodka-rdna')]) {
+  for (const root of PORTS.map(p => backupsRoot(larpDir, p))) {
     for (const e of await fsp.readdir(root, { withFileTypes: true }).catch(() => [])) {
       if (!e.isDirectory()) continue;
       const dir = path.join(root, e.name);

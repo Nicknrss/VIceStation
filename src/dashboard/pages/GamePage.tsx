@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { PORT_NAMES, type EditionsState, type ExeResult } from "../../../shared/types";
+import { PORT_NAMES, type EditionsState, type ExeResult, type LarpInfo } from "../../../shared/types";
+import { primaryGpu } from "../../../shared/gpu";
 import { api, errorMessage } from "../../api";
 import { LarpPicker, ProfilePicker } from "../../components/LarpPicker";
 import { useApp } from "../../state/AppContext";
@@ -17,6 +18,9 @@ export function GamePage() {
   const [playLog, setPlayLog] = useState<string | null>(null);
   const exe = settings.gameExePath;
   const info = larp.info;
+  // Cada port mostra o que é dele: commit só no LARP City, componentes no VODKA e no Clancy, "universal" no Clancy.
+  const port = info?.build?.port ?? settings.larpPort ?? "larpcity";
+  const nvidiaGpu = primaryGpu(settings.systemInfo?.gpuDetails)?.vendor === "NVIDIA";
 
   useEffect(() => {
     let alive = true;
@@ -95,7 +99,7 @@ export function GamePage() {
       </article>
 
       <article className="settings-card" data-testid="larp-card">
-        <div className="eyebrow">{PORT_NAMES[info?.build?.port ?? settings.larpPort ?? 'larpcity'].toUpperCase()}</div>
+        <div className="eyebrow" data-testid="larp-card-port">{PORT_NAMES[port].toUpperCase()}</div>
         <h2>{t("portInstallTitle")}</h2>
         <LarpPicker info={info} onInfo={larp.setInfo} />
         {info?.build && (
@@ -108,8 +112,8 @@ export function GamePage() {
             </div>
             <div className="hardware-item">
               <small>{t("larpVendor")}</small>
-              <strong>
-                {info.build.vendor ?? "?"} · {info.build.kind ?? "?"}
+              <strong data-testid="larp-vendor">
+                {port === "clancy" ? t("universalBuild") : info.build.vendor ?? "?"} · {info.build.kind ?? "?"}
               </strong>
             </div>
             <div className="hardware-item">
@@ -131,12 +135,14 @@ export function GamePage() {
                     : t("integrityUnknownShort")}
               </strong>
             </div>
-            <div className="hardware-item">
-              <small>{t("larpCommit")}</small>
-              <strong className="mono">
-                {info.build.commit?.slice(0, 12) ?? "?"}
-              </strong>
-            </div>
+            {port === "larpcity" && (
+              <div className="hardware-item" data-testid="larp-commit">
+                <small>{t("larpCommit")}</small>
+                <strong className="mono">
+                  {info.build.commit?.slice(0, 12) ?? "?"}
+                </strong>
+              </div>
+            )}
             <div className="hardware-item wide">
               <small>{t("gameDirLabel")}</small>
               <strong className="path">{info.gameDir ?? "—"}</strong>
@@ -149,9 +155,19 @@ export function GamePage() {
             </div>
           </div>
         )}
-        {info?.build?.vendor === "NVIDIA" && (
-          <div className="muted-note">{t("nvProfileNote")}</div>
+        {info?.ok && info.components && info.components.length > 0 && (
+          <PortComponents info={info} onInfo={larp.setInfo} />
         )}
+        {info?.ok && port !== "larpcity" && (
+          <div className="muted-note" data-testid="port-launcher-note">
+            {t("portLauncherNote", { port: PORT_NAMES[port] })}
+          </div>
+        )}
+        {port === "clancy" && nvidiaGpu ? (
+          <div className="muted-note">{t("nvProfileClancyNote")}</div>
+        ) : port !== "clancy" && info?.build?.vendor === "NVIDIA" ? (
+          <div className="muted-note">{t("nvProfileNote")}</div>
+        ) : null}
         {message && (
           <div className={`inline-result ${message.ok ? "ok" : "error"}`}>
             {message.text}
@@ -165,7 +181,7 @@ export function GamePage() {
               disabled={!info.ok || !exe}
               data-testid="configure"
             >
-              {t("configureNow")}
+              {t(port === "larpcity" ? "configureNow" : "configureNowPort")}
             </button>
             <button
               className="button secondary"
@@ -202,6 +218,67 @@ export function GamePage() {
             </button>
           </div>
         </article>
+      )}
+    </div>
+  );
+}
+
+/** Nomes dos componentes de terceiros (marcas: iguais em todos os idiomas). */
+const COMPONENT_NAMES: Record<string, string> = {
+  D3D12: "Direct3D 12 (Agility SDK)",
+  FSR: "AMD FidelityFX (FSR)",
+  DLSS: "NVIDIA DLSS",
+  Streamline: "NVIDIA Streamline",
+  MFG: "MFG Unlocker",
+  SDL3: "SDL3",
+  Shaders: "shader-replace",
+};
+
+/**
+ * Componentes de terceiros que o port usa ao lado dele (VODKA: get-runtimes.ps1; Clancy: Agility SDK, FSR e DLSS
+ * das fontes oficiais, com SHA-256 e assinatura conferidos). O VIceStation baixa o que falta também antes de jogar.
+ */
+function PortComponents({ info, onInfo }: { info: LarpInfo; onInfo(info: LarpInfo): void }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const list = info.components ?? [];
+  const missing = list.filter((c) => !c.ok);
+  async function install() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = await api.installPortComponents();
+      if (r.ok && r.data) {
+        onInfo(r.data);
+        const still = (r.data.components ?? []).filter((c) => !c.ok);
+        setMessage(still.length ? { ok: false, text: t("componentsPartial", { list: still.map((c) => COMPONENT_NAMES[c.id] ?? c.id).join(", ") }) } : { ok: true, text: t("componentsDone") });
+      } else setMessage({ ok: false, text: r.error ?? "" });
+    } catch (e) {
+      setMessage({ ok: false, text: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="port-components" data-testid="port-components">
+      <h3>{t("componentsTitle")}</h3>
+      <ul className="component-list">
+        {list.map((c) => (
+          <li key={c.id} data-testid={`component-${c.id}`} data-ok={c.ok ? "1" : "0"}>
+            <span className={c.ok ? "ok-text" : c.optional ? "" : "error-text"}>{c.ok ? "✓" : "○"}</span>{" "}
+            <strong>{COMPONENT_NAMES[c.id] ?? c.id}</strong>{" "}
+            <small>{c.ok ? t("componentOk") : c.optional ? t("componentOptionalMissing") : t("componentMissing")}</small>
+          </li>
+        ))}
+      </ul>
+      {message && <div className={`inline-result ${message.ok ? "ok" : "error"}`}>{message.text}</div>}
+      {missing.length > 0 && (
+        <div className="button-row">
+          <button className="button secondary" disabled={busy} onClick={() => void install()} data-testid="components-install">
+            {busy ? t("componentsInstalling") : t("componentsInstall")}
+          </button>
+        </div>
       )}
     </div>
   );

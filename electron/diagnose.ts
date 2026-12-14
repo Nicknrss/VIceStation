@@ -125,6 +125,7 @@ export interface DiagnoseContext {
 }
 
 const isVodkaExe = (exe: string) => path.basename(exe).toLowerCase() === 'vodka.exe';
+const isClancyExe = (exe: string) => path.basename(exe).toLowerCase() === 'clancy.exe';
 /** O "vodka.exe nvprofile" grava sempre 2 GB (2048 MiB), sem escolha de tamanho. */
 export const VODKA_HEAP_MB = 2048;
 
@@ -136,6 +137,15 @@ function nvProfileAction(port: LarpPort | undefined, mb: number, done: boolean):
       label: `Corrigir: shader heap ${VODKA_HEAP_MB} MiB`,
       description: T('Abre o PowerShell como administrador e roda vodka.exe nvprofile (o Windows pede confirmação).'),
       confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nvodka.exe nvprofile\n\nIsso grava o shader heap de 2 GB no perfil do driver NVIDIA para o vodka.exe. Continuar?'),
+      done,
+    };
+  }
+  if (port === 'clancy') {
+    return {
+      id: 'nv-profile',
+      label: `Corrigir: shader heap ${mb} MiB`,
+      description: T('Abre o PowerShell como administrador e roda clancy.exe nv-profile (o Windows pede confirmação).'),
+      confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nclancy.exe nv-profile --mb {v0}\n\nIsso cria ou atualiza o perfil "Clancy (shader heap)" no driver NVIDIA. Continuar?', { v0: mb }),
       done,
     };
   }
@@ -512,7 +522,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   }
 
   // Exceção vinda do DLSS/Frame Generation (VODKA): o MFG Unlocker é o suspeito usual.
-  if (ctx.port && ctx.port !== 'larpcity' && /unhandled exception/i.test(logs) && /(mfgunlocker|nvngx|sl\.(interposer|dlss|onnx))/i.test(logs)) {
+  if ((ctx.port === 'vodka' || ctx.port === 'vodka-rdna') && /unhandled exception/i.test(logs) && /(mfgunlocker|nvngx|sl\.(interposer|dlss|onnx))/i.test(logs)) {
     evidence.push(T('A exceção do log aponta DLSS/MFG (Streamline/MFG Unlocker/NVNGX).'));
     return {
       ...base,
@@ -603,7 +613,7 @@ export async function nvHeapStatus(larpExe: string): Promise<{ available: boolea
 }
 
 export function parseNvHeap(stdout: string): { mb: number | null; text: string } {
-  const line = stdout.split(/\r?\n/).find(l => /^larp\.exe:/i.test(l.trim())) ?? stdout.trim().split(/\r?\n/)[0] ?? '';
+  const line = stdout.split(/\r?\n/).find(l => /^(larp|clancy)\.exe:/i.test(l.trim())) ?? stdout.trim().split(/\r?\n/)[0] ?? '';
   const m = /shader heap (\d+) MiB/i.exec(line);
   return { mb: m ? Number(m[1]) : null, text: line.trim() };
 }
@@ -621,7 +631,7 @@ export async function runNvProfile(larpExe: string, mb: 1024 | 2048): Promise<st
   const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
   const vodka = isVodkaExe(larpExe);
   if (vodka) mb = VODKA_HEAP_MB;
-  const command = vodka ? 'vodka.exe nvprofile' : `larp.exe nv-profile --mb ${mb}`;
+  const command = vodka ? 'vodka.exe nvprofile' : `${path.basename(larpExe).toLowerCase()} nv-profile --mb ${mb}`;
   const inner = [
     `$host.UI.RawUI.WindowTitle = 'VIceStation - shader heap NVIDIA'`,
     `Write-Host 'VIceStation: configurando o shader heap do driver NVIDIA para ${mb} MiB' -ForegroundColor Cyan`,
@@ -877,7 +887,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
   }
 
   if (nvidia) {
-    const port: LarpPort = isVodkaExe(exe) ? 'vodka' : 'larpcity';
+    const port: LarpPort = isVodkaExe(exe) ? 'vodka' : isClancyExe(exe) ? 'clancy' : 'larpcity';
     const want = port === 'vodka' ? VODKA_HEAP_MB : recommendedHeapMb(nvidia.vramGB);
     const st = await nvHeapStatus(exe);
     const action = nvProfileAction(port, want, st.mb === want);
@@ -1069,7 +1079,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     }
   }
 
-  if (port !== 'larpcity') {
+  if (port === 'vodka' || port === 'vodka-rdna') {
     const dir = foreignShaderDir(ctx.larpDir);
     const audit = auditForeignShaders(dir);
     if (!audit.exists) {

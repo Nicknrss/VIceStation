@@ -463,5 +463,22 @@
 "A exceção aponta o caminho do DLSS/Streamline (MFG Unlocker ou NVNGX). Desligue o MFG Unlocker ou a geração de quadros e atualize o driver NVIDIA.",
 "O limite de commit do Windows esgotou (erro 1455). Coloque o pagefile no automático, mantenha ~20 GB livres no disco do Windows, feche apps pesados e reinicie o Windows.",
 "Não foi possível gerar o pacote de logs.",
-"Este backup é de outro port ({v0}) e não pode ser restaurado aqui."
+"Este backup é de outro port ({v0}) e não pode ser restaurado aqui.",
+"A pasta bin\\shader-replace\\ do Clancy não está na pasta: extraia o pacote inteiro ou reinstale o Clancy pela página Atualizações.",
+"Abre o PowerShell como administrador e roda clancy.exe nv-profile (o Windows pede confirmação).",
+"Faltam componentes do Clancy (Direct3D 12 e FSR). O VIceStation baixa e confere cada um antes de jogar.",
+"Não foi possível baixar o Direct3D 12 (Agility SDK) do Clancy: {v0}",
+"Não foi possível ler o bin\\clancy.exe.",
+"O Clancy não iniciou: {v0}",
+"O Clancy terminou sem erro.",
+"O VIceStation vai abrir o PowerShell como administrador e executar:\n\nclancy.exe nv-profile --mb {v0}\n\nIsso cria ou atualiza o perfil \"Clancy (shader heap)\" no driver NVIDIA. Continuar?",
+"O Windows vai usar a GPU de alto desempenho para o clancy.exe.",
+"O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.",
+"O clancy.exe mudou desde que o VIceStation o instalou (o Clancy Launcher pode tê-lo atualizado). A versão mostrada vem do arquivo VERSION.",
+"O orçamento de streaming do Clancy vai de 2000 a 16000 MB.",
+"O pacote do Clancy não contém o bin\\clancy.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.",
+"Valor inválido para {v0}.",
+"{v0} do Clancy não foi baixado ({v1}); o jogo abre sem ele.",
+"{v0} não está no pacote do Agility SDK.",
+"{v0} não tem a assinatura digital de {v1}; nada foi mantido."
 ]

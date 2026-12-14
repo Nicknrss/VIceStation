@@ -2321,3 +2321,26 @@ select.mod-input { width: 160px; }
 .sound-volume label { font-weight: 600; font-size: 13px; }
 .sound-volume input[type='range'] { width: 100%; accent-color: var(--accent); }
 .sound-volume output { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 13px; text-align: end; }
+
+/* Meu jogo: componentes de terceiros do port (VODKA, Clancy) */
+.port-components {
+  margin-top: 14px;
+}
+.port-components h3 {
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+.component-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.component-list li {
+  font-size: 12px;
+}
+.component-list li small {
+  font-size: 11px;
+  color: var(--text-3);
+}

@@ -17,7 +17,7 @@ export function UpdatesPage() {
   const { t, settings, setSettings, update, locale } = useApp();
   const larp = useLarpInfo();
   const installedPort = larp.info?.build?.port ?? null;
-  const { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, newest } = useReleases(installedPort);
+  const { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, multi, newest } = useReleases(installedPort);
   const [showInstall, setShowInstall] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
@@ -55,7 +55,7 @@ export function UpdatesPage() {
   const switchBuild = portSwitch || (!!installed && !!installedVendor && !!vendor && installedVendor !== vendor);
   const flowVisible = !autoRunning && (!installed || newer || showInstall || switchBuild);
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale) : '?');
-  const history = (data?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port && (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.variant === vendor)));
+  const history = (data?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port && (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.universal || a.variant === vendor)));
 
   // Resumo do topo: um cartão para o jogo e outro para o VIceStation, cada um com o estado e o próximo passo.
   const gamePill: Pill = autoRunning
@@ -100,7 +100,7 @@ export function UpdatesPage() {
                 {settings.includePrereleases && <span className="channel-note" data-testid="channel-note">{t('channelTestOn')}</span>}
                 {recommended && (
                   <span>
-                    {recommended.asset.variant} · {formatBytes(recommended.asset.size)}
+                    {recommended.asset.universal ? t('universalBuild') : recommended.asset.variant} · {formatBytes(recommended.asset.size)}
                     {recommended.release.prerelease ? ` · ${t('testBuild')}` : ''}
                   </span>
                 )}
@@ -146,11 +146,12 @@ export function UpdatesPage() {
         )}
         {rtx && port === 'vodka' && data?.vodkaError && <div className="inline-result error">{t('vodkaReleasesError', { error: data.vodkaError })}</div>}
         {rdna && port === 'vodka-rdna' && data?.vodkaRdnaError && <div className="inline-result error">{t('vodkaReleasesError', { error: data.vodkaRdnaError })}</div>}
+        {port === 'clancy' && data?.clancyError && <div className="inline-result error">{t('clancyReleasesError', { error: data.clancyError })}</div>}
         {!vendor && <div className="inline-result error">{t('vendorNoGpu')}</div>}
-        {vendor && data && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && !(port === 'vodka-rdna' && data.vodkaRdnaError) && (
-          <div className="inline-result error">{port !== 'larpcity' ? t('noVodkaRelease') : t('noBuildForGpu', { vendor })}</div>
+        {vendor && data && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && !(port === 'vodka-rdna' && data.vodkaRdnaError) && !(port === 'clancy' && data.clancyError) && (
+          <div className="inline-result error">{port === 'clancy' ? t('noClancyRelease') : port !== 'larpcity' ? t('noVodkaRelease') : t('noBuildForGpu', { vendor })}</div>
         )}
-        {(rtx || rdna) && (
+        {multi && (
           <PortChoice
             picks={picks}
             newest={newest}
@@ -283,7 +284,7 @@ export function UpdatesPage() {
         <h2>{t('releaseHistory')}</h2>
         <ul className="release-list">
           {(allHistory ? history : history.filter((r, i) => i < HISTORY_SHORT || r.tag === picked)).map(r => {
-            const asset = r.assets.find(a => a.kind === 'FULL' && (!vendor || a.variant === vendor));
+            const asset = r.assets.find(a => a.kind === 'FULL' && (!vendor || a.universal || a.variant === vendor));
             const isInstalled = !portSwitch && !!installed && coreVersion(r.tag) === coreVersion(installed) && (!installedVendor || asset?.variant === installedVendor);
             const older = !!latest && compareVersions(latest, r.tag) > 0;
             return (
@@ -294,7 +295,7 @@ export function UpdatesPage() {
                   {isInstalled && <span className="badge">{t('installedVersion')}</span>}
                 </div>
                 <span>
-                  {date(r.publishedAt)} · {asset ? `${asset.variant} · ${formatBytes(asset.size)}` : ''}
+                  {date(r.publishedAt)} · {asset ? `${asset.universal ? t('universalBuild') : asset.variant} · ${formatBytes(asset.size)}` : ''}
                 </span>
                 <div className="button-row">
                   {asset && !isInstalled && !autoRunning && (

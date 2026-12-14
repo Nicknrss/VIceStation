@@ -278,7 +278,7 @@ export function Onboarding() {
                   <strong>
                     {vendor
                       ? releases.port !== 'larpcity'
-                        ? `${PORT_NAMES[releases.port]} · ${releases.port === 'vodka' ? 'NVIDIA RTX' : 'AMD Radeon'}`
+                        ? `${PORT_NAMES[releases.port]} · ${releases.port === 'vodka' ? 'NVIDIA RTX' : releases.port === 'clancy' ? t('universalBuild') : 'AMD Radeon'}`
                         : t('buildForVendor', { vendor })
                       : t('vendorUnknown')}
                     {releases.recommended ? ` · ${releases.recommended.release.tag}` : ''}
@@ -313,7 +313,7 @@ export function Onboarding() {
                   <LarpPicker info={larp.info} onInfo={larp.setInfo} />
                 </>
               ) : null}
-              {larpMode === 'download' && (releases.rtx || releases.rdna) && (
+              {larpMode === 'download' && releases.multi && (
                 <PortChoice
                   picks={releases.picks}
                   newest={releases.newest}
@@ -335,8 +335,12 @@ export function Onboarding() {
                         ? t('vodkaReleasesError', { error: releases.data.vodkaError })
                         : releases.port === 'vodka-rdna' && releases.data.vodkaRdnaError
                           ? t('vodkaReleasesError', { error: releases.data.vodkaRdnaError })
+                          : releases.port === 'clancy' && releases.data.clancyError
+                            ? t('clancyReleasesError', { error: releases.data.clancyError })
                           : releases.data.error
                             ? t('releasesError', { error: releases.data.error })
+                            : releases.port === 'clancy'
+                              ? t('noClancyRelease')
                             : releases.port !== 'larpcity'
                               ? t('noVodkaRelease')
                               : t('noBuildForGpu', { vendor })}

@@ -1,32 +1,34 @@
 import { useState } from 'react';
 import type { LarpPort } from '../../shared/types';
 import { PORT_NAMES } from '../../shared/types';
-import { canUseVodka, canUseVodkaRdna } from '../../shared/gpu';
+import { canUseClancy, canUseVodka, canUseVodkaRdna } from '../../shared/gpu';
 import { useApp } from '../state/AppContext';
 import { useLarpInfo } from '../state/useGame';
 import { useReleases } from '../state/useReleases';
 import { PortChoice } from './PortChoice';
 
+type Secondary = 'vodka' | 'vodka-rdna' | 'clancy';
+const SEEN_KEY = { vodka: 'portPromptSeen', 'vodka-rdna': 'vodkaRdnaPromptSeen', clancy: 'clancyPromptSeen' } as const;
+
 /**
- * Na inicialização, uma vez: quem tem NVIDIA RTX (ou AMD dedicada) e usa o LARP City fica sabendo que
- * o Vodka Nvidia (ou o Vodka AMD) também roda no PC dele, com as versões dos dois e qual é a mais
- * recente. A escolha fica em Atualizações. Cada port tem o seu "já mostrado".
+ * Na inicialização, uma vez por port: quem usa outro port fica sabendo que o Vodka Nvidia (NVIDIA RTX), o
+ * Vodka AMD (AMD dedicada) ou o Clancy (qualquer placa DX12 Ultimate) também roda no PC dele, com as versões
+ * e qual é a mais recente. Um aviso por abertura, na ordem VODKA, Vodka AMD, Clancy. A escolha fica em Atualizações.
  */
 export function PortPrompt({ onOpenUpdates }: { onOpenUpdates(): void }) {
   const { settings } = useApp();
   const gpus = settings.systemInfo?.gpuDetails;
-  const secondary: 'vodka' | 'vodka-rdna' | null = canUseVodka(gpus, settings.larpBuildVendor)
-    ? 'vodka'
-    : canUseVodkaRdna(gpus, settings.larpBuildVendor)
-      ? 'vodka-rdna'
-      : null;
+  const candidates: Secondary[] = [
+    ...(canUseVodka(gpus, settings.larpBuildVendor) ? (['vodka'] as const) : []),
+    ...(canUseVodkaRdna(gpus, settings.larpBuildVendor) ? (['vodka-rdna'] as const) : []),
+    ...(canUseClancy(gpus, settings.larpBuildVendor) ? (['clancy'] as const) : []),
+  ];
+  const secondary = candidates.find(p => !settings[SEEN_KEY[p]] && settings.larpPort !== p);
   if (!secondary) return null;
-  const seen = secondary === 'vodka' ? settings.portPromptSeen : settings.vodkaRdnaPromptSeen;
-  if (seen || settings.larpPort === secondary) return null;
-  return <PortPromptDialog secondary={secondary} onOpenUpdates={onOpenUpdates} />;
+  return <PortPromptDialog key={secondary} secondary={secondary} onOpenUpdates={onOpenUpdates} />;
 }
 
-function PortPromptDialog({ secondary, onOpenUpdates }: { secondary: 'vodka' | 'vodka-rdna'; onOpenUpdates(): void }) {
+function PortPromptDialog({ secondary, onOpenUpdates }: { secondary: Secondary; onOpenUpdates(): void }) {
   const { t, update } = useApp();
   const larp = useLarpInfo();
   const installedPort = larp.info?.build?.port ?? null;
@@ -36,17 +38,15 @@ function PortPromptDialog({ secondary, onOpenUpdates }: { secondary: 'vodka' | '
   // publicada) não há o que comparar, e o aviso fica para a próxima abertura. Também espera a consulta.
   if (installedPort === secondary || !releases.data || !releases.picks[secondary]) return null;
   const current = choice ?? releases.port;
-  const close = (port: LarpPort | null) =>
-    void update(
-      secondary === 'vodka' ? { portPromptSeen: true, ...(port ? { larpPort: port } : {}) } : { vodkaRdnaPromptSeen: true, ...(port ? { larpPort: port } : {}) },
-    );
+  const close = (port: LarpPort | null) => void update({ [SEEN_KEY[secondary]]: true, ...(port ? { larpPort: port } : {}) });
   const rdna = secondary === 'vodka-rdna';
+  const clancy = secondary === 'clancy';
   return (
     <div className="modal-backdrop" role="presentation">
       <div className="modal port-prompt" role="dialog" aria-modal="true" aria-labelledby="port-prompt-title" data-testid="port-prompt">
-        <div className="eyebrow">{rdna ? 'AMD Radeon' : 'NVIDIA RTX'}</div>
-        <h2 id="port-prompt-title">{t(rdna ? 'portPromptRdnaTitle' : 'portPromptTitle')}</h2>
-        <p>{t(rdna ? 'portPromptRdnaText' : 'portPromptText')}</p>
+        <div className="eyebrow">{clancy ? 'AMD · NVIDIA · Intel Arc' : rdna ? 'AMD Radeon' : 'NVIDIA RTX'}</div>
+        <h2 id="port-prompt-title">{t(clancy ? 'portPromptClancyTitle' : rdna ? 'portPromptRdnaTitle' : 'portPromptTitle')}</h2>
+        <p>{t(clancy ? 'portPromptClancyText' : rdna ? 'portPromptRdnaText' : 'portPromptText')}</p>
         <PortChoice picks={releases.picks} newest={releases.newest} current={current} installed={installedPort} loading={false} onChange={setChoice} />
         <div className="button-row">
           <button

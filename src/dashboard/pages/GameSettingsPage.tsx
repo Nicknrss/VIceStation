@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { LOCALES, type GameSettingsInfo, type Locale, type VodkaLaunchOptions } from "../../../shared/types";
+import { LOCALES, type ClancyLaunchOptions, type GameSettingsInfo, type Locale, type VodkaLaunchOptions } from "../../../shared/types";
 import {
   LARP_SETTINGS,
   LARP_SETTINGS_BY_KEY,
@@ -721,7 +721,10 @@ function LarpOptionsTab() {
   const larp = useLarpInfo();
   const info = larp.info;
   if (!info) return null;
-  const vodka = !!info.build?.port && info.build.port !== "larpcity";
+  const port = info.build?.port ?? "larpcity";
+  const vodka = port === "vodka" || port === "vodka-rdna";
+  // Clancy: as opções ficam no launcher.ini (as do Clancy Launcher), não num options.ini.
+  if (port === "clancy") return info.ok ? <ClancyLaunchCard /> : null;
   return (
     <>
       {!info.ok || Object.keys(info.options).length === 0 ? (
@@ -736,6 +739,141 @@ function LarpOptionsTab() {
       )}
       {vodka && <VodkaLaunchCard />}
     </>
+  );
+}
+
+/** Orçamentos de streaming que o Clancy aceita (--stream-budget, 2000 a 16000 MB). */
+const CLANCY_BUDGETS = [2000, 3000, 4000, 6000, 8000, 10000, 12000, 16000];
+
+/**
+ * Opções de abertura do Clancy (launcher.ini, as mesmas chaves e padrões do Clancy Launcher), no lugar da tela
+ * dele: o VIceStation grava no mesmo arquivo e as aplica ao abrir o clancy.exe. Perfil (Series X/S), pular a
+ * intro e as edições compradas ficam onde já estão (Meu jogo e Configurações) e valem para o Clancy também.
+ */
+function ClancyLaunchCard() {
+  const { t, settings } = useApp();
+  const [opts, setOpts] = useState<ClancyLaunchOptions | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await api.getClancyLaunch();
+      if (r.ok && r.data) setOpts(r.data);
+      else if (!r.ok) setMsg({ ok: false, text: r.error ?? "" });
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh, settings.larpDir]);
+
+  async function save(patch: Partial<ClancyLaunchOptions>) {
+    setBusy(true);
+    setMsg(null);
+    setOpts((o) => (o ? { ...o, ...patch } : o));
+    try {
+      const r = await api.setClancyLaunch(patch);
+      if (r.ok && r.data) {
+        setOpts(r.data);
+        setMsg({ ok: true, text: t("ctlSaved") });
+      } else {
+        setMsg({ ok: false, text: r.error ?? "" });
+        void refresh();
+      }
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+      void refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!opts) return msg ? <div className="inline-result error">{msg.text}</div> : null;
+  type Flag = "screenSize" | "weatherFix" | "rtOmm" | "priority" | "mmcss" | "mods" | "evenPacing" | "pipelinesAll" | "metrics";
+  const flag = (key: Flag, label: StringKey, hint: StringKey) => (
+    <label className="check-row" key={key}>
+      <input type="checkbox" checked={opts[key]} disabled={busy} onChange={(e) => void save({ [key]: e.target.checked })} data-testid={`cl-${key}`} />
+      <span>
+        <strong>{t(label)}</strong>
+        <small>{t(hint)}</small>
+      </span>
+    </label>
+  );
+  const row = (title: string, hint: string, control: ReactNode) => (
+    <div className="gs-row">
+      <div className="gs-text">
+        <strong>{title}</strong>
+        {hint && <small>{hint}</small>}
+      </div>
+      {control}
+    </div>
+  );
+  const sel = (value: string, choices: [string, string][], onChange: (v: string) => void, testId: string) => (
+    <select value={value} disabled={busy} onChange={(e) => onChange(e.target.value)} data-testid={testId}>
+      {choices.map(([v, l]) => (
+        <option key={v} value={v}>{l}</option>
+      ))}
+    </select>
+  );
+  const budget = opts.streamBudget === null ? "default" : String(opts.streamBudget);
+  const budgetChoices: [string, string][] = [["default", t("gsDefault")], ...CLANCY_BUDGETS.map((b) => [String(b), `${b} MB`] as [string, string])];
+  if (!budgetChoices.some(([v]) => v === budget)) budgetChoices.push([budget, `${budget} MB`]);
+
+  return (
+    <article className="settings-card" data-testid="clancy-launch-card">
+      <h2>{t("clTitle")}</h2>
+      <p className="muted-note">{t("clText")}</p>
+      {msg && (
+        <div className={`inline-result ${msg.ok ? "ok" : "error"}`} data-testid="cl-result">
+          {msg.text}
+        </div>
+      )}
+
+      <h3>{t("clSecDisplay")}</h3>
+      <div className="gs-list">
+        {row(t("clWindowMode"), t("clWindowModeHint"), sel(opts.windowMode, [["borderless", t("clBorderless")], ["fullscreen", t("clFullscreen")]], (v) => void save({ windowMode: v as ClancyLaunchOptions["windowMode"] }), "cl-windowMode"))}
+        {row(t("clFsrVersion"), t("clFsrVersionHint"), sel(opts.fsrVersion, [["newest", t("clFsrNewest")], ["3.1", "FSR 3.1"]], (v) => void save({ fsrVersion: v as ClancyLaunchOptions["fsrVersion"] }), "cl-fsrVersion"))}
+        {row(t("clStreamBudget"), t("clStreamBudgetHint"), sel(budget, budgetChoices, (v) => void save({ streamBudget: v === "default" ? null : Number(v) }), "cl-streamBudget"))}
+        {row(t("clAudioLock"), t("clAudioLockHint"), sel(opts.audioLock, [["auto", t("clAuto")], ["on", t("ctlOn")], ["off", t("ctlOff")]], (v) => void save({ audioLock: v as ClancyLaunchOptions["audioLock"] }), "cl-audioLock"))}
+      </div>
+      {flag("screenSize", "clScreenSize", "clScreenSizeHint")}
+
+      <h3>{t("clSecGame")}</h3>
+      {flag("weatherFix", "clWeatherFix", "clWeatherFixHint")}
+      {flag("rtOmm", "clRtOmm", "clRtOmmHint")}
+      {flag("mods", "clMods", "clModsHint")}
+
+      <h3>{t("clSecPerformance")}</h3>
+      {flag("priority", "clPriority", "clPriorityHint")}
+      {flag("mmcss", "clMmcss", "clMmcssHint")}
+      {flag("evenPacing", "clEvenPacing", "clEvenPacingHint")}
+      {flag("pipelinesAll", "clPipelinesAll", "clPipelinesAllHint")}
+      {flag("metrics", "clMetrics", "clMetricsHint")}
+
+      <h3>{t("clSecAdvanced")}</h3>
+      <div className="gs-list">
+        {row(
+          t("clExtra"),
+          t("clExtraHint"),
+          <input
+            className="text-input"
+            type="text"
+            defaultValue={opts.extra}
+            key={opts.extra}
+            disabled={busy}
+            placeholder="CLANCY_NAME=value; ..."
+            onBlur={(e) => {
+              const v = e.target.value.trim();
+              if (v !== opts.extra) void save({ extra: v });
+            }}
+            data-testid="cl-extra"
+          />,
+        )}
+      </div>
+    </article>
   );
 }
 

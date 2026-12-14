@@ -198,7 +198,7 @@ export function validVodkaToken(token: string): boolean {
 }
 
 export function isVodkaPort(port: LarpPort): boolean {
-  return port !== 'larpcity';
+  return port === 'vodka' || port === 'vodka-rdna';
 }
 
 /** Padrões do launcher-config.json › launch (Default do launcher oficial do VODKA). */

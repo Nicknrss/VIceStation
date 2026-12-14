@@ -31,8 +31,12 @@ export const OPTION_RULES: Record<LarpOptionKey, { test: RegExp; hint: string }>
   fsr_fg_version: { test: /^(default|[0-9]+(\.[0-9]+){0,2})$/, hint: 'default ou uma versão (ex.: 3.1)' },
 };
 
-/** A pasta é do VODKA (ou do VODKA RDNA)? Tem vodka.exe e não tem o bin\larp.exe do LARP City. */
+/**
+ * De qual port é a pasta. Clancy: bin\clancy.exe (o pacote traz também Clancy Launcher.exe e VERSION).
+ * VODKA (ou VODKA RDNA): vodka.exe sem o bin\larp.exe do LARP City.
+ */
 export function portOf(dir: string): LarpPort {
+  if (fs.existsSync(path.join(dir, 'bin', 'clancy.exe'))) return 'clancy';
   if (fs.existsSync(path.join(dir, 'bin', 'larp.exe')) || !fs.existsSync(path.join(dir, 'vodka.exe'))) return 'larpcity';
   // RDNA: o "Port: vodka-rdna" do BUILD.txt dele, o scripts\shader-pack.sha256 que só ele traz, ou o nome da pasta.
   try {
@@ -45,14 +49,22 @@ export function portOf(dir: string): LarpPort {
   return 'vodka';
 }
 
-export const larpPaths = (dir: string) => ({
-  port: portOf(dir),
-  /** O executável do port: bin\larp.exe (LARP City) ou vodka.exe (VODKA e VODKA RDNA). */
-  larpExe: portOf(dir) !== 'larpcity' ? path.join(dir, 'vodka.exe') : path.join(dir, 'bin', 'larp.exe'),
+export const larpPaths = (dir: string) => {
+  const port = portOf(dir);
+  const clancy = port === 'clancy';
+  return {
+  port,
+  /** O executável do port: bin\larp.exe (LARP City), vodka.exe (VODKA e VODKA RDNA) ou bin\clancy.exe (Clancy). */
+  larpExe: clancy ? path.join(dir, 'bin', 'clancy.exe') : port !== 'larpcity' ? path.join(dir, 'vodka.exe') : path.join(dir, 'bin', 'larp.exe'),
   vodkaExe: path.join(dir, 'vodka.exe'),
-  shaderReplace: path.join(dir, 'shader-replace'),
+  clancyExe: path.join(dir, 'bin', 'clancy.exe'),
+  /** launcher.ini do Clancy Launcher (as escolhas dele, que o VIceStation também usa). */
+  clancyIni: path.join(dir, 'launcher.ini'),
+  /** VERSION do pacote do Clancy (uma linha, ex.: 1.9.0). */
+  versionFile: path.join(dir, 'VERSION'),
+  shaderReplace: clancy ? path.join(dir, 'bin', 'shader-replace') : path.join(dir, 'shader-replace'),
   runtimesScript: path.join(dir, 'scripts', 'get-runtimes.ps1'),
-  d3d12Core: path.join(dir, 'D3D12', 'D3D12Core.dll'),
+  d3d12Core: clancy ? path.join(dir, 'bin', 'D3D12', 'D3D12Core.dll') : path.join(dir, 'D3D12', 'D3D12Core.dll'),
   launcherConfig: path.join(dir, 'launcher-config.json'),
   changelog: path.join(dir, 'CHANGELOG.md'),
   build: path.join(dir, 'BUILD.txt'),
@@ -65,7 +77,8 @@ export const larpPaths = (dir: string) => ({
   configurePs1: path.join(dir, 'bin', 'configure.ps1'),
   playLog: path.join(dir, 'logs', 'play.log'),
   logsDir: path.join(dir, 'logs'),
-});
+  };
+};
 
 /** Lê um arquivo de texto removendo o BOM que o PowerShell 5.1 grava com -Encoding utf8. */
 async function readText(file: string): Promise<string | null> {
@@ -86,14 +99,16 @@ export function parseBuildTxt(text: string): LarpBuild {
   const vendorText = /\bWindows\s+(AMD|NVIDIA|Intel(?:\s+Arc)?)\b/i.exec(title)?.[1]?.toUpperCase();
   const vendor: LarpBuild['vendor'] | undefined = vendorText?.startsWith('INTEL') ? 'Intel' : (vendorText as LarpBuild['vendor'] | undefined);
   const kind = /\((FULL|UPDATE)\)/i.exec(title)?.[1]?.toUpperCase() as LarpBuild['kind'] | undefined;
-  const sha = field('larp.exe SHA-256') ?? field('vodka.exe SHA-256');
+  const sha = field('larp.exe SHA-256') ?? field('vodka.exe SHA-256') ?? field('clancy.exe SHA-256');
   const portField = field('Port')?.toLowerCase();
   const port: LarpPort =
-    portField === 'vodka-rdna' || /^VODKA[\s-]+RDNA\b/i.test(title) || /^Vodka\s+AMD\b/i.test(title)
-      ? 'vodka-rdna'
-      : /^VODKA\b/i.test(title) || portField === 'vodka'
-        ? 'vodka'
-        : 'larpcity';
+    portField === 'clancy' || /^Clancy\b/i.test(title)
+      ? 'clancy'
+      : portField === 'vodka-rdna' || /^VODKA[\s-]+RDNA\b/i.test(title) || /^Vodka\s+AMD\b/i.test(title)
+        ? 'vodka-rdna'
+        : /^VODKA\b/i.test(title) || portField === 'vodka'
+          ? 'vodka'
+          : 'larpcity';
   return {
     title,
     version: /\bv(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/.exec(title)?.[1] ?? null,
@@ -129,6 +144,29 @@ export function vodkaBuildTxt(version: string, vodkaExeSha256: string, tag?: str
 export async function writeVodkaBuild(dir: string, version: string, tag?: string, port: 'vodka' | 'vodka-rdna' = 'vodka'): Promise<void> {
   const sha = await sha256File(path.join(dir, 'vodka.exe'));
   await fsp.writeFile(path.join(dir, 'BUILD.txt'), vodkaBuildTxt(version, sha, tag, port), 'utf8');
+}
+
+/** O BUILD.txt que o VIceStation grava numa pasta do Clancy (o pacote só traz o VERSION). */
+export function clancyBuildTxt(version: string, clancyExeSha256: string, tag?: string): string {
+  const v = version.replace(/^v/i, '');
+  return [
+    `Clancy v${v} - Windows (FULL)`,
+    'Port: clancy',
+    `Source: https://github.com/ka1qux/clancy-larp/releases/tag/${tag ?? `v${v}`}`,
+    `clancy.exe SHA-256: ${clancyExeSha256.toUpperCase()}`,
+    'Written by VIceStation: the Clancy package has no BUILD.txt of its own (one package for AMD, NVIDIA and Intel Arc).',
+    '',
+  ].join('\r\n');
+}
+
+export async function writeClancyBuild(dir: string, version: string, tag?: string): Promise<void> {
+  const sha = await sha256File(path.join(dir, 'bin', 'clancy.exe'));
+  await fsp.writeFile(path.join(dir, 'BUILD.txt'), clancyBuildTxt(version, sha, tag), 'utf8');
+}
+
+/** Versão do Clancy pelo VERSION do pacote ("1.9.0"). */
+export function clancyVersionOf(text: string | null): string | null {
+  return /^\s*v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\s*$/m.exec(text ?? '')?.[1] ?? null;
 }
 
 /** Lê os pares `chave = valor` do options.ini (comentários com ; ou #), como o launch.ps1 faz. */
@@ -181,7 +219,7 @@ const exists = (p: string) => fs.existsSync(p);
  */
 export async function inspectLarp(input: string, detectedVendor: string | null): Promise<LarpInfo> {
   let dir = path.resolve(input);
-  const isPort = (d: string) => exists(path.join(d, 'BUILD.txt')) || exists(path.join(d, 'vodka.exe'));
+  const isPort = (d: string) => exists(path.join(d, 'BUILD.txt')) || exists(path.join(d, 'vodka.exe')) || exists(path.join(d, 'bin', 'clancy.exe'));
   if (!isPort(dir) && exists(dir)) {
     try {
       const children = (await fsp.readdir(dir, { withFileTypes: true })).filter(d => d.isDirectory() && isPort(path.join(dir, d.name)));
@@ -191,6 +229,7 @@ export async function inspectLarp(input: string, detectedVendor: string | null):
     }
   }
   const p = larpPaths(dir);
+  if (p.port === 'clancy') return inspectClancy(dir);
   if (p.port !== 'larpcity') return inspectVodka(dir, detectedVendor);
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -309,6 +348,56 @@ async function inspectVodka(dir: string, detectedVendor: string | null): Promise
     files: { larpExe: exists(p.vodkaExe), launchPs1: false, configurePs1: false, optionsIni: !!optionsText, seriesX: false, seriesS: false },
     gameDir: gameDirText?.split(/\r?\n/)[0]?.trim() || null,
     options: optionsText ? parseOptions(optionsText) : {},
+    problems,
+    warnings,
+    playLog: exists(p.playLog) ? p.playLog : null,
+  };
+}
+
+/**
+ * Pasta do Clancy. Obrigatório: bin\clancy.exe. A versão vem do VERSION do pacote; o SHA-256 do clancy.exe é
+ * conferido com o BUILD.txt que o VIceStation gravou ao instalar (o Clancy Launcher, aberto à parte, pode ter
+ * se atualizado sozinho: aí vale o VERSION). Um pacote só para qualquer placa: sem fabricante no BUILD.
+ * Os componentes (Direct3D 12 obrigatório; FSR e DLSS opcionais) o VIceStation baixa antes de jogar.
+ */
+async function inspectClancy(dir: string): Promise<LarpInfo> {
+  const p = larpPaths(dir);
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  const buildText = await readText(p.build);
+  const written = buildText ? parseBuildTxt(buildText) : null;
+  const packageVersion = clancyVersionOf(await readText(p.versionFile));
+  let integrity: LarpInfo['integrity'] = 'unknown';
+  let actualSha256: string | null = null;
+  try {
+    actualSha256 = await sha256File(p.clancyExe);
+    if (written?.port === 'clancy' && written.larpExeSha256) integrity = actualSha256 === written.larpExeSha256 ? 'ok' : 'mismatch';
+  } catch {
+    problems.push(T('Não foi possível ler o bin\\clancy.exe.'));
+  }
+  const version = packageVersion ?? written?.version ?? null;
+  if (integrity === 'mismatch') warnings.push(T('O clancy.exe mudou desde que o VIceStation o instalou (o Clancy Launcher pode tê-lo atualizado). A versão mostrada vem do arquivo VERSION.'));
+  if (!exists(p.shaderReplace)) warnings.push(T('A pasta bin\\shader-replace\\ do Clancy não está na pasta: extraia o pacote inteiro ou reinstale o Clancy pela página Atualizações.'));
+  if (!exists(p.d3d12Core)) warnings.push(T('Faltam componentes do Clancy (Direct3D 12 e FSR). O VIceStation baixa e confere cada um antes de jogar.'));
+  const gameDirText = await readText(p.gameDirTxt);
+  return {
+    dir,
+    ok: problems.length === 0,
+    build: {
+      title: `Clancy${version ? ` v${version}` : ''} - Windows (FULL)`,
+      version,
+      vendor: null,
+      kind: 'FULL',
+      branch: null,
+      commit: null,
+      larpExeSha256: written?.larpExeSha256 ?? null,
+      port: 'clancy',
+    },
+    integrity,
+    actualSha256,
+    files: { larpExe: exists(p.clancyExe), launchPs1: false, configurePs1: false, optionsIni: false, seriesX: false, seriesS: false },
+    gameDir: gameDirText?.split(/\r?\n/)[0]?.trim() || null,
+    options: {},
     problems,
     warnings,
     playLog: exists(p.playLog) ? p.playLog : null,

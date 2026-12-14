@@ -117,11 +117,16 @@ export function BackupsPage() {
               <div>
                 <strong>{date(b.createdAt)}</strong>
                 <span className="badge">{t(REASON[b.reason])}</span>
-                {b.port && <span className="badge">{PORT_NAMES[b.port]}</span>}
+                {b.port && (
+                  <span className="badge" data-testid="backup-port">
+                    {PORT_NAMES[b.port]}
+                    {b.larpVersion ? ` v${b.larpVersion}` : ''}
+                  </span>
+                )}
               </div>
               <span>
                 {t('backupDetails', { containers: b.containers, size: formatBytes(b.zipBytes) })}
-                {b.larpVersion ? ` · LARP v${b.larpVersion}` : ''}
+                {b.larpVersion && !b.port ? ` · LARP v${b.larpVersion}` : ''}
                 {b.note ? ` · ${b.note}` : ''}
                 {!b.ok && <b className="warn-text"> · {t('backupMissing')}</b>}
               </span>

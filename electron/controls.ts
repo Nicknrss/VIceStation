@@ -246,8 +246,9 @@ export function readControls(larpDir: string): ControlsInfo {
     const raw = entries.get(k) ?? (k === 'sensitivity' ? entries.get('mouse_sensitivity') : undefined);
     options[k] = raw ?? choices[0];
   }
+  // Clancy: mesmo controls.ini (raiz) e menu_style.ini do LARP City; sem launch.ps1 que anule escolhas.
   return {
-    port: 'larpcity',
+    port: port === 'clancy' ? 'clancy' : 'larpcity',
     controlsFile: controlsFile(larpDir),
     controlsExists: text !== null,
     menuFile: menuFile(larpDir),
@@ -255,7 +256,7 @@ export function readControls(larpDir: string): ControlsInfo {
     bindings: effectiveBindings(entries, profile),
     options,
     menu: menuValues,
-    launchOverride: launchOverrides(menuValues).length > 0,
+    launchOverride: port !== 'clancy' && launchOverrides(menuValues).length > 0,
   };
 }
 

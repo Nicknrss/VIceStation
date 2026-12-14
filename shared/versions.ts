@@ -13,7 +13,8 @@ export function pickFull(
   for (const release of releases) {
     if ((release.port ?? 'larpcity') !== port) continue;
     if (release.prerelease && !includePrereleases) continue;
-    const asset = release.assets.find(a => a.kind === 'FULL' && a.variant === variant);
+    // Clancy: um pacote só para qualquer placa (universal).
+    const asset = release.assets.find(a => a.kind === 'FULL' && (a.variant === variant || a.universal));
     if (asset) return { release, asset };
   }
   return null;

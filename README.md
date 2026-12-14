@@ -7,7 +7,7 @@
 <p align="center"><sub>Made by <a href="https://github.com/Nicknrss">Nicknrss</a></sub></p>
 
 <p align="center">
-  <b>Install, tune and play <a href="https://git.larpcity.xyz/larpcity/larp">LARP City</a> (and <a href="https://github.com/skuza-oss/vodka">VODKA</a> on NVIDIA RTX) on Windows, from one app.</b><br>
+  <b>Install, tune and play <a href="https://git.larpcity.xyz/larpcity/larp">LARP City</a> (plus <a href="https://github.com/skuza-oss/vodka">VODKA</a>, Vodka AMD and <a href="https://github.com/ka1qux/clancy-larp">Clancy</a>) on Windows, from one app.</b><br>
   The right build for your graphics card, a 60 FPS setup, safe saves, the whole Leonida map, a mod menu and a console-style mode for the couch.
 </p>
 
@@ -56,7 +56,7 @@
 
 | | |
 | --- | --- |
-| 📦 **Installs and updates LARP City** | Detects your graphics card, downloads the matching official build, checks it, asks before each update and keeps a backup so you can go back. On NVIDIA RTX it also offers [VODKA](https://github.com/skuza-oss/vodka). |
+| 📦 **Installs and updates LARP City** | Detects your graphics card, downloads the matching official build, checks it, asks before each update and keeps a backup so you can go back. It also offers [VODKA](https://github.com/skuza-oss/vodka) on NVIDIA RTX, Vodka AMD on Radeon and [Clancy](https://github.com/ka1qux/clancy-larp) on any DirectX 12 Ultimate card. |
 | ▶️ **Starts the game** | One **Play** button, Series X or Series S profile, on the monitor you choose, with **Stop** while it runs. |
 | 🎯 **Aims for 60 FPS** | A setup built for your card that learns from the frame rate of your sessions. |
 | 🗺️ **The whole Leonida map** | 9,700+ collectibles, activities and places, built in, with your progress, on your PC, a second monitor or your phone. |
@@ -99,6 +99,9 @@ Everything else, version by version: [CHANGELOG.md](CHANGELOG.md).
 - **Go back in one click.** The version you had is kept in a `Larp backups` folder (only `bin` and the files, about 250 MB; at most 2, each for 30 days), and **Updates → Restore this version** puts it back.
 - **Any previous version.** The release history has **Download this version** for each release of your card. Updates then pause on it until you click **Resume updates**.
 - **VODKA on NVIDIA RTX.** With an RTX card, VIceStation shows LARP City and [VODKA](https://github.com/skuza-oss/vodka) side by side, each with its version and date, and marks the newest. VODKA goes into its own `VODKA` folder, your saves come along, and its runtimes (Direct3D 12, DLSS, Streamline, FSR…) are installed by VODKA's own `get-runtimes.ps1`. LARP City's folder isn't touched, so you can switch back.
+- **Clancy on any DirectX 12 Ultimate card.** [Clancy](https://github.com/ka1qux/clancy-larp) is a LARP-derived port with one package for AMD, NVIDIA and Intel Arc (GTX 16 included). VIceStation installs it into its own `Clancy` folder with your saves, downloads its components straight from Microsoft (Direct3D 12 Agility SDK), AMD (FSR) and, on NVIDIA, NVIDIA (DLSS) — each checked by SHA-256 and digital signature — and takes over the Clancy Launcher: every option it keeps in `launcher.ini` is in **Game settings**, and **Play** starts `clancy.exe` the same way the launcher does.
+- **My game fits the port.** It shows what belongs to the installed port: the commit only for LARP City, "Universal" for Clancy, and the port's components with a button to download what is missing.
+- **Backups by port and version.** Save backups go into a folder per port (`LARP City`, `Vodka Nvidia`, `Vodka AMD`, `Clancy`) and are named after the port and its version, for example `VIceStation-saves-Clancy-v1.9.0-…-manual.zip`. Older backups are still listed and restorable.
 - **VIceStation updates itself too,** always asking first.
 
 ## Aim for 60 FPS
@@ -319,8 +322,8 @@ In `%APPDATA%\vice-station` (the backup folder can be changed). They're kept acr
 
 ## Privacy and security
 
-- **No account, no telemetry.** VIceStation goes online only to read the public release lists of LARP City (git.larpcity.xyz, with github.com as a fallback), VODKA and VIceStation (github.com pages, not the GitHub API), and to download from there. With VODKA, its own `get-runtimes.ps1` downloads the runtimes from the vendors it lists. The Xbox edition packs in **My game** download one more pinned, SHA-256-checked package (the Otter Larp Unlocker) only when you click **Install edition unlocker**.
-- **It doesn't modify game files** and doesn't run commands from the internet. It runs only the LARP build's own tools (`configure.ps1`, `launch.ps1`, `larp.exe nv-profile`, `zip-logs`; with VODKA, `vodka.exe` and `get-runtimes.ps1`) and, when you use VIceMenu, its engine. Anything that needs administrator rights goes through the Windows prompt, after you click.
+- **No account, no telemetry.** VIceStation goes online only to read the public release lists of LARP City (git.larpcity.xyz, with github.com as a fallback), VODKA, Vodka AMD, Clancy and VIceStation (github.com pages, not the GitHub API), and to download from there. With VODKA, its own `get-runtimes.ps1` downloads the runtimes from the vendors it lists. With Clancy, VIceStation downloads the same pinned components the Clancy Launcher does (nuget.org for Microsoft's Agility SDK, the AMD and NVIDIA GitHub repositories for FSR and DLSS) and keeps them only if the SHA-256 and the vendor's digital signature match. The Xbox edition packs in **My game** download one more pinned, SHA-256-checked package (the Otter Larp Unlocker) only when you click **Install edition unlocker**.
+- **It doesn't modify game files** and doesn't run commands from the internet. It runs only the LARP build's own tools (`configure.ps1`, `launch.ps1`, `larp.exe nv-profile`, `zip-logs`; with VODKA, `vodka.exe` and `get-runtimes.ps1`; with Clancy, `clancy.exe` and `clancy.exe nv-profile`) and, when you use VIceMenu, its engine. Anything that needs administrator rights goes through the Windows prompt, after you click.
 - **The phone second screen** listens on your local network (port 5191 to 5199) only while a map is loaded, with no password: anyone on the same network who knows the address can see the map and mark items, nothing else. Turn it off in the Map tab.
 - **Your saves are never deleted unless you ask.** Restoring a backup always keeps your current saves first.
 
@@ -351,6 +354,7 @@ How to publish a version: [docs/RELEASING.md](docs/RELEASING.md). Project notes:
 - VIceStation is made by [Nicknrss](https://github.com/Nicknrss).
 - [LARP City](https://git.larpcity.xyz/larpcity/larp), by the LarpCity team: the compatibility layer that makes all of this possible. VIceStation only downloads, validates and starts the official builds.
 - [VODKA](https://github.com/skuza-oss/vodka), by skuza-oss: the RTX fork of LARP City.
+- [Clancy](https://github.com/ka1qux/clancy-larp), by ka1qux: the LARP-derived port with one package for every vendor.
 - **The built-in Leonida map:**
   - map image and landmarks: GTA VI Map Tiles and GTA VI Landmarks Data, © GTADB.ORG and contributors, [map.gtadb.org](https://map.gtadb.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
   - collectibles, activities, services and region outlines: [Open GTA 6 Map](https://github.com/fbritoferreira/gta6), © fbritoferreira and contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);

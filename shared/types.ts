@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '3.0.3';
+export const APP_VERSION = '3.1.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -22,13 +22,18 @@ export const VODKA_MIRROR_REPO = { owner: 'skuza', repo: 'vodka' } as const;
 /** VODKA RDNA: fork do VODKA para placas AMD Radeon (github.com/VGLALALA/vodka-rdna). */
 export const VODKA_RDNA_REPO = { owner: 'VGLALALA', repo: 'vodka-rdna' } as const;
 /** Os ports do jogo que o VIceStation instala e abre: o LARP City (NVIDIA, AMD, Intel Arc), o VODKA (só RTX) e o VODKA RDNA (só AMD Radeon). */
-export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna';
-export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD' };
+/** Clancy: compatibilidade derivada do LARP, um pacote só para AMD, NVIDIA e Intel Arc (github.com/ka1qux/clancy-larp). */
+export const CLANCY_REPO = { owner: 'ka1qux', repo: 'clancy-larp' } as const;
+
+export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy';
+export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy'];
+export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD', clancy: 'Clancy' };
 /** Página de releases de cada port (o que a tela abre no navegador). */
 export const PORT_RELEASES: Record<LarpPort, string> = {
   larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}/releases`,
   vodka: `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases`,
   'vodka-rdna': `https://github.com/${VODKA_RDNA_REPO.owner}/${VODKA_RDNA_REPO.repo}/releases`,
+  clancy: `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}/releases`,
 };
 export const GAME_EXE = 'Game_Scarlett_Master.exe';
 
@@ -104,6 +109,8 @@ export interface Settings {
   portPromptSeen: boolean;
   /** O aviso de que a placa AMD também roda o VODKA RDNA já foi mostrado na inicialização. */
   vodkaRdnaPromptSeen: boolean;
+  /** O aviso de que o Clancy (um pacote para qualquer placa DX12 Ultimate) também roda no PC já foi mostrado. */
+  clancyPromptSeen: boolean;
   /**
    * Pular a intro (vídeos de abertura da Rockstar) ao jogar: -skipToIIS para o jogo. É o padrão dos dois ports
    * (launch.ps1 sem -Intro; launcher do VODKA). Desligado, o LARP City recebe -Intro e o VODKA não passa -skipToIIS.
@@ -350,6 +357,8 @@ export interface LarpReleaseAsset {
   variant: LarpVariant;
   kind: 'FULL' | 'UPDATE';
   port: LarpPort;
+  /** Pacote único para qualquer placa (Clancy): vale para AMD, NVIDIA e Intel Arc. */
+  universal?: boolean;
 }
 
 export interface LarpRelease {
@@ -373,6 +382,8 @@ export interface LarpReleasesResult {
   vodkaError?: string;
   /** Falha ao consultar as releases do VODKA RDNA. */
   vodkaRdnaError?: string;
+  /** Falha ao consultar as releases do Clancy. */
+  clancyError?: string;
 }
 
 export interface InstallDirChoice {
@@ -727,6 +738,43 @@ export interface LarpInfo {
   warnings: string[];
   /** Caminho do logs\play.log, se existir. */
   playLog: string | null;
+  /** Componentes de terceiros que o port precisa ao lado dele (VODKA e Clancy): o VIceStation baixa e confere cada um. */
+  components?: PortComponent[];
+}
+
+export interface PortComponent {
+  /** D3D12, FSR, DLSS, Streamline, MFG, SDL3, Shaders. */
+  id: string;
+  ok: boolean;
+  /** Sem ele o jogo abre do mesmo jeito (ex.: FSR e DLSS no Clancy). */
+  optional: boolean;
+}
+
+/**
+ * Opções de abertura do Clancy que o Clancy Launcher guarda no launcher.ini (mesmas chaves e padrões).
+ * O VIceStation as assume, grava no mesmo arquivo e aplica ao abrir o clancy.exe, como o launcher faria.
+ */
+export interface ClancyLaunchOptions {
+  windowMode: 'borderless' | 'fullscreen';
+  /** CLANCY_DISPLAY_SIZE=host: o jogo no tamanho do monitor. */
+  screenSize: boolean;
+  weatherFix: boolean;
+  /** Micromapas de opacidade no ray tracing (CLANCY_RT_OMM=0 quando desligado). */
+  rtOmm: boolean;
+  /** Prioridade acima do normal (CLANCY_PRIORITY) e tarefa Games do Windows (CLANCY_MMCSS). */
+  priority: boolean;
+  mmcss: boolean;
+  /** Mods das pastas mods (desligado = CLANCY_NO_MODS=1). */
+  mods: boolean;
+  evenPacing: boolean;
+  pipelinesAll: boolean;
+  metrics: boolean;
+  audioLock: 'auto' | 'on' | 'off';
+  /** 2000 a 16000 MB; null = automático. */
+  streamBudget: number | null;
+  fsrVersion: 'newest' | '3.1';
+  /** Variáveis CLANCY_* extras: "CLANCY_X=1; CLANCY_Y=2". */
+  extra: string;
 }
 
 /** Como o jogo terminou: parado pelo VIceStation, fechado pelo usuário (janela/quit) ou erro. */
@@ -859,6 +907,10 @@ export interface ViceStationApi {
   resetGameSettings(): Promise<IpcResult<GameSettingsInfo>>;
   getVodkaLaunch(): Promise<IpcResult<VodkaLaunchOptions | null>>;
   setVodkaLaunch(patch: Partial<VodkaLaunchOptions>): Promise<IpcResult<VodkaLaunchOptions>>;
+  getClancyLaunch(): Promise<IpcResult<ClancyLaunchOptions | null>>;
+  setClancyLaunch(patch: Partial<ClancyLaunchOptions>): Promise<IpcResult<ClancyLaunchOptions>>;
+  /** Baixa e confere os componentes que faltam ao port instalado (VODKA, Vodka AMD, Clancy). */
+  installPortComponents(): Promise<IpcResult<LarpInfo>>;
   getEditions(): Promise<IpcResult<EditionsState>>;
   setEditions(patch: Partial<EditionsChoice>): Promise<IpcResult<EditionsResult>>;
   installEditionUnlocker(): Promise<IpcResult<EditionsResult>>;

@@ -126,11 +126,15 @@ export function InstallLarp({
               ? t('installInPlaceHint', { folder: dir.dir })
               : t('installFolderHint')}
       </div>
-      {asset.port !== 'larpcity' && (
+      {asset.port === 'clancy' ? (
+        <div className="muted-note" data-testid="clancy-install-note">
+          {t('clancyInstallNote')}
+        </div>
+      ) : asset.port !== 'larpcity' ? (
         <div className="muted-note" data-testid="vodka-install-note">
           {t('vodkaInstallNote')}
         </div>
-      )}
+      ) : null}
       {dir && !enough && <div className="inline-result error">{t('notEnoughSpace')}</div>}
       {settings.larpDir && !inPlace && (
         <label className="check-row">

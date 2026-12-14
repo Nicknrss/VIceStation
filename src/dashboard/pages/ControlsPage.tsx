@@ -147,7 +147,7 @@ function ControlsEditor() {
   }
 
   const disabled = busy || running || !info;
-  const isVodka = !!info && info.port !== 'larpcity';
+  const isVodka = !!info && (info.port === 'vodka' || info.port === 'vodka-rdna');
   const groups = isVodka ? VODKA_ACTION_GROUPS : ACTION_GROUPS;
   const labelOf = (key: string) => (isVodka ? vodkaActionLabel(key) : actionLabel(key, locale));
   const sensitivityChoices = isVodka

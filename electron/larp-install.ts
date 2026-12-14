@@ -15,6 +15,10 @@
  * e scripts\get-runtimes.ps1, e o VIceStation grava um BUILD.txt com a versão e o SHA-256 do vodka.exe.
  * Depois da migração vem a etapa "runtimes" (vodka.ts), e numa atualização o cache de shaders da versão
  * anterior passa para a nova (o VODKA reaproveita a maior parte dele; o LARP City refaz o seu).
+ *
+ * Clancy (Clancy-<versão>.zip, um pacote para qualquer placa): também sem BUILD.txt. A validação confere
+ * bin\clancy.exe e bin\shader-replace\, o VIceStation grava o BUILD.txt (versão do arquivo VERSION) e a etapa
+ * "runtimes" baixa Direct3D 12, FSR e (com NVIDIA) DLSS das fontes oficiais, como o Clancy Launcher faz.
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -26,8 +30,9 @@ import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { InstallProgress, InstallResult, LarpPort, LarpReleaseAsset, LarpVariant } from '../shared/types';
-import { applyOptions, inspectLarp, larpPaths, parseOptions, VODKA_OPTIONS_INI, writeVodkaBuild } from './larp';
+import { applyOptions, clancyVersionOf, inspectLarp, larpPaths, parseOptions, VODKA_OPTIONS_INI, writeClancyBuild, writeVodkaBuild } from './larp';
 import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
+import { installClancyRuntimes } from './clancy';
 import { pruneBackups, slimPrevious } from './larp-backups';
 import { coreVersion, USER_AGENT } from './larp-releases';
 import { log } from './logger';
@@ -113,11 +118,15 @@ function antivirusMessage(detail: string): string {
 /** Copia da instalação anterior o que é do usuário. A instalação anterior não é alterada. */
 async function migrate(from: string, to: string): Promise<string[]> {
   const copied: string[] = [];
-  // VODKA → VODKA (e RDNA → RDNA): os componentes já baixados (DLSS, shaders...), mods e as configs do launcher.
-  if (larpPaths(from).port !== 'larpcity' && larpPaths(from).port === larpPaths(to).port) {
-    for (const name of VODKA_KEEP) {
+  // VODKA → VODKA (e RDNA → RDNA, Clancy → Clancy): os componentes já baixados (DLSS, shaders...), mods e as
+  // configs do launcher.
+  const fromPort = larpPaths(from).port;
+  if (fromPort !== 'larpcity' && fromPort === larpPaths(to).port) {
+    for (const name of fromPort === 'clancy' ? CLANCY_KEEP : VODKA_KEEP) {
       const src = path.join(from, name);
-      if (!fs.existsSync(src) || fs.existsSync(path.join(to, name))) continue;
+      // Clancy: as pastas bin\D3D12, bin\fsr... já vêm no pacote (só com o WHAT-GOES-HERE.txt); o que já foi
+      // baixado entra nelas sem sobrescrever nada. No VODKA, o que o pacote novo já traz fica como veio.
+      if (!fs.existsSync(src) || (fromPort !== 'clancy' && fs.existsSync(path.join(to, name)))) continue;
       await fsp.cp(src, path.join(to, name), { recursive: true, errorOnExist: false, force: false });
       copied.push(name);
     }
@@ -150,7 +159,15 @@ async function migrate(from: string, to: string): Promise<string[]> {
   return copied;
 }
 
+/**
+ * O que passa de uma versão do Clancy para a seguinte (além de data\, controls.ini e game-dir.txt): os componentes
+ * já baixados e conferidos (bin\D3D12, bin\fsr, bin\dlss...), mods e as escolhas do launcher.ini. Os arquivos que
+ * o pacote novo já traz (os WHAT-GOES-HERE.txt das pastas) não são sobrescritos: cp sem force.
+ */
+export const CLANCY_KEEP = ['bin\\D3D12', 'bin\\fsr', 'bin\\dlss', 'bin\\xess', 'bin\\sdl', 'bin\\streamline', 'mods', 'launcher.ini'];
+
 export function larpFolderName(variant: LarpVariant, port: LarpPort = 'larpcity'): string {
+  if (port === 'clancy') return 'Clancy';
   if (port === 'vodka') return 'VODKA';
   if (port === 'vodka-rdna') return 'Vodka AMD';
   return `Larp ${variant === 'Intel' ? 'Intel Arc' : variant}`;
@@ -166,6 +183,22 @@ async function prepareVodka(root: string, version: string, port: 'vodka' | 'vodk
   if (!fs.existsSync(p.runtimesScript)) return { problem: T('O scripts\\get-runtimes.ps1 do VODKA não está na pasta. Reinstale o VODKA pela página Atualizações.') };
   await writeVodkaBuild(dir, version.replace(/^v/i, ''), version, port);
   if (!fs.existsSync(p.options)) await fsp.writeFile(p.options, VODKA_OPTIONS_INI, 'utf8');
+  return { dir };
+}
+
+/** Validação de um Clancy-<versão>.zip extraído; grava o BUILD.txt do VIceStation (versão do arquivo VERSION). */
+async function prepareClancy(root: string, version: string): Promise<{ dir: string } | { problem: string }> {
+  const exeDir = await findBuildDir(root, 4, 'clancy.exe');
+  const dir = exeDir && path.basename(exeDir).toLowerCase() === 'bin' ? path.dirname(exeDir) : null;
+  if (!dir) return { problem: T('O pacote do Clancy não contém o bin\\clancy.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.') };
+  if (!fs.existsSync(larpPaths(dir).shaderReplace)) return { problem: T('A pasta bin\\shader-replace\\ do Clancy não está na pasta: extraia o pacote inteiro ou reinstale o Clancy pela página Atualizações.') };
+  let fromFile: string | null = null;
+  try {
+    fromFile = clancyVersionOf(await fsp.readFile(larpPaths(dir).versionFile, 'utf8'));
+  } catch {
+    /* sem VERSION: vale a tag */
+  }
+  await writeClancyBuild(dir, fromFile ?? version.replace(/^v/i, ''), version);
   return { dir };
 }
 
@@ -195,6 +228,8 @@ export interface InstallJob {
   /** 'saves-only': reinstalação limpa; da instalação anterior vêm só os saves (sem opções, controles e ajustes). */
   migrateMode?: 'full' | 'saves-only';
   detectedVendor: LarpVariant | null;
+  /** Há placa NVIDIA (o DLSS do Clancy só é baixado nela). Sem o dado, vale o fabricante detectado. */
+  nvidia?: boolean;
   onProgress(p: InstallProgress): void;
 }
 
@@ -227,7 +262,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (!path.isAbsolute(parentDir) || !fs.existsSync(parentDir)) return fail(T('A pasta de instalação não existe.'));
     if (fs.existsSync(finalDir) && (await fsp.readdir(finalDir)).length > 0) {
       // Uma instalação anterior do LARP é guardada com a versão no nome; qualquer outra pasta não é tocada.
-      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !fs.existsSync(path.join(finalDir, 'vodka.exe'))) {
+      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !fs.existsSync(path.join(finalDir, 'vodka.exe')) && !fs.existsSync(path.join(finalDir, 'bin', 'clancy.exe'))) {
         return fail(T('Já existe uma pasta "{v0}" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.', { v0: path.basename(finalDir), v1: parentDir }));
       }
       previousDir = finalDir;
@@ -292,7 +327,10 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
 
     // 5. Validação pelo BUILD.txt (no VODKA, pelos arquivos do pacote; o BUILD.txt é gravado aqui)
     onProgress({ phase: 'validating' });
-    if (port !== 'larpcity') {
+    if (port === 'clancy') {
+      const prepared = await prepareClancy(extractDir, job.version);
+      if ('problem' in prepared) return fail(prepared.problem);
+    } else if (port !== 'larpcity') {
       const prepared = await prepareVodka(extractDir, job.version, port);
       if ('problem' in prepared) return fail(prepared.problem);
     }
@@ -300,9 +338,11 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (!buildDir) return fail(T('O pacote não contém BUILD.txt. Nada foi instalado.'));
     const info = await inspectLarp(buildDir, job.detectedVendor);
     if (info.build?.kind !== 'FULL') return fail(T('O BUILD.txt indica um pacote {v0}, não FULL. Nada foi instalado.', { v0: info.build?.kind ?? 'desconhecido' }));
-    if (info.build.vendor !== asset.variant) return fail(T('O BUILD.txt indica uma build {v0}, mas era esperada {v1}. Nada foi instalado.', { v0: info.build.vendor ?? '?', v1: asset.variant }));
+    // Pacote universal (Clancy): não há fabricante a conferir.
+    if (!asset.universal && info.build.vendor !== asset.variant) return fail(T('O BUILD.txt indica uma build {v0}, mas era esperada {v1}. Nada foi instalado.', { v0: info.build.vendor ?? '?', v1: asset.variant }));
     if ((info.build.port ?? 'larpcity') !== port) return fail(T('O pacote baixado não é do port esperado. Nada foi instalado.'));
     if (!fs.existsSync(larpPaths(buildDir).larpExe)) {
+      if (port === 'clancy') return fail(T('O pacote do Clancy não contém o bin\\clancy.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.'));
       return fail(T('O bin\\larp.exe não estava na pasta logo depois da extração. O mais provável é que o Windows Defender (ou outro antivírus) o tenha colocado em quarentena. Nada foi instalado. Veja em Segurança do Windows → Proteção contra vírus e ameaças → Histórico de proteção; se o arquivo for do pacote oficial do LARP, permita-o e tente de novo.'));
     }
     if (!info.ok) return fail(T('Validação falhou: {v0}', { v0: info.problems.join(' ') }));
@@ -318,7 +358,16 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     // 6b. VODKA: componentes de terceiros, pelo get-runtimes.ps1 do pacote (confere hash e assinatura).
     // Uma falha aqui não desfaz a instalação: o VIceStation tenta de novo antes de abrir o jogo.
     let runtimesNote = '';
-    if (port !== 'larpcity') {
+    if (port === 'clancy') {
+      onProgress({ phase: 'runtimes' });
+      try {
+        const notes = await installClancyRuntimes(buildDir, job.nvidia ?? job.detectedVendor === 'NVIDIA', controller.signal);
+        if (notes.length) runtimesNote = ' ' + notes.join(' ');
+      } catch (error) {
+        if (controller.signal.aborted) throw error;
+        runtimesNote = ' ' + (error instanceof Error ? error.message : String(error)) + ' ' + T('O VIceStation tenta de novo ao abrir o jogo.');
+      }
+    } else if (port !== 'larpcity') {
       onProgress({ phase: 'runtimes' });
       try {
         await installRuntimes(buildDir, controller.signal);
@@ -349,7 +398,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (port !== 'larpcity' && keptAs && fs.existsSync(path.join(keptAs, 'cache')) && !fs.existsSync(path.join(finalDir, 'cache'))) {
       await fsp.rename(path.join(keptAs, 'cache'), path.join(finalDir, 'cache')).catch(error => log('warn', 'Cache de shaders do VODKA não foi reaproveitado:', error));
     }
-    if (port !== 'larpcity') {
+    if (port === 'vodka' || port === 'vodka-rdna') {
       const gameDir = fs.existsSync(larpPaths(finalDir).gameDirTxt) ? fs.readFileSync(larpPaths(finalDir).gameDirTxt, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)[0].trim() || null : null;
       await syncLauncherConfig(finalDir, gameDir);
     }

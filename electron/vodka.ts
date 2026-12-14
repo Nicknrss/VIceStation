@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { Profile } from '../shared/types';
+import type { PortComponent, Profile } from '../shared/types';
 import { LARP_SETTINGS } from '../shared/larp/catalog';
 import { larpPaths, parseOptions } from './larp';
 import { readGameSettings } from './game-settings';
@@ -56,6 +56,12 @@ export function vodkaRuntimeList(port: string): readonly string[] {
 
 export function missingRuntimes(dir: string, port = larpPaths(dir).port): string[] {
   return vodkaRuntimeList(port).filter(c => !fs.existsSync(path.join(dir, RUNTIME_MARKERS[c])));
+}
+
+/** Componentes do VODKA/RDNA para a tela Meu jogo: todos são pedidos pelo launcher do port. */
+export function vodkaComponents(dir: string): PortComponent[] {
+  const missing = new Set(missingRuntimes(dir));
+  return vodkaRuntimeList(larpPaths(dir).port).map(id => ({ id, ok: !missing.has(id), optional: false }));
 }
 
 /**

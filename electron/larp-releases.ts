@@ -28,7 +28,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, VODKA_RDNA_REPO, VODKA_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, VODKA_RDNA_REPO, VODKA_REPO, CLANCY_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
 import { T } from './i18n';
 export { compareVersions, coreVersion, pickFull } from '../shared/versions';
 
@@ -56,8 +56,15 @@ export const VODKA_ASSET = 'vodka-win64.zip';
 /** O pacote do VODKA RDNA: um só, para AMD Radeon. */
 export const VODKA_RDNA_ASSET = 'vodka-rdna-win64.zip';
 
+/** O pacote do Clancy para Windows: Clancy-<versão>.zip, um só para AMD, NVIDIA e Intel Arc (o -linux.zip fica de fora). */
+export const CLANCY_ASSET_RE = /^Clancy-v?\d+(?:\.\d+)*(?:-(?!linux)[0-9A-Za-z.]+)?\.zip$/i;
+
 export function parseAsset(a: GhAsset, port: LarpPort = 'larpcity'): LarpReleaseAsset | null {
   const digest = typeof a.digest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(a.digest) ? a.digest.slice(7).toLowerCase() : null;
+  if (port === 'clancy') {
+    if (!CLANCY_ASSET_RE.test(a.name) || /linux/i.test(a.name)) return null;
+    return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'NVIDIA', kind: 'FULL', port, universal: true };
+  }
   if (port === 'vodka') {
     if (a.name.toLowerCase() !== VODKA_ASSET) return null;
     return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'NVIDIA', kind: 'FULL', port };
@@ -134,6 +141,8 @@ export function mergeReleases(primary: LarpRelease[], secondary: LarpRelease[]):
  *                            ou VICE_STATION_LARP_API e sem esta, o espelho não é consultado
  *   VICE_STATION_VODKA_RDNA_API páginas no formato do github.com/VGLALALA/vodka-rdna; com
  *                            VICE_STATION_LARP_API e sem esta, o VODKA RDNA não é consultado
+ *   VICE_STATION_CLANCY_API  páginas no formato do github.com/ka1qux/clancy-larp; com VICE_STATION_LARP_API
+ *                            e sem esta, o Clancy não é consultado
  */
 const trim = (u: string) => u.replace(/\/+$/, '');
 export function repoBase(): string {
@@ -156,7 +165,13 @@ export function vodkaRdnaBase(): string | null {
   return process.env.VICE_STATION_LARP_API ? null : `https://github.com/${VODKA_RDNA_REPO.owner}/${VODKA_RDNA_REPO.repo}`;
 }
 /** Páginas públicas de cada port (links "Ver releases" e o que o VIceStation deixa abrir no navegador). */
+export function clancyBase(): string | null {
+  if (process.env.VICE_STATION_CLANCY_API) return trim(process.env.VICE_STATION_CLANCY_API);
+  return process.env.VICE_STATION_LARP_API ? null : `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}`;
+}
+
 export const PORT_PAGES: Record<LarpPort, string> = {
+  clancy: `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}`,
   larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}`,
   vodka: `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}`,
   'vodka-rdna': `https://github.com/${VODKA_RDNA_REPO.owner}/${VODKA_RDNA_REPO.repo}`,
@@ -528,6 +543,8 @@ interface ReleaseCaches {
   vodkaForgeSums?: Record<string, Record<string, string>>;
   /** Páginas do github.com já lidas do VODKA RDNA. */
   vodkaRdnaWeb?: WebCache;
+  /** Páginas do github.com já lidas do Clancy. */
+  clancyWeb?: WebCache;
 }
 
 /**
@@ -541,7 +558,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     const parsed = JSON.parse(fs.readFileSync(webFile, 'utf8')) as ReleaseCaches & WebCache;
     // Até a 2.0.1 o arquivo era só o cache das páginas do github.com/larpcity/larp, por tag.
     caches =
-      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed || 'vodkaRdnaWeb' in parsed
+      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed || 'vodkaRdnaWeb' in parsed || 'clancyWeb' in parsed
         ? parsed
         : { larpWeb: parsed as WebCache };
   } catch {
@@ -623,10 +640,23 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   const vodkaRdna = vodkaRdnaResult.list;
   const vodkaRdnaError = vodkaRdna ? undefined : vodkaRdnaResult.error;
 
+  // Clancy: só o github.com (ka1qux/clancy-larp), páginas comuns como o VODKA RDNA.
+  const cb = clancyBase();
+  const clancyResult = cb
+    ? await fetchSource(async () => {
+        const r = await fetchGithubWeb(cb, `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}`, caches.clancyWeb ?? {});
+        next.clancyWeb = r.next;
+        return parseReleases(r.raw, 'clancy');
+      }, T('Tempo esgotado ao consultar o GitHub.'))
+    : ({ list: null } as { list: LarpRelease[] | null; error?: string });
+  const clancy = clancyResult.list;
+  const clancyError = clancy ? undefined : clancyResult.error;
+
   const releases = [
     ...(larp ?? fromPrevious('larpcity')),
     ...(vodka ?? (vb || vfb ? fromPrevious('vodka') : [])),
     ...(vodkaRdna ?? (rb ? fromPrevious('vodka-rdna') : [])),
+    ...(clancy ?? (cb ? fromPrevious('clancy') : [])),
   ].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const fresh = !!larp;
   const result: LarpReleasesResult = {
@@ -636,12 +666,13 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     ...(larpError && !larp ? { error: larpError } : {}),
     ...(vodkaError ? { vodkaError } : {}),
     ...(vodkaRdnaError ? { vodkaRdnaError } : {}),
+    ...(clancyError ? { clancyError } : {}),
   };
-  if (fresh || vodka || vodkaRdna) {
+  if (fresh || vodka || vodkaRdna || clancy) {
     try {
       fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
       // O cache guarda o que veio de novo; o que falhou fica como estava.
-      fs.writeFileSync(cacheFile, JSON.stringify({ ...result, fromCache: false, error: undefined, vodkaError: undefined, vodkaRdnaError: undefined }), 'utf8');
+      fs.writeFileSync(cacheFile, JSON.stringify({ ...result, fromCache: false, error: undefined, vodkaError: undefined, vodkaRdnaError: undefined, clancyError: undefined }), 'utf8');
       fs.writeFileSync(webFile, JSON.stringify(next), 'utf8');
     } catch {
       /* cache é opcional */

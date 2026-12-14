@@ -125,7 +125,8 @@ describe('saves', () => {
     // Importa a pasta 7952987A diretamente.
     const r = await tr.importSaves({ larpDir: b, source: title(a), backupsDir: backups, larpVersion: '1.3.0', containers: 1 });
     assert.ok(r.safetyBackup, 'backup de segurança criado');
-    assert.ok(fs.existsSync(path.join(backups, `${r.safetyBackup.id}.zip`)));
+    assert.ok(fs.existsSync(r.safetyBackup.file));
+    assert.equal(path.dirname(r.safetyBackup.file), path.join(backups, 'LARP City'), 'na subpasta do port');
     assert.equal(fs.existsSync(path.join(title(b), 'saves', 'antigo')), false);
     assert.ok(fs.existsSync(path.join(title(b), 'saves', '0009000000000001')));
     assert.match(fs.readFileSync(path.join(title(b), 'settings.ini'), 'utf8'), /dlss/, 'ajustes não mudam');

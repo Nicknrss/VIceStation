@@ -128,9 +128,31 @@ export function canUseVodkaRdna(gpus: GpuDetails[] | null | undefined, chosen?: 
 }
 
 /**
- * O port que vale neste PC: com RTX ou AMD dedicada, o escolhido em Atualizações (ou o da instalação
- * atual) quando esse port roda na placa da build escolhida; senão, sempre o LARP City, que tem builds
- * para NVIDIA, AMD e Intel Arc.
+ * Este PC pode usar o Clancy? Um pacote só para qualquer fabricante: vale a placa da build escolhida, desde
+ * que tenha DirectX 12 Ultimate. O Clancy aceita também as GTX 16 (README: "NVIDIA GTX 16 / RTX 20 or newer"),
+ * que o LARP City recusa; GTX 10 e mais antigas, RX 400/500/5000, Vega e integradas Intel UHD ficam de fora.
+ * Placa desconhecida pelo nome (nem certa nem recusada) é aceita: o próprio Clancy avisa se faltar recurso.
+ */
+export function canUseClancy(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): boolean {
+  const variant = chosenVariant(gpus, chosen);
+  const g = buildChoices(gpus).find(c => c.variant === variant)?.gpu;
+  if (!g) return false;
+  if (g.vendor === 'NVIDIA' && /\bGTX\s*16\d{2}\b/i.test(g.name)) return true;
+  return gpuSupport(g).status !== 'unsupported';
+}
+
+/** Ports que rodam na placa da build escolhida, na ordem em que a tela mostra. O LARP City vale sempre. */
+export function availablePorts(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): LarpPort[] {
+  const out: LarpPort[] = ['larpcity'];
+  if (canUseVodka(gpus, chosen)) out.push('vodka');
+  if (canUseVodkaRdna(gpus, chosen)) out.push('vodka-rdna');
+  if (canUseClancy(gpus, chosen)) out.push('clancy');
+  return out;
+}
+
+/**
+ * O port que vale neste PC: o escolhido em Atualizações (ou o da instalação atual) quando esse port roda na
+ * placa da build escolhida; senão, sempre o LARP City, que tem builds para NVIDIA, AMD e Intel Arc.
  */
 export function effectivePort(
   gpus: GpuDetails[] | null | undefined,
@@ -141,5 +163,6 @@ export function effectivePort(
   const wanted = chosenPort ?? installedPort;
   if (wanted === 'vodka' && canUseVodka(gpus, chosenVendor)) return 'vodka';
   if (wanted === 'vodka-rdna' && canUseVodkaRdna(gpus, chosenVendor)) return 'vodka-rdna';
+  if (wanted === 'clancy' && canUseClancy(gpus, chosenVendor)) return 'clancy';
   return 'larpcity';
 }

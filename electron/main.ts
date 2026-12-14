@@ -9,15 +9,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, type AppInfo, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
-import { inspectLarp, larpPaths, readPlayLog, writeOptions, writeVodkaBuild } from './larp';
+import { inspectLarp, larpPaths, readPlayLog, writeClancyBuild, writeOptions, writeVodkaBuild } from './larp';
+import { clancyComponents, clancyPatchToIni, installClancyRuntimes, readClancyLaunch, writeClancyIni } from './clancy';
+import { installRuntimes, vodkaComponents } from './vodka';
 import { listSaves, titleDir } from './saves';
 import { readControls, validateControlsPatch, writeControls } from './controls';
 import { readGameSettings, settingsFile, validatePatch, writeGameSettings } from './game-settings';
-import { readLaunchOptions, syncLaunchOptions } from './vodka-bindings';
+import { isVodkaPort, readLaunchOptions, syncLaunchOptions } from './vodka-bindings';
 import { activeEditionIds, applyEditions, ensureEditions, inspectEditions, installUnlocker, removeUnlocker } from './editions';
 import { ensureSavesFolder, exportSaves, exportSettingsTo, importSaves, importSettingsFrom, SETTINGS_EXPORT_NAME } from './transfer';
 import { recommendFull } from './recommend';
@@ -219,6 +221,15 @@ function registerIpc(): void {
     return chosenVariant(s.systemInfo?.gpuDetails, s.larpBuildVendor);
   };
   const releasesCache = () => path.join(app.getPath('userData'), 'larp-releases.json');
+  /** Há placa NVIDIA neste PC (o DLSS do Clancy só serve nela). */
+  const hasNvidia = () => primaryGpu(loadSettings().systemInfo?.gpuDetails)?.vendor === 'NVIDIA';
+  /** Junta à inspeção a lista de componentes de terceiros do port (o que Meu jogo mostra). */
+  const withComponents = (info: LarpInfo): LarpInfo => {
+    const port = info.build?.port ?? larpPaths(info.dir).port;
+    if (port === 'clancy') return { ...info, components: clancyComponents(info.dir, hasNvidia()) };
+    if (isVodkaPort(port)) return { ...info, components: vodkaComponents(info.dir) };
+    return info;
+  };
 
   handle('larp:releases', (_e, force: unknown) => {
     void force;
@@ -280,6 +291,7 @@ function registerIpc(): void {
       migrateFrom,
       migrateMode: portSwitch || fromOtherPort ? 'saves-only' : 'full',
       detectedVendor: gpuVendor(),
+      nvidia: hasNvidia(),
       onProgress: p => event.sender.send('larp:install-progress', p),
     });
     if (result.ok && result.larpDir) {
@@ -328,6 +340,7 @@ function registerIpc(): void {
       PORT_PAGES.larpcity,
       PORT_PAGES.vodka,
       PORT_PAGES['vodka-rdna'],
+      PORT_PAGES.clancy,
       `${VODKA_FORGE}/${VODKA_MIRROR_REPO.owner}/${VODKA_MIRROR_REPO.repo}`,
     ];
     if (typeof url === 'string' && allowed.some(a => url === a || url.startsWith(a + '/'))) await shell.openExternal(url);
@@ -343,22 +356,25 @@ function registerIpc(): void {
       : (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths[0];
     if (!picked) return null;
     let info = await inspectLarp(picked, gpuVendor());
-    // VODKA/RDNA extraído à mão (sem BUILD.txt): o VIceStation grava o dele, com a versão do CHANGELOG.md.
+    // VODKA/RDNA ou Clancy extraído à mão (sem BUILD.txt): o VIceStation grava o dele, com a versão do
+    // CHANGELOG.md (VODKA) ou do VERSION (Clancy), para a integridade do executável ser conferida depois.
     if (info.ok && info.build?.port && info.build.port !== 'larpcity' && info.build.version && !fs.existsSync(path.join(info.dir, 'BUILD.txt'))) {
       try {
-        await writeVodkaBuild(info.dir, info.build.version, undefined, info.build.port);
+        if (info.build.port === 'clancy') await writeClancyBuild(info.dir, info.build.version);
+        else await writeVodkaBuild(info.dir, info.build.version, undefined, info.build.port);
         info = await inspectLarp(info.dir, gpuVendor());
       } catch (error) {
-        log('warn', 'Não foi possível gravar o BUILD.txt do VODKA:', error);
+        log('warn', 'Não foi possível gravar o BUILD.txt do port:', error);
       }
     }
+    info = withComponents(info);
     log(info.ok ? 'info' : 'warn', 'Pasta do LARP inspecionada:', info.dir, info.build?.title ?? '(sem BUILD.txt)', 'integridade', info.integrity, info.problems);
     if (info.ok) updateSettings({ larpDir: info.dir, larpPort: info.build?.port ?? 'larpcity' });
     return info;
   });
-  handle('larp:inspect', (_e, dir: unknown) => {
+  handle('larp:inspect', async (_e, dir: unknown) => {
     if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new Error(T('Caminho inválido.'));
-    return inspectLarp(dir, gpuVendor());
+    return withComponents(await inspectLarp(dir, gpuVendor()));
   });
   handle('larp:write-options', async (_e, patch: Partial<Record<LarpOptionKey, string>>) => {
     const dir = loadSettings().larpDir;
@@ -454,7 +470,7 @@ function registerIpc(): void {
     } catch (error) {
       log('warn', 'Varredura de conquistas antes de jogar falhou:', error);
     }
-    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }) });
+    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia() });
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok) openMapForGame(mapDeps);
     if (result.ok) startModMenuForGame(info.build?.port);
@@ -558,14 +574,14 @@ function registerIpc(): void {
   handle('vodka-launch:get', () =>
     result(async () => {
       const ctx = await larpContext();
-      return larpPaths(ctx.dir).port === 'larpcity' ? null : readLaunchOptions(ctx.dir);
+      return isVodkaPort(larpPaths(ctx.dir).port) ? readLaunchOptions(ctx.dir) : null;
     }),
   );
   handle('vodka-launch:set', (_e, patch: unknown) =>
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
-      if (larpPaths(ctx.dir).port === 'larpcity') throw new Error(T('Ajustes inválidos.'));
+      if (!isVodkaPort(larpPaths(ctx.dir).port)) throw new Error(T('Ajustes inválidos.'));
       if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error(T('Ajustes inválidos.'));
       const launchPatch: Record<string, unknown> = {};
       const pathsPatch: Record<string, unknown> = {};
@@ -591,6 +607,42 @@ function registerIpc(): void {
       const consolePick = (patch as { console?: unknown }).console;
       if (consolePick === 'series-x' || consolePick === 'series-s') updateSettings({ profile: consolePick });
       return readLaunchOptions(ctx.dir);
+    }),
+  );
+
+  // ---------- Clancy: opções de abertura (launcher.ini, as mesmas do Clancy Launcher) ----------
+  handle('clancy-launch:get', () =>
+    result(async () => {
+      const ctx = await larpContext();
+      return larpPaths(ctx.dir).port === 'clancy' ? readClancyLaunch(ctx.dir) : null;
+    }),
+  );
+  handle('clancy-launch:set', (_e, patch: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      if (larpPaths(ctx.dir).port !== 'clancy') throw new Error(T('Ajustes inválidos.'));
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error(T('Ajustes inválidos.'));
+      const known = new Set(['windowMode', 'screenSize', 'weatherFix', 'rtOmm', 'priority', 'mmcss', 'mods', 'evenPacing', 'pipelinesAll', 'metrics', 'audioLock', 'streamBudget', 'fsrVersion', 'extra']);
+      for (const k of Object.keys(patch)) if (!known.has(k)) throw new Error(T('Ajuste desconhecido: {v0}.', { v0: k }));
+      const values = clancyPatchToIni(patch as Partial<ClancyLaunchOptions>);
+      await writeClancyIni(ctx.dir, values);
+      log('info', `launcher.ini do Clancy atualizado (${Object.entries(values).map(([k, v]) => `${k}=${v}`).join(', ')}).`);
+      return readClancyLaunch(ctx.dir);
+    }),
+  );
+  // ---------- Componentes de terceiros do port (VODKA, Vodka AMD, Clancy) ----------
+  handle('port:install-components', () =>
+    result(async () => {
+      await ensureGameClosed();
+      const s = loadSettings();
+      if (!s.larpDir) throw new Error(T('A pasta do LARP City não está configurada.'));
+      const port = larpPaths(s.larpDir).port;
+      if (port === 'clancy') {
+        const notes = await installClancyRuntimes(s.larpDir, hasNvidia());
+        for (const n of notes) log('warn', n);
+      } else if (isVodkaPort(port)) await installRuntimes(s.larpDir);
+      return withComponents(await inspectLarp(s.larpDir, gpuVendor()));
     }),
   );
 
@@ -964,7 +1016,7 @@ function registerIpc(): void {
         }
         case 'gpu-high-performance':
           await ensureDedicatedGpu([exe, s.gameExePath]);
-          return larpPaths(ctx.dir).port !== 'larpcity' ? T('O Windows vai usar a GPU de alto desempenho para o vodka.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
+          return larpPaths(ctx.dir).port === 'clancy' ? T('O Windows vai usar a GPU de alto desempenho para o clancy.exe.') : larpPaths(ctx.dir).port !== 'larpcity' ? T('O Windows vai usar a GPU de alto desempenho para o vodka.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
         case 'nv-profile': {
           const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === 'NVIDIA');
           if (!gpu) throw new Error('Nenhuma placa NVIDIA detectada.');

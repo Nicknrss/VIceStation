@@ -31,6 +31,7 @@ import type { EditionsChoice, EditionsState } from '../shared/types';
 import { larpPaths, sha256File } from './larp';
 import { USER_AGENT } from './larp-releases';
 import { syncVodkaLaunchOptions } from './vodka';
+import { writeClancyIni } from './clancy';
 import { log } from './logger';
 
 import { T } from './i18n';
@@ -59,7 +60,8 @@ const STORE_ID_RE = /^[0-9A-Z]{12}$/;
 
 /** Pasta do executável do port: bin\ no LARP City, a raiz no VODKA/Vodka AMD. */
 export function editionsExeDir(larpDir: string): string {
-  return larpPaths(larpDir).port === 'larpcity' ? path.join(larpDir, 'bin') : larpDir;
+  const port = larpPaths(larpDir).port;
+  return port === 'larpcity' || port === 'clancy' ? path.join(larpDir, 'bin') : larpDir;
 }
 
 export function editionsPaths(larpDir: string) {
@@ -182,8 +184,12 @@ export async function applyEditions(dir: string, choice: EditionsChoice): Promis
   log('info', `Edições do Xbox gravadas em ${dir}: ${choice.ultimate ? 'Ultimate' : 'sem Ultimate'}, ${choice.vintage ? 'Vintage' : 'sem Vintage'}.`);
   // No VODKA, o launcher oficial guarda os pacotes no launcher-config.json (ultimateEdition/
   // viceCityPack) e os passa por LARP_OWNED: espelhar para os dois lados concordarem.
-  if (larpPaths(dir).port !== 'larpcity') {
+  const port = larpPaths(dir).port;
+  if (port === 'vodka' || port === 'vodka-rdna') {
     await syncVodkaLaunchOptions(dir, { ultimateEdition: choice.ultimate, viceCityPack: choice.vintage });
+  } else if (port === 'clancy') {
+    // O Clancy Launcher guarda os pacotes no launcher.ini (store_ultimate/store_vice_city): os dois lados concordam.
+    await writeClancyIni(dir, { store_ultimate: choice.ultimate ? 'on' : 'off', store_vice_city: choice.vintage ? 'on' : 'off' }).catch(error => log('warn', 'launcher.ini do Clancy não atualizado:', error));
   }
   return inspectEditions(dir, choice);
 }

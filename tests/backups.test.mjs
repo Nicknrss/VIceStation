@@ -69,8 +69,11 @@ async function waitGameClosed(page, timeout = 30000) {
   throw new Error('O jogo falso não terminou a tempo.');
 }
 
+
 describe('Saves e backups', { timeout: 240000 }, () => {
   const ctx = setup();
+  /** Backups do LARP City falso: desde a 3.1.0 ficam na subpasta do port ("LARP City"). */
+  const larpBackupsDir = () => path.join(ctx.backups, 'LARP City');
 
   test('Saves: lista os saves reais com nome de exibição e storage', { timeout: 60000 }, async () => {
     const { app, page, errors } = await launch(ctx.userData, env);
@@ -98,7 +101,7 @@ describe('Saves e backups', { timeout: 240000 }, () => {
       await page.waitForSelector('[data-testid="backup-result"]:has-text("Backup criado")');
       await page.waitForSelector('[data-testid="backup-item"][data-reason="manual"]');
       assert.match(await page.locator('[data-testid="backup-item"]').first().innerText(), /antes da missão/);
-      const zips = fs.readdirSync(ctx.backups).filter(f => f.endsWith('.zip'));
+      const zips = fs.readdirSync(larpBackupsDir()).filter(f => f.endsWith('.zip'));
       assert.equal(zips.length, 1);
 
       // O jogo "salva" progresso novo e cria outro save.
@@ -121,8 +124,8 @@ describe('Saves e backups', { timeout: 240000 }, () => {
   });
 
   test('Backup corrompido: restauração recusada e saves intactos', { timeout: 60000 }, async () => {
-    const safety = fs.readdirSync(ctx.backups).find(f => f.endsWith('-before-restore.zip'));
-    const file = path.join(ctx.backups, safety);
+    const safety = fs.readdirSync(larpBackupsDir()).find(f => f.endsWith('-before-restore.zip'));
+    const file = path.join(larpBackupsDir(), safety);
     const buf = fs.readFileSync(file);
     buf[buf.length - 30] ^= 0xff;
     fs.writeFileSync(file, buf);
@@ -141,11 +144,11 @@ describe('Saves e backups', { timeout: 240000 }, () => {
   test('Antes de jogar: backup automático só quando os saves mudaram; bloqueado com o jogo aberto', { timeout: 90000 }, async () => {
     const { app, page } = await launch(ctx.userData, env);
     try {
-      const before = fs.readdirSync(ctx.backups).filter(f => f.endsWith('-before-launch.zip')).length;
+      const before = fs.readdirSync(larpBackupsDir()).filter(f => f.endsWith('-before-launch.zip')).length;
       fs.writeFileSync(path.join(ctx.slot1, '1'), 'mudou');
       const r1 = await page.evaluate(() => window.viceStation.launchGame({ ignoreVendorMismatch: true }));
       assert.equal(r1.ok, true, r1.message);
-      assert.equal(fs.readdirSync(ctx.backups).filter(f => f.endsWith('-before-launch.zip')).length, before + 1, 'backup automático criado');
+      assert.equal(fs.readdirSync(larpBackupsDir()).filter(f => f.endsWith('-before-launch.zip')).length, before + 1, 'backup automático criado');
 
       // Com o jogo "aberto", backup manual é recusado.
       const blocked = await page.evaluate(() => window.viceStation.createBackup(''));
@@ -156,7 +159,7 @@ describe('Saves e backups', { timeout: 240000 }, () => {
       await waitGameClosed(page);
       const r2 = await page.evaluate(() => window.viceStation.launchGame({ ignoreVendorMismatch: true }));
       assert.equal(r2.ok, true, r2.message);
-      assert.equal(fs.readdirSync(ctx.backups).filter(f => f.endsWith('-before-launch.zip')).length, before + 1, 'sem backup repetido');
+      assert.equal(fs.readdirSync(larpBackupsDir()).filter(f => f.endsWith('-before-launch.zip')).length, before + 1, 'sem backup repetido');
       await waitGameClosed(page);
     } finally {
       await safeClose(app);
@@ -202,7 +205,8 @@ describe('backups separados por port', () => {
 
     // Legado: sidecar sem o campo port continua aparecendo nos dois ports.
     const legacyId = 'VIceStation-saves-20260101-000000-manual';
-    const sidecar = JSON.parse(fs.readFileSync(path.join(dir, `${a.id}.json`), 'utf8'));
+    // Desde a 3.1.0 cada port tem a sua subpasta; o legado fica na raiz.
+    const sidecar = JSON.parse(fs.readFileSync(path.join(path.dirname(a.file), `${a.id}.json`), 'utf8'));
     delete sidecar.port;
     sidecar.id = legacyId;
     fs.writeFileSync(path.join(dir, `${legacyId}.zip`), Buffer.alloc(0));

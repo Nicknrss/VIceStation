@@ -54,7 +54,8 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     set(deps, { status: 'checking', message: null });
     const info = await inspectLarp(s.larpDir, deps.detectedVendor());
     const installed = info.build?.version;
-    const vendor = info.build?.vendor;
+    // Clancy: pacote único, sem fabricante no BUILD.txt; vale a placa detectada só para escolher o pacote.
+    const vendor = info.build?.vendor ?? (info.build?.port === 'clancy' ? (deps.detectedVendor() ?? 'NVIDIA') : null);
     if (!installed || !vendor || info.build?.kind !== 'FULL') {
       set(deps, { status: 'idle', message: null });
       return state;
@@ -136,7 +137,7 @@ export async function runCleanReinstall(deps: AutoUpdateDeps): Promise<LarpAutoU
   const same = installed
     ? releases.releases
         .filter(r => (r.port ?? 'larpcity') === port && coreVersion(r.tag) === installed)
-        .map(r => ({ release: r, asset: r.assets.find(a => a.kind === 'FULL' && a.variant === vendor) }))
+        .map(r => ({ release: r, asset: r.assets.find(a => a.kind === 'FULL' && (a.universal || a.variant === vendor)) }))
         .find(x => x.asset)
     : undefined;
   const pick = same?.asset ? { release: same.release, asset: same.asset } : pickFull(releases.releases, vendor, s.includePrereleases, port);

@@ -16,7 +16,7 @@ import { LARP_RENAMED_KEYS, LARP_SETTINGS_BY_KEY, LARP_SETTINGS_VERSION } from '
 import type { GameSettingsInfo } from '../shared/types';
 import { decodeText } from './controls';
 import { larpPaths } from './larp';
-import { syncLaunchOptions } from './vodka-bindings';
+import { isVodkaPort, syncLaunchOptions } from './vodka-bindings';
 import { log } from './logger';
 import { titleDir } from './saves';
 
@@ -143,7 +143,7 @@ export function readGameSettings(larpDir: string, larpVersion: string | null): G
     /* o LARP cria o arquivo na primeira execução */
   }
   const values = parseSettings(text);
-  if (larpPaths(larpDir).port !== 'larpcity') {
+  if (isVodkaPort(larpPaths(larpDir).port)) {
     const launch = readLaunchOptions(larpDir);
     if (typeof launch.resolution === 'string' && launch.resolution && launch.resolution !== 'default') values.resolution = launch.resolution;
     if (launch.vsync === true) values.sync_interval = '1';
@@ -175,7 +175,7 @@ export async function writeGameSettings(larpDir: string, patch: Record<string, s
   await fsp.rename(tmp, file);
   log('info', `settings.ini atualizado (${Object.entries(patch).map(([k, v]) => `${k}=${v}`).join(', ')}).`);
   // VODKA: espelha resolução/VSync no launcher-config.json, que é de onde o launcher dele os lê.
-  if (larpPaths(larpDir).port !== 'larpcity') {
+  if (isVodkaPort(larpPaths(larpDir).port)) {
     const final = parseSettings(next);
     const launchPatch: Record<string, unknown> = {};
     if ('resolution' in final) launchPatch.resolution = final.resolution;

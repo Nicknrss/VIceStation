@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.1.0 (2026-12-14)
+
+### Added
+- **Clancy, the third port.** [Clancy](https://github.com/ka1qux/clancy-larp) (ka1qux/clancy-larp) is a LARP-derived port with a single package for AMD, NVIDIA and Intel Arc (any DirectX 12 Ultimate card, GTX 16 included). Updates and the first-run setup now offer it next to LARP City, VODKA and Vodka AMD, with its version and date; a one-time notice tells you your card also runs it. It installs into its own `Clancy` folder with your saves, and the LARP City folder is left untouched so you can switch back.
+- **VIceStation takes over the Clancy Launcher.** Clancy's package ships without its third-party components; VIceStation downloads them the way the Clancy Launcher does, from the official sources (Microsoft's Direct3D 12 Agility SDK from nuget.org, AMD FSR and, with an NVIDIA card, DLSS from the vendors' GitHub repositories), and keeps each file only if its pinned SHA-256 and the vendor's digital signature match. **Play** starts `clancy.exe` with the same command and environment as the launcher, every option it keeps in `launcher.ini` (window mode, FSR version, streaming budget, audio lock, dynamic weather fix, ray-tracing micromaps, mods, priority, MMCSS, even frame pacing, shader precompile, metrics, extra variables) is editable in **Game settings**, and both read the same file. Troubleshooting runs `clancy.exe nv-profile` for the NVIDIA shader heap.
+- **My game adapts to the port.** The commit only appears for LARP City, Clancy shows "Universal", and VODKA, Vodka AMD and Clancy list their components with a **Download components** button for whatever is missing, plus a note that VIceStation replaces the port's launcher.
+- **Backups by port and version.** Save backups are now stored in a folder per port (`LARP City`, `Vodka Nvidia`, `Vodka AMD`, `Clancy`) inside the backups folder and named after the port and its version (`VIceStation-saves-Clancy-v1.9.0-…-manual.zip`); the list shows "Clancy v1.9.0" on each one. Backups made before 3.1.0 are still listed and restorable. Previous-version copies of Clancy go to `Clancy backups`.
+
+### Fixed
+- Several places treated "not LARP City" as "VODKA"; with a third port they now check the port itself (game settings mirroring, editions, diagnostics, controls).
+
 ## 3.0.3 (2026-12-14)
 
 ### Added
