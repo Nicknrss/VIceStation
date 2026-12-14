@@ -217,7 +217,8 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
       assert.match(fs.readFileSync(path.join(larpDir, 'logs', 'play.log'), 'utf8'), /intro-True/);
       await page.click('[data-testid="skip-intro"]');
       await page.waitForSelector('[data-testid="skip-intro"]:checked');
-      await page.waitForSelector('text=/código de saída 0/');
+      // Saída limpa (código 0) agora é "Fechado pelo usuário", sem texto de erro.
+      await page.waitForSelector('text=/Fechado pelo usuário/');
       await navigate(page, 'game', 'Meu jogo');
       await page.waitForSelector('.log-view:has-text("fake run")');
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
