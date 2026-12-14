@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "vicenet": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["tools/vicenet/mcp.mjs"]
+    }
+  }
+}
