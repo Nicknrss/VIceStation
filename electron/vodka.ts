@@ -24,7 +24,7 @@ import type { Profile } from '../shared/types';
 import { LARP_SETTINGS } from '../shared/larp/catalog';
 import { larpPaths, parseOptions } from './larp';
 import { readGameSettings } from './game-settings';
-import { launchOptionPresent, readLaunchOptions } from './vodka-bindings';
+import { launchOptionPresent, readLaunchOptions, readVodkaBindings } from './vodka-bindings';
 import { log } from './logger';
 
 import { T } from './i18n';
@@ -145,7 +145,7 @@ function gameExeIn(gameDir: string): string {
 
 /** Variáveis LARP_* que o launcher do VODKA controla (MANAGED_LARP_ENV_KEYS dele + as do catálogo): as do sistema são tiradas, como ele faz. */
 const MANAGED = new Set([
-  'LARP_LOG', 'LARP_GAME_DIR', 'LARP_CACHE_DIR', 'LARP_SHADER_REPLACE', 'LARP_DATA_DIR', 'LARP_DLSS_PATH', 'LARP_FSR_PATH', 'LARP_XESS_PATH', 'LARP_STREAMLINE_DIR', 'LARP_MNK_BINDINGS', 'LARP_OVERLAY_THEME', 'LARP_XESS_FG', 'LARP_MFG_UNLOCKER', 'LARP_DLSS_PRESET', 'LARP_DLSS_INT8', 'LARP_DLSS_INT8_DIR', 'LARP_OWNED', 'LARP_RT', 'LARP_SUBRENDER_WORKERS', 'LARP_LAZY_PIPELINES', 'LARP_PERF_OVERLAY', 'LARP_HIDE_PIPELINE_BANNER', 'LARP_GAME_LANGUAGE', 'LARP_ULTRAWIDE', 'LARP_MODS_DIR', 'LARP_NO_TEARING', 'LARP_VSYNC', 'LARP_ASYNC_COMPUTE', 'LARP_WEATHER_FIX', 'LARP_DS_TRIGGERS', 'LARP_DS_HAPTICS', 'LARP_DS_TRIGGER_STRENGTH', 'LARP_DS_LIGHTBAR', 'LARP_MIP_BIAS', 'LARP_KEPT_MIPS_MB', 'LARP_DSTORAGE_CACHE_GB',
+  'LARP_LOG', 'LARP_GAME_DIR', 'LARP_CACHE_DIR', 'LARP_SHADER_REPLACE', 'LARP_DATA_DIR', 'LARP_DLSS_PATH', 'LARP_FSR_PATH', 'LARP_XESS_PATH', 'LARP_STREAMLINE_DIR', 'LARP_MNK_BINDINGS', 'LARP_PROMPTS', 'LARP_OVERLAY_THEME', 'LARP_XESS_FG', 'LARP_MFG_UNLOCKER', 'LARP_DLSS_PRESET', 'LARP_DLSS_INT8', 'LARP_DLSS_INT8_DIR', 'LARP_OWNED', 'LARP_RT', 'LARP_SUBRENDER_WORKERS', 'LARP_LAZY_PIPELINES', 'LARP_PERF_OVERLAY', 'LARP_HIDE_PIPELINE_BANNER', 'LARP_GAME_LANGUAGE', 'LARP_ULTRAWIDE', 'LARP_MODS_DIR', 'LARP_NO_TEARING', 'LARP_VSYNC', 'LARP_ASYNC_COMPUTE', 'LARP_WEATHER_FIX', 'LARP_DS_TRIGGERS', 'LARP_DS_HAPTICS', 'LARP_DS_TRIGGER_STRENGTH', 'LARP_DS_LIGHTBAR', 'LARP_MIP_BIAS', 'LARP_KEPT_MIPS_MB', 'LARP_DSTORAGE_CACHE_GB',
   ...LARP_SETTINGS.flatMap(d => (d.env ? [d.env.toUpperCase()] : [])),
 ]);
 
@@ -183,8 +183,14 @@ export function vodkaCommand(
     if (fs.existsSync(mfg)) out.LARP_MFG_UNLOCKER = mfg;
   }
   // Teclado e mouse: o bindings.ini da pasta do jogo, como o launcher do VODKA (se existir).
+  // Os ícones dos botões (Prompts) moram na linha Prompts desse arquivo; a variável garante o
+  // mesmo valor mesmo se o ambiente do sistema trouxer um LARP_PROMPTS velho (ela é removida acima).
   const bindings = path.join(gameDir, 'bindings.ini');
-  if (fs.existsSync(bindings)) out.LARP_MNK_BINDINGS = bindings;
+  if (fs.existsSync(bindings)) {
+    out.LARP_MNK_BINDINGS = bindings;
+    const prompts = readVodkaBindings(bindings).state.prompts;
+    if (prompts && prompts !== 'auto') out.LARP_PROMPTS = prompts;
+  }
 
   // Ajustes do jogo (settings.ini mesclado com o launcher-config): os que têm variável de ambiente
   // no catálogo são passados por ela, como o launcher do VODKA faz com os dele. Sem isto, só o

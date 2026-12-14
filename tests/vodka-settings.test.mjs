@@ -59,11 +59,13 @@ describe('Ajustes do VODKA: settings.ini e launcher-config.json concordam', () =
   test('vodkaCommand: ajustes viram ambiente, VSync e edições também; override do usuário passa', () => {
     const dir = vodkaDirWith('[picture]\nresolution = 2560x1440\nupscaler = fsr\nsync_interval = 1\n', {});
     const game = tempDir('jogo-vodka-gs');
-    const { env } = vodka.vodkaCommand(dir, game, 'series-x', { PATH: 'p', LARP_RESOLUTION: '800x600', LARP_PIPELINE_WORKERS: '4' }, true, ['9PN4LLBR8RCH']);
+    fs.writeFileSync(path.join(game, 'bindings.ini'), 'Prompts = playstation\nMoveUp = W\n', 'utf8');
+    const { env } = vodka.vodkaCommand(dir, game, 'series-x', { PATH: 'p', LARP_RESOLUTION: '800x600', LARP_PROMPTS: 'xbox', LARP_PIPELINE_WORKERS: '4' }, true, ['9PN4LLBR8RCH']);
     assert.equal(env.LARP_RESOLUTION, '2560x1440', 'do settings.ini, não o herdado');
     assert.equal(env.LARP_UPSCALER, 'fsr');
     assert.equal(env.LARP_VSYNC, '1');
     assert.equal(env.LARP_OWNED, '9PN4LLBR8RCH');
+    assert.equal(env.LARP_PROMPTS, 'playstation', 'ícones vêm do Prompts do bindings.ini, não do ambiente herdado');
     assert.equal(env.LARP_PIPELINE_WORKERS, '4', 'override fora da lista do launcher passa');
   });
 });
