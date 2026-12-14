@@ -15,6 +15,8 @@ import path from 'node:path';
 import { LARP_RENAMED_KEYS, LARP_SETTINGS_BY_KEY, LARP_SETTINGS_VERSION } from '../shared/larp/catalog';
 import type { GameSettingsInfo } from '../shared/types';
 import { decodeText } from './controls';
+import { larpPaths } from './larp';
+import { syncLaunchOptions } from './vodka-bindings';
 import { log } from './logger';
 import { titleDir } from './saves';
 
@@ -109,6 +111,27 @@ export function validatePatch(patch: unknown): Record<string, string> {
   return out;
 }
 
+/**
+ * Opções de abertura do launcher do VODKA (launcher-config.json › launch): o launcher guarda
+ * resolução/VSync lá e passa por ambiente, e ao salvar apaga essas chaves do settings.ini.
+ * Para os dois lados concordarem, a leitura funde o launch por cima do arquivo e a gravação
+ * espelha as chaves de abertura nos dois lugares.
+ */
+function readLaunchOptions(larpDir: string): Record<string, unknown> {
+  try {
+    const config = JSON.parse(fs.readFileSync(larpPaths(larpDir).launcherConfig, 'utf8').replace(/^﻿/, '')) as Record<string, unknown>;
+    const launch = config?.launch;
+    return launch && typeof launch === 'object' && !Array.isArray(launch) ? (launch as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function mirrorLaunchOptions(larpDir: string, patch: Record<string, unknown>): Promise<void> {
+  if (!Object.keys(patch).length) return;
+  await syncLaunchOptions(larpDir, { launch: patch }).catch(error => log('warn', 'Não foi possível espelhar no launcher-config.json do VODKA:', error));
+}
+
 export function readGameSettings(larpDir: string, larpVersion: string | null): GameSettingsInfo {
   const file = settingsFile(larpDir);
   let text = '';
@@ -120,6 +143,11 @@ export function readGameSettings(larpDir: string, larpVersion: string | null): G
     /* o LARP cria o arquivo na primeira execução */
   }
   const values = parseSettings(text);
+  if (larpPaths(larpDir).port !== 'larpcity') {
+    const launch = readLaunchOptions(larpDir);
+    if (typeof launch.resolution === 'string' && launch.resolution && launch.resolution !== 'default') values.resolution = launch.resolution;
+    if (launch.vsync === true) values.sync_interval = '1';
+  }
   return {
     file,
     exists,
@@ -146,4 +174,12 @@ export async function writeGameSettings(larpDir: string, patch: Record<string, s
   await fsp.writeFile(tmp, next, 'utf8');
   await fsp.rename(tmp, file);
   log('info', `settings.ini atualizado (${Object.entries(patch).map(([k, v]) => `${k}=${v}`).join(', ')}).`);
+  // VODKA: espelha resolução/VSync no launcher-config.json, que é de onde o launcher dele os lê.
+  if (larpPaths(larpDir).port !== 'larpcity') {
+    const final = parseSettings(next);
+    const launchPatch: Record<string, unknown> = {};
+    if ('resolution' in final) launchPatch.resolution = final.resolution;
+    if ('sync_interval' in final) launchPatch.vsync = final.sync_interval === '1';
+    await mirrorLaunchOptions(larpDir, launchPatch);
+  }
 }

@@ -31,6 +31,14 @@ export interface LogEntryDef {
 const e = (id: string, severity: LogSeverity, match: RegExp, title: () => string, text: () => string): LogEntryDef => ({ id, severity, match, title, text });
 
 export const LOG_CATALOG: LogEntryDef[] = [
+  // ---- Fechamento pelo usuário (antes dos padrões genéricos de módulo) ----------------------------
+  e(
+    'user-shutdown',
+    'info',
+    /window (closed|close requested|destroyed)|quit requested|exit requested|graceful shutdown|shutdown (requested|initiated|complete)|closing (the )?(game|window|application)/i,
+    () => T('O usuário fechou o jogo'),
+    () => T('Linha de encerramento pedido pelo usuário (janela fechada ou saída graciosa). Não é erro.'),
+  ),
   // ---- Fecham o jogo -------------------------------------------------------------------------------
   e(
     'gpu-unsupported',

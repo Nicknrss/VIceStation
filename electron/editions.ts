@@ -30,6 +30,7 @@ import { promisify } from 'node:util';
 import type { EditionsChoice, EditionsState } from '../shared/types';
 import { larpPaths, sha256File } from './larp';
 import { USER_AGENT } from './larp-releases';
+import { syncVodkaLaunchOptions } from './vodka';
 import { log } from './logger';
 
 import { T } from './i18n';
@@ -179,6 +180,11 @@ export async function applyEditions(dir: string, choice: EditionsChoice): Promis
     await writeAtomic(p.userEnv, merged);
   }
   log('info', `Edições do Xbox gravadas em ${dir}: ${choice.ultimate ? 'Ultimate' : 'sem Ultimate'}, ${choice.vintage ? 'Vintage' : 'sem Vintage'}.`);
+  // No VODKA, o launcher oficial guarda os pacotes no launcher-config.json (ultimateEdition/
+  // viceCityPack) e os passa por LARP_OWNED: espelhar para os dois lados concordarem.
+  if (larpPaths(dir).port !== 'larpcity') {
+    await syncVodkaLaunchOptions(dir, { ultimateEdition: choice.ultimate, viceCityPack: choice.vintage });
+  }
   return inspectEditions(dir, choice);
 }
 

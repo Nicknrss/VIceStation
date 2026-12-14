@@ -14,6 +14,7 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const gs = require(path.join(ROOT, 'build/electron/game-settings.js'));
 const dg = require(path.join(ROOT, 'build/electron/diagnose.js'));
+const lc = require(path.join(ROOT, 'build/electron/log-catalog.js'));
 const { LARP_SETTINGS, LARP_SETTINGS_BY_KEY } = require(path.join(ROOT, 'build/shared/larp/catalog.js'));
 
 after(cleanup);
@@ -105,6 +106,14 @@ describe('diagnóstico (crashes.txt)', () => {
     // Sem o log do menu na sessão, o mesmo código cai no diagnóstico genérico.
     assert.equal(dg.diagnose(ctx(-1073741819)).id, 'unknown');
     fs.rmSync(path.dirname(path.dirname(zroxLog)), { recursive: true, force: true });
+  });
+
+  test('fechamento pelo usuário não vira diagnóstico de erro, nem com código de teardown', () => {
+    log('ok\n');
+    const closed = { session: { ...session(-1073741819), userClosed: true }, gpuVendor: 'NVIDIA', gpuName: 'NVIDIA GeForce RTX 3060 Ti', vramGB: 8, buildVendor: 'NVIDIA', profile: 'series-x', gameExePath: null, gpuHighPerformance: false, nvHeapMb: null };
+    assert.equal(dg.diagnose(closed), null);
+    assert.equal(lc.classifyLogLine('larp_hle::window', 'window closed by user').id, 'user-shutdown');
+    assert.equal(lc.classifyLogLine('larp_hle::window', 'window closed by user').severity, 'info');
   });
 
   test('Device Removed em NVIDIA de 8 GB: nv-profile 1024 MiB + Series S + stream_budget 2500', () => {

@@ -584,6 +584,52 @@ export interface DiagnosisAction {
 
 export type ControlsProfile = 'classic' | 'modern' | 'custom';
 
+/**
+ * Opções de abertura do launcher do VODKA (launcher-config.json › launch + paths extras):
+ * as que só ele lê de lá e passa por ambiente/argumentos. O VIceStation as assume (mesma tela
+ * dos ajustes do jogo) e as aplica ao abrir o jogo direto, como o launcher faria.
+ */
+export interface VodkaLaunchOptions {
+  console: string;
+  resolution: string;
+  skipIntro: boolean;
+  streamBudget: number | null;
+  cardBudget: number | null;
+  keptMipsMb: number | null;
+  ultimateEdition: boolean;
+  viceCityPack: boolean;
+  dlssPreset: string;
+  dlssInt8: string;
+  rt: string;
+  mipBias: number | null;
+  subrenderWorkers: number;
+  lazyPipelines: boolean;
+  prepareMode: string;
+  perfOverlay: boolean;
+  hidePipelineBanner: boolean;
+  autoMinimize: boolean;
+  gameLanguage: string;
+  ultrawide: boolean;
+  disableNativeMods: boolean;
+  allowTearing: boolean;
+  vsync: boolean;
+  asyncCompute: boolean;
+  weatherFix: boolean;
+  gpuCrashDiagnostics: boolean;
+  dsInput: string;
+  dsTriggers: boolean;
+  dsTriggerStrength: string;
+  dsLightbar: string;
+  dsHaptics: boolean;
+  dstorageCacheGb: number | null;
+  useMfgUnlocker: boolean;
+  mfgUnlocker: string;
+  /** Pasta extra de mods (paths.modsDir → LARP_MODS_DIR); vazia = só a pasta mods do port. */
+  modsDir: string;
+  /** Pasta shader-replace alternativa (paths.shaderReplace); vazia = a do port. */
+  shaderReplace: string;
+}
+
 export interface ControlsInfo {
   /** Port da instalação: define onde as opções vivem (controls.ini no LARP City, bindings.ini no VODKA). */
   port: LarpPort;
@@ -676,6 +722,9 @@ export interface LarpInfo {
   playLog: string | null;
 }
 
+/** Como o jogo terminou: parado pelo VIceStation, fechado pelo usuário (janela/quit) ou erro. */
+export type ExitKind = 'stopped' | 'user' | 'crash';
+
 export interface GameStatus {
   running: boolean;
   /** 'vice-station' quando foi iniciado por nós; 'external' quando já estava aberto por fora. */
@@ -683,7 +732,7 @@ export interface GameStatus {
   pid: number | null;
   startedAt: string | null;
   /** Última execução encerrada (iniciada pelo VIceStation). */
-  lastExit: { code: number | null; at: string; durationSec: number; stoppedByUser?: boolean } | null;
+  lastExit: { code: number | null; at: string; durationSec: number; stoppedByUser?: boolean; exitKind?: ExitKind } | null;
 }
 
 export interface LaunchResult {
@@ -801,6 +850,8 @@ export interface ViceStationApi {
   getGameSettings(): Promise<GameSettingsInfo | null>;
   setGameSettings(patch: Record<string, string>): Promise<IpcResult<GameSettingsInfo>>;
   resetGameSettings(): Promise<IpcResult<GameSettingsInfo>>;
+  getVodkaLaunch(): Promise<IpcResult<VodkaLaunchOptions | null>>;
+  setVodkaLaunch(patch: Partial<VodkaLaunchOptions>): Promise<IpcResult<VodkaLaunchOptions>>;
   getEditions(): Promise<IpcResult<EditionsState>>;
   setEditions(patch: Partial<EditionsChoice>): Promise<IpcResult<EditionsResult>>;
   installEditionUnlocker(): Promise<IpcResult<EditionsResult>>;

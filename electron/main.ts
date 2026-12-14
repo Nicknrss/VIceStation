@@ -17,7 +17,8 @@ import { inspectLarp, larpPaths, readPlayLog, writeOptions, writeVodkaBuild } fr
 import { listSaves, titleDir } from './saves';
 import { readControls, validateControlsPatch, writeControls } from './controls';
 import { readGameSettings, settingsFile, validatePatch, writeGameSettings } from './game-settings';
-import { applyEditions, ensureEditions, inspectEditions, installUnlocker, removeUnlocker } from './editions';
+import { readLaunchOptions, syncLaunchOptions } from './vodka-bindings';
+import { activeEditionIds, applyEditions, ensureEditions, inspectEditions, installUnlocker, removeUnlocker } from './editions';
 import { ensureSavesFolder, exportSaves, exportSettingsTo, importSaves, importSettingsFrom, SETTINGS_EXPORT_NAME } from './transfer';
 import { recommendFull } from './recommend';
 import { readPerf } from './perf';
@@ -444,7 +445,7 @@ function registerIpc(): void {
       minimizedForGame = true;
       mainWindow!.minimize();
     }
-    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro });
+    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }) });
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok) openMapForGame(mapDeps);
     if (result.ok) startModMenuForGame(info.build?.port);
@@ -533,6 +534,49 @@ function registerIpc(): void {
       const patch = Object.fromEntries(Object.keys(current.values).filter(k => !current.unknownKeys.includes(k) && current.values[k] !== 'default').map(k => [k, 'default']));
       if (Object.keys(patch).length) await writeGameSettings(ctx.dir, patch);
       return readGameSettings(ctx.dir, ctx.version);
+    }),
+  );
+
+  // ---------- Opções de abertura do launcher do VODKA (launcher-config.json) ----------
+  const LAUNCH_BOOL = new Set(['skipIntro', 'ultimateEdition', 'viceCityPack', 'lazyPipelines', 'perfOverlay', 'hidePipelineBanner', 'autoMinimize', 'ultrawide', 'disableNativeMods', 'allowTearing', 'vsync', 'asyncCompute', 'weatherFix', 'gpuCrashDiagnostics', 'dsTriggers', 'dsHaptics', 'useMfgUnlocker']);
+  const LAUNCH_NUM = new Set(['streamBudget', 'cardBudget', 'keptMipsMb', 'mipBias', 'subrenderWorkers', 'dstorageCacheGb']);
+  const LAUNCH_STR = new Set(['console', 'resolution', 'dlssPreset', 'dlssInt8', 'rt', 'prepareMode', 'gameLanguage', 'dsInput', 'dsTriggerStrength', 'dsLightbar', 'mfgUnlocker']);
+  handle('vodka-launch:get', () =>
+    result(async () => {
+      const ctx = await larpContext();
+      return larpPaths(ctx.dir).port === 'larpcity' ? null : readLaunchOptions(ctx.dir);
+    }),
+  );
+  handle('vodka-launch:set', (_e, patch: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      if (larpPaths(ctx.dir).port === 'larpcity') throw new Error(T('Ajustes inválidos.'));
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error(T('Ajustes inválidos.'));
+      const launchPatch: Record<string, unknown> = {};
+      const pathsPatch: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
+        if (LAUNCH_BOOL.has(k)) {
+          if (typeof v !== 'boolean') throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: String(v) }));
+          launchPatch[k] = v;
+        } else if (LAUNCH_NUM.has(k)) {
+          if (v !== null && (typeof v !== 'number' || !Number.isFinite(v))) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: String(v) }));
+          launchPatch[k] = v;
+        } else if (LAUNCH_STR.has(k)) {
+          if (typeof v !== 'string' || v.length > 200) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: String(v) }));
+          launchPatch[k] = v;
+        } else if (k === 'modsDir' || k === 'shaderReplace') {
+          if (typeof v !== 'string' || v.length > 400) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: String(v) }));
+          pathsPatch[k] = v;
+        } else throw new Error(T('Ajuste desconhecido: {v0}.', { v0: k }));
+      }
+      await syncLaunchOptions(ctx.dir, { launch: launchPatch, paths: pathsPatch });
+      if (typeof patch === 'object' && patch !== null && 'resolution' in patch) {
+        await writeGameSettings(ctx.dir, validatePatch({ resolution: (patch as { resolution: string }).resolution }));
+      }
+      const consolePick = (patch as { console?: unknown }).console;
+      if (consolePick === 'series-x' || consolePick === 'series-s') updateSettings({ profile: consolePick });
+      return readLaunchOptions(ctx.dir);
     }),
   );
 
@@ -1104,8 +1148,17 @@ if (!app.requestSingleInstanceLock()) {
       mainWindow?.webContents.send('game:status', status);
       // Guarda a última sessão iniciada pelo VIceStation para o diagnóstico (sobrevive a reiniciar o app).
       const larpDir = loadSettings().larpDir;
-      if (!status.running && status.lastExit && !status.lastExit.stoppedByUser && larpDir) {
+      if (!status.running && status.lastExit && !status.lastExit.stoppedByUser && status.lastExit.exitKind !== 'user' && larpDir) {
         const session: LastSession = { code: signedCode(status.lastExit.code), at: status.lastExit.at, durationSec: status.lastExit.durationSec, larpDir };
+        try {
+          fs.writeFileSync(path.join(app.getPath('userData'), 'last-session.json'), JSON.stringify(session), 'utf8');
+        } catch (error) {
+          log('warn', 'Não foi possível guardar a última sessão:', error);
+        }
+      } else if (!status.running && status.lastExit?.exitKind === 'user' && larpDir) {
+        // Fechado pelo usuário: guarda marcada para o Diagnóstico saber que não foi erro
+        // (cobre o caso de o app reabrir e reler a sessão, e jogos abertos por fora do VIceStation).
+        const session: LastSession = { code: signedCode(status.lastExit.code), at: status.lastExit.at, durationSec: status.lastExit.durationSec, larpDir, userClosed: true };
         try {
           fs.writeFileSync(path.join(app.getPath('userData'), 'last-session.json'), JSON.stringify(session), 'utf8');
         } catch (error) {

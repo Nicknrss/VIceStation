@@ -1,5 +1,8 @@
 /** Mensagens do processo principal (ko). Gerado a partir de scratchpad/mi18n/ko.json. */
 export const ko: Record<string, string> = {
+  "Ajuste desconhecido: {v0}.": "알 수 없는 설정: {v0}.",
+  "O usuário fechou o jogo": "사용자가 게임을 닫았습니다",
+  "Linha de encerramento pedido pelo usuário (janela fechada ou saída graciosa). Não é erro.": "사용자가 요청한 종료 줄(창 닫힘 또는 정상 종료). 오류가 아닙니다.",
   "O jogo fechou com o VIceMenu ativo": "VIceMenu가 활성화된 상태에서 게임이 닫혔습니다",
   "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "VIceMenu 로그는 메뉴가 닫힐 때 게임 안에 있었음을 보여줍니다. 인젝터는 일부 포트/버전/백신 조합에서 게임을 닫을 수 있습니다. 다른 것을 바꾸기 전에 메뉴 없이 한 세션을 테스트해 보세요.",
   "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log: 세션 중 메뉴가 게임 안에 있었습니다.",

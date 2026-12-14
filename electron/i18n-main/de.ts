@@ -1,5 +1,8 @@
 /** Mensagens do processo principal (de). Gerado a partir de scratchpad/mi18n/de.json. */
 export const de: Record<string, string> = {
+  "Ajuste desconhecido: {v0}.": "Unbekannte Einstellung: {v0}.",
+  "O usuário fechou o jogo": "Der Benutzer hat das Spiel geschlossen",
+  "Linha de encerramento pedido pelo usuário (janela fechada ou saída graciosa). Não é erro.": "Vom Benutzer angeforderte Beendigungszeile (Fenster geschlossen oder sauberes Beenden). Kein Fehler.",
   "O jogo fechou com o VIceMenu ativo": "Das Spiel wurde mit aktivem VIceMenu geschlossen",
   "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "Das VIceMenu-Protokoll zeigt das Menü beim Schließen im Spiel. Der Injektor kann das Spiel in bestimmten Port-/Versions-/Antivirus-Kombinationen schließen – teste eine Sitzung ohne ihn, bevor du etwas anderes änderst.",
   "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log: Das Menü war während der Sitzung im Spiel.",

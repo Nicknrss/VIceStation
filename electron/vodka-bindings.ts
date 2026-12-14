@@ -11,9 +11,10 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import type { LarpPort } from '../shared/types';
+import type { LarpPort, VodkaLaunchOptions } from '../shared/types';
 import { VODKA_CONTROLS, VODKA_DEFAULTS, VODKA_SINGLE_KEY_ACTIONS } from '../shared/vodka/controls';
 import { decodeText } from './controls';
+import { larpPaths } from './larp';
 import { log } from './logger';
 
 export interface VodkaBindingsState {
@@ -198,6 +199,128 @@ export function validVodkaToken(token: string): boolean {
 
 export function isVodkaPort(port: LarpPort): boolean {
   return port !== 'larpcity';
+}
+
+/** Padrões do launcher-config.json › launch (Default do launcher oficial do VODKA). */
+export const VODKA_LAUNCH_DEFAULTS: VodkaLaunchOptions = {
+  console: 'series-s',
+  resolution: 'default',
+  skipIntro: true,
+  streamBudget: null,
+  cardBudget: null,
+  keptMipsMb: null,
+  ultimateEdition: false,
+  viceCityPack: false,
+  dlssPreset: 'default',
+  dlssInt8: 'off',
+  rt: 'hardware',
+  mipBias: null,
+  subrenderWorkers: 8,
+  lazyPipelines: false,
+  prepareMode: 'full',
+  perfOverlay: false,
+  hidePipelineBanner: false,
+  autoMinimize: true,
+  gameLanguage: 'auto',
+  ultrawide: false,
+  disableNativeMods: false,
+  allowTearing: true,
+  vsync: false,
+  asyncCompute: true,
+  weatherFix: false,
+  gpuCrashDiagnostics: false,
+  dsInput: 'auto',
+  dsTriggers: true,
+  dsTriggerStrength: 'strong',
+  dsLightbar: 'dynamic',
+  dsHaptics: true,
+  dstorageCacheGb: null,
+  useMfgUnlocker: true,
+  mfgUnlocker: '',
+  modsDir: '',
+  shaderReplace: '',
+};
+
+function readLauncherConfig(dir: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(larpPaths(dir).launcherConfig, 'utf8').replace(/^﻿/, '')) as Record<string, unknown>;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+const asBool = (v: unknown, dflt: boolean) => (typeof v === 'boolean' ? v : dflt);
+const asNum = (v: unknown, dflt: number | null) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
+const asStr = (v: unknown, dflt: string) => (typeof v === 'string' ? v : dflt);
+
+/** Estado completo das opções de abertura do VODKA (defaults do launcher onde não há config). */
+export function readLaunchOptions(dir: string): VodkaLaunchOptions {
+  const config = readLauncherConfig(dir);
+  const launch = (config.launch && typeof config.launch === 'object' && !Array.isArray(config.launch) ? config.launch : {}) as Record<string, unknown>;
+  const paths = (config.paths && typeof config.paths === 'object' && !Array.isArray(config.paths) ? config.paths : {}) as Record<string, unknown>;
+  const base = { ...VODKA_LAUNCH_DEFAULTS };
+  return {
+    console: asStr(launch.console, base.console),
+    resolution: asStr(launch.resolution, base.resolution),
+    skipIntro: asBool(launch.skipIntro, base.skipIntro),
+    streamBudget: asNum(launch.streamBudget, base.streamBudget),
+    cardBudget: asNum(launch.cardBudget, base.cardBudget),
+    keptMipsMb: asNum(launch.keptMipsMb, base.keptMipsMb),
+    ultimateEdition: asBool(launch.ultimateEdition, base.ultimateEdition),
+    viceCityPack: asBool(launch.viceCityPack, base.viceCityPack),
+    dlssPreset: asStr(launch.dlssPreset, base.dlssPreset),
+    dlssInt8: asStr(launch.dlssInt8, base.dlssInt8),
+    rt: asStr(launch.rt, base.rt),
+    mipBias: asNum(launch.mipBias, base.mipBias),
+    subrenderWorkers: asNum(launch.subrenderWorkers, base.subrenderWorkers) ?? base.subrenderWorkers,
+    lazyPipelines: asBool(launch.lazyPipelines, base.lazyPipelines),
+    prepareMode: asStr(launch.prepareMode, base.prepareMode),
+    perfOverlay: asBool(launch.perfOverlay, base.perfOverlay),
+    hidePipelineBanner: asBool(launch.hidePipelineBanner, base.hidePipelineBanner),
+    autoMinimize: asBool(launch.autoMinimize, base.autoMinimize),
+    gameLanguage: asStr(launch.gameLanguage, base.gameLanguage),
+    ultrawide: asBool(launch.ultrawide, base.ultrawide),
+    disableNativeMods: asBool(launch.disableNativeMods, base.disableNativeMods),
+    allowTearing: asBool(launch.allowTearing, base.allowTearing),
+    vsync: asBool(launch.vsync, base.vsync),
+    asyncCompute: asBool(launch.asyncCompute, base.asyncCompute),
+    weatherFix: asBool(launch.weatherFix, base.weatherFix),
+    gpuCrashDiagnostics: asBool(launch.gpuCrashDiagnostics, base.gpuCrashDiagnostics),
+    dsInput: asStr(launch.dsInput, base.dsInput),
+    dsTriggers: asBool(launch.dsTriggers, base.dsTriggers),
+    dsTriggerStrength: asStr(launch.dsTriggerStrength, base.dsTriggerStrength),
+    dsLightbar: asStr(launch.dsLightbar, base.dsLightbar),
+    dsHaptics: asBool(launch.dsHaptics, base.dsHaptics),
+    dstorageCacheGb: asNum(launch.dstorageCacheGb, base.dstorageCacheGb),
+    useMfgUnlocker: asBool(launch.useMfgUnlocker, base.useMfgUnlocker),
+    mfgUnlocker: asStr(launch.mfgUnlocker, base.mfgUnlocker),
+    modsDir: asStr(paths.modsDir, ''),
+    shaderReplace: asStr(paths.shaderReplace, ''),
+  };
+}
+
+/** A chave existe no launcher-config (distingue “ausente” de “false” gravado pelo launcher). */
+export function launchOptionPresent(dir: string, key: string): boolean {
+  const launch = readLauncherConfig(dir).launch;
+  return !!launch && typeof launch === 'object' && !Array.isArray(launch) && key in (launch as Record<string, unknown>);
+}
+
+/** Mescla campos no launcher-config.json (launch e/ou paths), preservando o resto do arquivo. */
+export async function syncLaunchOptions(dir: string, patch: { launch?: Record<string, unknown>; paths?: Record<string, unknown> }): Promise<void> {
+  const file = larpPaths(dir).launcherConfig;
+  const config = readLauncherConfig(dir);
+  const next: Record<string, unknown> = { ...config };
+  if (patch.launch) next.launch = { ...(((config.launch as Record<string, unknown> | undefined) ?? {})), ...patch.launch };
+  if (patch.paths) next.paths = { ...(((config.paths as Record<string, unknown> | undefined) ?? {})), ...patch.paths };
+  try {
+    await fsp.mkdir(path.dirname(file), { recursive: true });
+    const tmp = `${file}.tmp`;
+    await fsp.writeFile(tmp, JSON.stringify(next, null, 2) + '\n', 'utf8');
+    await fsp.rename(tmp, file);
+  } catch (error) {
+    log('warn', 'Não foi possível gravar o launcher-config.json do VODKA:', error);
+  }
 }
 
 export { ACTION_SET as VODKA_ACTION_SET };

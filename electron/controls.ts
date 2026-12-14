@@ -23,7 +23,7 @@ import { VODKA_CONTROLS, VODKA_SINGLE_KEY_ACTIONS } from '../shared/vodka/contro
 import { larpPaths } from './larp';
 import { log } from './logger';
 import { titleDir } from './saves';
-import { isVodkaPort, readVodkaBindings, validVodkaToken, vodkaBindingFile, writeVodkaBindings, type VodkaBindingsState } from './vodka-bindings';
+import { isVodkaPort, readVodkaBindings, syncLaunchOptions, validVodkaToken, vodkaBindingFile, writeVodkaBindings, type VodkaBindingsState } from './vodka-bindings';
 
 import { T } from './i18n';
 /** Opções do menu_style.ini que o VIceStation edita. O primeiro valor é o padrão. */
@@ -354,6 +354,14 @@ async function writeVodkaControls(larpDir: string, patch: ControlsPatch): Promis
     const text = [...menu.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k} = ${v}\n`).join('');
     await writeAtomic(menuFile(larpDir), text);
     log('info', `menu_style.ini (VODKA): ${Object.entries(menuRest).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+    // DualSense também mora no launcher-config do VODKA (ele passa por ambiente e vence o arquivo):
+    // espelhar para a tela de Controles valer nas duas aberturas.
+    const launchPatch: Record<string, unknown> = {};
+    if (menuRest.ds_triggers !== undefined) launchPatch.dsTriggers = menuRest.ds_triggers !== '0';
+    if (menuRest.ds_haptics !== undefined) launchPatch.dsHaptics = menuRest.ds_haptics !== '0';
+    if (menuRest.ds_trigger_strength !== undefined) launchPatch.dsTriggerStrength = menuRest.ds_trigger_strength;
+    if (menuRest.ds_lightbar !== undefined) launchPatch.dsLightbar = menuRest.ds_lightbar;
+    if (Object.keys(launchPatch).length) await syncLaunchOptions(larpDir, { launch: launchPatch });
   }
   const o = patch.options ?? {};
   if (o.sensitivity !== undefined) next.sensitivity = Number(o.sensitivity);

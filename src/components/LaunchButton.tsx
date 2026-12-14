@@ -120,7 +120,9 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
         <div className="launch-note">
           {status.lastExit.stoppedByUser
             ? t('lastSessionStopped', { duration: formatDuration(status.lastExit.durationSec) })
-            : t('lastSession', { duration: formatDuration(status.lastExit.durationSec), code: status.lastExit.code ?? '?' })}
+            : status.lastExit.exitKind === 'user'
+              ? t('closedByUser', { duration: formatDuration(status.lastExit.durationSec) })
+              : t('lastSession', { duration: formatDuration(status.lastExit.durationSec), code: status.lastExit.code ?? '?' })}
         </div>
       )}
     </div>

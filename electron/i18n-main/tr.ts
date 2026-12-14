@@ -1,5 +1,8 @@
 /** Mensagens do processo principal (tr). Gerado a partir de scratchpad/mi18n/tr.json. */
 export const tr: Record<string, string> = {
+  "Ajuste desconhecido: {v0}.": "Bilinmeyen ayar: {v0}.",
+  "O usuário fechou o jogo": "Kullanıcı oyunu kapattı",
+  "Linha de encerramento pedido pelo usuário (janela fechada ou saída graciosa). Não é erro.": "Kullanıcı tarafından istenen kapatma satırı (pencere kapandı veya düzgün çıkış). Hata değil.",
   "O jogo fechou com o VIceMenu ativo": "Oyun VIceMenu aktifken kapandı",
   "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "VIceMenu günlüğü, kapanışta menünün oyun içinde olduğunu gösteriyor. Enjektör bazı port/sürüm/antivirüs kombinasyonlarında oyunu kapatabilir — başka bir şeyi değiştirmeden önce menusüz bir oturum deneyin.",
   "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log: menü oturum boyunca oyunun içindeydi.",

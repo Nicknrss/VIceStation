@@ -1,5 +1,8 @@
 /** Mensagens do processo principal (zh-CN). Gerado a partir de scratchpad/mi18n/zh-CN.json. */
 export const zhCN: Record<string, string> = {
+  "Ajuste desconhecido: {v0}.": "未知设置：{v0}。",
+  "O usuário fechou o jogo": "用户关闭了游戏",
+  "Linha de encerramento pedido pelo usuário (janela fechada ou saída graciosa). Não é erro.": "用户请求的关闭行（窗口关闭或正常退出）。不是错误。",
   "O jogo fechou com o VIceMenu ativo": "游戏在 VIceMenu 激活时关闭",
   "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "VIceMenu 日志显示关闭时菜单在游戏内。注入器在某些端口/版本/杀毒软件组合下可能导致游戏关闭——在改动其他内容前，先试一局不带菜单的会话。",
   "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log：会话期间菜单位于游戏内。",

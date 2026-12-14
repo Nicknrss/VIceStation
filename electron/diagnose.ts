@@ -60,6 +60,8 @@ export interface LastSession {
   at: string;
   durationSec: number;
   larpDir: string;
+  /** O usuário fechou o jogo (janela/quit): sair assim não é erro, mesmo com código de teardown. */
+  userClosed?: boolean;
 }
 
 /** Códigos do Windows chegam como inteiro sem sinal (DWORD); o guia usa a forma com sinal. */
@@ -178,6 +180,8 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
 
 function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   const { session } = ctx;
+  // Fechado pelo usuário (janela/quit): não é erro, nem quando o teardown devolve código de erro.
+  if (session.userClosed) return null;
   const code = signedCode(session.code);
   if (code === 0 || code === null) return null;
   const larpDir = session.larpDir;

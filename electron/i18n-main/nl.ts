@@ -1,5 +1,8 @@
 /** Mensagens do processo principal (nl). Gerado a partir de scratchpad/mi18n/nl.json. */
 export const nl: Record<string, string> = {
+  "Ajuste desconhecido: {v0}.": "Onbekende instelling: {v0}.",
+  "O usuário fechou o jogo": "De gebruiker sloot het spel",
+  "Linha de encerramento pedido pelo usuário (janela fechada ou saída graciosa). Não é erro.": "Door de gebruiker gevraagde sluitingsregel (venster gesloten of nette afsluiting). Geen fout.",
   "O jogo fechou com o VIceMenu ativo": "Het spel sloot met VIceMenu actief",
   "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "Het VIceMenu-log toont het menu in het spel bij het sluiten. De injector kan het spel sluiten bij sommige combinaties van poort, versie en antivirus — test een sessie zonder voordat je iets anders wijzigt.",
   "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log: het menu was tijdens de sessie in het spel.",

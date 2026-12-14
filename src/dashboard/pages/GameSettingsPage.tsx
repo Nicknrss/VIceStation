@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { GameSettingsInfo } from "../../../shared/types";
+import { LOCALES, type GameSettingsInfo, type Locale, type VodkaLaunchOptions } from "../../../shared/types";
 import {
   LARP_SETTINGS,
   LARP_SETTINGS_BY_KEY,
@@ -18,7 +18,7 @@ import {
   settingAbout,
   settingLabel,
 } from "../../i18n/larpSettings";
-import type { StringKey } from "../../i18n";
+import { LANGUAGE_NAMES, type StringKey } from "../../i18n";
 import { useApp } from "../../state/AppContext";
 import { useGameStatus } from "../../state/useGame";
 import { RecommendedSetup } from "../../components/RecommendedSetup";
@@ -142,6 +142,14 @@ function TabIcon({ id }: { id: TabId }): ReactNode {
 
 // A última aba aberta continua aberta ao voltar para a página.
 let lastTab: TabId = "screen";
+
+/** Rótulos do VSync (sync_interval): 1 = todo refresh do monitor, 2/3/4 = a cada 2/3/4. */
+const VSYNC_LABELS: Record<string, StringKey> = {
+  "1": "vsyncOn",
+  "2": "vsync2",
+  "3": "vsync3",
+  "4": "vsync4",
+};
 
 /**
  * Os ajustes do menu F10 do LARP City, gravados em data\7952987A\settings.ini.
@@ -354,7 +362,8 @@ export function GameSettingsPage() {
         : def.when.kind === "reset"
           ? t("gsWhenReset")
           : t("gsWhenStart");
-    const label = settingLabel(def.key, locale);
+    const isVsync = def.key === "sync_interval";
+    const label = isVsync ? t("vsyncTitle") : settingLabel(def.key, locale);
     return (
       <div
         key={def.key}
@@ -367,7 +376,7 @@ export function GameSettingsPage() {
             {label}
             {dirty && <span className="gs-dirty-dot" aria-hidden="true" />}
           </strong>
-          <small>{settingAbout(def.key, locale)}</small>
+          <small>{isVsync ? t("vsyncHint") : settingAbout(def.key, locale)}</small>
           <span className="gs-meta">
             <code>{def.key}</code> · {when}
             {overridden && (
@@ -385,7 +394,7 @@ export function GameSettingsPage() {
             disabled={disabled || !!overridden}
             label={label}
             defaultLabel={t("gsDefault")}
-            choiceLabel={(c) => choiceLabel(def.key, c, locale)}
+            choiceLabel={(c) => (isVsync ? t(VSYNC_LABELS[c] ?? "vsyncOn") : choiceLabel(def.key, c, locale))}
             onChange={(next) => setDraft((d) => ({ ...d, [def.key]: next }))}
           />
           <button
@@ -712,14 +721,236 @@ function LarpOptionsTab() {
   const larp = useLarpInfo();
   const info = larp.info;
   if (!info) return null;
-  if (!info.ok || Object.keys(info.options).length === 0)
-    return (
-      <article className="settings-card">
-        <h2>{t("optionsSection")}</h2>
-        <p className="muted-note" data-testid="larp-options-missing">
-          {t("larpNotConfigured")}
-        </p>
-      </article>
-    );
-  return <LarpOptionsCard options={info.options} onSaved={larp.setInfo} />;
+  const vodka = !!info.build?.port && info.build.port !== "larpcity";
+  return (
+    <>
+      {!info.ok || Object.keys(info.options).length === 0 ? (
+        <article className="settings-card">
+          <h2>{t("optionsSection")}</h2>
+          <p className="muted-note" data-testid="larp-options-missing">
+            {t("larpNotConfigured")}
+          </p>
+        </article>
+      ) : (
+        <LarpOptionsCard options={info.options} onSaved={larp.setInfo} />
+      )}
+      {vodka && <VodkaLaunchCard />}
+    </>
+  );
+}
+
+/**
+ * Opções de abertura do launcher do VODKA (launcher-config.json › launch + paths), no lugar da
+ * tela de configurações dele: o VIceStation lê, mostra e aplica todas na abertura direta —
+ * inclusive clima dinâmico (weatherFix), VSync, tearing, DualSense e as edições compradas.
+ */
+function VodkaLaunchCard() {
+  const { t, settings, update, setSettings, locale } = useApp();
+  const [opts, setOpts] = useState<VodkaLaunchOptions | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await api.getVodkaLaunch();
+      if (r.ok && r.data) setOpts(r.data);
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh, settings.larpDir]);
+
+  async function save(patch: Partial<VodkaLaunchOptions>, okText?: string) {
+    setBusy(true);
+    setMsg(null);
+    setOpts((o) => (o ? { ...o, ...patch } : o));
+    try {
+      const r = await api.setVodkaLaunch(patch);
+      if (r.ok && r.data) {
+        setOpts(r.data);
+        setMsg({ ok: true, text: okText ?? t("ctlSaved") });
+      } else {
+        setMsg({ ok: false, text: r.error ?? "" });
+        void refresh();
+      }
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+      void refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleVsync(on: boolean) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.setGameSettings({ sync_interval: on ? "1" : "default" });
+      if (!r.ok) throw new Error(r.error ?? "");
+      await refresh();
+      setMsg({ ok: true, text: t("ctlSaved") });
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleEdition(pack: "ultimate" | "vintage", value: boolean) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.setEditions({ [pack]: value });
+      if (!r.ok || !r.data) throw new Error(r.error ?? "");
+      setSettings(r.data.settings);
+      setOpts(r.data.state ? { ...(opts ?? ({} as VodkaLaunchOptions)), ultimateEdition: r.data.settings.editionUltimate, viceCityPack: r.data.settings.editionVintage } : opts);
+      setMsg({ ok: true, text: t("edSaved") });
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!opts) return null;
+  const disabled = busy;
+  const row = (title: string, hint: string, control: ReactNode) => (
+    <div className="gs-row">
+      <div className="gs-text">
+        <strong>{title}</strong>
+        {hint && <small>{hint}</small>}
+      </div>
+      {control}
+    </div>
+  );
+  const check = (label: StringKey, checked: boolean, onChange: (v: boolean) => void, testId?: string) => (
+    <label className="check-row">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} data-testid={testId} />
+      <span>
+        <strong>{t(label)}</strong>
+      </span>
+    </label>
+  );
+  const sel = (value: string, choices: [string, string][], onChange: (v: string) => void, testId?: string) => (
+    <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} data-testid={testId}>
+      {choices.map(([v, l]) => (
+        <option key={v} value={v}>{l}</option>
+      ))}
+    </select>
+  );
+  const numField = (testId: string, value: number | null, apply: (v: number | null) => void) => (
+    <input
+      className="text-input"
+      type="text"
+      inputMode="decimal"
+      defaultValue={value ?? ""}
+      disabled={disabled}
+      data-testid={testId}
+      onBlur={(e) => {
+        const raw = e.target.value.trim();
+        if (raw === "") return apply(null);
+        const n = Number(raw.replace(",", "."));
+        if (Number.isFinite(n)) apply(n);
+        else e.target.value = String(value ?? "");
+      }}
+    />
+  );
+  const pathField = (field: "modsDir" | "shaderReplace" | "mfgUnlocker", value: string) => (
+    <input
+      className="text-input"
+      type="text"
+      defaultValue={value}
+      disabled={disabled}
+      placeholder={field === "mfgUnlocker" ? "…\\mfg\\MFGUnlocker.dll" : ""}
+      onBlur={(e) => {
+        const v = e.target.value.trim();
+        if (v !== value) void save({ [field]: v } as Partial<VodkaLaunchOptions>);
+      }}
+      data-testid={`vl-${field}`}
+    />
+  );
+  const resChoices: [string, string][] = [
+    ["default", t("gsDefault")],
+    ...(LARP_SETTINGS_BY_KEY.resolution?.choices.map((c) => [c, c] as [string, string]) ?? []),
+  ];
+  if (opts.resolution && !resChoices.some(([v]) => v === opts.resolution)) resChoices.push([opts.resolution, opts.resolution]);
+
+  return (
+    <article className="settings-card" data-testid="vodka-launch-card">
+      <h2>{t("vlTitle")}</h2>
+      <p className="muted-note">{t("vlText")}</p>
+      {msg && (
+        <div className={`inline-result ${msg.ok ? "ok" : "error"}`} data-testid="vl-result">
+          {msg.text}
+        </div>
+      )}
+
+      <h3>{t("vlSecLaunch")}</h3>
+      <div className="gs-list">
+        {row(t("profileLabel"), "", sel(opts.console, [["series-x", t("seriesX")], ["series-s", t("seriesS")]], (v) => { void save({ console: v }); void update({ profile: v as "series-x" | "series-s" }); }, "vl-console"))}
+        {row(settingLabel("resolution", locale), "", sel(opts.resolution || "default", resChoices, (v) => void save({ resolution: v }), "vl-resolution"))}
+        {row(t("vsyncTitle"), t("vsyncHint"), <input type="checkbox" checked={opts.vsync} disabled={disabled} onChange={(e) => void toggleVsync(e.target.checked)} data-testid="vl-vsync" />)}
+        {check("skipIntroLabel", opts.skipIntro, (v) => { void save({ skipIntro: v }); void update({ skipIntro: v }); })}
+      </div>
+
+      <h3>{t("vlSecEditions")}</h3>
+      <label className="check-row">
+        <input type="checkbox" checked={settings.editionUltimate} disabled={disabled} onChange={(e) => void toggleEdition("ultimate", e.target.checked)} data-testid="vl-edition-ultimate" />
+        <span><strong>{t("edUltimate")}</strong><small>{t("edUltimateHint")}</small></span>
+      </label>
+      <label className="check-row">
+        <input type="checkbox" checked={settings.editionVintage} disabled={disabled} onChange={(e) => void toggleEdition("vintage", e.target.checked)} data-testid="vl-edition-vintage" />
+        <span><strong>{t("edVintage")}</strong><small>{t("edVintageHint")}</small></span>
+      </label>
+      <p className="muted-note">{t("edOnlyOwned")}</p>
+
+      <h3>{t("vlSecPerf")}</h3>
+      <div className="gs-list">
+        {check("vlWeather", opts.weatherFix, (v) => void save({ weatherFix: v }), "vl-weather")}
+        {check("vlTearing", opts.allowTearing, (v) => void save({ allowTearing: v }), "vl-tearing")}
+        {check("vlAsyncCompute", opts.asyncCompute, (v) => void save({ asyncCompute: v }), "vl-async")}
+        {check("vlPerfOverlay", opts.perfOverlay, (v) => void save({ perfOverlay: v }))}
+        {check("vlHideBanner", opts.hidePipelineBanner, (v) => void save({ hidePipelineBanner: v }))}
+        {check("vlLazy", opts.lazyPipelines, (v) => void save({ lazyPipelines: v }))}
+        {check("vlUltrawide", opts.ultrawide, (v) => void save({ ultrawide: v }))}
+        {check("vlGpuDiag", opts.gpuCrashDiagnostics, (v) => void save({ gpuCrashDiagnostics: v }))}
+        {row(t("vlCardBudget"), "", numField("vl-card-budget", opts.cardBudget, (v) => void save({ cardBudget: v })))}
+        {row(t("vlKeptMips"), "", numField("vl-kept-mips", opts.keptMipsMb, (v) => void save({ keptMipsMb: v })))}
+        {row(t("vlDstorage"), "", numField("vl-dstorage", opts.dstorageCacheGb, (v) => void save({ dstorageCacheGb: v })))}
+        {row(t("vlMipBias"), "", numField("vl-mip-bias", opts.mipBias, (v) => void save({ mipBias: v })))}
+        {row(t("vlSubrender"), "", numField("vl-subrender", opts.subrenderWorkers, (v) => void save({ subrenderWorkers: v ?? 8 })))}
+      </div>
+
+      <h3>{t("vlSecMods")}</h3>
+      <div className="gs-list">
+        {row(t("vlDlssPreset"), "", sel(opts.dlssPreset, [["default", t("gsDefault")], "off", "a", "b", "c", "d", "e", "f", "j", "k", "l", "m", "n", "o"].map((c) => (Array.isArray(c) ? c : [c, c]) as [string, string]), (v) => void save({ dlssPreset: v }), "vl-dlss-preset"))}
+        {row(t("vlDlssInt8"), "", sel(opts.dlssInt8, [["off", t("ctlOff")], ["on", t("ctlOn")]], (v) => void save({ dlssInt8: v })))}
+        {row(t("vlRt"), "", sel(opts.rt, [["hardware", "Hardware"], ["software", "Software"]], (v) => void save({ rt: v })))}
+        {row(t("vlPrepareMode"), "", sel(opts.prepareMode, [["full", "Full"], ["balanced", "Balanced"], ["fast", "Fast"]], (v) => void save({ prepareMode: v })))}
+        {check("vlDisableMods", opts.disableNativeMods, (v) => void save({ disableNativeMods: v }))}
+        {row(t("vlModsDir"), "", pathField("modsDir", opts.modsDir))}
+        {row(t("vlShaderReplace"), "", pathField("shaderReplace", opts.shaderReplace))}
+        {check("vlMfgUnlocker", opts.useMfgUnlocker, (v) => void save({ useMfgUnlocker: v }))}
+        {row(t("vlMfgPath"), "", pathField("mfgUnlocker", opts.mfgUnlocker))}
+      </div>
+
+      <h3>{t("vlSecPad")}</h3>
+      <div className="gs-list">
+        {row(t("vlDsInput"), "", sel(opts.dsInput, [["auto", t("ctlAuto")], ["native", t("vlDsNative")], ["sdl", t("vlDsSdl")]], (v) => void save({ dsInput: v }), "vl-ds-input"))}
+        {check("ctlDsTriggers", opts.dsTriggers, (v) => void save({ dsTriggers: v }))}
+        {check("ctlDsHaptics", opts.dsHaptics, (v) => void save({ dsHaptics: v }))}
+        {row(t("ctlDsStrength"), "", sel(opts.dsTriggerStrength, [["strong", t("ctlStrong")], ["medium", t("ctlMedium")], ["weak", t("ctlWeak")], ["off", t("ctlOff")]], (v) => void save({ dsTriggerStrength: v })))}
+        {row(t("ctlDsLightbar"), "", sel(opts.dsLightbar, [["dynamic", t("ctlDynamic")], ["off", t("ctlOff")], ["blue", t("ctlBlue")], ["red", t("ctlRed")], ["amber", t("ctlAmber")], ["magenta", t("ctlMagenta")], ["white", t("ctlWhite")]], (v) => void save({ dsLightbar: v })))}
+      </div>
+
+      <h3>{t("vlSecAdvanced")}</h3>
+      <div className="gs-list">
+        {row(t("vlLanguage"), "", sel(opts.gameLanguage, [["auto", t("ctlAuto")], ...LOCALES.map((l) => [l, LANGUAGE_NAMES[l as Locale]] as [string, string])], (v) => void save({ gameLanguage: v }), "vl-language"))}
+        {check("vlAutoMinimize", opts.autoMinimize, (v) => void save({ autoMinimize: v }))}
+      </div>
+    </article>
+  );
 }

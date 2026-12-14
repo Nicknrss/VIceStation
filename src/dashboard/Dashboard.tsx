@@ -178,7 +178,7 @@ export function Dashboard() {
     }
     if (exitAt && exitAt !== seenExit.current) {
       seenExit.current = exitAt;
-      if (status.lastExit && status.lastExit.code !== 0 && !status.lastExit.stoppedByUser) setPage('troubleshoot');
+      if (status.lastExit && status.lastExit.code !== 0 && !status.lastExit.stoppedByUser && status.lastExit.exitKind !== 'user') setPage('troubleshoot');
     }
   }, [exitAt, status]);
 

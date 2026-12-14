@@ -395,5 +395,8 @@
 "Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).",
 "Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.",
 "Comando de descarregar o VIceMenu enviado.",
-"O mod menu não foi inicializado."
+"O mod menu não foi inicializado.",
+"O usuário fechou o jogo",
+"Linha de encerramento pedido pelo usuário (janela fechada ou saída graciosa). Não é erro.",
+"Ajuste desconhecido: {v0}."
 ]

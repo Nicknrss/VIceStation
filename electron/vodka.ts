@@ -21,7 +21,10 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Profile } from '../shared/types';
+import { LARP_SETTINGS } from '../shared/larp/catalog';
 import { larpPaths, parseOptions } from './larp';
+import { readGameSettings } from './game-settings';
+import { launchOptionPresent, readLaunchOptions } from './vodka-bindings';
 import { log } from './logger';
 
 import { T } from './i18n';
@@ -95,7 +98,7 @@ export async function installRuntimes(dir: string, signal?: AbortSignal): Promis
  * Mantém tudo o que o usuário já escolheu lá; só os caminhos são acertados. O arquivo é opcional:
  * se não der para gravar, o jogo abre do mesmo jeito pelo VIceStation.
  */
-export async function syncLauncherConfig(dir: string, gameDir: string | null): Promise<void> {
+export async function syncLauncherConfig(dir: string, gameDir: string | null, launchPatch?: Record<string, unknown>): Promise<void> {
   const file = larpPaths(dir).launcherConfig;
   let config: Record<string, unknown> = {};
   try {
@@ -109,7 +112,10 @@ export async function syncLauncherConfig(dir: string, gameDir: string | null): P
   paths.dataDir = path.join(dir, 'data');
   paths.cacheDir = path.join(dir, 'cache');
   if (gameDir) paths.gameDir = gameDir;
-  const next = { ...config, paths };
+  const next: Record<string, unknown> = { ...config, paths };
+  if (launchPatch && Object.keys(launchPatch).length) {
+    next.launch = { ...(((config.launch as Record<string, unknown> | undefined) ?? {})), ...launchPatch };
+  }
   const text = JSON.stringify(next, null, 2) + '\n';
   try {
     if (fs.existsSync(file) && (await fsp.readFile(file, 'utf8')) === text) return;
@@ -120,6 +126,15 @@ export async function syncLauncherConfig(dir: string, gameDir: string | null): P
   }
 }
 
+/**
+ * Espelha no launcher-config.json do VODKA as opções de abertura que só ele lê de lá
+ * (LaunchOptions: resolução, VSync, edições...). Sem isto, o launcher do VODKA sobrescreve
+ * o settings.ini e as mudanças feitas pelo VIceStation somem — os dois brigavam pelo arquivo.
+ */
+export async function syncVodkaLaunchOptions(dir: string, patch: Record<string, unknown>): Promise<void> {
+  await syncLauncherConfig(dir, null, patch);
+}
+
 /** O nome do executável do jogo, como o launcher do VODKA o procura. */
 const GAME_EXE = 'game_scarlett_master.exe';
 
@@ -128,8 +143,11 @@ function gameExeIn(gameDir: string): string {
   return path.join(gameDir, GAME_EXE);
 }
 
-/** Variáveis LARP_* que o launcher do VODKA controla: as do sistema são tiradas, como ele faz. */
-const MANAGED = ['LARP_LOG', 'LARP_GAME_DIR', 'LARP_CACHE_DIR', 'LARP_SHADER_REPLACE', 'LARP_DATA_DIR', 'LARP_DLSS_PATH', 'LARP_FSR_PATH', 'LARP_XESS_PATH', 'LARP_STREAMLINE_DIR', 'LARP_MNK_BINDINGS', 'LARP_MFG_UNLOCKER', 'LARP_FRAME_RATE'];
+/** Variáveis LARP_* que o launcher do VODKA controla (MANAGED_LARP_ENV_KEYS dele + as do catálogo): as do sistema são tiradas, como ele faz. */
+const MANAGED = new Set([
+  'LARP_LOG', 'LARP_GAME_DIR', 'LARP_CACHE_DIR', 'LARP_SHADER_REPLACE', 'LARP_DATA_DIR', 'LARP_DLSS_PATH', 'LARP_FSR_PATH', 'LARP_XESS_PATH', 'LARP_STREAMLINE_DIR', 'LARP_MNK_BINDINGS', 'LARP_OVERLAY_THEME', 'LARP_XESS_FG', 'LARP_MFG_UNLOCKER', 'LARP_DLSS_PRESET', 'LARP_DLSS_INT8', 'LARP_DLSS_INT8_DIR', 'LARP_OWNED', 'LARP_RT', 'LARP_SUBRENDER_WORKERS', 'LARP_LAZY_PIPELINES', 'LARP_PERF_OVERLAY', 'LARP_HIDE_PIPELINE_BANNER', 'LARP_GAME_LANGUAGE', 'LARP_ULTRAWIDE', 'LARP_MODS_DIR', 'LARP_NO_TEARING', 'LARP_VSYNC', 'LARP_ASYNC_COMPUTE', 'LARP_WEATHER_FIX', 'LARP_DS_TRIGGERS', 'LARP_DS_HAPTICS', 'LARP_DS_TRIGGER_STRENGTH', 'LARP_DS_LIGHTBAR', 'LARP_MIP_BIAS', 'LARP_KEPT_MIPS_MB', 'LARP_DSTORAGE_CACHE_GB',
+  ...LARP_SETTINGS.flatMap(d => (d.env ? [d.env.toUpperCase()] : [])),
+]);
 
 /** Comando e ambiente para abrir o jogo pelo VODKA, como o vodka-launcher.exe monta. */
 export function vodkaCommand(
@@ -138,10 +156,11 @@ export function vodkaCommand(
   profile: Profile,
   env: NodeJS.ProcessEnv = process.env,
   skipIntro = true,
+  ownedIds: string[] = [],
 ): { exe: string; args: string[]; env: NodeJS.ProcessEnv } {
   const p = larpPaths(dir);
   const out: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(env)) if (!MANAGED.includes(k.toUpperCase())) out[k] = v;
+  for (const [k, v] of Object.entries(env)) if (!MANAGED.has(k.toUpperCase())) out[k] = v;
   const data = path.join(dir, 'data');
   const cache = path.join(dir, 'cache');
   fs.mkdirSync(path.join(data, '7952987A'), { recursive: true });
@@ -167,6 +186,64 @@ export function vodkaCommand(
   const bindings = path.join(gameDir, 'bindings.ini');
   if (fs.existsSync(bindings)) out.LARP_MNK_BINDINGS = bindings;
 
+  // Ajustes do jogo (settings.ini mesclado com o launcher-config): os que têm variável de ambiente
+  // no catálogo são passados por ela, como o launcher do VODKA faz com os dele. Sem isto, só o
+  // options.ini valia e mudar pelo VIceStation não surtia efeito na abertura direta.
+  let gameValues: Record<string, string> = {};
+  try {
+    gameValues = readGameSettings(dir, null).values;
+  } catch {
+    /* sem settings.ini: valem os padrões do jogo */
+  }
+  for (const def of LARP_SETTINGS) {
+    const v = def.env ? gameValues[def.key] : undefined;
+    if (def.env && v && v !== 'default') out[def.env] = v;
+  }
+  if (gameValues.sync_interval === '1') out.LARP_VSYNC = '1';
+  // Opções de abertura do launcher (launcher-config.json › launch): o VIceStation as assume e
+  // aplica as mesmas variáveis/argumentos que o vodka-launcher.exe passaria (prepare_command dele).
+  const launch = readLaunchOptions(dir);
+  if (launch.shaderReplace && fs.existsSync(launch.shaderReplace)) out.LARP_SHADER_REPLACE = launch.shaderReplace;
+  if (launch.dlssPreset && launch.dlssPreset !== 'default') out.LARP_DLSS_PRESET = launch.dlssPreset;
+  if (launch.dlssInt8 && launch.dlssInt8 !== 'off') {
+    out.LARP_DLSS_INT8 = launch.dlssInt8;
+    out.LARP_DLSS_INT8_DIR = fs.existsSync(path.join(gameDir, 'dlss-int8', 'dlssg_sm86.dll')) ? path.join(gameDir, 'dlss-int8') : path.join(dir, 'dlss-int8');
+  }
+  out.LARP_RT = launch.rt || 'hardware';
+  out.LARP_ULTRAWIDE = launch.ultrawide ? '1' : '0';
+  if (launch.disableNativeMods) out.LARP_NO_MODS = '1';
+  else if (launch.modsDir) out.LARP_MODS_DIR = launch.modsDir;
+  if (launch.mipBias != null) out.LARP_MIP_BIAS = String(launch.mipBias);
+  if (launch.gpuCrashDiagnostics) out.LARP_D3D12_DRED = '1';
+  if (launch.dsInput === 'native') {
+    out.LARP_DUALSENSE = 'native';
+    out.LARP_DS_SDL = '0';
+  } else if (launch.dsInput === 'sdl') {
+    out.LARP_DUALSENSE = 'auto';
+    out.LARP_DS_SDL = '1';
+  }
+  out.LARP_SUBRENDER_WORKERS = String(launch.subrenderWorkers);
+  out.LARP_LAZY_PIPELINES = launch.lazyPipelines ? '1' : '0';
+  out.LARP_PERF_OVERLAY = launch.perfOverlay ? '1' : '0';
+  if (launch.hidePipelineBanner) out.LARP_HIDE_PIPELINE_BANNER = '1';
+  if (launch.gameLanguage && launch.gameLanguage !== 'auto') out.LARP_GAME_LANGUAGE = launch.gameLanguage;
+  if (!launch.allowTearing) out.LARP_NO_TEARING = '1';
+  if (launch.vsync) out.LARP_VSYNC = '1';
+  else if (launchOptionPresent(dir, 'vsync')) delete out.LARP_VSYNC;
+  if (!launch.asyncCompute) out.LARP_ASYNC_COMPUTE = '0';
+  if (launch.weatherFix) out.LARP_WEATHER_FIX = '1';
+  if (!launch.dsTriggers) out.LARP_DS_TRIGGERS = '0';
+  if (!launch.dsHaptics) out.LARP_DS_HAPTICS = '0';
+  if (['strong', 'medium', 'weak', 'off'].includes(launch.dsTriggerStrength)) out.LARP_DS_TRIGGER_STRENGTH = launch.dsTriggerStrength;
+  if (launch.dsLightbar && launch.dsLightbar !== 'dynamic') out.LARP_DS_LIGHTBAR = launch.dsLightbar;
+  if (launch.keptMipsMb != null) out.LARP_KEPT_MIPS_MB = String(launch.keptMipsMb);
+  if (launch.dstorageCacheGb != null) out.LARP_DSTORAGE_CACHE_GB = String(launch.dstorageCacheGb);
+  if (launch.useMfgUnlocker === false) delete out.LARP_MFG_UNLOCKER;
+  else if (launch.mfgUnlocker && fs.existsSync(launch.mfgUnlocker)) out.LARP_MFG_UNLOCKER = launch.mfgUnlocker;
+  // Edições: as do VIceStation (parâmetro) unidas às do launcher-config (ultimateEdition/viceCityPack).
+  const owned = [...new Set([...ownedIds, ...(launch.ultimateEdition ? ['9PN4LLBR8RCH'] : []), ...(launch.viceCityPack ? ['9PLVSSH8849X'] : [])])];
+  if (owned.length) out.LARP_OWNED = owned.join(',');
+
   const args = ['run', gameExeIn(gameDir), '--execute', '--console', profile === 'series-s' ? 'series-s' : 'series-x'];
   // options.ini do VIceStation: frame_rate vira LARP_FRAME_RATE; stream_budget, --stream-budget.
   let options: ReturnType<typeof parseOptions> = {};
@@ -177,6 +254,8 @@ export function vodkaCommand(
   }
   if (options.frame_rate && /^(20|30|40|60)$/.test(options.frame_rate)) out.LARP_FRAME_RATE = options.frame_rate;
   if (options.stream_budget && /^\d+$/.test(options.stream_budget)) args.push('--stream-budget', options.stream_budget);
+  else if (launch.streamBudget != null) args.push('--stream-budget', String(launch.streamBudget));
+  if (launch.cardBudget != null) args.push('--card-budget', String(launch.cardBudget));
   // Depois de --, os argumentos vão para o jogo: -skipToIIS pula a intro (o launcher do VODKA sempre passa).
   args.push('--', ...(skipIntro ? ['-skipToIIS'] : []));
   return { exe: p.vodkaExe, args, env: out };

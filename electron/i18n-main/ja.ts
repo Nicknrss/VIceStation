@@ -1,5 +1,8 @@
 /** Mensagens do processo principal (ja). Gerado a partir de scratchpad/mi18n/ja.json. */
 export const ja: Record<string, string> = {
+  "Ajuste desconhecido: {v0}.": "不明な設定: {v0}。",
+  "O usuário fechou o jogo": "ユーザーがゲームを閉じました",
+  "Linha de encerramento pedido pelo usuário (janela fechada ou saída graciosa). Não é erro.": "ユーザー要求による終了行（ウィンドウを閉じた、または正常終了）。エラーではありません。",
   "O jogo fechou com o VIceMenu ativo": "VIceMenu が有効な状態でゲームが閉じました",
   "O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.": "VIceMenu のログは、閉じた時点でメニューがゲーム内にあったことを示しています。インジェクターはポート、バージョン、アンチウイルスの組み合わせによってゲームを閉じることがあります。何かを変更する前に、メニューなしで1セッション試してください。",
   "zrox.log: o menu estava dentro do jogo durante a sessão.": "zrox.log：セッション中、メニューがゲーム内にありました。",

@@ -12,7 +12,7 @@
 import { spawn, execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { GameStatus, LaunchResult, Profile } from '../shared/types';
+import type { ExitKind, GameStatus, LaunchResult, Profile } from '../shared/types';
 import { launchScriptFor, PS_WILDCARD } from './controls';
 import fs from 'node:fs';
 import { larpPaths } from './larp';
@@ -63,6 +63,39 @@ export async function getStatus(): Promise<GameStatus> {
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/** Linhas de encerramento pedido pelo usuário (janela fechada, quit, shutdown gracioso) no log. */
+export const USER_CLOSE_RE = /window (closed|close requested|destroyed)|quit requested|exit requested|user (closed|quit|exit)|graceful shutdown|shutdown (requested|initiated|complete)|closing (the )?(game|window|application)|encerrado pelo usu[aá]rio|fechado pelo usu[aá]rio/i;
+
+/**
+ * Como o jogo terminou: parado pelo VIceStation, fechado pelo usuário ou erro.
+ * Fechar pela janela (ou sair pelo menu) encerra com código 0 no LARP City e pode devolver
+ * código de erro no teardown do VODKA; as linhas de encerramento no log distinguem os dois.
+ */
+export function classifyExit(code: number | null, stoppedByUser: boolean, logText: string): ExitKind {
+  if (stoppedByUser) return 'stopped';
+  if (USER_CLOSE_RE.test(logText.slice(-16384))) return 'user';
+  if (code === 0) return 'user';
+  return 'crash';
+}
+
+function logTailText(larpDir: string): string {
+  try {
+    const file = larpPaths(larpDir).playLog;
+    const fd = fs.openSync(file, 'r');
+    try {
+      const size = fs.fstatSync(fd).size;
+      const len = Math.min(size, 16384);
+      const buf = Buffer.alloc(len);
+      fs.readSync(fd, buf, 0, len, size - len);
+      return buf.toString('utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return '';
+  }
+}
 
 /**
  * Fecha o jogo: primeiro pede para as janelas fecharem (como o X da janela), e só força
@@ -150,7 +183,7 @@ function acceptsIntro(script: string): boolean {
   }
 }
 
-export async function launch(larpDir: string, profile: Profile, { skipIntro = true }: { skipIntro?: boolean } = {}): Promise<LaunchResult> {
+export async function launch(larpDir: string, profile: Profile, { skipIntro = true, ownedIds = [] }: { skipIntro?: boolean; ownedIds?: string[] } = {}): Promise<LaunchResult> {
   const current = await getStatus();
   if (current.running) {
     return { ok: false, message: current.source === 'external' ? T('O jogo já está aberto (iniciado fora do VIceStation).') : T('O jogo já está em execução.') };
@@ -163,7 +196,7 @@ export async function launch(larpDir: string, profile: Profile, { skipIntro = tr
     const prepared = await prepareVodkaLaunch(larpDir);
     if (!prepared.ok) return prepared;
     scriptNote = prepared.note;
-    const { exe, args, env } = vodkaCommand(larpDir, prepared.gameDir, profile, process.env, skipIntro);
+    const { exe, args, env } = vodkaCommand(larpDir, prepared.gameDir, profile, process.env, skipIntro, ownedIds);
     log('info', `Iniciando o jogo pelo VODKA: vodka.exe ${args.join(' ')} em ${larpDir}`);
     // logs\play.log: o mesmo lugar do LARP City (o launch.ps1 grava lá). Cada abertura recomeça o arquivo.
     fs.mkdirSync(larpPaths(larpDir).logsDir, { recursive: true });
@@ -214,8 +247,9 @@ export async function launch(larpDir: string, profile: Profile, { skipIntro = tr
     const durationSec = Math.round((Date.now() - started) / 1000);
     const stoppedByUser = stopRequested;
     stopRequested = false;
-    log(code === 0 || stoppedByUser ? 'info' : 'warn', `Jogo encerrado: código ${code} após ${durationSec} s${stoppedByUser ? ' (parado pelo usuário)' : ''}`);
-    setStatus({ running: false, source: null, pid: null, startedAt: null, lastExit: { code, at: new Date().toISOString(), durationSec, stoppedByUser } });
+    const exitKind = classifyExit(code, stoppedByUser, `${output.join('\n')}\n${logTailText(larpDir)}`);
+    log(exitKind === 'crash' ? 'warn' : 'info', `Jogo encerrado (${exitKind}): código ${code} após ${durationSec} s`);
+    setStatus({ running: false, source: null, pid: null, startedAt: null, lastExit: { code, at: new Date().toISOString(), durationSec, stoppedByUser, exitKind } });
   });
 
   const early = await Promise.race([exited, new Promise<'running'>(r => setTimeout(() => r('running'), EARLY_FAILURE_MS))]);
