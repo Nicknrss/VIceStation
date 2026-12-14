@@ -496,6 +496,7 @@ export const nl: Record<StringKey, string> = {
   achPendingConfirm: "Bevestigen",
   achPendingDismiss: "Negeren",
   achAutoTag: "Automatisch",
+  achInferredTag: "Afgeleid uit opslag",
   achSourceNote: "Lijst van 55 prestaties en 1.000 G, gecontroleerd in openbare bronnen (geen officiële gegevens van Microsoft of Rockstar). Namen en beschrijvingen in het oorspronkelijke Engels; pictogrammen van VIceStation zelf.",
   achCorrupt: "Het prestatiebestand was onleesbaar. Er is een kopie naast bewaard en de lijst begint opnieuw bij nul.",
   achFilterAll: "Alle",

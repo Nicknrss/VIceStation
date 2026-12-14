@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.3 (2026-12-14)
+
+### Added
+- **Achievements inferred from your save progress.** When the save already proves progress — you're on Chapter 3 (so Chapters 1 and 2 are done), a story mission is recorded as done, you have a tuned car and $100k+ spent — VIceStation now unlocks the matching achievements even if no log ever reported them, tagged "Inferred from save" in the list (one click relocks if one ever comes out wrong). This sits on top of the journal catch-up from 3.0.1/3.0.2: reported unlocks are recorded, and save-proven progress fills the rest.
+
 ## 3.0.2 (2026-12-14)
 
 ### Added

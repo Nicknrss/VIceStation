@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '3.0.2';
+export const APP_VERSION = '3.0.3';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -874,7 +874,7 @@ export interface ViceStationApi {
 }
 
 /** Conquistas locais (achievements.json na pasta de dados do app; nada sai do PC). */
-export type UnlockSource = 'manual' | 'auto';
+export type UnlockSource = 'manual' | 'auto' | 'inferred';
 export interface AchievementUnlock {
   at: string;
   source: UnlockSource;

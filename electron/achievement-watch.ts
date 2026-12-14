@@ -14,10 +14,11 @@
  * ao lado do settings.ini mesmo onde o motor não o escreve.
  */
 import fs from 'node:fs';
-import { applyDetected, type DetectedEvent, type DetectResult } from './achievements';
+import { applyDetected, readAchievements, unlockAchievement, type DetectedEvent, type DetectResult } from './achievements';
+import { extractRuns, inferAchievements } from './achievement-infer';
 import path from 'node:path';
 import { larpPaths } from './larp';
-import { TITLE_ID } from './saves';
+import { TITLE_ID, titleDir, treeStats } from './saves';
 import { log } from './logger';
 
 const ANSI = /\x1b\[[0-9;]*m/g;
@@ -264,12 +265,76 @@ export function scanPlayLog(larpDir: string, userData: string, now = new Date())
   if (grew) writeJournal(larpDir, journal);
   // E o achievements.txt em si, nos três ports: é ele que fica ao lado do settings.ini.
   syncAchievementsFile(larpDir, journal);
-  if (!events.length) return null;
-  const result = applyDetected(userData, events);
+  const detected = applyDetected(userData, events);
+  // Inferência pelo save: o que o progresso no save já garante (capítulo alcançado, missão
+  // nomeada, gasto alto...) desbloqueia mesmo sem evento do log — marcado como inferido.
+  const inferredNewly: string[] = [];
+  const saveText = readSaveText(larpDir);
+  if (saveText) {
+    const already = new Set(Object.keys(detected.state.unlocked));
+    for (const id of inferAchievements(saveText, already)) {
+      try {
+        inferredNewly.push(...unlockAchievement(userData, id, 'inferred', now).newly);
+      } catch {
+        /* id inválido não deveria acontecer; segue */
+      }
+    }
+  }
+  if (!events.length && inferredNewly.length === 0 && detected.pendingAdded.length === 0) return null;
+  const result: DetectResult = inferredNewly.length
+    ? { state: readAchievements(userData), newly: [...detected.newly, ...inferredNewly], pendingAdded: detected.pendingAdded }
+    : detected;
   if (result.newly.length || result.pendingAdded.length) {
-    log('info', `Conquistas detectadas no play.log: ${result.newly.join(', ') || '—'}; novas a identificar: ${result.pendingAdded.join(', ') || '—'}`);
+    log('info', `Conquistas detectadas no play.log: ${result.newly.join(', ') || '—'}; novas a identificar: ${result.pendingAdded.join(', ') || '—'}${inferredNewly.length ? `; inferidas do save: ${inferredNewly.join(', ')}` : ''}`);
   }
   return result;
+}
+
+let lastInferSig = '';
+let lastInferText = '';
+
+/** Texto legível dos blobs do save (saves\ + storage\), com cache pela assinatura da árvore. */
+export function readSaveText(larpDir: string): string {
+  const tdir = titleDir(larpDir);
+  let sig = '';
+  try {
+    const s = treeStats(tdir);
+    sig = `${larpDir}|${s.files}:${s.bytes}:${Math.round(s.newest)}`;
+  } catch {
+    return '';
+  }
+  if (sig && sig === lastInferSig) return lastInferText;
+  const parts: string[] = [];
+  let budget = 16 * 1024 * 1024;
+  const walk = (d: string) => {
+    if (budget <= 0) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (budget <= 0) return;
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (e.isFile()) {
+        try {
+          const st = fs.statSync(full);
+          if (st.size > 8 * 1024 * 1024) continue;
+          budget -= st.size;
+          parts.push(extractRuns(fs.readFileSync(full)));
+        } catch {
+          /* arquivo travado: segue */
+        }
+      }
+    }
+  };
+  walk(path.join(tdir, 'saves'));
+  walk(path.join(tdir, 'storage'));
+  lastInferSig = sig;
+  lastInferText = parts.join('\n');
+  return lastInferText;
 }
 
 /**

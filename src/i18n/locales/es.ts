@@ -496,6 +496,7 @@ export const es: Record<StringKey, string> = {
   achPendingConfirm: "Confirmar",
   achPendingDismiss: "Ignorar",
   achAutoTag: "Automático",
+  achInferredTag: "Inferida del save",
   achSourceNote: "Lista de 55 logros y 1000 G, comprobada en fuentes públicas (no son datos oficiales de Microsoft ni de Rockstar). Nombres y descripciones en el inglés original; iconos propios de VIceStation.",
   achCorrupt: "El archivo de logros era ilegible. Se guardó una copia al lado y la lista empezó de cero.",
   achFilterAll: "Todos",

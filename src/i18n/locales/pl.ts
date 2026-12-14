@@ -496,6 +496,7 @@ export const pl: Record<StringKey, string> = {
   achPendingConfirm: "Potwierdź",
   achPendingDismiss: "Pomiń",
   achAutoTag: "Automatyczne",
+  achInferredTag: "Wywnioskowana z zapisu",
   achSourceNote: "Lista 55 osiągnięć za 1000 G, sprawdzona w publicznych źródłach (to nie oficjalne dane Microsoftu ani Rockstara). Nazwy i opisy w oryginale po angielsku; ikony własne VIceStation.",
   achCorrupt: "Plik osiągnięć był nieczytelny. Kopię zachowano obok, a lista zaczęła się od zera.",
   achFilterAll: "Wszystkie",

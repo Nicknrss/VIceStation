@@ -496,6 +496,7 @@ export const tr: Record<StringKey, string> = {
   achPendingConfirm: "Onayla",
   achPendingDismiss: "Yok say",
   achAutoTag: "Otomatik",
+  achInferredTag: "Kaydedende çıkarılan",
   achSourceNote: "55 başarım ve 1.000 G'lik liste, herkese açık kaynaklarla doğrulandı (Microsoft veya Rockstar'ın resmi verisi değildir). Adlar ve açıklamalar orijinal İngilizcedir; simgeler VIceStation'a aittir.",
   achCorrupt: "Başarım dosyası okunamadı. Yanına bir kopyası kaydedildi ve liste sıfırdan başladı.",
   achFilterAll: "Tümü",

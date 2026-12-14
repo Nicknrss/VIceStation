@@ -496,6 +496,7 @@ export const zhCN: Record<StringKey, string> = {
   achPendingConfirm: "确认",
   achPendingDismiss: "忽略",
   achAutoTag: "自动",
+  achInferredTag: "由存档推断",
   achSourceNote: "共 55 个成就、1,000 G，已对照公开来源核实（不是 Microsoft 或 Rockstar 的官方数据）。名称和描述保留英文原文；图标为 VIceStation 自制。",
   achCorrupt: "成就文件无法读取。已在旁边保留一份副本，列表从零开始。",
   achFilterAll: "全部",

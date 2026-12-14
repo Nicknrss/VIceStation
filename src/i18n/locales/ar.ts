@@ -496,6 +496,7 @@ export const ar: Record<StringKey, string> = {
   achPendingConfirm: "تأكيد",
   achPendingDismiss: "تجاهل",
   achAutoTag: "تلقائي",
+  achInferredTag: "مستنتَجة من الحفظ",
   achSourceNote: "قائمة من 55 إنجازًا و1,000 G، تم التحقق منها في مصادر عامة (ليست بيانات رسمية من Microsoft أو Rockstar). الأسماء والأوصاف بالإنجليزية الأصلية؛ والأيقونات خاصة بـ VIceStation.",
   achCorrupt: "تعذّرت قراءة ملف الإنجازات. حُفظت نسخة منه بجانبه وبدأت القائمة من الصفر.",
   achFilterAll: "الكل",

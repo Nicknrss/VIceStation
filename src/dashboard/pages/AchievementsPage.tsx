@@ -214,6 +214,11 @@ export function AchievementsPage() {
                         {t('achAutoTag')}
                       </span>
                     )}
+                    {u.source === 'inferred' && (
+                      <span className="ach-tag inferred" data-testid={`ach-inferred-${a.id}`}>
+                        {t('achInferredTag')}
+                      </span>
+                    )}
                   </div>
                 )}
                 {a.mythic && !u && <div className="ach-date">{t('achMythicHint')}</div>}

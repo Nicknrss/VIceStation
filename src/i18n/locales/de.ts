@@ -496,6 +496,7 @@ export const de: Record<StringKey, string> = {
   achPendingConfirm: "Bestätigen",
   achPendingDismiss: "Ignorieren",
   achAutoTag: "Automatisch",
+  achInferredTag: "Aus dem Spielstand abgeleitet",
   achSourceNote: "Liste mit 55 Erfolgen und 1.000 G, mit öffentlichen Quellen abgeglichen (keine offiziellen Daten von Microsoft oder Rockstar). Namen und Beschreibungen im englischen Original; eigene Symbole von VIceStation.",
   achCorrupt: "Die Erfolgsdatei war unlesbar. Eine Kopie wurde daneben abgelegt und die Liste beginnt bei null.",
   achFilterAll: "Alle",

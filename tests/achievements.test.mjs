@@ -10,6 +10,7 @@ import { ROOT } from './_helpers.mjs';
 const require = createRequire(import.meta.url);
 const store = require(path.join(ROOT, 'build/electron/achievements.js'));
 const watch = require(path.join(ROOT, 'build/electron/achievement-watch.js'));
+const infer = require(path.join(ROOT, 'build/electron/achievement-infer.js'));
 const { ACHIEVEMENTS } = await import('../shared/achievements.ts');
 const { ACHIEVEMENT_NAMES, ACHIEVEMENT_DESCRIPTIONS } = await import('../shared/achievement-texts.ts');
 
@@ -377,5 +378,37 @@ describe('histórico de conquistas (revista do que já foi feito)', () => {
     }
     const r = watch.scanPlayLog(dir, tempDir('ud-archive'), new Date('2026-12-10T01:00:00Z'));
     assert.ok(r.pendingAdded.includes('50'), 'veio do log arquivado');
+  });
+});
+
+describe('inferência pelo save (quem está no capítulo 3, carro tunado...)', () => {
+  const none = new Set();
+  test('capítulo referenciado implica os anteriores; concluído explícito inclui o atual', () => {
+    assert.deepEqual(infer.inferAchievements('progress: current chapter 3, mercury rising', none), ['paradise-lost', 't-s-ass-drug-money']);
+    assert.deepEqual(infer.inferAchievements('chapter 3 complete\nchapter 4 current', none), ['paradise-lost', 't-s-ass-drug-money', 'vice-city-baby']);
+    assert.deepEqual(infer.inferAchievements('capitulo 2 liberado', none), ['paradise-lost']);
+    assert.deepEqual(infer.inferAchievements('sem nada aqui', none), []);
+  });
+
+  test('missão nomeada e gasto/tuning viram as conquistas delas', () => {
+    const ids = infer.inferAchievements('Gone Fishing reward claimed; rideout customs tuned engine $120,000 spent', none);
+    assert.ok(ids.includes('just-like-paradise'), ids.join(','));
+    assert.ok(ids.includes('treat-yo-self'), ids.join(','));
+    assert.ok(!infer.inferAchievements('bought a cheap car for $500', none).includes('treat-yo-self'));
+  });
+
+  test('scanPlayLog desbloqueia as inferidas do save com origem inferred', () => {
+    const dir = tempDir('ach-infer');
+    const blobDir = path.join(dir, 'data', '7952987A', 'saves', 'slot1');
+    fs.mkdirSync(blobDir, { recursive: true });
+    fs.writeFileSync(path.join(blobDir, '0'), 'player progress current chapter 3 rideout customs tuned $150,000 spent_total');
+    const ud = tempDir('ud-infer');
+    const r = watch.scanPlayLog(dir, ud, new Date('2026-12-10T00:00:00Z'));
+    assert.ok(r.newly.includes('paradise-lost'), r.newly.join(','));
+    assert.ok(r.newly.includes('treat-yo-self'), r.newly.join(','));
+    assert.equal(r.state.unlocked['paradise-lost'].source, 'inferred');
+    // Segunda leitura não repete nem desfaz.
+    const again = watch.scanPlayLog(dir, ud, new Date('2026-12-10T01:00:00Z'));
+    assert.equal(again, null);
   });
 });

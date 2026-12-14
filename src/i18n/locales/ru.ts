@@ -496,6 +496,7 @@ export const ru: Record<StringKey, string> = {
   achPendingConfirm: "Подтвердить",
   achPendingDismiss: "Пропустить",
   achAutoTag: "Авто",
+  achInferredTag: "Выведено из сохранения",
   achSourceNote: "Список из 55 достижений на 1000 G, сверенный с открытыми источниками (не официальные данные Microsoft или Rockstar). Названия и описания на английском в оригинале; значки собственные у VIceStation.",
   achCorrupt: "Файл достижений не читался. Его копия сохранена рядом, а список начат с нуля.",
   achFilterAll: "Все",

@@ -496,6 +496,7 @@ export const it: Record<StringKey, string> = {
   achPendingConfirm: "Conferma",
   achPendingDismiss: "Ignora",
   achAutoTag: "Automatico",
+  achInferredTag: "Dedotta dal salvataggio",
   achSourceNote: "Elenco di 55 obiettivi e 1.000 G, verificato su fonti pubbliche (non sono dati ufficiali di Microsoft né di Rockstar). Nomi e descrizioni nell’inglese originale; icone proprie di VIceStation.",
   achCorrupt: "Il file degli obiettivi era illeggibile. Una copia è stata salvata accanto e l’elenco è ripartito da zero.",
   achFilterAll: "Tutti",

@@ -496,6 +496,7 @@ export const ko: Record<StringKey, string> = {
   achPendingConfirm: "확인",
   achPendingDismiss: "무시",
   achAutoTag: "자동",
+  achInferredTag: "저장에서 추론됨",
   achSourceNote: "도전 과제 55개, 1,000 G 목록으로 공개 자료와 대조했습니다(Microsoft나 Rockstar의 공식 데이터가 아님). 이름과 설명은 영어 원문 그대로이며, 아이콘은 VIceStation 자체 아이콘입니다.",
   achCorrupt: "도전 과제 파일을 읽을 수 없었습니다. 옆에 사본을 보관하고 목록을 처음부터 시작했습니다.",
   achFilterAll: "전체",

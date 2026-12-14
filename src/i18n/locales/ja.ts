@@ -496,6 +496,7 @@ export const ja: Record<StringKey, string> = {
   achPendingConfirm: "確定",
   achPendingDismiss: "無視",
   achAutoTag: "自動",
+  achInferredTag: "セーブから推測",
   achSourceNote: "55 件・1,000 G のリストで、公開情報で確認したものです（Microsoft や Rockstar の公式データではありません）。名前と説明は英語の原文のまま、アイコンは VIceStation 独自のものです。",
   achCorrupt: "実績ファイルを読み取れませんでした。コピーを横に保存し、リストを最初からやり直しました。",
   achFilterAll: "すべて",

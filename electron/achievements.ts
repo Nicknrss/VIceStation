@@ -57,7 +57,7 @@ function load(dir: string): Doc {
       if (!ACHIEVEMENTS_BY_ID.has(id) || !v || typeof v !== 'object') continue;
       const { at, source } = v as Record<string, unknown>;
       if (!validDate(at)) continue;
-      doc.unlocked[id] = { at, source: source === 'auto' ? 'auto' : 'manual' };
+      doc.unlocked[id] = { at, source: source === 'auto' || source === 'inferred' ? source : 'manual' };
     }
   }
   if (r.xboxIds && typeof r.xboxIds === 'object') {
