@@ -57,20 +57,25 @@ export async function launch(userData, extraEnv = {}) {
     if (m.type() === 'error') errors.push(m.text());
   });
   await page.waitForSelector('[data-testid="wizard"], [data-testid="dashboard"]', { timeout: 20000 });
+  await focusEmulation(app);
   return { app, page, errors };
 }
 
 /**
  * Janela fora de vista no runner: o Chromium pausa requestAnimationFrame e freia timers de página
  * oculta (o desenho do canvas do mapa e a gravação de combinação param de andar). Emular foco
- * via CDP faz a página se comportar como visível/focada, sem depender da sessão do runner.
+ * pelo debugger do próprio Electron faz a página se comportar como visível/focada.
  */
-export async function focusEmulation(page) {
+export async function focusEmulation(app) {
   try {
-    const session = await page.context().newCDPSession(page);
-    await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find(x => !x.isDestroyed());
+      if (!w) return;
+      if (!w.webContents.debugger.isAttached()) w.webContents.debugger.attach('1.3');
+      return w.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+    });
   } catch {
-    /* sem CDP: segue como estava */
+    /* sem debugger: segue como estava */
   }
 }
 

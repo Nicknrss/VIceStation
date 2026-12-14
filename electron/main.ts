@@ -41,7 +41,7 @@ function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
   const physical = (r: Rect): Rect => (process.platform === 'win32' ? screen.dipToScreenRect(null, r) : r);
   return { monitor: physical(display.bounds), work: physical(display.workArea) };
 }
-import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, runNvProfile, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
+import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, removeForeignShaders, runHagsOn, runNvProfile, runPagefileManaged, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { fetchReleases, PORT_PAGES } from './larp-releases';
 import { approveAndRun, getAutoUpdateState, runAutoUpdate, runCleanReinstall, type AutoUpdateDeps } from './larp-auto-update';
@@ -449,6 +449,7 @@ function registerIpc(): void {
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok) openMapForGame(mapDeps);
     if (result.ok) startModMenuForGame(info.build?.port);
+    if (result.ok && s.achievementOverlay) achievementOverlay.prepare();
     if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: [path.basename(larpPaths(info.dir).larpExe)] });
     return backupNote && result.ok ? { ...result, message: result.message + backupNote + editionsNote } : editionsNote && result.ok ? { ...result, message: result.message + editionsNote } : result;
   });
@@ -456,7 +457,11 @@ function registerIpc(): void {
   // ---------- Saves e backups ----------
   const defaultBackupDir = () => path.join(app.getPath('userData'), 'backups');
   const backupDir = () => loadSettings().backupDir ?? defaultBackupDir();
-  const backupsInfo = () => listBackups(backupDir(), !loadSettings().backupDir);
+  const backupsInfo = () => {
+    const s = loadSettings();
+    const port = s.larpDir && fs.existsSync(s.larpDir) ? larpPaths(s.larpDir).port : (s.larpPort ?? undefined);
+    return listBackups(backupDir(), !s.backupDir, port);
+  };
   const larpContext = async () => {
     const s = loadSettings();
     if (!s.larpDir) throw new Error(T('Configure a pasta do LARP City em Meu jogo.'));
@@ -906,7 +911,7 @@ function registerIpc(): void {
     const s = loadSettings();
     if (!s.larpDir) return [];
     const ctx = await larpContext();
-    return systemChecks({ larpDir: ctx.dir, gpus: s.systemInfo?.gpuDetails ?? [], profile: s.profile, gameExePath: s.gameExePath });
+    return systemChecks({ larpDir: ctx.dir, gpus: s.systemInfo?.gpuDetails ?? [], profile: s.profile, gameExePath: s.gameExePath, ramGB: s.systemInfo?.ramGB ?? null });
   });
   handle('diagnosis:action', (_e, id: unknown) =>
     result(async (): Promise<string> => {
@@ -962,7 +967,10 @@ function registerIpc(): void {
         case 'zip-logs': {
           const zip = await runZipLogs(exe, ctx.dir);
           if (zip) shell.showItemInFolder(zip);
-          return zip ? T('Pacote de logs criado: {v0}', { v0: zip }) : T('O larp.exe zip-logs terminou, mas o pacote não foi encontrado.');
+          if (zip) return T('Pacote de logs criado: {v0}', { v0: zip });
+          return path.basename(exe).toLowerCase() === 'vodka.exe'
+            ? T('Não foi possível gerar o pacote de logs.')
+            : T('O larp.exe zip-logs terminou, mas o pacote não foi encontrado.');
         }
         case 'reinstall-larp': {
           if (!larpUpdateDeps) throw new Error(T('Ação desconhecida.'));
@@ -977,6 +985,24 @@ function registerIpc(): void {
           if (!r.ok) throw new Error(r.error ?? '');
           return T('Comando de descarregar o VIceMenu enviado.');
         }
+        case 'pagefile-system-managed':
+          await runPagefileManaged();
+          return T('Pagefile no automático. Reinicie o Windows para valer.');
+        case 'hags-on':
+          await runHagsOn();
+          return T('HAGS ligado. Reinicie o Windows para valer.');
+        case 'open-driver-page':
+          await shell.openExternal('https://www.nvidia.com/drivers');
+          return '';
+        case 'remove-foreign-shaders': {
+          await ensureGameClosed();
+          const removed = removeForeignShaders(ctx.dir);
+          return removed ? T('Arquivos estrangeiros removidos da pasta shader-replace: {v0}.', { v0: removed }) : T('Nenhum arquivo estrangeiro encontrado na pasta shader-replace.');
+        }
+        case 'disable-mfg-unlocker':
+          await ensureGameClosed();
+          await syncLaunchOptions(ctx.dir, { launch: { useMfgUnlocker: false } });
+          return T('MFG Unlocker desligado no launcher-config do VODKA.');
         case 'enable-test-builds':
           updateSettings({ includePrereleases: true });
           return T('Builds de teste ativadas.');

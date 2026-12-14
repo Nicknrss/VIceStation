@@ -7,7 +7,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir, autoConfirm, confirmMessages } from './_helpers.mjs';
+import { cleanup, launch, makeFakeLarp, makeFakeVodka, navigate, safeClose, tempDir, autoConfirm, confirmMessages, ROOT } from './_helpers.mjs';
+import { createRequire } from 'node:module';
+
+const bk = createRequire(import.meta.url)(path.join(ROOT, 'build/electron/backups.js'));
 
 after(cleanup);
 
@@ -174,5 +177,46 @@ describe('Saves e backups', { timeout: 240000 }, () => {
     } finally {
       await safeClose(app);
     }
+  });
+});
+
+describe('backups separados por port', () => {
+  function savesAt(dir) {
+    const title = path.join(dir, 'data', '7952987A');
+    makeSave(title, 'slot1~0123456789abcdef', 'slot1', 'Vice City · 42%', 3, ['progresso']);
+    fs.mkdirSync(path.join(title, 'storage'), { recursive: true });
+    fs.writeFileSync(path.join(title, 'storage', 'persistent.bin'), Buffer.alloc(128, 7));
+    return title;
+  }
+
+  test('lista filtra pelo port atual, legado sem port aparece, restaurar de outro port é recusado', async () => {
+    const larp = makeFakeLarp(tempDir('larp-port'));
+    savesAt(larp);
+    const vodka = makeFakeVodka(tempDir('vodka-port'));
+    savesAt(vodka);
+    const dir = tempDir('backups-port');
+    const a = await bk.createBackup({ dir, larpDir: larp, larpVersion: '1.3.0', reason: 'manual', containers: 1 });
+    const b = await bk.createBackup({ dir, larpDir: vodka, larpVersion: '0.5.5', reason: 'manual', containers: 1 });
+    assert.equal(a.port, 'larpcity');
+    assert.equal(b.port, 'vodka');
+
+    // Legado: sidecar sem o campo port continua aparecendo nos dois ports.
+    const legacyId = 'VIceStation-saves-20260101-000000-manual';
+    const sidecar = JSON.parse(fs.readFileSync(path.join(dir, `${a.id}.json`), 'utf8'));
+    delete sidecar.port;
+    sidecar.id = legacyId;
+    fs.writeFileSync(path.join(dir, `${legacyId}.zip`), Buffer.alloc(0));
+    fs.writeFileSync(path.join(dir, `${legacyId}.json`), JSON.stringify(sidecar), 'utf8');
+
+    const larpList = await bk.listBackups(dir, false, 'larpcity');
+    assert.deepEqual(larpList.backups.map(x => x.port ?? 'legado').sort(), ['larpcity', 'legado']);
+    const vodkaList = await bk.listBackups(dir, false, 'vodka');
+    assert.deepEqual(vodkaList.backups.map(x => x.port ?? 'legado').sort(), ['legado', 'vodka']);
+    assert.equal((await bk.listBackups(dir, false)).backups.length, 3);
+
+    await assert.rejects(
+      () => bk.restoreBackup({ dir, id: b.id, larpDir: larp, larpVersion: '1.3.0', containers: 1 }),
+      /outro port/,
+    );
   });
 });

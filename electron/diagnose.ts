@@ -22,6 +22,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Diagnosis, DiagnosisAction, GpuDetails, LarpPort, LarpVariant, Profile, TroubleshootCheck } from '../shared/types';
 import { parseSettings, settingsFile } from './game-settings';
+import { readLaunchOptions } from './vodka-bindings';
 import { larpPaths, parseOptions } from './larp';
 import { zroxLogStatus } from '../shared/modmenu';
 import { titleDir } from './saves';
@@ -115,7 +116,7 @@ export interface DiagnoseContext {
   gpuHighPerformance: boolean;
   /** Shader heap NVIDIA atual (null = padrão do driver ou sem NVIDIA). */
   nvHeapMb: number | null;
-  /** Port da instalação: o VODKA tem outro comando de perfil NVIDIA e não tem zip-logs. */
+  /** Port da instalação (define perfil NVIDIA, pacote de logs e regras próprias). */
   port?: LarpPort;
   /** zrox.log do VIceMenu (Data\zrox.log da pasta do menu): prova de que ele estava no jogo. */
   modMenuLogFile?: string | null;
@@ -158,7 +159,7 @@ export function ttdbStatus(gameExePath: string | null): { file: string | null; o
   }
 }
 
-/** Diagnóstico da última sessão. No VODKA não há "zip-logs": essa ação sai da lista. */
+/** Diagnóstico da última sessão. */
 /** O VIceMenu estava dentro do jogo durante a sessão? (zrox.log escrito na janela da sessão) */
 function modMenuWasInGame(ctx: DiagnoseContext): boolean {
   const file = ctx.modMenuLogFile;
@@ -173,9 +174,7 @@ function modMenuWasInGame(ctx: DiagnoseContext): boolean {
 }
 
 export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
-  const d = diagnoseRules(ctx);
-  if (ctx.port !== 'vodka' || !d) return d;
-  return { ...d, actions: d.actions.filter(a => a.id !== 'zip-logs') };
+  return diagnoseRules(ctx);
 }
 
 function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
@@ -483,6 +482,60 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     };
   }
 
+  // Memória virtual/commit esgotados (VODKA): o erro 1455 do Windows e o 0x8007000E de alocação.
+  const cppException = code === -520026781; // 0xE06D7363
+  const commitFailure =
+    /os error 1455|paging file is too small|windows commit limit reached|llvm error: out of memory/i.test(logs) ||
+    (cppException && /8007000e|bad_alloc|out of memory/i.test(logs));
+  if (commitFailure) {
+    evidence.push(T('O log mostra erro 1455/memória virtual esgotada.'));
+    return {
+      ...base,
+      id: 'pagefile-commit',
+      title: T('Acabou a memória virtual do Windows (pagefile)'),
+      cause: T('O limite de commit do Windows esgotou (erro 1455 / 0x8007000E): o jogo e o compilador de shaders precisam de um pagefile gerenciado com folga.'),
+      steps: [
+        T('Coloque o pagefile no automático do Windows (ação abaixo) e reinicie o Windows.'),
+        T('Mantenha ~20 GB livres no disco do Windows e feche apps pesados antes de jogar.'),
+      ],
+      actions: [
+        {
+          id: 'pagefile-system-managed',
+          label: T('Colocar o pagefile no automático'),
+          description: T('Pede administrador e vale depois de reiniciar o Windows.'),
+        },
+        zipLogs,
+        { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },
+      ],
+      evidence,
+    };
+  }
+
+  // Exceção vinda do DLSS/Frame Generation (VODKA): o MFG Unlocker é o suspeito usual.
+  if (ctx.port && ctx.port !== 'larpcity' && /unhandled exception/i.test(logs) && /(mfgunlocker|nvngx|sl\.(interposer|dlss|onnx))/i.test(logs)) {
+    evidence.push(T('A exceção do log aponta DLSS/MFG (Streamline/MFG Unlocker/NVNGX).'));
+    return {
+      ...base,
+      id: 'dlss-mfg-crash',
+      title: T('O fechamento veio do DLSS/geração de quadros'),
+      cause: T('A exceção que fechou o jogo saiu do caminho do DLSS/Streamline (MFG Unlocker ou NVNGX). Desligar o MFG Unlocker ou a geração de quadros costuma resolver.'),
+      steps: [
+        T('Desligue o MFG Unlocker (ação abaixo) ou a geração de quadros nos ajustes do jogo e teste.'),
+        T('Atualize o driver NVIDIA se o fechamento persistir.'),
+      ],
+      actions: [
+        {
+          id: 'disable-mfg-unlocker',
+          label: T('Desligar o MFG Unlocker'),
+          description: T('Grava useMfgUnlocker = false no launcher-config do VODKA (o menu de configurações dele).'),
+        },
+        zipLogs,
+        { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },
+      ],
+      evidence,
+    };
+  }
+
   // Parada do jogo (int3) num ponto que o guia não lista: com stream_budget manual, vale testar o automático,
   // porque o guia liga budgets baixos a paradas do próprio jogo. É uma sugestão, não a causa confirmada.
   const isBreakpoint = code === CODES.breakpoint;
@@ -601,6 +654,197 @@ export interface CheckContext {
   gpus: GpuDetails[];
   profile: Profile | null;
   gameExePath: string | null;
+  /** RAM do PC (GB), para a conta do pagefile mínimo; null = não medida. */
+  ramGB?: number | null;
+}
+
+/** Lê um valor do registro via PowerShell (Get-ItemPropertyValue); null quando não lê. */
+async function psRegistryValue(key: string, name: string): Promise<string | null> {
+  try {
+    const { stdout } = await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `(Get-ItemPropertyValue -Path '${key}' -Name '${name}' -ErrorAction Stop)`],
+      { windowsHide: true, timeout: 15000 },
+    );
+    return stdout.trim();
+  } catch {
+    return null;
+  }
+}
+
+export type PagefileState = { kind: 'managed' } | { kind: 'custom'; mb: number } | { kind: 'none' };
+
+/** Parse do PagingFiles como o PC Setup do VODKA: entrada sem tamanhos fixos = gerido pelo sistema. */
+export function parsePagingFiles(raw: string | null): PagefileState | null {
+  if (raw === null) return null;
+  const limits = new Map<string, number>();
+  for (const entry of raw.split(/\r?\n|\u0000|\\0/).map(s => s.trim()).filter(Boolean)) {
+    const clean = entry.replace(/^\\\?\?\\/, '');
+    if (clean.startsWith('?')) return { kind: 'managed' };
+    const parts = clean.trim().split(/\s+/);
+    const maximum = Number(parts.at(-1));
+    if (!Number.isFinite(maximum)) return { kind: 'managed' };
+    let initial = 0;
+    let filePath = parts.slice(0, -1).join(' ');
+    if (parts.length >= 3 && Number.isFinite(Number(parts.at(-2)))) {
+      initial = Number(parts.at(-2));
+      filePath = parts.slice(0, -2).join(' ');
+    }
+    if (initial === 0 && maximum === 0) return { kind: 'managed' };
+    const key = filePath.toLowerCase();
+    limits.set(key, Math.max(limits.get(key) ?? 0, maximum));
+  }
+  if (!limits.size) return { kind: 'none' };
+  return { kind: 'custom', mb: [...limits.values()].reduce((a, b) => a + b, 0) };
+}
+
+async function pagefileStatus(): Promise<{ state: PagefileState | null; drives: string[] }> {
+  const raw = await psRegistryValue('HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management', 'PagingFiles');
+  const state = parsePagingFiles(raw);
+  const drives: string[] = [];
+  if (raw) {
+    for (const entry of raw.split(/\r?\n|\u0000|\\0/)) {
+      const m = /([a-zA-Z]):\\/.exec(entry.replace(/^\\\?\?\\/, ''));
+      if (m) {
+        const d = `${m[1].toUpperCase()}:`;
+        if (!drives.includes(d)) drives.push(d);
+      }
+    }
+  }
+  if (!drives.length) drives.push(`${(process.env.SystemDrive ?? 'C:').replace(/:$/, '')}:`);
+  return { state, drives };
+}
+
+async function hagsStatus(): Promise<number | null> {
+  const raw = await psRegistryValue('HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers', 'HwSchMode');
+  if (raw === null || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+async function runningProcessNames(): Promise<Set<string>> {
+  try {
+    const { stdout } = await execFileAsync('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 15000, maxBuffer: 8 * 1024 * 1024 });
+    const names = new Set<string>();
+    for (const line of stdout.split(/\r?\n/)) {
+      const first = line.split('","')[0]?.replace(/^"/, '').toLowerCase();
+      if (first) names.add(first);
+    }
+    return names;
+  } catch {
+    return new Set();
+  }
+}
+
+/** Programas que remapeiam o controle (podem trocar botões ou duplicá-los) — PC Setup do VODKA. */
+const REMAPPERS: [string, string][] = [
+  ['ds4windows.exe', 'DS4Windows'],
+  ['dsx.exe', 'DSX'],
+  ['rewasd.exe', 'reWASD'],
+  ['rewasdengine.exe', 'reWASD'],
+  ['x360ce.exe', 'x360ce'],
+  ['joytokey.exe', 'JoyToKey'],
+  ['antimicrox.exe', 'AntiMicroX'],
+];
+const OVERLAY_APPS: [string, string][] = [
+  ['rtss.exe', 'RivaTuner Statistics Server'],
+  ['msiafterburner.exe', 'MSI Afterburner'],
+];
+
+const LEGIT_SHADER_RE = /^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface)$/i;
+
+/** Auditoria da pasta shader-replace de um port VODKA: arquivos de outros pacotes (Victory etc.). */
+export function auditForeignShaders(dir: string): { exists: boolean; marker: boolean; foreign: string[]; legit: number; sourceTree: boolean } {
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir).filter(f => fs.statSync(path.join(dir, f)).isFile());
+  } catch {
+    return { exists: false, marker: false, foreign: [], legit: 0, sourceTree: false };
+  }
+  const sourceTree = names.some(f => /\.hlsl$/i.test(f));
+  let legit = 0;
+  const foreign: string[] = [];
+  for (const name of names) {
+    if (sourceTree) {
+      legit++;
+      continue;
+    }
+    if (name.toLowerCase() === '.shader-pack-version') {
+      foreign.push(name);
+      continue;
+    }
+    if (LEGIT_SHADER_RE.test(name)) legit++;
+    else if (/\.dxil$/i.test(name)) foreign.push(name);
+  }
+  return { exists: true, marker: names.some(f => f.toLowerCase() === '.shader-pack-version'), foreign, legit, sourceTree };
+}
+
+/** Pasta shader-replace efetiva de um port VODKA (a do launcher-config quando existe, senão a do port). */
+export function foreignShaderDir(larpDir: string): string {
+  const launch = readLaunchOptions(larpDir);
+  return launch.shaderReplace && fs.existsSync(launch.shaderReplace) ? launch.shaderReplace : path.join(larpDir, 'shader-replace');
+}
+
+/** Remove só os arquivos estrangeiros da pasta shader-replace. Devolve quantos saíram. */
+export function removeForeignShaders(larpDir: string): number {
+  const dir = foreignShaderDir(larpDir);
+  const audit = auditForeignShaders(dir);
+  let removed = 0;
+  for (const name of audit.foreign) {
+    try {
+      fs.unlinkSync(path.join(dir, name));
+      removed++;
+    } catch {
+      /* arquivo travado: segue */
+    }
+  }
+  return removed;
+}
+
+/** PowerShell elevado (UAC) como o nv-profile: roda as linhas, mostra o resultado e fecha sozinho. */
+async function runElevated(lines: string[], failMessage: (code: unknown) => string): Promise<void> {
+  const inner = [...lines, '$code = $LASTEXITCODE', `if ($code -eq 0) { Write-Host 'Pronto. Esta janela fecha em 6 segundos.' -ForegroundColor Green } else { Write-Host "Falhou (codigo $code). Esta janela fecha em 15 segundos." -ForegroundColor Red; Start-Sleep -Seconds 9 }`, 'Start-Sleep -Seconds 6', 'exit $code'].join('; ');
+  const encoded = Buffer.from(inner, 'utf16le').toString('base64');
+  const outer = `try { $p = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','${encoded}') -Verb RunAs -Wait -PassThru -ErrorAction Stop; exit $p.ExitCode } catch { Write-Error $_.Exception.Message; exit 1223 }`;
+  try {
+    await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', outer], { windowsHide: true, timeout: 5 * 60000 });
+  } catch (error) {
+    const e = error as { code?: unknown; stderr?: string; message?: string };
+    if (e.code === 1223 || /cancel/i.test(e.stderr ?? '')) throw new Error(T('A execução como administrador foi cancelada no aviso do Windows.'));
+    throw new Error(failMessage(e.code ?? '?'));
+  }
+}
+
+/** Coloca o pagefile em gerenciamento automático do Windows (precisa de reiniciar para valer). */
+export async function runPagefileManaged(): Promise<void> {
+  await runElevated([
+    `$host.UI.RawUI.WindowTitle = 'VIceStation - pagefile'`,
+    `Write-Host 'VIceStation: pagefile gerenciado pelo Windows (AutomaticManagedPagefile).' -ForegroundColor Green`,
+    `Get-CimInstance Win32_ComputerSystem | Set-CimInstance -Property @{AutomaticManagedPagefile=$true}`,
+    `$code = 0`,
+  ], code => T('Não foi possível colocar o pagefile no automático (código {v0}).', { v0: String(code) }));
+  const after = await pagefileStatus();
+  if (after.state?.kind !== 'managed') throw new Error(T('O comando terminou, mas o pagefile não está no automático. Reinicie o Windows e confira em Diagnóstico.'));
+}
+
+/** Liga o agendamento de GPU acelerado por hardware (HAGS) — necessário para gerar quadros DLSS. */
+export async function runHagsOn(): Promise<void> {
+  await runElevated([
+    `$host.UI.RawUI.WindowTitle = 'VIceStation - HAGS'`,
+    `Write-Host 'VIceStation: HAGS (agendamento de GPU) ligado.' -ForegroundColor Green`,
+    `New-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name HwSchMode -Value 2 -PropertyType DWord -Force | Out-Null`,
+    `$code = 0`,
+  ], code => T('Não foi possível ligar o HAGS (código {v0}).', { v0: String(code) }));
+  if ((await hagsStatus()) !== 2) throw new Error(T('O comando terminou, mas o HAGS não ligou. Reinicie o Windows e confira em Diagnóstico.'));
+}
+
+function freeSpaceGB(target: string): number | null {
+  try {
+    const st = fs.statfsSync(target);
+    return (Number(st.bavail) * Number(st.bsize)) / 1024 ** 3;
+  } catch {
+    return null;
+  }
 }
 
 /** Verificações preventivas do guia de erros comuns, feitas antes de o jogo falhar. Só leem. */
@@ -721,10 +965,237 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
       actions: ttdb.ok ? [] : [{ id: 'open-game-folder', label: T('Abrir a pasta do jogo'), description: T('Para conferir os arquivos.') }],
     });
   }
+
+  // ---- Verificações do PC Setup do VODKA (pagefile, driver, HAGS, arquivos, shaders, apps) ----
+  const port = larpPaths(ctx.larpDir).port;
+  const pagefileAction: DiagnosisAction = {
+    id: 'pagefile-system-managed',
+    label: T('Colocar o pagefile no automático'),
+    description: T('Pede administrador e vale depois de reiniciar o Windows.'),
+  };
+  const pf = await pagefileStatus();
+  if (pf.state) {
+    const ramMb = (ctx.ramGB ?? 0) * 1024;
+    const wantedMb = Math.max(36 * 1024 - ramMb, 16 * 1024);
+    if (pf.state.kind === 'managed') {
+      const free = pf.drives.map(d => freeSpaceGB(`${d}\\`)).find(v => v !== null) ?? null;
+      checks.push({
+        id: 'pagefile',
+        status: free !== null && free < 20 ? 'warn' : 'ok',
+        title: T('Arquivo de paginação (pagefile)'),
+        detail: free !== null && free < 20
+          ? T('Gerenciado pelo Windows, mas só {v0} GB livres no disco: o Windows precisa de ~20 GB livres para crescer o pagefile, senão o jogo pode fechar com o erro 1455.', { v0: Math.round(free) })
+          : T('Gerenciado pelo Windows: ele cresce quando o jogo precisa de memória.'),
+        actions: [],
+      });
+    } else if (pf.state.kind === 'custom') {
+      const small = pf.state.mb < wantedMb;
+      checks.push({
+        id: 'pagefile',
+        status: small ? 'problem' : 'ok',
+        title: T('Arquivo de paginação (pagefile)'),
+        detail: small
+          ? T('Fixo e pequeno (até {v0} GB; limite de commit ~{v1} GB). O jogo e o compilador de shaders podem fechar com o erro 1455 / 0x8007000E quando a memória virtual acaba.', { v0: Math.round(pf.state.mb / 1024), v1: Math.round((ramMb + pf.state.mb) / 1024) })
+          : T('Fixo em até {v0} GB, dentro do mínimo recomendado para este PC.', { v0: Math.round(pf.state.mb / 1024) }),
+        actions: small ? [pagefileAction] : [],
+      });
+    } else {
+      checks.push({
+        id: 'pagefile',
+        status: 'problem',
+        title: T('Arquivo de paginação (pagefile)'),
+        detail: T('Desligado. O jogo precisa de um: sem ele, fechamentos com o erro 1455 são prováveis.'),
+        actions: [pagefileAction],
+      });
+    }
+  }
+
+  if (nvidia) {
+    const m = /(\d+)\.(\d+)/.exec(nvidia.driver ?? '');
+    if (m && Number(m[1]) >= 400) {
+      const cur = `${Number(m[1])}.${Number(m[2])}`;
+      const outdated = Number(m[1]) * 1000 + Number(m[2]) < 572 * 1000 + 16;
+      checks.push({
+        id: 'driver',
+        status: outdated ? 'warn' : 'ok',
+        title: T('Driver NVIDIA ({v0})', { v0: cur }),
+        detail: outdated
+          ? T('Mais antigo que 572.16: atualize para o DLSS 4 / geração de quadros e menos resets do driver.')
+          : T('Versão {v0}, dentro do recomendado (572.16 ou mais novo).', { v0: cur }),
+        actions: outdated ? [{ id: 'open-driver-page', label: T('Baixar o driver mais novo'), description: T('Abre a página de drivers da NVIDIA.') }] : [],
+      });
+    }
+  }
+
+  const hags = await hagsStatus();
+  if (hags !== null) {
+    checks.push({
+      id: 'hags',
+      status: hags === 2 ? 'ok' : 'warn',
+      title: T('Agendamento de GPU (HAGS)'),
+      detail: hags === 2
+        ? T('Ligado, como a geração de quadros DLSS exige.')
+        : T('Desligado: a geração de quadros DLSS não roda sem ele.'),
+      actions: hags === 2 ? [] : [{ id: 'hags-on', label: T('Ligar o HAGS'), description: T('Grava HwSchMode = 2 no registro (administrador) e vale depois de reiniciar o Windows.') }],
+    });
+  }
+
+  if (ctx.gameExePath) {
+    const gameDir = path.dirname(ctx.gameExePath);
+    let headerOk = false;
+    try {
+      const fd = fs.openSync(ctx.gameExePath, 'r');
+      try {
+        const buf = Buffer.alloc(2);
+        fs.readSync(fd, buf, 0, 2, 0);
+        headerOk = buf[0] === 0x4d && buf[1] === 0x5a;
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch {
+      headerOk = false;
+    }
+    const appdataOk = fs.existsSync(path.join(gameDir, 'appdata0.rpf'));
+    if (!headerOk || !appdataOk) {
+      checks.push({
+        id: 'gamefiles',
+        status: 'problem',
+        title: T('Arquivos do jogo'),
+        detail: !headerOk
+          ? T('Não deu para ler um cabeçalho válido do executável do jogo. Confira a pasta do jogo e a cópia dos arquivos.')
+          : T('Falta appdata0.rpf ao lado do executável do jogo. Refaça a cópia do jogo.'),
+        actions: [{ id: 'open-game-folder', label: T('Abrir a pasta do jogo'), description: T('Para conferir os arquivos.') }],
+      });
+    }
+  }
+
+  if (port !== 'larpcity') {
+    const dir = foreignShaderDir(ctx.larpDir);
+    const audit = auditForeignShaders(dir);
+    if (!audit.exists) {
+      checks.push({
+        id: 'foreign-shaders',
+        status: 'problem',
+        title: T('Substituições de shaders'),
+        detail: T('A pasta shader-replace não está ao lado do vodka.exe. Extraia o vodka-win64.zip inteiro numa pasta só.'),
+        actions: [],
+      });
+    } else if (audit.foreign.length) {
+      checks.push({
+        id: 'foreign-shaders',
+        status: 'problem',
+        title: T('Substituições de shaders'),
+        detail: audit.marker
+          ? T('Encontrados {v0} arquivo(s) de outro pacote de shaders (Victory/ReVictory, pelo marcador .shader-pack-version): misturar pacotes causa pipelines faltando e mundo 3D preto.', { v0: audit.foreign.length })
+          : T('Encontrados {v0} arquivo(s) .dxil que não são do pacote do VODKA: misturar pacotes de outros forks causa pipelines faltando e mundo 3D preto.', { v0: audit.foreign.length }),
+        actions: [{ id: 'remove-foreign-shaders', label: T('Remover os arquivos estrangeiros'), description: T('Apaga só os arquivos que não são do pacote do VODKA na pasta shader-replace.') }],
+      });
+    } else if (audit.legit === 0 && !audit.sourceTree) {
+      checks.push({
+        id: 'foreign-shaders',
+        status: 'problem',
+        title: T('Substituições de shaders'),
+        detail: T('A pasta shader-replace não tem nenhum arquivo de shader do VODKA. Extraia shader-replace do vodka-win64.zip de novo.'),
+        actions: [],
+      });
+    }
+  }
+
+  const procs = await runningProcessNames();
+  const remappers = REMAPPERS.filter(([exe]) => procs.has(exe)).map(([, name]) => name);
+  if (remappers.length) {
+    checks.push({
+      id: 'remappers',
+      status: 'warn',
+      title: T('Remapeadores de controle'),
+      detail: T('{v0} rodando: pode trocar gatilhos/botões ou enviar cada botão duas vezes. Feche-o ao jogar (o VODKA lê os controles Xbox, PlayStation e a maioria dos outros direto).', { v0: remappers.join(', ') }),
+      actions: [],
+    });
+  }
+  const overlays = OVERLAY_APPS.filter(([exe]) => procs.has(exe)).map(([, name]) => name);
+  if (overlays.length) {
+    checks.push({
+      id: 'overlays',
+      status: 'warn',
+      title: T('Overlays'),
+      detail: T('{v0} rodando: o overlay dele pode travar a geração de quadros ou custar frames. Feche-o se houver problema.', { v0: overlays.join(', ') }),
+      actions: [],
+    });
+  }
+
+  const memoryNotes: string[] = [];
+  let memoryStatus: TroubleshootCheck['status'] = 'ok';
+  if (ctx.ramGB != null && ctx.ramGB > 0) {
+    if (ctx.ramGB < 16) {
+      memoryStatus = 'warn';
+      memoryNotes.push(T('{v0} GB de RAM: 16 GB ou mais são necessários; mantenha o pagefile no automático e feche outros apps.', { v0: Math.round(ctx.ramGB) }));
+    } else memoryNotes.push(T('{v0} GB de RAM.', { v0: Math.round(ctx.ramGB) }));
+  }
+  const freeCache = freeSpaceGB(ctx.larpDir);
+  if (freeCache !== null) {
+    if (freeCache < 20) {
+      memoryStatus = 'warn';
+      memoryNotes.push(T('Só {v0} GB livres no disco do cache de shaders: mantenha pelo menos 20 GB livres.', { v0: Math.round(freeCache) }));
+    } else memoryNotes.push(T('{v0} GB livres no disco do cache de shaders.', { v0: Math.round(freeCache) }));
+  }
+  if (memoryNotes.length) {
+    checks.push({
+      id: 'memory-disk',
+      status: memoryStatus,
+      title: T('Memória e disco'),
+      detail: memoryNotes.join(' '),
+      actions: [],
+    });
+  }
+
   return checks;
 }
 
 export async function runZipLogs(larpExe: string, larpDir: string): Promise<string | null> {
+  // VODKA não tem zip-logs próprio: o VIceStation monta o pacote (logs + configurações) com o tar.exe.
+  if (isVodkaExe(larpExe)) {
+    const p = larpPaths(larpDir);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const zip = path.join(p.logsDir, `vodka-logs-${stamp}.zip`);
+    const candidates: string[] = [
+      path.join('logs', 'play.log'),
+      path.join('logs', 'play.log.err'),
+      path.join('logs', 'crashes.log'),
+      path.join(titleDir(larpDir), 'crashes.log'),
+      'options.ini',
+      'BUILD.txt',
+      'launcher-config.json',
+      path.join(titleDir(larpDir), 'settings.ini'),
+      path.join(titleDir(larpDir), 'menu_style.ini'),
+      'controls.ini',
+    ];
+    try {
+      const gameDir = fs.readFileSync(p.gameDirTxt, 'utf8').replace(/^﻿/, '').split(/\r?\n/)[0].trim();
+      if (gameDir) candidates.push(path.join(gameDir, 'bindings.ini'));
+    } catch {
+      /* sem pasta do jogo registrada */
+    }
+    const files = candidates.filter(f => {
+      try {
+        return fs.statSync(path.isAbsolute(f) ? f : path.join(larpDir, f)).isFile();
+      } catch {
+        return false;
+      }
+    });
+    if (!files.length) return null;
+    const relFiles = files
+      .map(f => (path.isAbsolute(f) ? path.relative(larpDir, f) : f))
+      .filter(f => f && !f.startsWith('..'));
+    if (!relFiles.length) return null;
+    try {
+      fs.mkdirSync(p.logsDir, { recursive: true });
+      const tar = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
+      await execFileAsync(tar, ['-a', '-cf', zip, '-C', larpDir, ...relFiles], { windowsHide: true, timeout: 120000 });
+      return fs.existsSync(zip) ? zip : null;
+    } catch {
+      return null;
+    }
+  }
   const before = Date.now() - 2000;
   await execFileAsync(larpExe, ['zip-logs'], { windowsHide: true, timeout: 120000, cwd: larpDir });
   for (const dir of [larpPaths(larpDir).logsDir, larpDir]) {

@@ -18,8 +18,9 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { BackupEntry, BackupReason, BackupsInfo } from '../shared/types';
+import { PORT_NAMES, type BackupEntry, type BackupReason, type BackupsInfo, type LarpPort } from '../shared/types';
 import { freeBytes } from './larp-install';
+import { larpPaths } from './larp';
 import { log } from './logger';
 import { TITLE_ID, titleDir, treeStats } from './saves';
 
@@ -89,8 +90,11 @@ function toEntry(dir: string, s: Sidecar): BackupEntry {
   return { ...rest, file, ok };
 }
 
-export async function listBackups(dir: string, isDefaultDir: boolean): Promise<BackupsInfo> {
-  return { dir, isDefaultDir, freeBytes: fs.existsSync(dir) ? await freeBytes(dir) : null, backups: readSidecars(dir).map(s => toEntry(dir, s)) };
+export async function listBackups(dir: string, isDefaultDir: boolean, port?: LarpPort): Promise<BackupsInfo> {
+  // Separação por port (como as cópias de versão do LARP): com o port atual, só os backups dele
+  // (legados sem port registrado aparecem em qualquer um).
+  const backups = readSidecars(dir).filter(s => !port || !s.port || s.port === port).map(s => toEntry(dir, s));
+  return { dir, isDefaultDir, freeBytes: fs.existsSync(dir) ? await freeBytes(dir) : null, backups };
 }
 
 /** Lista o zip e confirma que tudo está dentro de 7952987A\ (sem caminhos absolutos nem ".."). */
@@ -144,6 +148,7 @@ export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
       id,
       createdAt: new Date().toISOString(),
       reason: o.reason,
+      port: larpPaths(o.larpDir).port,
       note: (o.note ?? '').slice(0, 200),
       larpDir: o.larpDir,
       larpVersion: o.larpVersion,
@@ -169,7 +174,7 @@ export async function autoBackupBeforeLaunch(o: Omit<CreateOptions, 'reason' | '
   const last = readSidecars(o.dir).find(s => s.larpDir === o.larpDir);
   if (last && last.fingerprint === current) return null;
   const entry = await createBackup({ ...o, reason: 'before-launch' });
-  const autos = readSidecars(o.dir).filter(s => s.reason === 'before-launch');
+  const autos = readSidecars(o.dir).filter(s => s.reason === 'before-launch' && s.larpDir === o.larpDir);
   for (const old of autos.slice(o.keep)) {
     await removeFiles(o.dir, old.id);
     log('info', `Backup automático antigo removido (limite de ${o.keep}): ${old.id}`);
@@ -202,6 +207,9 @@ export async function restoreBackup(o: RestoreOptions): Promise<{ safetyBackup: 
   const sidecar = readSidecars(o.dir).find(s => s.id === o.id);
   const zip = path.join(o.dir, `${o.id}.zip`);
   if (!sidecar || !fs.existsSync(zip)) throw new Error(T('Backup não encontrado.'));
+  if (sidecar.port && sidecar.port !== larpPaths(o.larpDir).port) {
+    throw new Error(T('Este backup é de outro port ({v0}) e não pode ser restaurado aqui.', { v0: PORT_NAMES[sidecar.port] }));
+  }
   if ((await sha256File(zip)) !== sidecar.sha256) throw new Error(T('O arquivo do backup foi alterado ou está corrompido (SHA-256 não confere). Nada foi restaurado.'));
   const entries = await zipEntries(zip);
   if (!entriesValid(entries)) throw new Error(T('O backup não tem a estrutura esperada ({v0}\\). Nada foi restaurado.', { v0: TITLE_ID }));

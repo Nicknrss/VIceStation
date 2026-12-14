@@ -62,6 +62,20 @@ export const LOG_CATALOG: LogEntryDef[] = [
     () => T('O driver reiniciou a placa no meio do jogo. Em NVIDIA, aplique o perfil de shaders em Diagnóstico; em AMD ou com pouca VRAM, use o perfil Series S, baixe a qualidade das texturas e apague a pasta cache do LARP.'),
   ),
   e(
+    'commit-limit',
+    'problem',
+    /os error 1455|paging file is too small|windows commit limit reached|llvm error: out of memory/i,
+    () => T('Acabou a memória virtual do Windows (pagefile)'),
+    () => T('O limite de commit do Windows esgotou (erro 1455). Coloque o pagefile no automático, mantenha ~20 GB livres no disco do Windows, feche apps pesados e reinicie o Windows.'),
+  ),
+  e(
+    'dlss-mfg-exception',
+    'problem',
+    /(unhandled exception|exception)[^\n]*(mfgunlocker|nvngx|sl\.)|(mfgunlocker|nvngx)[^\n]*(exception|failed|crash)/i,
+    () => T('O erro veio do DLSS/geração de quadros'),
+    () => T('A exceção aponta o caminho do DLSS/Streamline (MFG Unlocker ou NVNGX). Desligue o MFG Unlocker ou a geração de quadros e atualize o driver NVIDIA.'),
+  ),
+  e(
     'water-target',
     'crash',
     /WaterTarget|no host copy of the texture|no host texture/i,
@@ -132,6 +146,13 @@ export const LOG_CATALOG: LogEntryDef[] = [
     /shader cache|pipeline warm manifest|pipeline blobs|dstorage store|driver cache|cache.*(cannot|could not)/i,
     () => T('O cache de shaders não abriu'),
     () => T('O jogo vai preparar os gráficos de novo (primeiro início mais lento, com travadinhas). Confira se o disco tem espaço; se o cache estiver corrompido, apagar a pasta cache do LARP resolve.'),
+  ),
+  e(
+    'archive-zero-reads',
+    'problem',
+    /archive record was all zeros|request failed:[^\n]*(archive="packs\.rpf"|invalid stored block lengths)/i,
+    () => T('O jogo leu um arquivo compactado duas vezes e veio zerado'),
+    () => T('A leitura de um registro do packs.rpf voltou só com zeros nas duas tentativas. Verifique os arquivos do jogo e o disco de armazenamento.'),
   ),
   e(
     'files-read',

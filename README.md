@@ -199,7 +199,8 @@ Leave Big Picture with Start, the *Exit Big Picture* tile or **Settings › Cont
 - **The F10 menu, without opening the game.** Upscaler (DLSS/FSR), frame generation, Reflex, textures, resolution, HUD and the 81 advanced options, in tabs, each with a control and a translated description.
 - **Presets:** Low, Medium, High, Ultra, Game default or *Recommended for this PC*, plus search and a filter for what you changed. Nothing is written until you save.
 - **Always in sync** with LARP's `settings.ini`, the same way F10 writes it. **Import and export** in F10's own format, never with paths or machine details.
-- **Controls:** keyboard or controller mode, button icons (Xbox, PlayStation or keyboard), mouse sensitivity, key bindings one group at a time, DualSense support and a button-by-button controller test.
+- **Controls:** keyboard or controller mode, button icons (Xbox, PlayStation or keyboard), mouse sensitivity, key bindings one group at a time, DualSense support and a button-by-button controller test. The same editor works on every port — on VODKA/Vodka AMD it writes the `bindings.ini` your game folder uses.
+- **VODKA taken over:** every launch option the VODKA launcher keeps (profile, resolution, VSync, tearing, async compute, dynamic weather, GPU crash diagnostics, DLSS preset/INT8, ray tracing, shader preparation, DualSense input, language, memory budgets, mods and shader-replace folders, MFG Unlocker…) lives in **Game settings**, applied when you play from VIceStation and mirrored to the launcher's own config so the two never fight. VSync is a named option (Screen tab) on LARP City too.
 
 ## Saves and backups
 

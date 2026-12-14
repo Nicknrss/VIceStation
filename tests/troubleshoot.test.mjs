@@ -116,6 +116,60 @@ describe('diagnóstico (crashes.txt)', () => {
     assert.equal(lc.classifyLogLine('larp_hle::window', 'window closed by user').severity, 'info');
   });
 
+  test('PC Setup do VODKA: pagefile/commit vira diagnóstico com a correção; exceção DLSS/MFG idem', () => {
+    log('ERROR host: os error 1455 (commit limit)\n');
+    const d1 = dg.diagnose(ctx(-520026781, { port: 'vodka' }));
+    assert.equal(d1.id, 'pagefile-commit');
+    assert.ok(d1.actions.some(a => a.id === 'pagefile-system-managed'));
+    assert.ok(d1.actions.some(a => a.id === 'zip-logs'), 'agora o VODKA também gera pacote de logs');
+
+    log('larp: unhandled exception 0xe06d7363 at sl.interposer.dll+0x1234\n');
+    const d2 = dg.diagnose(ctx(-520026781, { port: 'vodka' }));
+    assert.equal(d2.id, 'dlss-mfg-crash');
+    assert.ok(d2.actions.some(a => a.id === 'disable-mfg-unlocker'));
+    // No LARP City a mesma exceção não vira diagnóstico de MFG (o catálogo explica no log).
+    assert.notEqual(dg.diagnose(ctx(-520026781)).id, 'dlss-mfg-crash');
+    assert.equal(lc.classifyLogLine('larp_hle::modules::xsteam', 'unhandled exception in mfgunlocker.dll').id, 'dlss-mfg-exception');
+    assert.equal(lc.classifyLogLine('larp_hle::modules::dstorage', 'dstorage: request failed: zlib (invalid stored block lengths) archive="packs.rpf"').id, 'archive-zero-reads');
+    log('ok\n');
+  });
+
+  test('parsePagingFiles e auditoria de shaders estrangeiros (PC Setup do VODKA)', async () => {
+    assert.deepEqual(dg.parsePagingFiles('C:\\pagefile.sys 0 0'), { kind: 'managed' });
+    assert.deepEqual(dg.parsePagingFiles('?:\\pagefile.sys 0 0'), { kind: 'managed' });
+    assert.deepEqual(dg.parsePagingFiles('C:\\pagefile.sys 1024 4096'), { kind: 'custom', mb: 4096 });
+    assert.deepEqual(dg.parsePagingFiles(''), { kind: 'none' });
+    assert.equal(dg.parsePagingFiles(null), null);
+
+    const dir = tempDir('shaders-audit');
+    fs.mkdirSync(path.join(dir, 'shader-replace'), { recursive: true });
+    const legit = '0123456789abcdef.compute.dxil';
+    fs.writeFileSync(path.join(dir, 'shader-replace', legit), 'x');
+    fs.writeFileSync(path.join(dir, 'shader-replace', 'extra-shader.dxil'), 'x');
+    fs.writeFileSync(path.join(dir, 'shader-replace', '.shader-pack-version'), 'victory');
+    fs.writeFileSync(path.join(dir, 'vodka.exe'), 'x');
+    const audit = dg.auditForeignShaders(path.join(dir, 'shader-replace'));
+    assert.equal(audit.legit, 1);
+    assert.equal(audit.marker, true);
+    assert.deepEqual(audit.foreign.sort(), ['.shader-pack-version', 'extra-shader.dxil']);
+    assert.equal(dg.removeForeignShaders(dir), 2);
+    assert.ok(fs.existsSync(path.join(dir, 'shader-replace', legit)), 'o shader do VODKA fica');
+  });
+
+  test('zip-logs do VODKA: o VIceStation monta o pacote (logs + configurações)', async () => {
+    const dir = tempDir('vodka-zip');
+    fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'data', '7952987A'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'vodka.exe'), 'x');
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), 'linha de log\n');
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log.err'), 'erro\n');
+    fs.writeFileSync(path.join(dir, 'options.ini'), 'frame_rate = default\n');
+    fs.writeFileSync(path.join(dir, 'data', '7952987A', 'settings.ini'), '[picture]\n');
+    const zip = await dg.runZipLogs(path.join(dir, 'vodka.exe'), dir);
+    assert.ok(zip && fs.existsSync(zip), 'zip criado');
+    assert.match(path.basename(zip), /^vodka-logs-.*\.zip$/);
+  });
+
   test('Device Removed em NVIDIA de 8 GB: nv-profile 1024 MiB + Series S + stream_budget 2500', () => {
     log('game: x\n');
     const d = dg.diagnose(ctx(2289696773));
@@ -324,7 +378,8 @@ describe('ao jogar', () => {
     const minimized = async (expected = true) => {
       let v;
       for (let i = 0; i < 25; i++) {
-        v = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMinimized());
+        // Janela principal pelo título (o overlay de conquistas também é BrowserWindow).
+        v = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.getTitle() === 'VIceStation')?.isMinimized());
         if (v === expected) break;
         await new Promise(r => setTimeout(r, 200));
       }

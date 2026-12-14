@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { BackupEntry, BackupsInfo } from '../../../shared/types';
+import { PORT_NAMES, type BackupEntry, type BackupsInfo } from '../../../shared/types';
 import type { StringKey } from '../../i18n';
 import { api, errorMessage } from '../../api';
 import { useApp } from '../../state/AppContext';
@@ -117,6 +117,7 @@ export function BackupsPage() {
               <div>
                 <strong>{date(b.createdAt)}</strong>
                 <span className="badge">{t(REASON[b.reason])}</span>
+                {b.port && <span className="badge">{PORT_NAMES[b.port]}</span>}
               </div>
               <span>
                 {t('backupDetails', { containers: b.containers, size: formatBytes(b.zipBytes) })}

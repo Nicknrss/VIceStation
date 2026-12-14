@@ -176,7 +176,7 @@ describe('Mapa interativo', { timeout: 240000 }, () => {
     makeMapPack(pack, { id: 'big-map', markers: 2000 });
     const { app, page, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_MAP_DIR: pack, VICE_STATION_SECOND_SCREEN_PORT: String(await freePort()) });
     try {
-      await focusEmulation(page);
+      await focusEmulation(app);
       await navigate(page, 'map', 'Mapa');
       await page.waitForSelector('[data-testid="map-view"]');
       await page.waitForSelector('[data-testid="map-viewport"][data-render="dom"]');
@@ -340,7 +340,7 @@ describe('Mod menu', { timeout: 600000 }, () => {
       await app.evaluate(({ BrowserWindow }) => {
         for (const w of BrowserWindow.getAllWindows()) { w.show(); w.focus(); }
       });
-      await focusEmulation(page);
+      await focusEmulation(app);
       await page.evaluate(() => {
         const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
         const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons };

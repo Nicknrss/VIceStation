@@ -81,6 +81,20 @@ export class AchievementOverlay {
   private timer: NodeJS.Timeout | null = null;
   private showing = false;
 
+  /**
+   * Cria a janela escondida na abertura do jogo: criar BrowserWindow (processo GPU) no meio da
+   * partida é o momento de maior risco de engasgo; pronta antes, o toast só carrega e mostra.
+   */
+  prepare(): void {
+    try {
+      const win = this.ensureWindow();
+      win.setBounds(overlayRect(screen.getPrimaryDisplay().workArea));
+      void win.loadURL('data:text/html;charset=utf-8,').catch(() => {});
+    } catch (error) {
+      log('warn', 'Não foi possível preparar o overlay de conquistas:', error);
+    }
+  }
+
   show(toasts: OverlayToast[]): void {
     if (!toasts.length) return;
     this.queue.push(...toasts);
@@ -107,7 +121,7 @@ export class AchievementOverlay {
       alwaysOnTop: true,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
-    win.setAlwaysOnTop(true, 'screen-saver');
+    win.setAlwaysOnTop(true, 'floating');
     win.setIgnoreMouseEvents(true);
     win.on('closed', () => {
       this.win = null;

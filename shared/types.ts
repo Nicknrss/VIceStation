@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '2.9.3';
+export const APP_VERSION = '3.0.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -483,6 +483,8 @@ export interface BackupEntry {
   file: string;
   createdAt: string;
   reason: BackupReason;
+  /** Port da instalação de origem (backups antigos não têm: valem para qualquer port). */
+  port?: LarpPort;
   note: string;
   larpDir: string;
   larpVersion: string | null;
@@ -570,7 +572,12 @@ export type DiagnosisActionId =
   | 'rt-local-low'
   | 'reinstall-larp'
   | 'disable-modmenu-autostart'
-  | 'unload-modmenu';
+  | 'unload-modmenu'
+  | 'pagefile-system-managed'
+  | 'hags-on'
+  | 'open-driver-page'
+  | 'remove-foreign-shaders'
+  | 'disable-mfg-unlocker';
 
 export interface DiagnosisAction {
   id: DiagnosisActionId;
@@ -655,7 +662,7 @@ export interface ControlsPatch {
 }
 
 export interface TroubleshootCheck {
-  id: 'nv-heap' | 'vram' | 'hybrid-gpu' | 'ttdb' | 'rt-local-shadows' | 'gpu-support';
+  id: 'nv-heap' | 'vram' | 'hybrid-gpu' | 'ttdb' | 'rt-local-shadows' | 'gpu-support' | 'pagefile' | 'driver' | 'hags' | 'gamefiles' | 'foreign-shaders' | 'remappers' | 'overlays' | 'memory-disk';
   status: 'ok' | 'warn' | 'problem' | 'info';
   title: string;
   detail: string;
