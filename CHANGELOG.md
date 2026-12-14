@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.1 (2026-12-14)
+
+### Added
+- **Achievements you already earned are caught up from your history.** VIceStation now keeps its own achievement journal (the highest percentage seen per achievement, in the same format as LARP's `achievements.txt`) and re-reads it — plus the rotated previous `play.log` — every time it opens, launches the game, closes it, and on the Achievements tab. So an achievement from long ago (finishing Chapter 1 when you're already on Chapter 3) is registered when the mapping is known, and pops as pending when it isn't, instead of vanishing when the log rotates. This matters most on VODKA, which has no `achievements.txt` of its own yet: everything VIceStation has ever seen live is kept forever.
+
 ## 3.0.0 (2026-12-14)
 
 ### Added

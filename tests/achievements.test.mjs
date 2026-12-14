@@ -318,3 +318,43 @@ describe('detecção em todos os ports (VODKA)', () => {
     assert.equal(store.assignXboxId(ud, '50', 'trust').newly.length, 1);
   });
 });
+
+describe('histórico de conquistas (revista do que já foi feito)', () => {
+  test('diário do VIceStation recupera conquista antiga mesmo com o log girado (ex.: fim do capítulo 1)', () => {
+    const dir = tempDir('ach-historia');
+    fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'data', '7952987A'), { recursive: true });
+    // Sessão antiga: terminou o capítulo 1 (id 12 a 100%) e andou no id 3 (40%).
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), `${logLine('2026-12-01T10:00:00Z', '12', 100)}\n${logLine('2026-12-01T10:05:00Z', '3', 40)}\n`);
+    const ud1 = tempDir('ud-historia-1');
+    const r1 = watch.scanPlayLog(dir, ud1, new Date('2026-12-10T00:00:00Z'));
+    assert.deepEqual(r1.pendingAdded, ['12']);
+    const journal = fs.readFileSync(watch.journalFile(dir), 'utf8');
+    assert.match(journal, /^12\t100$/m);
+    assert.match(journal, /^3\t40$/m);
+
+    // O log gira (sessão nova) e aquela linha some do play.log atual.
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), 'sessão nova\n');
+    // Um usuário novo (dados apagados) ainda recupera o histórico pelo diário do port.
+    const ud2 = tempDir('ud-historia-2');
+    const r2 = watch.scanPlayLog(dir, ud2, new Date('2026-12-10T01:00:00Z'));
+    assert.deepEqual(r2.pendingAdded, ['12'], 'conquista do capítulo 1 revista só pelo diário');
+    assert.deepEqual(store.assignXboxId(ud2, '12', 'baited-my-tackle').newly, ['baited-my-tackle']);
+
+    // E o progresso parcial guardado vira desbloqueio quando o arquivo do save completar.
+    fs.writeFileSync(path.join(dir, 'data', '7952987A', 'achievements.txt'), '3\t100\n');
+    const r3 = watch.scanPlayLog(dir, ud2, new Date('2026-12-10T02:00:00Z'));
+    assert.deepEqual(r3.pendingAdded, ['3']);
+  });
+
+  test('play.log rotacionado (play.log.prev) também é revisto', () => {
+    const dir = tempDir('ach-rot');
+    fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), `${logLine('2026-12-01T10:00:00Z', '50', 100)}\n`);
+    watch.rotatePlayLog(dir);
+    assert.ok(!fs.existsSync(path.join(dir, 'logs', 'play.log')));
+    assert.ok(fs.existsSync(path.join(dir, 'logs', 'play.log.prev')));
+    const r = watch.scanPlayLog(dir, tempDir('ud-rot'), new Date('2026-12-10T00:00:00Z'));
+    assert.ok(r.pendingAdded.includes('50'));
+  });
+});

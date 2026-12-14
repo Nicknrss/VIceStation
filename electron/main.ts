@@ -25,7 +25,7 @@ import { readPerf } from './perf';
 import { chosenVariant, isHybrid, primaryGpu } from '../shared/gpu';
 import { backupConfig, decideAutoTune, entryFor, readAutoTune, restoreConfig, writeAutoTune, type SessionEnd } from './auto-tune';
 import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlockAchievement } from './achievements';
-import { startAchievementWatch } from './achievement-watch';
+import { rotatePlayLog, startAchievementWatch } from './achievement-watch';
 import { AchievementOverlay, overlayPayloads } from './overlay';
 import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
@@ -444,6 +444,14 @@ function registerIpc(): void {
     if (minimize) {
       minimizedForGame = true;
       mainWindow!.minimize();
+    }
+    // Antes de abrir (o log gira/trunca): varre o que a sessão anterior deixou e guarda o log
+    // anterior como play.log.prev — conquista antiga não se perde na troca de sessão.
+    try {
+      achievementWatch?.scanNow();
+      rotatePlayLog(info.dir);
+    } catch (error) {
+      log('warn', 'Varredura de conquistas antes de jogar falhou:', error);
     }
     const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }) });
     if (minimize && !result.ok) restoreAfterGame();
