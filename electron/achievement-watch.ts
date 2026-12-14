@@ -9,7 +9,9 @@
  * O VODKA não tem o achievements.txt: lá vale o play.log (e o anterior, rotacionado) e o diário do
  * próprio VIceStation (vicestation-achievements.txt, mesmo formato), que guarda o máximo já visto
  * de cada conquista — inclusive capítulos concluídos em sessões antigas — para recuperar na leitura
- * seguinte o que o log girado já não tem.
+ * seguinte o que o log girado já não tem. O VIceStation também grava o próprio achievements.txt
+ * (superset mesclado pelo máximo, no formato do LARP) nos três ports: o arquivo passa a existir
+ * ao lado do settings.ini mesmo onde o motor não o escreve.
  */
 import fs from 'node:fs';
 import { applyDetected, type DetectedEvent, type DetectResult } from './achievements';
@@ -84,6 +86,45 @@ function writeJournal(larpDir: string, map: Map<string, number>): void {
   }
 }
 
+/** O achievements.txt do save (ao lado do settings.ini), no formato que o LARP grava (#3313). */
+export function achievementsFile(larpDir: string): string {
+  return path.join(larpDir, 'data', TITLE_ID, 'achievements.txt');
+}
+
+/**
+ * O VIceStation grava o achievements.txt dele mesmo, nos três ports: une (máximo por id) o que
+ * já está no arquivo com tudo o que a varredura já viu, e regrava o arquivo inteiro quando muda —
+ * o mesmo formato e cabeçalho do LARP. No VODKA (que não tem esse arquivo) ele nasce do diário;
+ * no LARP atual, cada escrita nossa é superset do que o motor gravou, então nada se perde.
+ */
+export function syncAchievementsFile(larpDir: string, seen: Map<string, number>): void {
+  try {
+    const file = achievementsFile(larpDir);
+    const current = new Map<string, number>();
+    const existing = readText(file);
+    if (existing) for (const p of parseProgressText(existing)) current.set(p.id, Math.max(current.get(p.id) ?? 0, p.percent));
+    let changed = current.size !== seen.size;
+    const merged = new Map<string, number>();
+    for (const id of new Set([...current.keys(), ...seen.keys()])) {
+      const v = Math.max(current.get(id) ?? 0, seen.get(id) ?? 0);
+      merged.set(id, v);
+      if (current.get(id) !== v) changed = true;
+    }
+    if (!changed) {
+      // Arquivo ainda não existe mas já há histórico: cria mesmo sem diferença de conteúdo.
+      if (existing !== null || !merged.size) return;
+    }
+    if (!merged.size) return;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const lines = [...merged.entries()].sort(([a], [b]) => Number(a) - Number(b)).map(([id, percent]) => `${id}\t${percent}`);
+    const tmp = `${file}.tmp`;
+    fs.writeFileSync(tmp, `# larp achievement progress: <id>\t<percent>, the highest the title reported\n${lines.join('\n')}\n`, 'utf8');
+    fs.renameSync(tmp, file);
+  } catch (error) {
+    log('warn', 'Não foi possível gravar o achievements.txt:', error);
+  }
+}
+
 /** Rotaciona o play.log atual para play.log.prev (a varredura lê os dois). */
 export function rotatePlayLog(larpDir: string): void {
   try {
@@ -151,6 +192,8 @@ export function scanPlayLog(larpDir: string, userData: string, now = new Date())
     }
   }
   if (grew) writeJournal(larpDir, journal);
+  // E o achievements.txt em si, nos três ports: é ele que fica ao lado do settings.ini.
+  syncAchievementsFile(larpDir, journal);
   if (!events.length) return null;
   const result = applyDetected(userData, events);
   if (result.newly.length || result.pendingAdded.length) {

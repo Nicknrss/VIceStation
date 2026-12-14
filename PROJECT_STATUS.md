@@ -1,4 +1,7 @@
-# VIceStation — status 3.0.1
+# VIceStation — status 3.0.2
+
+## 3.0.2 (2026-12-14)
+- **O VIceStation grava o `achievements.txt`** (pedido do usuário: "o LARP não vai fazer isso"): `syncAchievementsFile` em `electron/achievement-watch.ts` mescla pelo máximo o arquivo existente com tudo o que a varredura viu (logs, `achievements.txt` anterior, diário) e regrava o arquivo inteiro ao lado do `settings.ini` no formato/cabeçalho exatos do LARP (#3313), só quando o conteúdo muda. Nos ports VODKA o arquivo passa a existir e acumular o histórico; no LARP atual o nosso é superset do dele. O diário interno continua como fonte à prova de rotação.
 
 ## 3.0.1 (2026-12-14)
 - **Histórico de conquistas revisto** (pedido do usuário: conquista já ganha, ex. fim do capítulo 1 estando no capítulo 3, não era identificada): o LARP atual grava `achievements.txt` (PR larpcity/larp#3313, mergeado em 2026-12-11), mas o VODKA não tem esse arquivo — lá só havia o `play.log`, que gira a cada abertura. Agora `electron/achievement-watch.ts` mantém o diário `data\7952987A\vicestation-achievements.txt` (mesmo formato, máximo por id, teto de 2048 ids) alimentado por toda leitura (logs, `play.log.err`, `achievements.txt` e o próprio diário), lê também `play.log.prev`, e o `main` varre + rotaciona o log (`rotatePlayLog`) imediatamente antes de abrir o jogo, para o truncamento da sessão nova não apagar a anterior sem leitura. Conquista antiga volta como pendente (mapear desbloqueia na hora, com overlay) ou desbloqueia direto quando o id já está mapeado. Testes em `tests/achievements.test.mjs` (diário recupera capítulo antigo com log girado, progresso parcial guardado, rotação).

@@ -332,6 +332,11 @@ describe('histórico de conquistas (revista do que já foi feito)', () => {
     const journal = fs.readFileSync(watch.journalFile(dir), 'utf8');
     assert.match(journal, /^12\t100$/m);
     assert.match(journal, /^3\t40$/m);
+    // E o achievements.txt em si é gravado pelo VIceStation ao lado do settings.ini (o LARP dele não existia aqui).
+    const achFile = fs.readFileSync(watch.achievementsFile(dir), 'utf8');
+    assert.match(achFile, /^# larp achievement progress:/);
+    assert.match(achFile, /^12\t100$/m);
+    assert.match(achFile, /^3\t40$/m);
 
     // O log gira (sessão nova) e aquela linha some do play.log atual.
     fs.writeFileSync(path.join(dir, 'logs', 'play.log'), 'sessão nova\n');
