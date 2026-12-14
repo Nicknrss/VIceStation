@@ -5,7 +5,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { createRequire } from 'node:module';
-import { cleanup, launch, makeMapPack, navigate, readSettings, ROOT, safeClose, tempDir } from './_helpers.mjs';
+import { cleanup, focusEmulation, launch, makeMapPack, navigate, readSettings, ROOT, safeClose, tempDir } from './_helpers.mjs';
 const { readZroxTheme } = createRequire(import.meta.url)(path.join(ROOT, 'build/shared/zroxTheme.js'));
 
 after(cleanup);
@@ -176,6 +176,7 @@ describe('Mapa interativo', { timeout: 240000 }, () => {
     makeMapPack(pack, { id: 'big-map', markers: 2000 });
     const { app, page, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_MAP_DIR: pack, VICE_STATION_SECOND_SCREEN_PORT: String(await freePort()) });
     try {
+      await focusEmulation(page);
       await navigate(page, 'map', 'Mapa');
       await page.waitForSelector('[data-testid="map-view"]');
       await page.waitForSelector('[data-testid="map-viewport"][data-render="dom"]');
@@ -334,10 +335,12 @@ describe('Mod menu', { timeout: 600000 }, () => {
       await page.waitForSelector('[data-testid="modmenu-pad-LB+RB"][aria-checked="true"]');
       // Criar a minha: aperta os botões num controle (falso) e solta.
       // Janela fora de vista na CI: Chromium freia timers de página oculta e a gravação não anda
-      // (o seen() estourava o timeout do teste inteiro). Trazer para frente + foco antes de gravar.
+      // (o seen() estourava o timeout do teste inteiro). Trazer para frente + foco antes de gravar,
+      // e emular foco via CDP (rAF/timers de página oculta param mesmo com a janela mostrada).
       await app.evaluate(({ BrowserWindow }) => {
         for (const w of BrowserWindow.getAllWindows()) { w.show(); w.focus(); }
       });
+      await focusEmulation(page);
       await page.evaluate(() => {
         const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
         const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons };

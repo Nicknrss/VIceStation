@@ -60,6 +60,20 @@ export async function launch(userData, extraEnv = {}) {
   return { app, page, errors };
 }
 
+/**
+ * Janela fora de vista no runner: o Chromium pausa requestAnimationFrame e freia timers de página
+ * oculta (o desenho do canvas do mapa e a gravação de combinação param de andar). Emular foco
+ * via CDP faz a página se comportar como visível/focada, sem depender da sessão do runner.
+ */
+export async function focusEmulation(page) {
+  try {
+    const session = await page.context().newCDPSession(page);
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  } catch {
+    /* sem CDP: segue como estava */
+  }
+}
+
 export async function navigate(page, id, expected) {
   await page.click(`.nav-item[data-page="${id}"]`);
   await page.waitForFunction(t => document.querySelector('[data-testid="page-title"]')?.textContent === t, expected, { timeout: 5000 });
