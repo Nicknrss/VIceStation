@@ -43,7 +43,7 @@ export async function cleanup() {
 export async function launch(userData, extraEnv = {}) {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [ROOT, '--lang=pt-BR'],
+    args: [ROOT, '--lang=pt-BR', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
     // A atualização automática do LARP fica fora dos testes, menos nos que a ligam com um atraso curto.
     // O mapa que vem com o app também (os testes partem sem mapa), menos nos que passam VICE_STATION_MAP_DIR.
     env: { ...process.env, VICE_STATION_USER_DATA: userData, VICE_STATION_TEST_DISABLE_THROTTLING: '1', VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '3600000', VICE_STATION_MAP_DIR: path.join(userData, 'no-bundled-map'), ...extraEnv },
