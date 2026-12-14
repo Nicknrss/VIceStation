@@ -135,6 +135,72 @@ export function rotatePlayLog(larpDir: string): void {
   }
 }
 
+/** Pasta dos logs arquivados (logs\archive): uma cópia do play.log de cada sessão, para sempre. */
+export function archiveDirOf(larpDir: string): string {
+  return path.join(larpPaths(larpDir).logsDir, 'archive');
+}
+
+const ARCHIVE_KEEP = 30;
+const archiveSigs = new Map<string, string>();
+
+/**
+ * Arquiva o play.log corrente antes de ele girar/truncar (chamado antes de abrir o jogo):
+ * sessão jogada por fora, com o VIceStation fechado, fica salva para a revisão seguinte —
+ * mesmo se o log girar várias vezes depois. Mantém os 30 mais recentes.
+ */
+export function archivePlayLog(larpDir: string, now = new Date()): void {
+  try {
+    const logFile = larpPaths(larpDir).playLog;
+    if (!fs.existsSync(logFile) || fs.statSync(logFile).size === 0) return;
+    const dir = archiveDirOf(larpDir);
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = now.toISOString().replace(/[:.]/g, '-');
+    let target = path.join(dir, `play-${stamp}.log`);
+    for (let i = 2; fs.existsSync(target); i++) target = path.join(dir, `play-${stamp}-${i}.log`);
+    fs.copyFileSync(logFile, target);
+    const files = fs.readdirSync(dir)
+      .filter(f => /^play-.*\.log$/i.test(f))
+      .map(f => ({ f, m: fs.statSync(path.join(dir, f)).mtimeMs }))
+      .sort((a, b) => b.m - a.m);
+    for (const old of files.slice(ARCHIVE_KEEP)) {
+      try {
+        fs.unlinkSync(path.join(dir, old.f));
+        archiveSigs.delete(old.f);
+      } catch {
+        /* travado: fica para a próxima */
+      }
+    }
+  } catch {
+    /* arquivar é melhor-esforço */
+  }
+}
+
+/** Linhas de conquista dos logs arquivados que ainda não foram revisados (assinatura por arquivo). */
+function archivedEvents(larpDir: string): DetectedEvent[] {
+  const out: DetectedEvent[] = [];
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(archiveDirOf(larpDir)).filter(f => /^play-.*\.log$/i.test(f));
+  } catch {
+    return out;
+  }
+  for (const name of names) {
+    const file = path.join(archiveDirOf(larpDir), name);
+    let sig: string;
+    try {
+      const st = fs.statSync(file);
+      sig = `${st.size}:${Math.round(st.mtimeMs)}`;
+    } catch {
+      continue;
+    }
+    if (archiveSigs.get(name) === sig) continue;
+    archiveSigs.set(name, sig);
+    const text = readText(file);
+    if (text && LINE.test(text)) out.push(...parseAchievementLines(text));
+  }
+  return out;
+}
+
 function readText(file: string): string | null {
   try {
     const buf = fs.readFileSync(file);
@@ -166,6 +232,10 @@ export function scanPlayLog(larpDir: string, userData: string, now = new Date())
         note(e.xboxId, e.percent);
       }
     }
+  }
+  for (const e of archivedEvents(larpDir)) {
+    events.push(e);
+    note(e.xboxId, e.percent);
   }
   // O arquivo do save: data\<TITLE>\achievements.txt (proposta #3313); sem ele, data\achievements.txt.
   let file = readText(path.join(larpDir, 'data', TITLE_ID, 'achievements.txt'));

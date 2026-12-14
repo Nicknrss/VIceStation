@@ -25,7 +25,7 @@ import { readPerf } from './perf';
 import { chosenVariant, isHybrid, primaryGpu } from '../shared/gpu';
 import { backupConfig, decideAutoTune, entryFor, readAutoTune, restoreConfig, writeAutoTune, type SessionEnd } from './auto-tune';
 import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlockAchievement } from './achievements';
-import { rotatePlayLog, startAchievementWatch } from './achievement-watch';
+import { archivePlayLog, rotatePlayLog, startAchievementWatch } from './achievement-watch';
 import { AchievementOverlay, overlayPayloads } from './overlay';
 import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
@@ -449,6 +449,7 @@ function registerIpc(): void {
     // anterior como play.log.prev — conquista antiga não se perde na troca de sessão.
     try {
       achievementWatch?.scanNow();
+      archivePlayLog(info.dir);
       rotatePlayLog(info.dir);
     } catch (error) {
       log('warn', 'Varredura de conquistas antes de jogar falhou:', error);

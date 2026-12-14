@@ -3,7 +3,7 @@
 ## 3.0.2 (2026-12-14)
 
 ### Added
-- **VIceStation now writes the `achievements.txt` itself, on every port.** The file beside `settings.ini` (`data\7952987A\achievements.txt`, the LARP format: highest percentage per achievement) is now maintained by VIceStation from everything it observes — merged by maximum with whatever the engine itself wrote — instead of depending on the port to record it. On VODKA, which has no such file, it now exists and accumulates your whole history; on current LARP City builds ours is a superset of theirs, so nothing is lost either way.
+- **VIceStation now writes the `achievements.txt` itself, on every port.** The file beside `settings.ini` (`data\7952987A\achievements.txt`, the LARP format: highest percentage per achievement) is now maintained by VIceStation from everything it observes — merged by maximum with whatever the engine itself wrote — instead of depending on the port to record it. On VODKA, which has no such file, it now exists and accumulates your whole history; on current LARP City builds ours is a superset of theirs, so nothing is lost either way. Each session's log is also archived (`logs\archive`) before it rotates, so unlocks from sessions played outside VIceStation are reviewed on the next open instead of vanishing with the rotated log.
 
 ## 3.0.1 (2026-12-14)
 

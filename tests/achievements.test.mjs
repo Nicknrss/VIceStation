@@ -362,4 +362,20 @@ describe('histórico de conquistas (revista do que já foi feito)', () => {
     const r = watch.scanPlayLog(dir, tempDir('ud-rot'), new Date('2026-12-10T00:00:00Z'));
     assert.ok(r.pendingAdded.includes('50'));
   });
+
+  test('log arquivado antes de girar recupera a sessão jogada por fora (sem diário nem achievements.txt)', () => {
+    const dir = tempDir('ach-archive');
+    fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), `${logLine('2026-12-01T10:00:00Z', '50', 100)}\n`);
+    watch.archivePlayLog(dir, new Date('2026-12-10T00:00:00Z'));
+    // Sessões seguintes giram o log várias vezes; o arquivo some e o diário é apagado junto.
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), 'sessão nova\n');
+    try {
+      fs.unlinkSync(watch.journalFile(dir));
+    } catch {
+      /* ainda não havia diário */
+    }
+    const r = watch.scanPlayLog(dir, tempDir('ud-archive'), new Date('2026-12-10T01:00:00Z'));
+    assert.ok(r.pendingAdded.includes('50'), 'veio do log arquivado');
+  });
 });
