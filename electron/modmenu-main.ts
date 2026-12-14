@@ -265,16 +265,13 @@ export function initModMenu(d: ModMenuDeps): void {
 }
 
 /**
- * Ao jogar: se a opção estiver ligada, abre o injetor com --early (o menu entra antes das intros).
- * Só no LARP City: nos ports VODKA o processo muda (vodka.exe) e a entrada automática do injetor
- * pode fechar o jogo; neles, o menu só entra pelo botão da aba Mod menu.
+ * Ao jogar: se a opção estiver ligada, abre o injetor com --early (o menu entra antes das intros),
+ * nos três ports — como sempre foi. Se o menu derrubar o jogo, o Diagnóstico aponta isso depois
+ * (modmenu-crash) e oferece desligar o autostart num clique; nada é desativado sozinho.
  */
 export function startModMenuForGame(port?: string): void {
+  void port;
   if (!deps || !loadSettings().modMenuAutoStart) return;
-  if (port && port !== 'larpcity') {
-    log('warn', `Mod menu: autostart desligado no port ${port} (o injetor pode fechar o jogo); use a aba Mod menu.`);
-    return;
-  }
   const r = run(deps, ['--early'], true);
   if (!r.ok) log('warn', 'Mod menu não iniciou com o jogo:', r.error);
 }

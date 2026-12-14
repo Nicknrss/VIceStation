@@ -17,7 +17,6 @@ import { api, errorMessage } from "../../api";
 import type { StringKey } from "../../i18n";
 import { useApp } from "../../state/AppContext";
 import { useUnsavedGuard } from "../../state/unsaved";
-import { useLarpInfo } from "../../state/useGame";
 
 type Tab = "start" | "pad" | "values" | "keys" | "more";
 const TABS: { id: Tab; label: StringKey }[] = [
@@ -49,8 +48,6 @@ function useModMenu(): ModMenuState | null {
 export function ModMenuPage() {
   const { t, settings, update } = useApp();
   const state = useModMenu();
-  const larp = useLarpInfo();
-  const isVodkaPort = !!larp.info?.build?.port && larp.info.build.port !== 'larpcity';
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
@@ -117,11 +114,6 @@ export function ModMenuPage() {
         {state.error && (
           <p className="error-text" data-testid="modmenu-error">
             {state.error}
-          </p>
-        )}
-        {isVodkaPort && (
-          <p className="muted-note" data-testid="modmenu-vodka-note">
-            {t("modMenuVodkaNote")}
           </p>
         )}
         <label className="check-row">
