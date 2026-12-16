@@ -737,7 +737,7 @@ export const zhCN: Record<StringKey, string> = {
   clancyInstallNote: "解压后，VIceStation 会从各厂商直接下载 Clancy 使用的组件（微软 Direct3D 12、AMD FSR，NVIDIA 显卡另加 DLSS），并校验 SHA-256 和数字签名。",
   clancyReleasesError: "无法在 GitHub 上查询 Clancy 版本：{error}",
   noClancyRelease: "未找到任何 Clancy 版本。",
-  bogdyReleasesError: "无法在 GitHub 上查询 VIctory Bogdy 版本：{error}",
+  bogdyReleasesError: "无法在 GTAHub 上查询 VIctory Bogdy 版本：{error}",
   noBogdyRelease: "未找到任何 VIctory Bogdy 版本。",
   portPromptBogdyTitle: "你的显卡也能运行 VIctory Bogdy",
   nvProfileBogdyNote: "NVIDIA 显卡：VIctory Bogdy 建议以管理员身份运行一次“victory-amd.exe nvprofile”，以避免“Device Removed”闪退。“故障排查”可以帮你完成。",

@@ -737,7 +737,7 @@ export const pl: Record<StringKey, string> = {
   clancyInstallNote: "Po rozpakowaniu VIceStation pobiera komponenty używane przez Clancy (Direct3D 12 od Microsoftu, FSR od AMD oraz, z kartą NVIDIA, DLSS) bezpośrednio od każdego producenta, ze sprawdzeniem SHA-256 i podpisu cyfrowego.",
   clancyReleasesError: "Nie udało się sprawdzić wersji Clancy w serwisie GitHub: {error}",
   noClancyRelease: "Nie znaleziono żadnej wersji Clancy.",
-  bogdyReleasesError: "Nie udało się sprawdzić wersji VIctory Bogdy w serwisie GitHub: {error}",
+  bogdyReleasesError: "Nie udało się sprawdzić wersji VIctory Bogdy w serwisie GTAHub: {error}",
   noBogdyRelease: "Nie znaleziono żadnej wersji VIctory Bogdy.",
   portPromptBogdyTitle: "Twoja karta uruchomi też VIctory Bogdy",
   nvProfileBogdyNote: "Karta NVIDIA: VIctory Bogdy zaleca jednorazowe uruchomienie jako administrator polecenia „victory-amd.exe nvprofile”, aby uniknąć zamykania gry z błędem „Device Removed”. Diagnostyka zrobi to za Ciebie.",

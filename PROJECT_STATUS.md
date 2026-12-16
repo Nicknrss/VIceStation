@@ -1,4 +1,9 @@
-# VIceStation — status 3.2.0
+# VIceStation — status 3.2.1
+
+## 3.2.1 (2026-12-15)
+- **VIctory Bogdy pelo git.gtahub.st** (pedido do usuário; o github.com/ByBogdy/victory-bogdy responde 451): `BOGDY_FORGE` em `shared/types.ts`; releases por `fetchForge` (API do Forgejo), com `VICE_STATION_BOGDY_API` agora no formato dessa API. O zip vem em partes `.zip.001`…: `joinZipParts` as une num asset só (`LarpReleaseAsset.parts`), e `installLarp` as baixa em ordem no mesmo arquivo e confere o SHA-256 do zip inteiro (do `SHA256SUMS.txt`, relido a cada consulta). Leituras antigas do github.com são descartadas do cache.
+- **Pronto para jogar depois de instalar** (pedido do usuário: "o VIceStation precisa assumir o lugar do launcher dele"): `finishBogdyInstall` registra a pasta do jogo e cria o settings.ini inicial; `installBogdyRuntimes` instala o Visual C++ x64 se faltar (assinatura da Microsoft conferida, UAC), também antes de abrir. A preparação dos shaders continua na primeira abertura, feita pelo próprio port.
+- Verificado com o site real: V2.4.0 baixada, unida, conferida e instalada numa pasta temporária. **Não testado**: o jogo real aberto pelo VIctory Bogdy e a instalação do Visual C++ num PC sem ele.
 
 ## 3.2.0 (2026-12-15)
 - **XeSS não aparecia** (relato de usuários): a tela e o `validatePatch` usavam só o catálogo do LARP City 1.3.0 em todos os ports. Agora `shared/larp/port-settings.ts` (`settingsFor`, `settingsByKeyFor`, `qualityKeysFor`, `isAdvanced`) dá o catálogo de cada port, e leitura, gravação, recomendação, importação e tela usam o do port instalado. XeSS existe em Vodka Nvidia, Vodka AMD e VIctory Bogdy; LARP City e Clancy não o têm. No VODKA, o componente XeSS é pedido ao get-runtimes quando escolhido. Traduções das opções exclusivas em `src/i18n/locales/port-settings.ts`.

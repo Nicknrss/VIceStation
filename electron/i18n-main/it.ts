@@ -498,4 +498,9 @@ export const it: Record<string, string> = {
   "{v0} nvprofile falhou (código {v1}).": "{v0} nvprofile non è riuscito (codice {v1}).",
   "O victory-amd.exe foi trocado fora do VIceStation, e a versão dele é desconhecida. Reinstale pela página Atualizações.": "victory-amd.exe è stato sostituito fuori da VIceStation e la sua versione è sconosciuta. Reinstalla dalla pagina Aggiornamenti.",
   "stream_budget = {v0} gravado.": "stream_budget = {v0} salvato.",
+  "O site do VIctory Bogdy pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.": "Il sito di VIctory Bogdy ha chiesto di attendere un poco prima di controllare di nuovo. Riprova tra qualche minuto.",
+  "O site do VIctory Bogdy respondeu {v0}.": "Il sito di VIctory Bogdy ha risposto {v0}.",
+  "Resposta inesperada do site do VIctory Bogdy.": "Risposta imprevista dal sito di VIctory Bogdy.",
+  "Tempo esgotado ao consultar o site do VIctory Bogdy.": "Tempo scaduto durante il controllo del sito di VIctory Bogdy.",
+  "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "Visual C++ x64 di Microsoft, necessario per avviare VIctory Bogdy, non è stato installato ({v0}). VIceStation riproverà all'avvio del gioco.",
 };

@@ -737,7 +737,7 @@ export const nl: Record<StringKey, string> = {
   clancyInstallNote: "Na het uitpakken downloadt VIceStation de onderdelen die Clancy gebruikt (Direct3D 12 van Microsoft, FSR van AMD en, met een NVIDIA-kaart, DLSS) rechtstreeks bij elke fabrikant, met gecontroleerde SHA-256 en digitale handtekening.",
   clancyReleasesError: "Kon de Clancy-versies op GitHub niet opvragen: {error}",
   noClancyRelease: "Geen Clancy-versie gevonden.",
-  bogdyReleasesError: "Kon de VIctory Bogdy-versies op GitHub niet opvragen: {error}",
+  bogdyReleasesError: "Kon de VIctory Bogdy-versies op GTAHub niet opvragen: {error}",
   noBogdyRelease: "Geen VIctory Bogdy-versie gevonden.",
   portPromptBogdyTitle: "Je kaart draait ook VIctory Bogdy",
   nvProfileBogdyNote: "NVIDIA-kaart: VIctory Bogdy raadt aan om eenmalig als beheerder \"victory-amd.exe nvprofile\" uit te voeren om de crash met \"Device Removed\" te voorkomen. Probleemoplossing doet dat voor je.",

@@ -498,4 +498,9 @@ export const zhCN: Record<string, string> = {
   "{v0} nvprofile falhou (código {v1}).": "{v0} nvprofile 失败（代码 {v1}）。",
   "O victory-amd.exe foi trocado fora do VIceStation, e a versão dele é desconhecida. Reinstale pela página Atualizações.": "victory-amd.exe 已在 VIceStation 之外被替换，版本未知。请在“更新”页面重新安装。",
   "stream_budget = {v0} gravado.": "已保存 stream_budget = {v0}。",
+  "O site do VIctory Bogdy pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.": "VIctory Bogdy 网站要求稍等一会儿再查询。请过几分钟后再试。",
+  "O site do VIctory Bogdy respondeu {v0}.": "VIctory Bogdy 网站返回了 {v0}。",
+  "Resposta inesperada do site do VIctory Bogdy.": "VIctory Bogdy 网站的响应异常。",
+  "Tempo esgotado ao consultar o site do VIctory Bogdy.": "查询 VIctory Bogdy 网站超时。",
+  "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "VIctory Bogdy 启动所需的 Microsoft Visual C++ x64 未能安装（{v0}）。启动游戏时 VIceStation 会再次尝试。",
 };

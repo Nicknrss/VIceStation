@@ -4,6 +4,7 @@
  * Etapas (nenhuma instalação existente é tocada antes da validação):
  *   1. preparing   — confere a pasta de destino e o espaço livre
  *   2. downloading — baixa o .zip para uma pasta temporária DENTRO da pasta escolhida (mesmo disco)
+ *                    (pacote em partes .zip.001, .002…: baixadas em ordem, direto no mesmo .zip)
  *   3. verifying   — SHA-256 do arquivo = digest publicado pelo GitHub
  *   4. extracting  — tar.exe do Windows (bsdtar; recusa caminhos absolutos e "..")
  *   5. validating  — BUILD.txt: FULL, fabricante esperado, SHA-256 do larp.exe, arquivos obrigatórios
@@ -291,32 +292,39 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
 
     // 2. Download com SHA-256 calculado durante a transferência
     log('info', `Baixando ${asset.name} (${(asset.size / MB).toFixed(0)} MB) para ${staging}`);
-    const res = await fetch(asset.url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow', signal: controller.signal });
-    if (!res.ok || !res.body) return fail(T('Falha no download: o servidor respondeu {v0}.', { v0: res.status }));
-    const total = Number(res.headers.get('content-length')) || asset.size;
+    const sources = asset.parts ?? [{ url: asset.url, size: asset.size }];
+    let total = asset.size;
     const hash = createHash('sha256');
     let received = 0;
     let lastEmit = 0;
-    const meter = new Transform({
-      transform(chunk: Buffer, _enc, cb) {
-        hash.update(chunk);
-        received += chunk.length;
-        const now = Date.now();
-        if (now - lastEmit > 200) {
-          lastEmit = now;
-          onProgress({ phase: 'downloading', received, total });
-        }
-        cb(null, chunk);
-      },
-    });
-    await pipeline(Readable.fromWeb(res.body as unknown as WebReadableStream<Uint8Array>), meter, fs.createWriteStream(zipFile), { signal: controller.signal });
+    for (const [i, source] of sources.entries()) {
+      const res = await fetch(source.url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow', signal: controller.signal });
+      if (!res.ok || !res.body) return fail(T('Falha no download: o servidor respondeu {v0}.', { v0: res.status }));
+      if (!asset.parts) total = Number(res.headers.get('content-length')) || asset.size;
+      const before = received;
+      const meter = new Transform({
+        transform(chunk: Buffer, _enc, cb) {
+          hash.update(chunk);
+          received += chunk.length;
+          const now = Date.now();
+          if (now - lastEmit > 200) {
+            lastEmit = now;
+            onProgress({ phase: 'downloading', received, total });
+          }
+          cb(null, chunk);
+        },
+      });
+      await pipeline(Readable.fromWeb(res.body as unknown as WebReadableStream<Uint8Array>), meter, fs.createWriteStream(zipFile, { flags: i === 0 ? 'w' : 'a' }), { signal: controller.signal });
+      if (asset.parts && received - before !== source.size) return fail(T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.'));
+    }
     onProgress({ phase: 'downloading', received, total });
 
     // 3. Verificação
     onProgress({ phase: 'verifying' });
     const actual = hash.digest('hex');
     if (asset.sha256) {
-      if (actual !== asset.sha256) return fail(T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.'));
+      if (actual !== asset.sha256)
+        return fail(port === 'bogdy' ? T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.') : T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.'));
     } else {
       log('warn', `Release sem digest SHA-256 para ${asset.name}; a integridade será verificada pelo BUILD.txt.`);
     }

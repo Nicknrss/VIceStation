@@ -498,4 +498,9 @@ export const nl: Record<string, string> = {
   "{v0} nvprofile falhou (código {v1}).": "{v0} nvprofile is mislukt (code {v1}).",
   "O victory-amd.exe foi trocado fora do VIceStation, e a versão dele é desconhecida. Reinstale pela página Atualizações.": "victory-amd.exe is buiten VIceStation vervangen, dus de versie is onbekend. Installeer opnieuw via de pagina Updates.",
   "stream_budget = {v0} gravado.": "stream_budget = {v0} opgeslagen.",
+  "O site do VIctory Bogdy pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.": "De VIctory Bogdy-site vroeg om even te wachten voordat opnieuw wordt gecontroleerd. Probeer het over een paar minuten opnieuw.",
+  "O site do VIctory Bogdy respondeu {v0}.": "De VIctory Bogdy-site antwoordde {v0}.",
+  "Resposta inesperada do site do VIctory Bogdy.": "Onverwacht antwoord van de VIctory Bogdy-site.",
+  "Tempo esgotado ao consultar o site do VIctory Bogdy.": "Time-out bij het controleren van de VIctory Bogdy-site.",
+  "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "Microsoft Visual C++ x64, dat VIctory Bogdy nodig heeft om te starten, is niet geïnstalleerd ({v0}). VIceStation probeert het opnieuw wanneer je het spel start.",
 };

@@ -737,7 +737,7 @@ export const ar: Record<StringKey, string> = {
   clancyInstallNote: "بعد الاستخراج، ينزّل VIceStation المكوّنات التي يستخدمها Clancy (Direct3D 12 من Microsoft وFSR من AMD، وDLSS مع بطاقة NVIDIA) مباشرة من كل مصنّع، مع التحقق من SHA-256 والتوقيع الرقمي.",
   clancyReleasesError: "تعذّر الاطلاع على إصدارات Clancy في GitHub: {error}",
   noClancyRelease: "لم يُعثر على أي إصدار من Clancy.",
-  bogdyReleasesError: "تعذّر الاطلاع على إصدارات VIctory Bogdy في GitHub: {error}",
+  bogdyReleasesError: "تعذّر الاطلاع على إصدارات VIctory Bogdy في GTAHub: {error}",
   noBogdyRelease: "لم يُعثر على أي إصدار من VIctory Bogdy.",
   portPromptBogdyTitle: "بطاقتك تشغّل VIctory Bogdy أيضًا",
   nvProfileBogdyNote: "بطاقة NVIDIA: يوصي VIctory Bogdy بتشغيل \"victory-amd.exe nvprofile\" مرة واحدة كمسؤول لتجنّب الإغلاق برسالة \"Device Removed\". يقوم التشخيص بذلك نيابةً عنك.",

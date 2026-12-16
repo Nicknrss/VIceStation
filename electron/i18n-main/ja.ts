@@ -498,4 +498,9 @@ export const ja: Record<string, string> = {
   "{v0} nvprofile falhou (código {v1}).": "{v0} nvprofile が失敗しました（コード {v1}）。",
   "O victory-amd.exe foi trocado fora do VIceStation, e a versão dele é desconhecida. Reinstale pela página Atualizações.": "victory-amd.exe が VIceStation の外で置き換えられたため、バージョンが不明です。「アップデート」から再インストールしてください。",
   "stream_budget = {v0} gravado.": "stream_budget = {v0} を保存しました。",
+  "O site do VIctory Bogdy pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.": "VIctory Bogdy サイトから、再確認する前に少し待つよう求められました。数分後にもう一度お試しください。",
+  "O site do VIctory Bogdy respondeu {v0}.": "VIctory Bogdy サイトから {v0} が返されました。",
+  "Resposta inesperada do site do VIctory Bogdy.": "VIctory Bogdy サイトからの予期しない応答です。",
+  "Tempo esgotado ao consultar o site do VIctory Bogdy.": "VIctory Bogdy サイトの確認がタイムアウトしました。",
+  "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "VIctory Bogdy の起動に必要な Microsoft Visual C++ x64 をインストールできませんでした（{v0}）。ゲームの起動時に VIceStation がもう一度試します。",
 };

@@ -1,5 +1,5 @@
 /**
- * VIctory Bogdy (github.com/ByBogdy/victory-bogdy): derivado do LARP, um pacote só, feito e testado em Radeon.
+ * VIctory Bogdy (git.gtahub.st/ByBogdy/victory-bogdy): derivado do LARP, um pacote só, feito e testado em Radeon.
  * O VIceStation assume o papel do "VIctory-Bogdy-Launcher.exe" e dos scripts PLAY do pacote (v2.4.0), sem
  * depender do PowerShell 7 que eles pedem:
  *
@@ -11,6 +11,8 @@
  *
  * Componentes: Direct3D 12, FSR, XeSS e SDL3 já vêm no pacote. Com placa NVIDIA, o VIceStation baixa o DLSS e o
  * Streamline (geração de quadros DLSS) da NVIDIA, com SHA-256 fixo e assinatura digital conferidos.
+ *
+ * O Visual C++ x64, que o victory-amd.exe usa, é instalado da Microsoft quando falta (o Windows pede administrador).
  *
  * Os ajustes do jogo ficam em data\7952987A\settings.ini (game-settings.ts). As poucas escolhas de abertura que
  * não são ajustes do jogo ficam em vicestation-bogdy.json, na pasta do port.
@@ -102,10 +104,68 @@ async function installStreamline(dir: string, signal?: AbortSignal): Promise<voi
   }
 }
 
-/** Baixa o que falta para placas NVIDIA. Tudo aqui é opcional: uma falha só vira aviso. */
+const VC_REDIST_URL = 'https://aka.ms/vs/17/release/vc_redist.x64.exe';
+const VC_FILES = ['msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'];
+/** Códigos do vc_redist que querem dizer "instalado": 0, 1638 (já há um mais novo) e 3010 (falta reiniciar). */
+const VC_OK = [0, 1638, 3010];
+
+/** Falta alguma biblioteca do Visual C++ x64, tanto na pasta do port quanto no Windows? */
+export function vcRuntimeMissing(dir: string, system = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')): boolean {
+  const missingIn = (d: string) => VC_FILES.some(f => !fs.existsSync(path.join(d, f)));
+  return missingIn(dir) && missingIn(system);
+}
+
+/**
+ * Baixa o instalador da Microsoft e o executa como administrador. A assinatura é conferida com o arquivo aberto
+ * só para leitura, até o fim da execução: ninguém o troca entre a conferência e o uso.
+ */
+async function installVcRuntime(signal?: AbortSignal): Promise<void> {
+  const temp = await fsp.mkdtemp(path.join(os.tmpdir(), 'vicestation-vcredist-'));
+  try {
+    const exe = path.join(temp, 'vc_redist.x64.exe');
+    await download(VC_REDIST_URL, exe, signal);
+    const script = [
+      "$ErrorActionPreference = 'Stop'",
+      '$f = $env:VICESTATION_VCREDIST',
+      "$lock = [IO.File]::Open($f, 'Open', 'Read', 'Read')",
+      'try {',
+      '  $s = Get-AuthenticodeSignature -LiteralPath $f',
+      "  if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { exit 90001 }",
+      "  try { $p = Start-Process -FilePath $f -ArgumentList '/install','/quiet','/norestart' -Verb RunAs -Wait -PassThru } catch { exit 1223 }",
+      '  exit $p.ExitCode',
+      '} finally { $lock.Dispose() }',
+    ].join('\n');
+    const code = await new Promise<number | string>(resolve => {
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+        { windowsHide: true, timeout: 10 * 60000, env: { ...process.env, VICESTATION_VCREDIST: exe } },
+        error => resolve(error ? (error.code ?? '?') : 0),
+      );
+    });
+    if (code === 90001) throw new Error(T('{v0} não tem a assinatura digital de {v1}; nada foi mantido.', { v0: 'vc_redist.x64.exe', v1: 'Microsoft Corporation' }));
+    if (code === 1223) throw new Error(T('A execução como administrador foi cancelada no aviso do Windows.'));
+    if (!VC_OK.includes(code as number)) throw new Error(`vc_redist.x64.exe: ${code}`);
+    log('info', `VIctory Bogdy: Visual C++ x64 instalado (código ${code}).`);
+  } finally {
+    await fsp.rm(temp, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/** Instala o que falta: o Visual C++ x64 e, com placa NVIDIA, DLSS e Streamline. Uma falha só vira aviso. */
 export async function installBogdyRuntimes(dir: string, nvidia: boolean, signal?: AbortSignal): Promise<string[]> {
-  if (process.env.VICE_STATION_TEST_BOGDY_RUNTIMES === 'skip' || !nvidia) return [];
+  if (process.env.VICE_STATION_TEST_BOGDY_RUNTIMES === 'skip') return [];
   const notes: string[] = [];
+  if (vcRuntimeMissing(dir)) {
+    try {
+      await installVcRuntime(signal);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      log('warn', 'VIctory Bogdy: Visual C++ não instalado:', error);
+      notes.push(T('O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.', { v0: error instanceof Error ? error.message : String(error) }));
+    }
+  }
+  if (!nvidia) return notes;
   for (const [id, rel] of DOWNLOADED) {
     if (has(dir, rel)) continue;
     try {
@@ -347,6 +407,19 @@ export async function prepareBogdyLaunch(dir: string, host: BogdyHost): Promise<
   const notes = await installBogdyRuntimes(dir, host.vendor === 'NVIDIA');
   ensureFirstSettings(dir, host);
   return { ok: true, gameDir, note: notes.length ? notes.join(' ') : null, dred: takeHangMarker(dir) };
+}
+
+/**
+ * Logo depois de instalar: a pasta do jogo registrada e o settings.ini da primeira vez acertado para esta placa,
+ * para Jogar abrir direto e Ajustes do jogo já mostrar os valores. Abrir o jogo refaz o que faltar.
+ */
+export function finishBogdyInstall(dir: string, gameExe: string | null, host: BogdyHost): void {
+  try {
+    if (gameExe && fs.existsSync(gameExe)) configureBogdyGameDir(dir, path.dirname(gameExe));
+    ensureFirstSettings(dir, host);
+  } catch (error) {
+    log('warn', 'VIctory Bogdy: preparo depois da instalação incompleto (a abertura tenta de novo):', error);
+  }
 }
 
 /** A pasta do jogo, no arquivo do VIceStation e no que o launcher e os scripts do pacote leem. */

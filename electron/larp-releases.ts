@@ -13,6 +13,9 @@
  *    Um pacote por release: vodka-win64.zip, com o sha256 publicado pelo GitHub ou pelo SHA256SUMS.txt.
  *  - VODKA RDNA (VGLALALA/vodka-rdna, só AMD Radeon): pelas páginas comuns do github.com (sem espelho
  *    próprio até aqui). Um pacote por release: vodka-rdna-win64.zip, na mesma estrutura do VODKA.
+ *  - VIctory Bogdy (ByBogdy/victory-bogdy, qualquer placa DX12 Ultimate): só em git.gtahub.st (API do Forgejo);
+ *    o repositório do github.com saiu do ar em dez/2026. O zip vem em partes (.zip.001, .002…), unidas aqui
+ *    num arquivo só (joinZipParts) com o sha256 do zip inteiro, do SHA256SUMS.txt.
  *
  * A API do GitHub (api.github.com) não é usada: sem login ela limita a 60 consultas por hora.
  *
@@ -28,7 +31,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, VODKA_RDNA_REPO, VODKA_REPO, CLANCY_REPO, BOGDY_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, VODKA_RDNA_REPO, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
 import { T } from './i18n';
 export { compareVersions, coreVersion, pickFull } from '../shared/versions';
 
@@ -39,6 +42,7 @@ interface GhAsset {
   size: number;
   browser_download_url: string;
   digest?: string | null;
+  parts?: { url: string; size: number }[];
 }
 interface GhRelease {
   tag_name: string;
@@ -70,7 +74,7 @@ export function parseAsset(a: GhAsset, port: LarpPort = 'larpcity'): LarpRelease
   }
   if (port === 'bogdy') {
     if (!BOGDY_ASSET_RE.test(a.name)) return null;
-    return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'AMD', kind: 'FULL', port, universal: true };
+    return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'AMD', kind: 'FULL', port, universal: true, ...(a.parts ? { parts: a.parts } : {}) };
   }
   if (port === 'vodka') {
     if (a.name.toLowerCase() !== VODKA_ASSET) return null;
@@ -150,7 +154,8 @@ export function mergeReleases(primary: LarpRelease[], secondary: LarpRelease[]):
  *                            VICE_STATION_LARP_API e sem esta, o VODKA RDNA não é consultado
  *   VICE_STATION_CLANCY_API  páginas no formato do github.com/ka1qux/clancy-larp; com VICE_STATION_LARP_API
  *                            e sem esta, o Clancy não é consultado
- *   VICE_STATION_BOGDY_API   o mesmo para github.com/ByBogdy/victory-bogdy
+ *   VICE_STATION_BOGDY_API   API do Forgejo do VIctory Bogdy (git.gtahub.st); com VICE_STATION_LARP_API e sem
+ *                            esta, o VIctory Bogdy não é consultado
  */
 const trim = (u: string) => u.replace(/\/+$/, '');
 export function repoBase(): string {
@@ -180,11 +185,11 @@ export function clancyBase(): string | null {
 
 export function bogdyBase(): string | null {
   if (process.env.VICE_STATION_BOGDY_API) return trim(process.env.VICE_STATION_BOGDY_API);
-  return process.env.VICE_STATION_LARP_API ? null : `https://github.com/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}`;
+  return process.env.VICE_STATION_LARP_API ? null : BOGDY_FORGE;
 }
 
 export const PORT_PAGES: Record<LarpPort, string> = {
-  bogdy: `https://github.com/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}`,
+  bogdy: `${BOGDY_FORGE}/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}`,
   clancy: `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}`,
   larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}`,
   vodka: `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}`,
@@ -480,11 +485,57 @@ interface ForgeRelease {
   assets: ForgeAsset[] | null;
 }
 
+/**
+ * Junta "x.zip.001", "x.zip.002"… num arquivo só, "x.zip", com as partes em ordem. Com uma parte faltando no
+ * meio (envio pela metade), o pacote não é oferecido. Se o zip inteiro também estiver publicado, vale ele.
+ */
+export function joinZipParts(assets: GhAsset[]): GhAsset[] {
+  const out: GhAsset[] = [];
+  const split = new Map<string, { n: number; asset: GhAsset }[]>();
+  for (const a of assets) {
+    const m = /^(.+\.zip)\.(\d{3})$/i.exec(a.name);
+    if (m) split.set(m[1], [...(split.get(m[1]) ?? []), { n: Number(m[2]), asset: a }]);
+    else out.push(a);
+  }
+  for (const [name, list] of split) {
+    list.sort((a, b) => a.n - b.n);
+    if (out.some(a => a.name.toLowerCase() === name.toLowerCase()) || list.some((p, i) => p.n !== i + 1)) continue;
+    const parts = list.map(p => ({ url: p.asset.browser_download_url, size: p.asset.size }));
+    out.push({ name, size: parts.reduce((t, p) => t + p.size, 0), browser_download_url: parts[0].url, parts });
+  }
+  return out;
+}
+
+/** Mensagens de erro da consulta, com o nome do site consultado. */
+function forgeErrors(port: LarpPort): { busy: () => string; status: (v0: number) => string; unexpected: () => string } {
+  if (port === 'bogdy')
+    return {
+      busy: () => T('O site do VIctory Bogdy pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'),
+      status: v0 => T('O site do VIctory Bogdy respondeu {v0}.', { v0 }),
+      unexpected: () => T('Resposta inesperada do site do VIctory Bogdy.'),
+    };
+  if (port === 'vodka')
+    return {
+      busy: () => T('O site do VODKA pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'),
+      status: v0 => T('O site do VODKA respondeu {v0}.', { v0 }),
+      unexpected: () => T('Resposta inesperada do site do VODKA.'),
+    };
+  return {
+    busy: () => T('O site do LARP City pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'),
+    status: v0 => T('O site do LARP City respondeu {v0}.', { v0 }),
+    unexpected: () => T('Resposta inesperada do site do LARP City.'),
+  };
+}
+
+/** O pacote que interessa numa release do Forgejo, por port. */
+const forgeWanted = (port: LarpPort, name: string) =>
+  port === 'bogdy' ? BOGDY_ASSET_RE.test(name) : port === 'vodka' ? name.toLowerCase() === VODKA_ASSET : ASSET_RE.test(name) && /-FULL\.zip$/i.test(name);
+
 /** Quantas releases a API do Forgejo devolve de uma vez (o máximo padrão do Forgejo é 50). */
 export const FORGE_LIMIT = 50;
 
 /**
- * Releases de um port pela API do Forgejo (LARP City: git.larpcity.xyz; VODKA: espelho git.gtahub.st).
+ * Releases de um port pela API do Forgejo (LARP City: git.larpcity.xyz; VODKA: espelho git.gtahub.st; VIctory Bogdy: git.gtahub.st).
  * O Forgejo não publica o sha256 de cada arquivo: ele vem das notas da release ou, se faltar lá, do
  * SHA256SUMS.txt da própria release (guardado por tag, porque não muda). Sem hash, o pacote ainda é
  * validado pelo BUILD.txt depois de extraído (e o merge com o github.com completa o hash que faltar).
@@ -499,24 +550,25 @@ async function fetchForge(
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
     signal: AbortSignal.timeout(20000),
   });
-  if (port === 'vodka') {
-    if (res.status === 429) throw new Error(T('O site do VODKA pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'));
-    if (!res.ok) throw new Error(T('O site do VODKA respondeu {v0}.', { v0: res.status }));
-  } else {
-    if (res.status === 429) throw new Error(T('O site do LARP City pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'));
-    if (!res.ok) throw new Error(T('O site do LARP City respondeu {v0}.', { v0: res.status }));
-  }
+  const errors = forgeErrors(port);
+  if (res.status === 429) throw new Error(errors.busy());
+  if (!res.ok) throw new Error(errors.status(res.status));
   const list = (await res.json()) as ForgeRelease[];
-  if (!Array.isArray(list)) throw new Error(port === 'vodka' ? T('Resposta inesperada do site do VODKA.') : T('Resposta inesperada do site do LARP City.'));
+  if (!Array.isArray(list)) throw new Error(errors.unexpected());
   const nextSums: Record<string, Record<string, string>> = {};
   const raw: GhRelease[] = [];
   for (const r of list) {
     if (!r || r.draft || typeof r.tag_name !== 'string' || /linux/i.test(r.tag_name)) continue;
-    const assets = r.assets ?? [];
-    const wanted = assets.filter(a => (port === 'vodka' ? a.name.toLowerCase() === VODKA_ASSET : ASSET_RE.test(a.name) && /-FULL\.zip$/i.test(a.name)));
+    const assets: GhAsset[] = port === 'bogdy' ? joinZipParts(r.assets ?? []) : (r.assets ?? []);
+    const wanted = assets.filter(a => forgeWanted(port, a.name));
     if (!wanted.length) continue;
     const hashes = hashesFromText(r.body ?? '');
-    for (const [name, hash] of Object.entries(sums[r.tag_name] ?? {})) if (!hashes.has(name)) hashes.set(name, hash);
+    // VIctory Bogdy: o autor já trocou os arquivos de uma tag publicada; o hash é lido de novo, e o guardado só
+    // vale se o SHA256SUMS.txt não responder.
+    const addKnown = () => {
+      for (const [name, hash] of Object.entries(sums[r.tag_name] ?? {})) if (!hashes.has(name)) hashes.set(name, hash);
+    };
+    if (port !== 'bogdy') addKnown();
     const sumsFile = assets.find(a => /^(SHA256SUMS\.txt|sha256\.txt)$/i.test(a.name));
     if (sumsFile && wanted.some(a => !hashes.has(a.name.toLowerCase()))) {
       try {
@@ -526,6 +578,7 @@ async function fetchForge(
         /* sem o arquivo de hashes: o BUILD.txt ainda valida o pacote */
       }
     }
+    addKnown();
     nextSums[r.tag_name] = Object.fromEntries(wanted.filter(a => hashes.has(a.name.toLowerCase())).map(a => [a.name.toLowerCase(), hashes.get(a.name.toLowerCase())!]));
     raw.push({
       tag_name: r.tag_name,
@@ -537,7 +590,7 @@ async function fetchForge(
       html_url: r.html_url,
       assets: assets.map(a => {
         const h = hashes.get(a.name.toLowerCase());
-        return { name: a.name, size: a.size, browser_download_url: a.browser_download_url, digest: h ? `sha256:${h}` : null };
+        return { name: a.name, size: a.size, browser_download_url: a.browser_download_url, digest: h ? `sha256:${h}` : null, ...(a.parts ? { parts: a.parts } : {}) };
       }),
     });
   }
@@ -559,7 +612,9 @@ interface ReleaseCaches {
   vodkaRdnaWeb?: WebCache;
   /** Páginas do github.com já lidas do Clancy. */
   clancyWeb?: WebCache;
-  /** Páginas do github.com já lidas do VIctory Bogdy. */
+  /** Hashes do SHA256SUMS.txt das releases do VIctory Bogdy, por tag. */
+  bogdySums?: Record<string, Record<string, string>>;
+  /** Até a 3.2.0: páginas do github.com do VIctory Bogdy (o repositório saiu de lá). Descartado. */
   bogdyWeb?: WebCache;
 }
 
@@ -574,7 +629,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     const parsed = JSON.parse(fs.readFileSync(webFile, 'utf8')) as ReleaseCaches & WebCache;
     // Até a 2.0.1 o arquivo era só o cache das páginas do github.com/larpcity/larp, por tag.
     caches =
-      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed || 'vodkaRdnaWeb' in parsed || 'clancyWeb' in parsed || 'bogdyWeb' in parsed
+      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed || 'vodkaRdnaWeb' in parsed || 'clancyWeb' in parsed || 'bogdyWeb' in parsed || 'bogdySums' in parsed
         ? parsed
         : { larpWeb: parsed as WebCache };
   } catch {
@@ -588,6 +643,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   }
   const fromPrevious = (port: LarpPort) => (previous?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port).map(r => ({ ...r, port }));
   const next: ReleaseCaches = { ...caches };
+  delete next.bogdyWeb;
 
   // LARP City: as duas fontes são consultadas (em paralelo) e unidas por tag, com o github.com como fonte
   // principal (a tag repetida baixa de lá; o Forgejo completa releases e hashes que só ele tem). Nenhuma
@@ -668,14 +724,14 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   const clancy = clancyResult.list;
   const clancyError = clancy ? undefined : clancyResult.error;
 
-  // VIctory Bogdy: só o github.com. As tags launcher-v* do mesmo repositório não têm o pacote e saem no filtro.
+  // VIctory Bogdy: só o git.gtahub.st. As tags launcher-v* do mesmo repositório não têm o pacote e saem no filtro.
   const bb = bogdyBase();
   const bogdyResult = bb
     ? await fetchSource(async () => {
-        const r = await fetchGithubWeb(bb, `https://github.com/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}`, caches.bogdyWeb ?? {});
-        next.bogdyWeb = r.next;
+        const r = await fetchForge(bb, caches.bogdySums ?? {}, BOGDY_REPO, 'bogdy');
+        next.bogdySums = r.sums;
         return parseReleases(r.raw, 'bogdy');
-      }, T('Tempo esgotado ao consultar o GitHub.'))
+      }, T('Tempo esgotado ao consultar o site do VIctory Bogdy.'))
     : ({ list: null } as { list: LarpRelease[] | null; error?: string });
   const bogdy = bogdyResult.list;
   const bogdyError = bogdy ? undefined : bogdyResult.error;
@@ -685,7 +741,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     ...(vodka ?? (vb || vfb ? fromPrevious('vodka') : [])),
     ...(vodkaRdna ?? (rb ? fromPrevious('vodka-rdna') : [])),
     ...(clancy ?? (cb ? fromPrevious('clancy') : [])),
-    ...(bogdy ?? (bb ? fromPrevious('bogdy') : [])),
+    ...(bogdy ?? (bb ? fromPrevious('bogdy').filter(r => !r.htmlUrl.startsWith('https://github.com/')) : [])),
   ].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const fresh = !!larp;
   const result: LarpReleasesResult = {

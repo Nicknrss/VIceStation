@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '3.2.0';
+export const APP_VERSION = '3.2.1';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -25,7 +25,8 @@ export const VODKA_RDNA_REPO = { owner: 'VGLALALA', repo: 'vodka-rdna' } as cons
 /** Clancy: compatibilidade derivada do LARP, um pacote só para AMD, NVIDIA e Intel Arc (github.com/ka1qux/clancy-larp). */
 export const CLANCY_REPO = { owner: 'ka1qux', repo: 'clancy-larp' } as const;
 
-/** VIctory Bogdy: derivado do LARP, um pacote só, feito e testado em AMD (github.com/ByBogdy/victory-bogdy). */
+/** VIctory Bogdy: derivado do LARP, um pacote só, feito e testado em AMD (git.gtahub.st/ByBogdy/victory-bogdy, Forgejo; saiu do github.com em dez/2026). */
+export const BOGDY_FORGE = 'https://git.gtahub.st';
 export const BOGDY_REPO = { owner: 'ByBogdy', repo: 'victory-bogdy' } as const;
 
 export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy';
@@ -37,7 +38,7 @@ export const PORT_RELEASES: Record<LarpPort, string> = {
   vodka: `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases`,
   'vodka-rdna': `https://github.com/${VODKA_RDNA_REPO.owner}/${VODKA_RDNA_REPO.repo}/releases`,
   clancy: `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}/releases`,
-  bogdy: `https://github.com/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}/releases`,
+  bogdy: `${BOGDY_FORGE}/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}/releases`,
 };
 export const GAME_EXE = 'Game_Scarlett_Master.exe';
 
@@ -363,6 +364,8 @@ export interface LarpReleaseAsset {
   variant: LarpVariant;
   kind: 'FULL' | 'UPDATE';
   port: LarpPort;
+  /** Pacote publicado em partes (.zip.001, .002…): baixadas em ordem e juntadas; o sha256 e o size são do zip inteiro. */
+  parts?: { url: string; size: number }[];
   /** Pacote único para qualquer placa (Clancy): vale para AMD, NVIDIA e Intel Arc. */
   universal?: boolean;
 }

@@ -179,7 +179,7 @@ export function bogdyBuildTxt(version: string, exeSha256: string, tag?: string):
   return [
     `VIctory Bogdy v${v} - Windows (FULL)`,
     'Port: bogdy',
-    `Source: https://github.com/ByBogdy/victory-bogdy/releases/tag/${tag ?? `v${v}`}`,
+    `Source: https://git.gtahub.st/ByBogdy/victory-bogdy/releases/tag/${tag ?? `v${v}`}`,
     `${BOGDY_EXE} SHA-256: ${exeSha256.toUpperCase()}`,
     'Written by VIceStation: the VIctory Bogdy package has no BUILD.txt of its own (one package for every card).',
     '',

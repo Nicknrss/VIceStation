@@ -15,7 +15,7 @@ import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpda
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
 import { inspectLarp, larpPaths, readPlayLog, writeBogdyBuild, writeClancyBuild, writeOptions, writeVodkaBuild } from './larp';
 import { clancyComponents, clancyPatchToIni, installClancyRuntimes, readClancyLaunch, writeClancyIni } from './clancy';
-import { bogdyComponents, installBogdyRuntimes, readBogdyLaunch, writeBogdyLaunch, type BogdyHost } from './bogdy';
+import { bogdyComponents, installBogdyRuntimes, readBogdyLaunch, finishBogdyInstall, writeBogdyLaunch, type BogdyHost } from './bogdy';
 import { installRuntimes, vodkaComponents } from './vodka';
 import { listSaves, titleDir } from './saves';
 import { readControls, validateControlsPatch, writeControls } from './controls';
@@ -163,6 +163,22 @@ function handle<A extends unknown[], R>(channel: string, fn: (event: IpcMainInvo
   });
 }
 
+/** O que a abertura do VIctory Bogdy precisa saber deste PC. */
+function bogdyHost(): BogdyHost {
+  const info = loadSettings().systemInfo;
+  const gpu = primaryGpu(info?.gpuDetails);
+  const d = screen.getPrimaryDisplay();
+  return {
+    vendor: gpu?.vendor ?? null,
+    gpuName: gpu?.name ?? null,
+    vramGB: gpu?.vramGB ?? null,
+    ramGB: info?.ramGB ?? null,
+    logicalCores: info?.logicalCores ?? null,
+    hybrid: isHybrid(info?.gpuDetails),
+    display: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) },
+  };
+}
+
 function registerIpc(): void {
   handle('app:info', (): AppInfo => ({
     version: APP_VERSION,
@@ -224,21 +240,6 @@ function registerIpc(): void {
   const releasesCache = () => path.join(app.getPath('userData'), 'larp-releases.json');
   /** Há placa NVIDIA neste PC (o DLSS do Clancy só serve nela). */
   const hasNvidia = () => primaryGpu(loadSettings().systemInfo?.gpuDetails)?.vendor === 'NVIDIA';
-  /** O que a abertura do VIctory Bogdy precisa saber deste PC. */
-  const bogdyHost = (): BogdyHost => {
-    const info = loadSettings().systemInfo;
-    const gpu = primaryGpu(info?.gpuDetails);
-    const d = screen.getPrimaryDisplay();
-    return {
-      vendor: gpu?.vendor ?? null,
-      gpuName: gpu?.name ?? null,
-      vramGB: gpu?.vramGB ?? null,
-      ramGB: info?.ramGB ?? null,
-      logicalCores: info?.logicalCores ?? null,
-      hybrid: isHybrid(info?.gpuDetails),
-      display: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) },
-    };
-  };
   /** Junta à inspeção a lista de componentes de terceiros do port (o que Meu jogo mostra). */
   const withComponents = (info: LarpInfo): LarpInfo => {
     const port = info.build?.port ?? larpPaths(info.dir).port;
@@ -317,6 +318,7 @@ function registerIpc(): void {
       const newest = pickFull(releases.releases, asset.variant, s.includePrereleases, asset.port);
       const older = !!newest && compareVersions(newest.release.tag, release.tag) > 0;
       updateSettings({ larpDir: result.larpDir, larpHoldVersion: older ? release.tag : null, larpPort: asset.port });
+      if (asset.port === 'bogdy') finishBogdyInstall(result.larpDir, s.gameExePath, bogdyHost());
       if (older) log('info', `Versão anterior do LARP instalada a pedido (${release.tag}); atualizações paradas nela até o usuário liberar.`);
       if (larpUpdateDeps) void runAutoUpdate(larpUpdateDeps);
     }
@@ -350,7 +352,7 @@ function registerIpc(): void {
   handle('app-update:install', () => installUpdate());
   handle('app-update:update-and-restart', () => updateAndRestart(async () => (await getStatus()).running));
   handle('shell:open-external', async (_e, url: unknown) => {
-    // Só links do GitHub dos dois projetos e dos sites próprios deles (Forgejo do LARP City e espelho do VODKA).
+    // Só links do GitHub dos dois projetos e dos sites próprios deles (Forgejo do LARP City, do VIctory Bogdy e espelho do VODKA).
     const allowed = [
       `https://github.com/${APP_REPO.owner}/${APP_REPO.repo}`,
       `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`,
@@ -1246,7 +1248,10 @@ if (!app.requestSingleInstanceLock()) {
         return chosenVariant(s.systemInfo?.gpuDetails, s.larpBuildVendor);
       },
       gameRunning: async () => (await getStatus()).running,
-      onInstalled: larpDir => updateSettings({ larpDir }),
+      onInstalled: larpDir => {
+        const s = updateSettings({ larpDir });
+        if (larpPaths(larpDir).port === 'bogdy') finishBogdyInstall(larpDir, s.gameExePath, bogdyHost());
+      },
       onState: s => {
         mainWindow?.webContents.send('larp:auto-update', s);
         if (s.status === 'available' && s.version) notifyUpdate(`larp:${s.version}`, T('Nova atualização do LARP City encontrada'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: s.version }));

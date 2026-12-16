@@ -737,7 +737,7 @@ export const ko: Record<StringKey, string> = {
   clancyInstallNote: "압축을 푼 뒤 VIceStation이 Clancy가 쓰는 구성 요소(Microsoft Direct3D 12, AMD FSR, NVIDIA 카드라면 DLSS)를 각 제조사에서 직접 내려받고 SHA-256과 디지털 서명을 확인합니다.",
   clancyReleasesError: "GitHub에서 Clancy 버전을 확인할 수 없습니다: {error}",
   noClancyRelease: "Clancy 버전을 찾지 못했습니다.",
-  bogdyReleasesError: "GitHub에서 VIctory Bogdy 버전을 확인할 수 없습니다: {error}",
+  bogdyReleasesError: "GTAHub에서 VIctory Bogdy 버전을 확인할 수 없습니다: {error}",
   noBogdyRelease: "VIctory Bogdy 버전을 찾지 못했습니다.",
   portPromptBogdyTitle: "이 카드에서 VIctory Bogdy도 실행됩니다",
   nvProfileBogdyNote: "NVIDIA 카드: \"Device Removed\" 종료를 막으려면 VIctory Bogdy는 관리자 권한으로 \"victory-amd.exe nvprofile\"을 한 번 실행하도록 권장합니다. 문제 해결에서 대신 실행할 수 있습니다.",

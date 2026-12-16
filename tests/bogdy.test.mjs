@@ -1,5 +1,5 @@
 /**
- * VIctory Bogdy (github.com/ByBogdy/victory-bogdy) e os ajustes do jogo por port (XeSS e companhia):
+ * VIctory Bogdy (git.gtahub.st/ByBogdy/victory-bogdy) e os ajustes do jogo por port (XeSS e companhia):
  *  - regras de placa, pacote universal e releases (as tags launcher-v* do repositório ficam de fora);
  *  - pasta reconhecida pelo victory-amd.exe, BUILD.txt próprio, integridade pelo build-info.json do pacote;
  *  - abertura direta do victory-amd.exe, com o ambiente que o launcher e os scripts PLAY do pacote montam;
@@ -82,6 +82,16 @@ describe('VIctory Bogdy: placa e pacote', () => {
     const list = releasesMod.parseReleases([{ tag_name: 'v2.4.0', name: 'v2.4.0', draft: false, prerelease: false, published_at: '2026-12-10T00:00:00Z', body: '', html_url: 'u', assets: [asset(PACKAGE)] }], 'bogdy');
     for (const v of ['AMD', 'NVIDIA', 'Intel']) assert.equal(versions.pickFull(list, v, false, 'bogdy')?.asset.name, PACKAGE, v);
   });
+
+  test('zip em partes: unidas em ordem num pacote só; com uma parte faltando no meio, não é oferecido', () => {
+    const part = n => ({ name: `${PACKAGE}.00${n}`, size: n * 10, browser_download_url: `https://x/${n}` });
+    const joined = releasesMod.joinZipParts([part(2), { name: 'LICENSE', size: 1, browser_download_url: 'https://x/l' }, part(1), part(3)]).find(a => a.name === PACKAGE);
+    assert.deepEqual([joined.size, joined.parts], [60, [1, 2, 3].map(n => ({ url: `https://x/${n}`, size: n * 10 }))]);
+    assert.deepEqual(releasesMod.joinZipParts([part(1), part(3)]), []);
+    assert.deepEqual(releasesMod.joinZipParts([part(2), part(3)]), []);
+    const whole = { name: PACKAGE, size: 5, browser_download_url: 'https://x/z' };
+    assert.deepEqual(releasesMod.joinZipParts([part(1), whole]), [whole]);
+  });
 });
 
 describe('VIctory Bogdy: pasta e abertura', () => {
@@ -160,6 +170,21 @@ describe('VIctory Bogdy: pasta e abertura', () => {
     fs.writeFileSync(iniOf(dir), 'meu');
     bogdyMod.ensureFirstSettings(dir, HOST);
     assert.equal(fs.readFileSync(iniOf(dir), 'utf8'), 'meu');
+  });
+
+  test('depois de instalar: pasta do jogo e ajustes iniciais prontos; Visual C++ procurado na pasta e no Windows', () => {
+    const dir = makeFakeBogdy(tempDir('bogdy-ready'));
+    const game = gameFolder();
+    bogdyMod.finishBogdyInstall(dir, path.join(game, 'game_scarlett_master.exe'), HOST);
+    for (const f of ['game-dir.txt', 'game-folder.txt']) assert.equal(fs.readFileSync(path.join(dir, f), 'utf8'), game, f);
+    assert.equal(fs.readFileSync(iniOf(dir), 'utf8'), DEFAULTS);
+    const other = makeFakeBogdy(tempDir('bogdy-ready2'));
+    bogdyMod.finishBogdyInstall(other, null, HOST);
+    assert.ok(!fs.existsSync(path.join(other, 'game-dir.txt')) && fs.existsSync(iniOf(other)));
+    const system = tempDir('sys32');
+    assert.equal(bogdyMod.vcRuntimeMissing(dir, system), true);
+    for (const f of ['msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll']) fs.writeFileSync(path.join(system, f), '');
+    assert.equal(bogdyMod.vcRuntimeMissing(dir, system), false);
   });
 
   test('travamento da placa: a abertura seguinte liga o DRED uma vez só', async () => {
@@ -251,7 +276,7 @@ describe('ajustes do jogo por port', () => {
   });
 });
 
-// ---------- github.com local ----------
+// ---------- github.com e git.gtahub.st locais ----------
 let server;
 let base;
 const files = new Map();
@@ -262,7 +287,10 @@ before(async () => {
   const work = makeFakeBogdy(tempDir('bz'));
   const zip = path.join(tempDir('bzo'), PACKAGE);
   execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-cf', zip, '-C', work, '.']);
-  files.set(PACKAGE, fs.readFileSync(zip));
+  const whole = fs.readFileSync(zip);
+  const cut = Math.ceil(whole.length / 3);
+  for (let i = 0; i < 3; i++) files.set(`${PACKAGE}.00${i + 1}`, whole.subarray(i * cut, (i + 1) * cut));
+  files.set('SHA256SUMS.txt', Buffer.from(`${sha256(whole)}  ${PACKAGE}\n${'c'.repeat(64)}  victory-amd.exe\n`));
   files.set('VIctory-Bogdy-Launcher.exe', Buffer.from('launcher'));
   server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
@@ -270,10 +298,12 @@ before(async () => {
       const f = files.get(decodeURIComponent(url.split('/').pop()));
       return f ? res.writeHead(200, { 'Content-Length': f.length }).end(f) : res.writeHead(404).end();
     }
-    for (const [prefix, list] of [['/larpgh', larpReleases], ['/bogdy', bogdyReleases]]) {
-      if (!url.startsWith(`${prefix}/`)) continue;
-      req.url = req.url.slice(prefix.length);
-      if (serveGithubWeb(req, res, list)) return;
+    if (url === '/bogdy/api/v1/repos/ByBogdy/victory-bogdy/releases') {
+      return bogdyReleases ? res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(bogdyReleases)) : res.writeHead(503).end();
+    }
+    if (url.startsWith('/larpgh/')) {
+      req.url = req.url.slice('/larpgh'.length);
+      if (serveGithubWeb(req, res, larpReleases)) return;
     }
     res.writeHead(404).end();
   });
@@ -281,9 +311,12 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
   const asset = name => ({ name, size: files.get(name).length, browser_download_url: `${base}/dl/releases/download/v/${name}`, digest: `sha256:${sha256(files.get(name))}` });
   larpReleases = [{ tag_name: 'v9.9.9', name: 'v9.9.9', draft: false, prerelease: false, published_at: '2026-12-09T00:00:00Z', body: '', assets: [asset('larp-v9.9.9-windows-FULL.zip')] }];
+  // Como a API do Forgejo: sem digest; o hash do zip inteiro só está no SHA256SUMS.txt.
+  const forge = name => ({ ...asset(name), digest: undefined });
+  const page = tag => `https://git.gtahub.st/ByBogdy/victory-bogdy/releases/tag/${tag}`;
   bogdyReleases = [
-    { tag_name: 'launcher-v1.2.0', name: 'Launcher', draft: false, prerelease: false, published_at: '2026-12-13T00:00:00Z', body: '', assets: [asset('VIctory-Bogdy-Launcher.exe')] },
-    { tag_name: 'v2.4.0', name: 'v2.4.0', draft: false, prerelease: false, published_at: '2026-12-12T00:00:00Z', body: 'notes', assets: [asset(PACKAGE)] },
+    { tag_name: 'launcher-v1.7.1', name: 'Launcher', draft: false, prerelease: false, published_at: '2026-12-16T00:56:42Z', body: '', html_url: page('launcher-v1.7.1'), assets: [forge('VIctory-Bogdy-Launcher.exe')] },
+    { tag_name: 'v2.4.0', name: 'v2.4.0', draft: false, prerelease: false, published_at: '2026-12-16T00:20:04Z', body: `SHA-256 (ZIP): ${'d'.repeat(64)}`, html_url: page('v2.4.0'), assets: ['SHA256SUMS.txt', `${PACKAGE}.002`, `${PACKAGE}.001`, `${PACKAGE}.003`].map(forge) },
   ];
 });
 after(() => server?.close());
@@ -311,13 +344,32 @@ function prepared(name, gpuDetails, larpDir, extra = {}) {
 describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
   const env = () => ({ VICE_STATION_LARP_API: `${base}/larpgh`, VICE_STATION_BOGDY_API: `${base}/bogdy`, VICE_STATION_TEST_BOGDY_RUNTIMES: 'skip' });
 
-  test('releases pelas páginas do github.com, sem as do launcher', async () => {
+  test('releases pelo git.gtahub.st: partes unidas, hash do SHA256SUMS.txt, sem as do launcher; fora do ar, vale a última leitura', async () => {
     const saved = { ...process.env };
     Object.assign(process.env, env());
     try {
-      const r = await releasesMod.fetchReleases(path.join(tempDir('brel'), 'larp-releases.json'));
+      const cache = path.join(tempDir('brel'), 'larp-releases.json');
+      const r = await releasesMod.fetchReleases(cache);
       assert.equal(r.bogdyError, undefined);
       assert.deepEqual(r.releases.filter(x => x.port === 'bogdy').map(x => [x.tag, x.assets.map(a => a.name)]), [['v2.4.0', [PACKAGE]]]);
+      const asset = r.releases.find(x => x.port === 'bogdy').assets[0];
+      const whole = Buffer.concat([1, 2, 3].map(n => files.get(`${PACKAGE}.00${n}`)));
+      assert.deepEqual([asset.sha256, asset.size, asset.parts.length], [sha256(whole), whole.length, 3]);
+
+      const online = bogdyReleases;
+      bogdyReleases = null;
+      try {
+        const off = await releasesMod.fetchReleases(cache);
+        assert.match(off.bogdyError, /VIctory Bogdy respondeu 503/);
+        assert.equal(off.releases.filter(x => x.port === 'bogdy').length, 1);
+        // Leitura antiga do github.com (até a 3.2.0): os endereços não existem mais e não são oferecidos.
+        const old = JSON.parse(fs.readFileSync(cache, 'utf8'));
+        for (const x of old.releases) if (x.port === 'bogdy') x.htmlUrl = 'https://github.com/ByBogdy/victory-bogdy/releases/tag/v2.4.0';
+        fs.writeFileSync(cache, JSON.stringify(old));
+        assert.equal((await releasesMod.fetchReleases(cache)).releases.filter(x => x.port === 'bogdy').length, 0);
+      } finally {
+        bogdyReleases = online;
+      }
     } finally {
       for (const k of Object.keys(env())) {
         if (saved[k] === undefined) delete process.env[k];
@@ -358,6 +410,9 @@ describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
       assert.equal(readSettings(dir).larpPort, 'bogdy');
       assert.match(fs.readFileSync(path.join(bogdyDir, 'BUILD.txt'), 'utf8'), /^VIctory Bogdy v2\.4\.0 - Windows \(FULL\)/);
       assert.equal(fs.readFileSync(path.join(bogdyDir, 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'utf8'), 'meu save');
+      // Pronto para jogar: pasta do jogo registrada e ajustes iniciais criados, sem abrir o jogo antes.
+      assert.equal(fs.readFileSync(path.join(bogdyDir, 'game-folder.txt'), 'utf8'), path.dirname(readSettings(dir).gameExePath));
+      assert.match(fs.readFileSync(iniOf(bogdyDir), 'utf8'), /frame_generator = xess/);
       assert.deepEqual(fs.readdirSync(parent).sort(), ['Larp AMD', 'VIctory Bogdy'], 'sem temporários');
 
       await navigate(page, 'game', 'Meu jogo');

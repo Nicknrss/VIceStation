@@ -737,7 +737,7 @@ export const de: Record<StringKey, string> = {
   clancyInstallNote: "Nach dem Entpacken lädt VIceStation die Komponenten, die Clancy nutzt (Microsoft Direct3D 12, AMD FSR und mit NVIDIA-Karte DLSS), direkt vom jeweiligen Hersteller, mit geprüftem SHA-256 und digitaler Signatur.",
   clancyReleasesError: "Die Clancy-Versionen auf GitHub konnten nicht abgerufen werden: {error}",
   noClancyRelease: "Keine Clancy-Version gefunden.",
-  bogdyReleasesError: "Die VIctory Bogdy-Versionen auf GitHub konnten nicht abgerufen werden: {error}",
+  bogdyReleasesError: "Die VIctory Bogdy-Versionen auf GTAHub konnten nicht abgerufen werden: {error}",
   noBogdyRelease: "Keine VIctory Bogdy-Version gefunden.",
   portPromptBogdyTitle: "Deine Karte kann auch VIctory Bogdy ausführen",
   nvProfileBogdyNote: "NVIDIA-Karte: VIctory Bogdy empfiehlt, einmal als Administrator „victory-amd.exe nvprofile“ auszuführen, um den Absturz mit „Device Removed“ zu vermeiden. Die Fehlerbehebung erledigt das für dich.",

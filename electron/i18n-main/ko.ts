@@ -498,4 +498,9 @@ export const ko: Record<string, string> = {
   "{v0} nvprofile falhou (código {v1}).": "{v0} nvprofile 실패(코드 {v1}).",
   "O victory-amd.exe foi trocado fora do VIceStation, e a versão dele é desconhecida. Reinstale pela página Atualizações.": "victory-amd.exe가 VIceStation 밖에서 교체되어 버전을 알 수 없습니다. 업데이트 페이지에서 다시 설치하세요.",
   "stream_budget = {v0} gravado.": "stream_budget = {v0}을(를) 저장했습니다.",
+  "O site do VIctory Bogdy pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.": "VIctory Bogdy 사이트에서 다시 확인하기 전에 잠시 기다려 달라고 합니다. 몇 분 후에 다시 시도하세요.",
+  "O site do VIctory Bogdy respondeu {v0}.": "VIctory Bogdy 사이트가 {v0} 응답을 반환했습니다.",
+  "Resposta inesperada do site do VIctory Bogdy.": "VIctory Bogdy 사이트의 예상치 못한 응답입니다.",
+  "Tempo esgotado ao consultar o site do VIctory Bogdy.": "VIctory Bogdy 사이트 확인 시간이 초과되었습니다.",
+  "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "VIctory Bogdy 실행에 필요한 Microsoft Visual C++ x64가 설치되지 않았습니다({v0}). 게임을 시작할 때 VIceStation이 다시 시도합니다.",
 };

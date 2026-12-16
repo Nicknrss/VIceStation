@@ -737,7 +737,7 @@ export const tr: Record<StringKey, string> = {
   clancyInstallNote: "Çıkarmanın ardından VIceStation, Clancy'nin kullandığı bileşenleri (Microsoft Direct3D 12, AMD FSR ve NVIDIA kartla DLSS) doğrudan her üreticiden indirir; SHA-256 ve dijital imza kontrol edilir.",
   clancyReleasesError: "GitHub'da Clancy sürümleri sorgulanamadı: {error}",
   noClancyRelease: "Hiç Clancy sürümü bulunamadı.",
-  bogdyReleasesError: "GitHub'da VIctory Bogdy sürümleri sorgulanamadı: {error}",
+  bogdyReleasesError: "GTAHub'da VIctory Bogdy sürümleri sorgulanamadı: {error}",
   noBogdyRelease: "Hiç VIctory Bogdy sürümü bulunamadı.",
   portPromptBogdyTitle: "Kartın VIctory Bogdy'yi de çalıştırabilir",
   nvProfileBogdyNote: "NVIDIA kart: \"Device Removed\" kapanmasını önlemek için VIctory Bogdy, \"victory-amd.exe nvprofile\" komutunun bir kez yönetici olarak çalıştırılmasını önerir. Sorun Giderme bunu senin için yapar.",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.1 (2026-12-15)
+
+Hotfix: this version only fixes VIctory Bogdy. Nothing else changed since 3.2.0.
+
+### Fixed
+- **VIctory Bogdy can be installed again.** Its GitHub repository is no longer available, so 3.2.0 could not find or download it. VIceStation now gets it from the port's official repository at [git.gtahub.st](https://git.gtahub.st/ByBogdy/victory-bogdy/releases), where the package is published in several parts: it downloads them, joins them and checks the SHA-256 of the whole package before extracting anything.
+- **VIctory Bogdy is ready to play after Download and install**, without the port's own launcher: your game folder is registered and the first settings for your card and screen are created right away. If Microsoft's Visual C++ runtime is missing, VIceStation downloads Microsoft's installer, checks its signature and installs it (Windows asks for permission). The port still prepares its shaders the first time you play, which can take a while.
+
 ## 3.2.0 (2026-12-15)
 
 ### Added

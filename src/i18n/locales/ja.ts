@@ -737,7 +737,7 @@ export const ja: Record<StringKey, string> = {
   clancyInstallNote: "展開後、VIceStation は Clancy が使うコンポーネント(Microsoft の Direct3D 12、AMD の FSR、NVIDIA カードでは DLSS)を各メーカーから直接ダウンロードし、SHA-256 とデジタル署名を確認します。",
   clancyReleasesError: "GitHub で Clancy のバージョンを確認できませんでした: {error}",
   noClancyRelease: "Clancy のバージョンが見つかりませんでした。",
-  bogdyReleasesError: "GitHub で VIctory Bogdy のバージョンを確認できませんでした: {error}",
+  bogdyReleasesError: "GTAHub で VIctory Bogdy のバージョンを確認できませんでした: {error}",
   noBogdyRelease: "VIctory Bogdy のバージョンが見つかりませんでした。",
   portPromptBogdyTitle: "このカードでは VIctory Bogdy も動きます",
   nvProfileBogdyNote: "NVIDIA カード: 「Device Removed」による終了を防ぐため、VIctory Bogdy は管理者として「victory-amd.exe nvprofile」を一度実行することを推奨しています。トラブルシューティングで実行できます。",

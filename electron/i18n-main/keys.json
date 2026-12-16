@@ -491,5 +491,10 @@
 "NVIDIA: grave o shader heap de 2 GB no perfil do driver com \"victory-amd.exe nvprofile\". O VIceStation faz isso num PowerShell de administrador.",
 "{v0} nvprofile falhou (código {v1}).",
 "O victory-amd.exe foi trocado fora do VIceStation, e a versão dele é desconhecida. Reinstale pela página Atualizações.",
-"stream_budget = {v0} gravado."
+"stream_budget = {v0} gravado.",
+"O site do VIctory Bogdy pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.",
+"O site do VIctory Bogdy respondeu {v0}.",
+"Resposta inesperada do site do VIctory Bogdy.",
+"Tempo esgotado ao consultar o site do VIctory Bogdy.",
+"O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo."
 ]
