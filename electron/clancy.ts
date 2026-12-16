@@ -24,14 +24,12 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { Readable, Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { promisify } from 'node:util';
 import type { ClancyLaunchOptions, PortComponent, Profile } from '../shared/types';
 import { readGameSettings } from './game-settings';
 import { larpPaths } from './larp';
 import { log } from './logger';
+import { fetchToFile } from './net-download';
 import { T } from './i18n';
 
 const execFileAsync = promisify(execFile);
@@ -86,20 +84,9 @@ export function agilityVersion(dir: string): string {
   }
 }
 
-const USER_AGENT = 'VIceStation';
-
 export async function download(url: string, to: string, signal?: AbortSignal): Promise<string> {
-  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow', signal: signal ?? AbortSignal.timeout(10 * 60000) });
-  if (!res.ok || !res.body) throw new Error(T('Falha no download: o servidor respondeu {v0}.', { v0: res.status }));
-  const hash = createHash('sha256');
-  const meter = new Transform({
-    transform(chunk: Buffer, _enc, cb) {
-      hash.update(chunk);
-      cb(null, chunk);
-    },
-  });
-  await pipeline(Readable.fromWeb(res.body as unknown as WebReadableStream<Uint8Array>), meter, fs.createWriteStream(to), ...(signal ? [{ signal }] : []));
-  return hash.digest('hex').toUpperCase();
+  await fetchToFile(url, to, { signal: signal ?? AbortSignal.timeout(10 * 60000) });
+  return sha256Of(to);
 }
 
 export async function sha256Of(file: string): Promise<string> {

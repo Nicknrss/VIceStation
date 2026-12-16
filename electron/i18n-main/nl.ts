@@ -247,6 +247,7 @@ export const nl: Record<string, string> = {
   "A pasta de instalação não existe.": "De installatiemap bestaat niet.",
   "Já existe uma pasta \"{v0}\" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.": "Er staat al een map \"{v0}\" in {v1} die geen LARP City-installatie is. Kies een andere map of geef die een andere naam.",
   "Espaço insuficiente em {v0}: livres {v1} GB, necessários cerca de {v2} GB.": "Onvoldoende ruimte in {v0}: {v1} GB vrij, ongeveer {v2} GB nodig.",
+  "Não foi possível baixar de {v0}, mesmo tentando várias vezes ({v1}). O seu provedor, o DNS, o antivírus ou uma VPN pode estar bloqueando esse endereço. Troque o DNS do Windows para 1.1.1.1 ou tente por outra rede e baixe de novo.": "Downloaden van {v0} is ook na meerdere pogingen niet gelukt ({v1}). Je internetprovider, DNS, antivirus of een VPN blokkeert dit adres mogelijk. Zet de DNS van Windows op 1.1.1.1 of probeer een ander netwerk en download opnieuw.",
   "Falha no download: o servidor respondeu {v0}.": "Downloaden mislukt: de server antwoordde {v0}.",
   "O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.": "Het gedownloade bestand is beschadigd: de SHA-256 komt niet overeen met die op GitHub. Er is niets geïnstalleerd.",
   "Espaço insuficiente para extrair: são necessários {v0} GB livres.": "Onvoldoende ruimte om uit te pakken: {v0} GB vrij nodig.",

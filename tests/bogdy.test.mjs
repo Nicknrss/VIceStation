@@ -282,6 +282,7 @@ let base;
 const files = new Map();
 let larpReleases = [];
 let bogdyReleases = [];
+let part2Calls = 0;
 before(async () => {
   files.set('larp-v9.9.9-windows-FULL.zip', makeFakeLarpZip(path.join(tempDir('lz'), 'l.zip'), { vendor: 'NVIDIA', version: '9.9.9' }));
   const work = makeFakeBogdy(tempDir('bz'));
@@ -296,6 +297,8 @@ before(async () => {
     const url = req.url.split('?')[0];
     if (url.startsWith('/dl/')) {
       const f = files.get(decodeURIComponent(url.split('/').pop()));
+      // Rede ruim: a 1ª conexão da parte 2 é derrubada e a 2ª (a do Chromium) tem de dar conta da instalação.
+      if (f && url.endsWith('.002') && ++part2Calls === 1) return req.socket.destroy();
       return f ? res.writeHead(200, { 'Content-Length': f.length }).end(f) : res.writeHead(404).end();
     }
     if (url === '/bogdy/api/v1/repos/ByBogdy/victory-bogdy/releases') {
@@ -435,6 +438,7 @@ describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
       await page.waitForSelector('[data-testid="ctl-prompts"]');
       assert.equal(await page.locator('[data-testid="ctl-tab-dualsense"]').count(), 0);
       assert.equal(await page.locator('[data-testid="ctl-mode"]').count(), 0);
+      assert.ok(part2Calls >= 2, 'a parte derrubada foi pedida de novo');
       assert.deepEqual(errors, [], errors.join('\n'));
     } finally {
       await safeClose(app);

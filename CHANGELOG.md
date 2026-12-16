@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3.1 (2026-12-16)
+
+Hotfix: this version only fixes downloads. Nothing else changed since 3.3.0.
+
+### Fixed
+- **"Installation failed: fetch failed" when downloading VIctory Bogdy.** A single connection failure used to cancel the whole download. VIceStation now tries again on its own and continues from where it stopped, and also tries through Windows' own proxy and certificates. This applies to every port and to the components they need.
+- **If the download still can't get through, VIceStation says why**: which server did not answer, the reason, and what to try. VIctory Bogdy's files are served from `lucia.st`, a different address from the one that lists the versions, so a provider, DNS or antivirus that blocks only that address lets you see the version but not download it.
+
 ## 3.3.0 (2026-12-16)
 
 ### Added

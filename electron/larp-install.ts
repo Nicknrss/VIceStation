@@ -22,23 +22,20 @@
  * "runtimes" baixa Direct3D 12, FSR e (com NVIDIA) DLSS das fontes oficiais, como o Clancy Launcher faz.
  */
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { Readable, Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
-import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { InstallProgress, InstallResult, LarpPort, LarpReleaseAsset, LarpVariant } from '../shared/types';
 import { applyOptions, clancyVersionOf, BOGDY_EXE, inspectLarp, larpPaths, parseOptions, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
 import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
 import { carryViceMenu } from './vicemenu';
 import { installBogdyRuntimes } from './bogdy';
-import { installClancyRuntimes } from './clancy';
+import { installClancyRuntimes, sha256Of } from './clancy';
 import { pruneBackups, slimPrevious } from './larp-backups';
-import { coreVersion, USER_AGENT } from './larp-releases';
+import { coreVersion } from './larp-releases';
 import { log } from './logger';
+import { fetchToFile } from './net-download';
 
 import { T } from './i18n';
 import { renameLarpDir } from './larp-locks';
@@ -297,38 +294,35 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     }
     await fsp.mkdir(extractDir, { recursive: true });
 
-    // 2. Download com SHA-256 calculado durante a transferência
+    // 2. Download (retoma depois de uma queda; o SHA-256 é calculado no arquivo pronto)
     log('info', `Baixando ${asset.name} (${(asset.size / MB).toFixed(0)} MB) para ${staging}`);
     const sources = asset.parts ?? [{ url: asset.url, size: asset.size }];
     let total = asset.size;
-    const hash = createHash('sha256');
     let received = 0;
     let lastEmit = 0;
     for (const [i, source] of sources.entries()) {
-      const res = await fetch(source.url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow', signal: controller.signal });
-      if (!res.ok || !res.body) return fail(T('Falha no download: o servidor respondeu {v0}.', { v0: res.status }));
-      if (!asset.parts) total = Number(res.headers.get('content-length')) || asset.size;
       const before = received;
-      const meter = new Transform({
-        transform(chunk: Buffer, _enc, cb) {
-          hash.update(chunk);
-          received += chunk.length;
+      const got = await fetchToFile(source.url, zipFile, {
+        signal: controller.signal,
+        append: i > 0,
+        onProgress(bytes, size) {
+          received = before + bytes;
+          if (!asset.parts) total = size ?? asset.size;
           const now = Date.now();
           if (now - lastEmit > 200) {
             lastEmit = now;
             onProgress({ phase: 'downloading', received, total });
           }
-          cb(null, chunk);
         },
       });
-      await pipeline(Readable.fromWeb(res.body as unknown as WebReadableStream<Uint8Array>), meter, fs.createWriteStream(zipFile, { flags: i === 0 ? 'w' : 'a' }), { signal: controller.signal });
-      if (asset.parts && received - before !== source.size) return fail(T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.'));
+      received = before + got;
+      if (asset.parts && got !== source.size) return fail(T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.'));
     }
     onProgress({ phase: 'downloading', received, total });
 
     // 3. Verificação
     onProgress({ phase: 'verifying' });
-    const actual = hash.digest('hex');
+    const actual = (await sha256Of(zipFile)).toLowerCase();
     if (asset.sha256) {
       if (actual !== asset.sha256)
         return fail(port === 'bogdy' ? T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.') : T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.'));

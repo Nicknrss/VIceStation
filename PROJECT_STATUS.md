@@ -1,4 +1,9 @@
-# VIceStation — status 3.3.0
+# VIceStation — status 3.3.1
+
+## 3.3.1 (2026-12-16)
+- **"Falha na instalação: fetch failed" no VIctory Bogdy** (relato de usuários): `installLarp` e `download` (componentes) faziam um `fetch` só; qualquer falha de conexão numa das 4 partes cancelava tudo e a causa não aparecia. Agora os dois usam `electron/net-download.ts` (`fetchToFile`): até 6 falhas seguidas sem progresso, retomada por `Range`, rodízio entre o fetch do Node e o `net.fetch` do Chromium (proxy e certificados do Windows), causa no log e mensagem com o servidor que falhou. O SHA-256 passou a ser calculado no arquivo pronto.
+- O `git.gtahub.st` redireciona os arquivos para o `lucia.st`: quem tem só esse domínio bloqueado vê a versão, mas não baixa.
+- **Não confirmado**: o motivo exato no PC de quem relatou (faltam os logs). Se for bloqueio do domínio, a 3.3.1 explica, mas não contorna.
 
 ## 3.3.0 (2026-12-16)
 - **VIceMenu em todos os ports** (pedido do usuário: "o VIceMenu tem que tomar o lugar do BogdyMenu"): build modificada do BogdyMenu (MIT) em `assets/vicemenu`, com o patch e as instruções em `native/vicemenu`. `electron/vicemenu.ts` instala na pasta de mods do port antes de abrir (hash do `.asi` em `VIceMenu\.vicestation`), guarda o `BogdyMenu.asi` como `.off`, migra os dados uma vez e lê a situação no `ViceHook.log`. Falha não impede o jogo: vira aviso com o motivo.

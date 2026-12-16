@@ -247,6 +247,7 @@ export const zhCN: Record<string, string> = {
   "A pasta de instalação não existe.": "安装文件夹不存在。",
   "Já existe uma pasta \"{v0}\" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.": "{v1} 中已有一个不是 LARP City 安装的 \"{v0}\" 文件夹。请选择其他文件夹或将其重命名。",
   "Espaço insuficiente em {v0}: livres {v1} GB, necessários cerca de {v2} GB.": "{v0} 空间不足：可用 {v1} GB，大约需要 {v2} GB。",
+  "Não foi possível baixar de {v0}, mesmo tentando várias vezes ({v1}). O seu provedor, o DNS, o antivírus ou uma VPN pode estar bloqueando esse endereço. Troque o DNS do Windows para 1.1.1.1 ou tente por outra rede e baixe de novo.": "多次尝试后仍无法从 {v0} 下载（{v1}）。您的网络运营商、DNS、杀毒软件或 VPN 可能屏蔽了该地址。请将 Windows 的 DNS 改为 1.1.1.1 或换一个网络，然后重新下载。",
   "Falha no download: o servidor respondeu {v0}.": "下载失败：服务器返回 {v0}。",
   "O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.": "下载的文件已损坏：其 SHA-256 与 GitHub 上发布的不一致。未安装任何内容。",
   "Espaço insuficiente para extrair: são necessários {v0} GB livres.": "解压空间不足：需要 {v0} GB 可用空间。",

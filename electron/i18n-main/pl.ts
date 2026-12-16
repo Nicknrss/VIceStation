@@ -247,6 +247,7 @@ export const pl: Record<string, string> = {
   "A pasta de instalação não existe.": "Folder instalacji nie istnieje.",
   "Já existe uma pasta \"{v0}\" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.": "W {v1} istnieje już folder \"{v0}\", który nie jest instalacją LARP City. Wybierz inny folder lub zmień nazwę tamtego.",
   "Espaço insuficiente em {v0}: livres {v1} GB, necessários cerca de {v2} GB.": "Za mało miejsca w {v0}: wolne {v1} GB, potrzeba około {v2} GB.",
+  "Não foi possível baixar de {v0}, mesmo tentando várias vezes ({v1}). O seu provedor, o DNS, o antivírus ou uma VPN pode estar bloqueando esse endereço. Troque o DNS do Windows para 1.1.1.1 ou tente por outra rede e baixe de novo.": "Nie udało się pobrać z {v0} mimo kilku prób ({v1}). Dostawca internetu, DNS, antywirus lub VPN może blokować ten adres. Zmień DNS systemu Windows na 1.1.1.1 lub użyj innej sieci i pobierz ponownie.",
   "Falha no download: o servidor respondeu {v0}.": "Pobieranie nie powiodło się: serwer odpowiedział {v0}.",
   "O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.": "Pobrany plik jest uszkodzony: jego SHA-256 nie zgadza się z opublikowanym na GitHubie. Nic nie zostało zainstalowane.",
   "Espaço insuficiente para extrair: são necessários {v0} GB livres.": "Za mało miejsca na wypakowanie: potrzeba {v0} GB wolnego miejsca.",

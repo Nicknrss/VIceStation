@@ -247,6 +247,7 @@ export const tr: Record<string, string> = {
   "A pasta de instalação não existe.": "Kurulum klasörü mevcut değil.",
   "Já existe uma pasta \"{v0}\" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.": "{v1} içinde LARP City kurulumu olmayan bir \"{v0}\" klasörü zaten var. Başka bir klasör seçin veya onu yeniden adlandırın.",
   "Espaço insuficiente em {v0}: livres {v1} GB, necessários cerca de {v2} GB.": "{v0} içinde yeterli alan yok: {v1} GB boş, yaklaşık {v2} GB gerekli.",
+  "Não foi possível baixar de {v0}, mesmo tentando várias vezes ({v1}). O seu provedor, o DNS, o antivírus ou uma VPN pode estar bloqueando esse endereço. Troque o DNS do Windows para 1.1.1.1 ou tente por outra rede e baixe de novo.": "Birkaç denemeye rağmen {v0} adresinden indirilemedi ({v1}). İnternet sağlayıcınız, DNS, antivirüs veya bir VPN bu adresi engelliyor olabilir. Windows DNS'ini 1.1.1.1 yapın veya başka bir ağ deneyip yeniden indirin.",
   "Falha no download: o servidor respondeu {v0}.": "İndirme başarısız: sunucu {v0} yanıtını verdi.",
   "O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.": "İndirilen dosya bozuk: SHA-256 değeri GitHub'da yayımlananla eşleşmiyor. Hiçbir şey kurulmadı.",
   "Espaço insuficiente para extrair: são necessários {v0} GB livres.": "Çıkarmak için yeterli alan yok: {v0} GB boş alan gerekli.",

@@ -247,6 +247,7 @@ export const ja: Record<string, string> = {
   "A pasta de instalação não existe.": "インストールフォルダーが存在しません。",
   "Já existe uma pasta \"{v0}\" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.": "{v1} に LARP City のインストールではない \"{v0}\" フォルダーがすでにあります。別のフォルダーを選ぶか、そのフォルダーの名前を変えてください。",
   "Espaço insuficiente em {v0}: livres {v1} GB, necessários cerca de {v2} GB.": "{v0} の空き容量が足りません: 空き {v1} GB、必要なのは約 {v2} GB です。",
+  "Não foi possível baixar de {v0}, mesmo tentando várias vezes ({v1}). O seu provedor, o DNS, o antivírus ou uma VPN pode estar bloqueando esse endereço. Troque o DNS do Windows para 1.1.1.1 ou tente por outra rede e baixe de novo.": "何度か試しましたが、{v0} からダウンロードできませんでした ({v1})。プロバイダー、DNS、ウイルス対策ソフト、または VPN がこのアドレスをブロックしている可能性があります。Windows の DNS を 1.1.1.1 に変更するか、別のネットワークでもう一度ダウンロードしてください。",
   "Falha no download: o servidor respondeu {v0}.": "ダウンロードに失敗しました: サーバーの応答は {v0} でした。",
   "O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.": "ダウンロードしたファイルが破損しています: SHA-256 が GitHub で公開されたものと一致しません。何もインストールされていません。",
   "Espaço insuficiente para extrair: são necessários {v0} GB livres.": "展開する空き容量が足りません: {v0} GB の空きが必要です。",

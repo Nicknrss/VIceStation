@@ -247,6 +247,7 @@ export const ko: Record<string, string> = {
   "A pasta de instalação não existe.": "설치 폴더가 없습니다.",
   "Já existe uma pasta \"{v0}\" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.": "{v1}에 LARP City 설치가 아닌 \"{v0}\" 폴더가 이미 있습니다. 다른 폴더를 고르거나 그 폴더의 이름을 바꾸세요.",
   "Espaço insuficiente em {v0}: livres {v1} GB, necessários cerca de {v2} GB.": "{v0}의 공간이 부족합니다: 여유 {v1}GB, 약 {v2}GB 필요.",
+  "Não foi possível baixar de {v0}, mesmo tentando várias vezes ({v1}). O seu provedor, o DNS, o antivírus ou uma VPN pode estar bloqueando esse endereço. Troque o DNS do Windows para 1.1.1.1 ou tente por outra rede e baixe de novo.": "여러 번 시도했지만 {v0}에서 다운로드하지 못했습니다 ({v1}). 인터넷 제공업체, DNS, 백신 또는 VPN이 이 주소를 차단하고 있을 수 있습니다. Windows DNS를 1.1.1.1로 바꾸거나 다른 네트워크에서 다시 다운로드하세요.",
   "Falha no download: o servidor respondeu {v0}.": "다운로드 실패: 서버 응답 {v0}.",
   "O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.": "다운로드한 파일이 손상되었습니다. SHA-256이 GitHub에 게시된 값과 다릅니다. 아무것도 설치되지 않았습니다.",
   "Espaço insuficiente para extrair: são necessários {v0} GB livres.": "압축을 풀 공간이 부족합니다: {v0}GB의 여유 공간이 필요합니다.",
