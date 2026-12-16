@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { PORT_NAMES, PORTS, type LarpBackup, type LarpPort, type LarpVariant } from '../shared/types';
-import { applyOptions, inspectLarp, parseOptions } from './larp';
+import { applyOptions, BOGDY_EXE, inspectLarp, parseOptions } from './larp';
 import { coreVersion } from './larp-releases';
 import { log } from './logger';
 
@@ -27,7 +27,7 @@ import { T } from './i18n';
 export const BACKUPS_DIR = 'Larp backups';
 /** Pasta das cópias de cada port: "Larp backups" (LARP City), "VODKA backups", "Vodka AMD backups" ou "Clancy backups". */
 export const backupsDirName = (port: LarpPort): string =>
-  port === 'vodka' ? 'VODKA backups' : port === 'vodka-rdna' ? 'Vodka AMD backups' : port === 'clancy' ? 'Clancy backups' : BACKUPS_DIR;
+  port === 'vodka' ? 'VODKA backups' : port === 'vodka-rdna' ? 'Vodka AMD backups' : port === 'clancy' ? 'Clancy backups' : port === 'bogdy' ? 'VIctory Bogdy backups' : BACKUPS_DIR;
 export const MARKER = 'vicestation-backup.json';
 export const KEEP = 2;
 export const MAX_AGE_DAYS = 30;
@@ -60,6 +60,7 @@ async function portOf(dir: string): Promise<LarpPort> {
   }
   const base = path.basename(dir);
   if (fs.existsSync(path.join(dir, 'bin', 'clancy.exe')) || /clancy/i.test(base)) return 'clancy';
+  if (fs.existsSync(path.join(dir, BOGDY_EXE)) || /bogdy/i.test(base)) return 'bogdy';
   return /vodka[\s-]*rdna/i.test(base) ? 'vodka-rdna' : /vodka/i.test(base) ? 'vodka' : 'larpcity';
 }
 

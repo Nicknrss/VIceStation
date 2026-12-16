@@ -21,7 +21,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { PortComponent, Profile } from '../shared/types';
-import { LARP_SETTINGS } from '../shared/larp/catalog';
+import { settingsFor } from '../shared/larp/port-settings';
 import { larpPaths, parseOptions } from './larp';
 import { readGameSettings } from './game-settings';
 import { launchOptionPresent, readLaunchOptions, readVodkaBindings } from './vodka-bindings';
@@ -45,6 +45,7 @@ const RUNTIME_MARKERS: Record<string, string> = {
   MFG: 'mfg\\MFGUnlocker.dll',
   FSR: 'fsr\\amd_fidelityfx_loader_dx12.dll',
   SDL3: 'SDL3.dll',
+  XeSS: 'xess\\libxess.dll',
 };
 
 /** Pastas e arquivos que pertencem à instalação e passam para a versão nova numa atualização do VODKA/RDNA. */
@@ -58,10 +59,27 @@ export function missingRuntimes(dir: string, port = larpPaths(dir).port): string
   return vodkaRuntimeList(port).filter(c => !fs.existsSync(path.join(dir, RUNTIME_MARKERS[c])));
 }
 
+/** O get-runtimes.ps1 deste pacote sabe baixar o XeSS? (Pacotes antigos não têm o componente e o recusariam.) */
+function offersXess(dir: string): boolean {
+  try {
+    return /'XeSS'/.test(fs.readFileSync(larpPaths(dir).runtimesScript, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+/** Falta a biblioteca do XeSS, e o pacote sabe baixá-la? Sem ela, escolher XeSS no jogo não tem efeito. */
+export function missingXess(dir: string): boolean {
+  return !fs.existsSync(path.join(dir, RUNTIME_MARKERS.XeSS)) && offersXess(dir);
+}
+
 /** Componentes do VODKA/RDNA para a tela Meu jogo: todos são pedidos pelo launcher do port. */
 export function vodkaComponents(dir: string): PortComponent[] {
   const missing = new Set(missingRuntimes(dir));
-  return vodkaRuntimeList(larpPaths(dir).port).map(id => ({ id, ok: !missing.has(id), optional: false }));
+  const out: PortComponent[] = vodkaRuntimeList(larpPaths(dir).port).map(id => ({ id, ok: !missing.has(id), optional: false }));
+  const xess = fs.existsSync(path.join(dir, RUNTIME_MARKERS.XeSS));
+  if (xess || offersXess(dir)) out.push({ id: 'XeSS', ok: xess, optional: true });
+  return out;
 }
 
 /**
@@ -72,7 +90,30 @@ export async function installRuntimes(dir: string, signal?: AbortSignal): Promis
   const script = larpPaths(dir).runtimesScript;
   if (!fs.existsSync(script)) throw new Error(T('O scripts\\get-runtimes.ps1 do VODKA não está na pasta. Reinstale o VODKA pela página Atualizações.'));
   if (process.env.VICE_STATION_TEST_VODKA_RUNTIMES === 'skip') return;
-  const components = vodkaRuntimeList(larpPaths(dir).port);
+  await runRuntimesScript(dir, script, vodkaRuntimeList(larpPaths(dir).port), signal);
+  const still = missingRuntimes(dir, larpPaths(dir).port);
+  if (still.length) throw new Error(T('Os componentes do VODKA não ficaram completos (faltam: {v0}).', { v0: still.join(', ') }));
+  await installXess(dir, signal);
+}
+
+/** O XeSS está escolhido nos ajustes do jogo (upscaler ou geração de quadros)? */
+export function usesXess(dir: string): boolean {
+  const v = readGameSettings(dir, null).values;
+  return v.upscaler === 'xess' || v.frame_generator === 'xess';
+}
+
+/** XeSS (upscaler e geração de quadros da Intel): opcional. Se não baixar, o resto do jogo funciona igual. */
+export async function installXess(dir: string, signal?: AbortSignal): Promise<void> {
+  if (!missingXess(dir) || process.env.VICE_STATION_TEST_VODKA_RUNTIMES === 'skip') return;
+  try {
+    await runRuntimesScript(dir, larpPaths(dir).runtimesScript, ['XeSS'], signal);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    log('warn', 'VODKA: o XeSS não foi baixado; o jogo abre sem ele.', error);
+  }
+}
+
+async function runRuntimesScript(dir: string, script: string, components: readonly string[], signal?: AbortSignal): Promise<void> {
   log('info', `VODKA: baixando componentes (${components.join(', ')}) com scripts\\get-runtimes.ps1 em ${dir}`);
   try {
     // -Command, e não -File: com -File a lista "D3D12,DLSS,..." chega como um texto só e o ValidateSet do
@@ -95,8 +136,6 @@ export async function installRuntimes(dir: string, signal?: AbortSignal): Promis
     const first = text.split(/\r?\n/).find(l => l.trim() && !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)) ?? text;
     throw new Error(T('Não foi possível baixar os componentes do VODKA (Direct3D 12, DLSS, Streamline): {v0}', { v0: first.trim() }));
   }
-  const still = missingRuntimes(dir, larpPaths(dir).port);
-  if (still.length) throw new Error(T('Os componentes do VODKA não ficaram completos (faltam: {v0}).', { v0: still.join(', ') }));
 }
 
 /**
@@ -152,7 +191,7 @@ function gameExeIn(gameDir: string): string {
 /** Variáveis LARP_* que o launcher do VODKA controla (MANAGED_LARP_ENV_KEYS dele + as do catálogo): as do sistema são tiradas, como ele faz. */
 const MANAGED = new Set([
   'LARP_LOG', 'LARP_GAME_DIR', 'LARP_CACHE_DIR', 'LARP_SHADER_REPLACE', 'LARP_DATA_DIR', 'LARP_DLSS_PATH', 'LARP_FSR_PATH', 'LARP_XESS_PATH', 'LARP_STREAMLINE_DIR', 'LARP_MNK_BINDINGS', 'LARP_PROMPTS', 'LARP_OVERLAY_THEME', 'LARP_XESS_FG', 'LARP_MFG_UNLOCKER', 'LARP_DLSS_PRESET', 'LARP_DLSS_INT8', 'LARP_DLSS_INT8_DIR', 'LARP_OWNED', 'LARP_RT', 'LARP_SUBRENDER_WORKERS', 'LARP_LAZY_PIPELINES', 'LARP_PERF_OVERLAY', 'LARP_HIDE_PIPELINE_BANNER', 'LARP_GAME_LANGUAGE', 'LARP_ULTRAWIDE', 'LARP_MODS_DIR', 'LARP_NO_TEARING', 'LARP_VSYNC', 'LARP_ASYNC_COMPUTE', 'LARP_WEATHER_FIX', 'LARP_DS_TRIGGERS', 'LARP_DS_HAPTICS', 'LARP_DS_TRIGGER_STRENGTH', 'LARP_DS_LIGHTBAR', 'LARP_MIP_BIAS', 'LARP_KEPT_MIPS_MB', 'LARP_DSTORAGE_CACHE_GB',
-  ...LARP_SETTINGS.flatMap(d => (d.env ? [d.env.toUpperCase()] : [])),
+  ...[...settingsFor('larpcity'), ...settingsFor('vodka'), ...settingsFor('vodka-rdna')].flatMap(d => (d.env ? [d.env.toUpperCase()] : [])),
 ]);
 
 /** Comando e ambiente para abrir o jogo pelo VODKA, como o vodka-launcher.exe monta. */
@@ -207,7 +246,7 @@ export function vodkaCommand(
   } catch {
     /* sem settings.ini: valem os padrões do jogo */
   }
-  for (const def of LARP_SETTINGS) {
+  for (const def of settingsFor(p.port)) {
     const v = def.env ? gameValues[def.key] : undefined;
     if (def.env && v && v !== 'default') out[def.env] = v;
   }

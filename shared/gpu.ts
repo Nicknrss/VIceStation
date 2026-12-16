@@ -141,12 +141,23 @@ export function canUseClancy(gpus: GpuDetails[] | null | undefined, chosen?: Lar
   return gpuSupport(g).status !== 'unsupported';
 }
 
+/**
+ * Este PC pode usar o VIctory Bogdy? Um pacote só: feito e testado em Radeon; em NVIDIA e Intel Arc o autor o
+ * chama de experimental. Exige DirectX 12 Ultimate completo, sem a exceção das GTX 16 que o Clancy abre.
+ */
+export function canUseBogdy(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): boolean {
+  const variant = chosenVariant(gpus, chosen);
+  const g = buildChoices(gpus).find(c => c.variant === variant)?.gpu;
+  return !!g && gpuSupport(g).status !== 'unsupported';
+}
+
 /** Ports que rodam na placa da build escolhida, na ordem em que a tela mostra. O LARP City vale sempre. */
 export function availablePorts(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): LarpPort[] {
   const out: LarpPort[] = ['larpcity'];
   if (canUseVodka(gpus, chosen)) out.push('vodka');
   if (canUseVodkaRdna(gpus, chosen)) out.push('vodka-rdna');
   if (canUseClancy(gpus, chosen)) out.push('clancy');
+  if (canUseBogdy(gpus, chosen)) out.push('bogdy');
   return out;
 }
 
@@ -164,5 +175,6 @@ export function effectivePort(
   if (wanted === 'vodka' && canUseVodka(gpus, chosenVendor)) return 'vodka';
   if (wanted === 'vodka-rdna' && canUseVodkaRdna(gpus, chosenVendor)) return 'vodka-rdna';
   if (wanted === 'clancy' && canUseClancy(gpus, chosenVendor)) return 'clancy';
+  if (wanted === 'bogdy' && canUseBogdy(gpus, chosenVendor)) return 'bogdy';
   return 'larpcity';
 }

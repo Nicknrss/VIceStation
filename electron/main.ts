@@ -13,8 +13,9 @@ import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, type 
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
-import { inspectLarp, larpPaths, readPlayLog, writeClancyBuild, writeOptions, writeVodkaBuild } from './larp';
+import { inspectLarp, larpPaths, readPlayLog, writeBogdyBuild, writeClancyBuild, writeOptions, writeVodkaBuild } from './larp';
 import { clancyComponents, clancyPatchToIni, installClancyRuntimes, readClancyLaunch, writeClancyIni } from './clancy';
+import { bogdyComponents, installBogdyRuntimes, readBogdyLaunch, writeBogdyLaunch, type BogdyHost } from './bogdy';
 import { installRuntimes, vodkaComponents } from './vodka';
 import { listSaves, titleDir } from './saves';
 import { readControls, validateControlsPatch, writeControls } from './controls';
@@ -223,10 +224,26 @@ function registerIpc(): void {
   const releasesCache = () => path.join(app.getPath('userData'), 'larp-releases.json');
   /** Há placa NVIDIA neste PC (o DLSS do Clancy só serve nela). */
   const hasNvidia = () => primaryGpu(loadSettings().systemInfo?.gpuDetails)?.vendor === 'NVIDIA';
+  /** O que a abertura do VIctory Bogdy precisa saber deste PC. */
+  const bogdyHost = (): BogdyHost => {
+    const info = loadSettings().systemInfo;
+    const gpu = primaryGpu(info?.gpuDetails);
+    const d = screen.getPrimaryDisplay();
+    return {
+      vendor: gpu?.vendor ?? null,
+      gpuName: gpu?.name ?? null,
+      vramGB: gpu?.vramGB ?? null,
+      ramGB: info?.ramGB ?? null,
+      logicalCores: info?.logicalCores ?? null,
+      hybrid: isHybrid(info?.gpuDetails),
+      display: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) },
+    };
+  };
   /** Junta à inspeção a lista de componentes de terceiros do port (o que Meu jogo mostra). */
   const withComponents = (info: LarpInfo): LarpInfo => {
     const port = info.build?.port ?? larpPaths(info.dir).port;
     if (port === 'clancy') return { ...info, components: clancyComponents(info.dir, hasNvidia()) };
+    if (port === 'bogdy') return { ...info, components: bogdyComponents(info.dir, hasNvidia()) };
     if (isVodkaPort(port)) return { ...info, components: vodkaComponents(info.dir) };
     return info;
   };
@@ -341,6 +358,7 @@ function registerIpc(): void {
       PORT_PAGES.vodka,
       PORT_PAGES['vodka-rdna'],
       PORT_PAGES.clancy,
+      PORT_PAGES.bogdy,
       `${VODKA_FORGE}/${VODKA_MIRROR_REPO.owner}/${VODKA_MIRROR_REPO.repo}`,
     ];
     if (typeof url === 'string' && allowed.some(a => url === a || url.startsWith(a + '/'))) await shell.openExternal(url);
@@ -361,6 +379,7 @@ function registerIpc(): void {
     if (info.ok && info.build?.port && info.build.port !== 'larpcity' && info.build.version && !fs.existsSync(path.join(info.dir, 'BUILD.txt'))) {
       try {
         if (info.build.port === 'clancy') await writeClancyBuild(info.dir, info.build.version);
+        else if (info.build.port === 'bogdy') await writeBogdyBuild(info.dir, info.build.version);
         else await writeVodkaBuild(info.dir, info.build.version, undefined, info.build.port);
         info = await inspectLarp(info.dir, gpuVendor());
       } catch (error) {
@@ -470,7 +489,7 @@ function registerIpc(): void {
     } catch (error) {
       log('warn', 'Varredura de conquistas antes de jogar falhou:', error);
     }
-    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia() });
+    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost() });
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok) openMapForGame(mapDeps);
     if (result.ok) startModMenuForGame(info.build?.port);
@@ -552,7 +571,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
-      await writeGameSettings(ctx.dir, validatePatch(patch));
+      await writeGameSettings(ctx.dir, validatePatch(patch, larpPaths(ctx.dir).port));
       return readGameSettings(ctx.dir, ctx.version);
     }),
   );
@@ -602,7 +621,7 @@ function registerIpc(): void {
       }
       await syncLaunchOptions(ctx.dir, { launch: launchPatch, paths: pathsPatch });
       if (typeof patch === 'object' && patch !== null && 'resolution' in patch) {
-        await writeGameSettings(ctx.dir, validatePatch({ resolution: (patch as { resolution: string }).resolution }));
+        await writeGameSettings(ctx.dir, validatePatch({ resolution: (patch as { resolution: string }).resolution }, larpPaths(ctx.dir).port));
       }
       const consolePick = (patch as { console?: unknown }).console;
       if (consolePick === 'series-x' || consolePick === 'series-s') updateSettings({ profile: consolePick });
@@ -631,6 +650,28 @@ function registerIpc(): void {
       return readClancyLaunch(ctx.dir);
     }),
   );
+  // ---------- VIctory Bogdy: opções de abertura (vicestation-bogdy.json) ----------
+  handle('bogdy-launch:get', () =>
+    result(async () => {
+      const ctx = await larpContext();
+      return larpPaths(ctx.dir).port === 'bogdy' ? readBogdyLaunch(ctx.dir) : null;
+    }),
+  );
+  handle('bogdy-launch:set', (_e, patch: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      const ctx = await larpContext();
+      if (larpPaths(ctx.dir).port !== 'bogdy') throw new Error(T('Ajustes inválidos.'));
+      return writeBogdyLaunch(ctx.dir, patch);
+    }),
+  );
+  /** stream_budget no lugar em que cada port o guarda. */
+  const writeStreamBudget = async (dir: string, mb: number | null): Promise<void> => {
+    const port = larpPaths(dir).port;
+    if (port === 'bogdy') await writeBogdyLaunch(dir, { streamBudget: mb });
+    else if (port === 'clancy') await writeClancyIni(dir, clancyPatchToIni({ streamBudget: mb }));
+    else await writeOptions(dir, { stream_budget: mb === null ? 'default' : String(mb) });
+  };
   // ---------- Componentes de terceiros do port (VODKA, Vodka AMD, Clancy) ----------
   handle('port:install-components', () =>
     result(async () => {
@@ -641,6 +682,8 @@ function registerIpc(): void {
       if (port === 'clancy') {
         const notes = await installClancyRuntimes(s.larpDir, hasNvidia());
         for (const n of notes) log('warn', n);
+      } else if (port === 'bogdy') {
+        for (const n of await installBogdyRuntimes(s.larpDir, hasNvidia())) log('warn', n);
       } else if (isVodkaPort(port)) await installRuntimes(s.larpDir);
       return withComponents(await inspectLarp(s.larpDir, gpuVendor()));
     }),
@@ -875,7 +918,7 @@ function registerIpc(): void {
       else if (i.target === 'profile') updateSettings({ profile: i.value as 'series-x' | 'series-s' });
     }
     if (Object.keys(optionsPatch).length) await writeOptions(dir, optionsPatch);
-    if (Object.keys(settingsPatch).length) await writeGameSettings(dir, validatePatch(settingsPatch));
+    if (Object.keys(settingsPatch).length) await writeGameSettings(dir, validatePatch(settingsPatch, larpPaths(dir).port));
   };
   handle('recommend:apply', (_e, keys: unknown) =>
     result(async () => {
@@ -987,16 +1030,16 @@ function registerIpc(): void {
         case 'stream-budget-2000': {
           await ensureGameClosed();
           const mb = id === 'stream-budget-2500' ? '2500' : '2000';
-          await writeOptions(ctx.dir, { stream_budget: mb });
-          return T('stream_budget = {v0} gravado no options.ini.', { v0: mb });
+          await writeStreamBudget(ctx.dir, Number(mb));
+          return T('stream_budget = {v0} gravado.', { v0: mb });
         }
         case 'rt-local-low':
           await ensureGameClosed();
           await writeGameSettings(ctx.dir, { rt_local_shadows: 'low' });
           return T('rt_local_shadows = low gravado no settings.ini. Reinicie o jogo para valer.');
         case 'stream-budget-default':
-          await writeOptions(ctx.dir, { stream_budget: 'default' });
-          return T('stream_budget = default gravado no options.ini.');
+          await writeStreamBudget(ctx.dir, null);
+          return T('stream_budget = {v0} gravado.', { v0: 'default' });
         case 'upscaler-mode-default':
           await ensureGameClosed();
           await writeGameSettings(ctx.dir, { upscaler_mode: 'default' });
@@ -1016,7 +1059,7 @@ function registerIpc(): void {
         }
         case 'gpu-high-performance':
           await ensureDedicatedGpu([exe, s.gameExePath]);
-          return larpPaths(ctx.dir).port === 'clancy' ? T('O Windows vai usar a GPU de alto desempenho para o clancy.exe.') : larpPaths(ctx.dir).port !== 'larpcity' ? T('O Windows vai usar a GPU de alto desempenho para o vodka.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
+          return larpPaths(ctx.dir).port === 'bogdy' ? T('O Windows vai usar a GPU de alto desempenho para o victory-amd.exe.') : larpPaths(ctx.dir).port === 'clancy' ? T('O Windows vai usar a GPU de alto desempenho para o clancy.exe.') : larpPaths(ctx.dir).port !== 'larpcity' ? T('O Windows vai usar a GPU de alto desempenho para o vodka.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
         case 'nv-profile': {
           const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === 'NVIDIA');
           if (!gpu) throw new Error('Nenhuma placa NVIDIA detectada.');

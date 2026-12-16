@@ -1,6 +1,6 @@
 # VIceStation: instruções para o Claude Code
 
-VIceStation é um launcher Electron + React + TypeScript + Vite que assume por completo os ports do jogo (LARP City, VODKA/Vodka AMD e Clancy). Licença GPL-3.0. Autor: Nicknrss.
+VIceStation é um launcher Electron + React + TypeScript + Vite que assume por completo os ports do jogo (LARP City, VODKA/Vodka AMD, Clancy e VIctory Bogdy). Licença GPL-3.0. Autor: Nicknrss.
 
 ## Projeto
 
@@ -13,6 +13,7 @@ VIceStation é um launcher Electron + React + TypeScript + Vite que assume por c
 - i18n: todo texto novo entra nos 14 idiomas.
   - Interface: `src/i18n/locales/*`.
   - Processo principal: `electron/i18n-main/*`, com `T('frase pt')`.
+- Ajustes do jogo: cada port tem o seu catálogo (`shared/larp/port-settings.ts`, gerado por `scripts/gen-port-catalogs.mjs`). Use `settingsFor(port)`, nunca `LARP_SETTINGS` direto.
 - O registro de cada versão está em `PROJECT_STATUS.md` (pt) e no `CHANGELOG.md` (inglês, também usado nas notas de release). README e notas de release são em inglês.
 
 ## Rede de agentes (VIceNet)

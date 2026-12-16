@@ -113,7 +113,7 @@ export function GamePage() {
             <div className="hardware-item">
               <small>{t("larpVendor")}</small>
               <strong data-testid="larp-vendor">
-                {port === "clancy" ? t("universalBuild") : info.build.vendor ?? "?"} · {info.build.kind ?? "?"}
+                {port === "clancy" || port === "bogdy" ? t("universalBuild") : info.build.vendor ?? "?"} · {info.build.kind ?? "?"}
               </strong>
             </div>
             <div className="hardware-item">
@@ -165,6 +165,8 @@ export function GamePage() {
         )}
         {port === "clancy" && nvidiaGpu ? (
           <div className="muted-note">{t("nvProfileClancyNote")}</div>
+        ) : port === "bogdy" && nvidiaGpu ? (
+          <div className="muted-note">{t("nvProfileBogdyNote")}</div>
         ) : port !== "clancy" && info?.build?.vendor === "NVIDIA" ? (
           <div className="muted-note">{t("nvProfileNote")}</div>
         ) : null}
@@ -230,6 +232,7 @@ const COMPONENT_NAMES: Record<string, string> = {
   DLSS: "NVIDIA DLSS",
   Streamline: "NVIDIA Streamline",
   MFG: "MFG Unlocker",
+  XeSS: "Intel XeSS",
   SDL3: "SDL3",
   Shaders: "shader-replace",
 };
@@ -374,6 +377,8 @@ function EditionsCard() {
   }
 
   const installed = state?.unlockerInstalled ?? false;
+  // O VIctory Bogdy aceita os pacotes na própria abertura: não há desbloqueio a instalar.
+  const builtIn = settings.larpPort === "bogdy";
   return (
     <article className="settings-card" data-testid="editions-card">
       <h2>{t("edTitle")}</h2>
@@ -411,15 +416,17 @@ function EditionsCard() {
         </span>
       </label>
       <p className="muted-note">{t("edOnlyOwned")}</p>
-      <div className={`inline-result ${installed ? "ok" : ""}`} data-testid="edition-unlocker-status">
-        {installed ? t("edUnlockerReady") : t("edUnlockerMissing")}
-      </div>
+      {!builtIn && (
+        <div className={`inline-result ${installed ? "ok" : ""}`} data-testid="edition-unlocker-status">
+          {installed ? t("edUnlockerReady") : t("edUnlockerMissing")}
+        </div>
+      )}
       {message && (
         <div className={`inline-result ${message.ok ? "ok" : "error"}`} data-testid="editions-message">
           {message.text}
         </div>
       )}
-      <div className="button-row">
+      {!builtIn && <div className="button-row">
         <button
           className="button secondary"
           onClick={() => void install()}
@@ -444,7 +451,7 @@ function EditionsCard() {
         >
           {t("edDocs")}
         </button>
-      </div>
+      </div>}
     </article>
   );
 }

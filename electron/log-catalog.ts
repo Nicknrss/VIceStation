@@ -322,14 +322,14 @@ export const LOG_FALLBACKS: LogEntryDef[] = [
   e(
     'gpu-internal',
     'info',
-    /^larp_(gpu|shader|pipeline)\b/,
+    /^(?:larp|clancy|bogdy)_(gpu|shader|pipeline)\b/,
     () => T('Detalhe interno da tradução gráfica'),
     () => T('O LARP traduz os gráficos do Xbox para o DirectX 12 do PC e avisou de um caso que contornou. Sozinho não atrapalha; se aparecer junto de um fechamento, gere o pacote de logs e relate.'),
   ),
   e(
     'console-internal',
     'info',
-    /^larp_(hle|loader|pe|core|formats|game)\b/,
+    /^(?:larp|clancy|bogdy)_(hle|loader|pe|core|formats|game)\b/,
     () => T('Detalhe interno da emulação do Xbox'),
     () => T('O LARP imita o sistema do Xbox para o jogo e avisou de um caso que contornou. Sozinho não atrapalha.'),
   ),

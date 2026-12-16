@@ -15,18 +15,19 @@
 import { spawn, execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { ExitKind, GameStatus, LaunchResult, Profile } from '../shared/types';
+import { PORT_NAMES, type ExitKind, type GameStatus, type LaunchResult, type Profile } from '../shared/types';
 import { launchScriptFor, PS_WILDCARD } from './controls';
 import fs from 'node:fs';
-import { larpPaths } from './larp';
-import { configureVodkaGameDir, installRuntimes, missingRuntimes, vodkaCommand, vodkaNvProfile } from './vodka';
+import { BOGDY_EXE, larpPaths } from './larp';
+import { configureVodkaGameDir, installRuntimes, installXess, missingRuntimes, usesXess, vodkaCommand, vodkaNvProfile } from './vodka';
 import { clancyCommand, clancyComponents, configureClancyGameDir, installClancyRuntimes } from './clancy';
+import { bogdyCommand, configureBogdyGameDir, NO_HOST, noteBogdyExit, prepareBogdyLaunch, type BogdyHost } from './bogdy';
 import { log } from './logger';
 
 import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File'];
-const GAME_PROCESSES = ['larp.exe', 'vodka.exe', 'clancy.exe', 'game_scarlett_master.exe'];
+const GAME_PROCESSES = ['larp.exe', 'vodka.exe', 'clancy.exe', BOGDY_EXE, 'game_scarlett_master.exe'];
 /** Tempo em que uma falha imediata do launch.ps1 (options.ini inválido, game-dir.txt ausente…) é reportada. */
 const EARLY_FAILURE_MS = 5000;
 
@@ -140,12 +141,13 @@ export async function configureGameDir(larpDir: string, gameDir: string): Promis
       return { ok: false, message: T('O game_scarlett_master.exe não está em {v0}.', { v0: gameDir }) };
     }
     try {
-      if (port === 'clancy') await configureClancyGameDir(larpDir, gameDir);
+      if (port === 'bogdy') configureBogdyGameDir(larpDir, gameDir);
+      else if (port === 'clancy') await configureClancyGameDir(larpDir, gameDir);
       else await configureVodkaGameDir(larpDir, gameDir);
     } catch (error) {
       return { ok: false, message: T('Não foi possível gravar o game-dir.txt: {v0}', { v0: error instanceof Error ? error.message : String(error) }) };
     }
-    log('info', `${port === 'clancy' ? 'Clancy' : 'VODKA'}: pasta do jogo registrada: ${gameDir}`);
+    log('info', `${PORT_NAMES[port]}: pasta do jogo registrada: ${gameDir}`);
     return { ok: true, message: T('Pasta do jogo registrada no LARP: {v0}', { v0: gameDir }) };
   }
   // O configure.ps1 confere o jogo com Test-Path sem -LiteralPath: numa pasta com [ ] (ex.: "Jogo [GRUPO]")
@@ -193,7 +195,7 @@ function acceptsIntro(script: string): boolean {
 export async function launch(
   larpDir: string,
   profile: Profile,
-  { skipIntro = true, ownedIds = [], nvidia = false }: { skipIntro?: boolean; ownedIds?: string[]; nvidia?: boolean } = {},
+  { skipIntro = true, ownedIds = [], nvidia = false, host = NO_HOST }: { skipIntro?: boolean; ownedIds?: string[]; nvidia?: boolean; host?: BogdyHost } = {},
 ): Promise<LaunchResult> {
   const current = await getStatus();
   if (current.running) {
@@ -201,12 +203,24 @@ export async function launch(
   }
   const port = larpPaths(larpDir).port;
   const clancy = port === 'clancy';
+  const bogdy = port === 'bogdy';
   const vodka = port === 'vodka' || port === 'vodka-rdna';
   let child: ReturnType<typeof spawn>;
   let scriptNote: string | null = null;
   let playLog: fs.WriteStream | null = null;
   let outLog: fs.WriteStream | null = null;
-  if (clancy) {
+  if (bogdy) {
+    const prepared = await prepareBogdyLaunch(larpDir, host);
+    if (!prepared.ok) return prepared;
+    scriptNote = prepared.note;
+    const { exe, args, env } = bogdyCommand(larpDir, prepared.gameDir, profile, process.env, { skipIntro, ownedIds, host, dred: prepared.dred });
+    log('info', `Iniciando o jogo pelo VIctory Bogdy: ${BOGDY_EXE} ${args.join(' ')} em ${larpDir}`);
+    fs.mkdirSync(larpPaths(larpDir).logsDir, { recursive: true });
+    playLog = fs.createWriteStream(larpPaths(larpDir).playLog, { flags: 'w' });
+    playLog.write(`VIceStation: ${new Date().toISOString()} ${BOGDY_EXE} ${args.join(' ')}\r\n`);
+    outLog = fs.createWriteStream(path.join(larpPaths(larpDir).logsDir, 'play-out.log'), { flags: 'w' });
+    child = spawn(exe, args, { cwd: larpDir, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  } else if (clancy) {
     const prepared = await prepareClancyLaunch(larpDir, nvidia);
     if (!prepared.ok) return prepared;
     scriptNote = prepared.note;
@@ -241,11 +255,11 @@ export async function launch(
   }
   const started = Date.now();
   const output: string[] = [];
-  const tag = clancy ? '[clancy.exe]' : vodka ? '[vodka.exe]' : '[launch.ps1]';
-  const direct = vodka || clancy;
+  const tag = bogdy ? `[${BOGDY_EXE}]` : clancy ? '[clancy.exe]' : vodka ? '[vodka.exe]' : '[launch.ps1]';
+  const direct = vodka || clancy || bogdy;
   const collect = (prefix: string) => (chunk: Buffer) => {
-    // Clancy: só o stderr vai para o play.log (o stdout fica no play-out.log), como no Clancy Launcher.
-    if (clancy && prefix === 'out') outLog?.write(chunk);
+    // Clancy e VIctory Bogdy: só o stderr vai para o play.log (o stdout fica no play-out.log), como nos launchers deles.
+    if ((clancy || bogdy) && prefix === 'out') outLog?.write(chunk);
     else playLog?.write(chunk);
     for (const line of chunk.toString('utf8').split(/\r?\n/).filter(Boolean)) {
       output.push(line);
@@ -276,16 +290,18 @@ export async function launch(
     const durationSec = Math.round((Date.now() - started) / 1000);
     const stoppedByUser = stopRequested;
     stopRequested = false;
-    const exitKind = classifyExit(code, stoppedByUser, `${output.join('\n')}\n${logTailText(larpDir)}`);
+    const tail = `${output.join('\n')}\n${logTailText(larpDir)}`;
+    const exitKind = classifyExit(code, stoppedByUser, tail);
+    if (bogdy) noteBogdyExit(larpDir, code, tail, stoppedByUser);
     log(exitKind === 'crash' ? 'warn' : 'info', `Jogo encerrado (${exitKind}): código ${code} após ${durationSec} s`);
     setStatus({ running: false, source: null, pid: null, startedAt: null, lastExit: { code, at: new Date().toISOString(), durationSec, stoppedByUser, exitKind } });
   });
 
   const early = await Promise.race([exited, new Promise<'running'>(r => setTimeout(() => r('running'), EARLY_FAILURE_MS))]);
   if (early === 'running') return { ok: true, message: T('Jogo iniciado. A primeira execução de uma versão nova monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.') + (scriptNote ? ` ${scriptNote}` : '') };
-  if (early === 0) return { ok: true, message: clancy ? T('O Clancy terminou sem erro.') : vodka ? T('O VODKA terminou sem erro.') : T('O launch.ps1 terminou sem erro.') };
+  if (early === 0) return { ok: true, message: bogdy ? T('O VIctory Bogdy terminou sem erro.') : clancy ? T('O Clancy terminou sem erro.') : vodka ? T('O VODKA terminou sem erro.') : T('O launch.ps1 terminou sem erro.') };
   const reason = output.filter(l => !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)).slice(-3).join(' ') || T('código {v0}', { v0: early });
-  return { ok: false, message: clancy ? T('O Clancy não iniciou: {v0}', { v0: reason }) : vodka ? T('O VODKA não iniciou: {v0}', { v0: reason }) : T('O LARP não iniciou: {v0}', { v0: reason }) };
+  return { ok: false, message: bogdy ? T('O VIctory Bogdy não iniciou: {v0}', { v0: reason }) : clancy ? T('O Clancy não iniciou: {v0}', { v0: reason }) : vodka ? T('O VODKA não iniciou: {v0}', { v0: reason }) : T('O LARP não iniciou: {v0}', { v0: reason }) };
 }
 
 /**
@@ -307,7 +323,7 @@ async function prepareVodkaLaunch(dir: string): Promise<{ ok: true; gameDir: str
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) };
     }
-  }
+  } else if (usesXess(dir)) await installXess(dir);
   let note: string | null = null;
   // O perfil do driver NVIDIA (nvprofile) é só do VODKA: o RDNA roda em AMD e não tem esse comando.
   if (p.port === 'vodka') {

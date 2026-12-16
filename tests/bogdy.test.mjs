@@ -1,0 +1,411 @@
+/**
+ * VIctory Bogdy (github.com/ByBogdy/victory-bogdy) e os ajustes do jogo por port (XeSS e companhia):
+ *  - regras de placa, pacote universal e releases (as tags launcher-v* do repositório ficam de fora);
+ *  - pasta reconhecida pelo victory-amd.exe, BUILD.txt próprio, integridade pelo build-info.json do pacote;
+ *  - abertura direta do victory-amd.exe, com o ambiente que o launcher e os scripts PLAY do pacote montam;
+ *  - catálogo do menu F10 de cada port: o XeSS aparece e é gravado onde existe, e é recusado onde não existe;
+ *  - de ponta a ponta: instala ao lado do LARP City com os saves, e as telas mostram o que é do port.
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { createRequire } from 'node:module';
+import { ROOT, cleanup, gsTab, launch, makeFakeLarp, makeFakeLarpZip, makeFakeVodka, navigate, readSettings, safeClose, serveGithubWeb, sha256, tempDir } from './_helpers.mjs';
+
+const require = createRequire(import.meta.url);
+const load = f => require(path.join(ROOT, 'build', f));
+const releasesMod = load('electron/larp-releases.js');
+const larpMod = load('electron/larp.js');
+const bogdyMod = load('electron/bogdy.js');
+const gs = load('electron/game-settings.js');
+const controls = load('electron/controls.js');
+const editions = load('electron/editions.js');
+const backupsMod = load('electron/backups.js');
+const larpBackups = load('electron/larp-backups.js');
+const launcherMod = load('electron/launcher.js');
+const catalogs = load('shared/larp/port-settings.js');
+const gpu = load('shared/gpu.js');
+const versions = load('shared/versions.js');
+
+const card = (vendor, name, vramGB) => ({ name, vendor, vramGB, vramSource: 'registry', driver: '1', deviceId: `PCI\\VEN_${{ NVIDIA: '10DE', AMD: '1002', Intel: '8086' }[vendor]}` });
+const RX = card('AMD', 'AMD Radeon RX 9070 XT', 16);
+const RTX = card('NVIDIA', 'NVIDIA GeForce RTX 4070', 12);
+const HOST = { vendor: 'AMD', gpuName: 'AMD Radeon RX 9070 XT', vramGB: 16, ramGB: 32, logicalCores: 16, hybrid: false, display: { width: 2560, height: 1440 } };
+const PACKAGE = 'victory-bogdy-v2.4.0-windows-x64-x86-64-v3.zip';
+
+const DEFAULTS = ['; VIctory', '[display]', 'resolution = 2560x1440', 'upscaler = fsr', 'frame_generator = xess', 'antilag2 = on', 'ray_tracing = off', 'vsync = off', ''].join('\r\n');
+
+/** Pasta como sai do zip do VIctory Bogdy: tudo na raiz, componentes incluídos, sem BUILD.txt. */
+function makeFakeBogdy(dir, exe = Buffer.alloc(4096, 3)) {
+  for (const d of ['D3D12', 'fsr', 'xess', 'mods/BogdyMenu', 'shader-replace', 'scripts']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'victory-amd.exe'), exe);
+  fs.writeFileSync(path.join(dir, 'build-info.json'), JSON.stringify({ sha256: sha256(exe) }));
+  for (const f of ['SDL3.dll', 'D3D12/D3D12Core.dll', 'fsr/amd_fidelityfx_loader_dx12.dll', 'xess/libxess.dll', 'mods/BogdyMenu.asi', 'shader-replace/0001.compute.dxil']) fs.writeFileSync(path.join(dir, f), 'novo');
+  fs.writeFileSync(path.join(dir, 'scripts', 'default-settings.ini'), DEFAULTS);
+  return dir;
+}
+
+function savesAt(dir) {
+  const saves = path.join(dir, 'data', '7952987A', 'saves', 'slot');
+  fs.mkdirSync(saves, { recursive: true });
+  fs.writeFileSync(path.join(saves, 'SARC0000'), 'meu save');
+  fs.mkdirSync(path.join(dir, 'data', '7952987A', 'storage'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'data', '7952987A', 'storage', 'persistent.bin'), Buffer.alloc(64, 7));
+}
+
+function gameFolder() {
+  const game = tempDir('bogdy-game');
+  fs.writeFileSync(path.join(game, 'game_scarlett_master.exe'), Buffer.alloc(4096, 1));
+  return game;
+}
+
+const iniOf = dir => path.join(dir, 'data', '7952987A', 'settings.ini');
+
+after(cleanup);
+
+describe('VIctory Bogdy: placa e pacote', () => {
+  test('qualquer placa DirectX 12 Ultimate; GTX, RX 5000 e Intel UHD não', () => {
+    for (const g of [RX, RTX, card('Intel', 'Intel(R) Arc(TM) A770 Graphics', 8)]) assert.equal(gpu.canUseBogdy([g]), true, g.name);
+    for (const g of [card('NVIDIA', 'NVIDIA GeForce GTX 1660 SUPER', 6), card('AMD', 'AMD Radeon RX 5700 XT', 8), card('Intel', 'Intel(R) UHD Graphics 630', 1)]) assert.equal(gpu.canUseBogdy([g]), false, g.name);
+    assert.equal(gpu.effectivePort([RX], null, 'bogdy'), 'bogdy');
+    assert.equal(gpu.effectivePort([card('NVIDIA', 'NVIDIA GeForce GTX 1080', 8)], null, 'bogdy'), 'larpcity');
+  });
+
+  test('só o zip do Windows conta; o launcher e o pacote do Linux ficam de fora', () => {
+    const asset = name => ({ name, size: 10, browser_download_url: `https://x/${name}`, digest: `sha256:${'a'.repeat(64)}` });
+    const ok = releasesMod.parseAsset(asset(PACKAGE), 'bogdy');
+    assert.deepEqual([ok.port, ok.kind, ok.universal, ok.sha256], ['bogdy', 'FULL', true, 'a'.repeat(64)]);
+    for (const n of ['VIctory-Bogdy-Launcher.exe', 'victory-bogdy-v2.4.0-linux-x64.zip', `${PACKAGE}.sha256`, 'Source code.zip']) assert.equal(releasesMod.parseAsset(asset(n), 'bogdy'), null, n);
+    const list = releasesMod.parseReleases([{ tag_name: 'v2.4.0', name: 'v2.4.0', draft: false, prerelease: false, published_at: '2026-12-10T00:00:00Z', body: '', html_url: 'u', assets: [asset(PACKAGE)] }], 'bogdy');
+    for (const v of ['AMD', 'NVIDIA', 'Intel']) assert.equal(versions.pickFull(list, v, false, 'bogdy')?.asset.name, PACKAGE, v);
+  });
+});
+
+describe('VIctory Bogdy: pasta e abertura', () => {
+  test('pasta extraída à mão: reconhecida pelo exe, integridade pelo build-info.json; a versão vem do BUILD.txt do VIceStation', async () => {
+    const dir = makeFakeBogdy(path.join(tempDir('bogdy-dir'), 'VIctory Bogdy'));
+    let info = await larpMod.inspectLarp(dir, 'AMD');
+    assert.equal(info.ok, true, info.problems.join(' '));
+    assert.deepEqual([info.build.port, info.build.version, info.build.vendor, info.integrity], ['bogdy', null, null, 'ok']);
+    await larpMod.writeBogdyBuild(dir, 'v2.4.0', 'v2.4.0');
+    info = await larpMod.inspectLarp(dir, 'NVIDIA');
+    assert.deepEqual([info.build.version, info.integrity, info.warnings], ['2.4.0', 'ok', []]);
+    // O executável foi trocado por fora: a versão deixa de ser conhecida.
+    fs.writeFileSync(path.join(dir, 'victory-amd.exe'), Buffer.alloc(4096, 9));
+    info = await larpMod.inspectLarp(dir, 'AMD');
+    assert.deepEqual([info.build.version, info.integrity], [null, 'mismatch']);
+    assert.ok(info.warnings.some(w => /trocado fora/.test(w)));
+    fs.rmSync(path.join(dir, 'D3D12'), { recursive: true });
+    assert.equal((await larpMod.inspectLarp(dir, 'AMD')).ok, false);
+  });
+
+  test('componentes: DLSS e Streamline só são pedidos com placa NVIDIA', () => {
+    const dir = makeFakeBogdy(tempDir('bogdy-comp'));
+    assert.deepEqual(bogdyMod.bogdyComponents(dir, false).map(c => [c.id, c.ok]), [['D3D12', true], ['FSR', true], ['XeSS', true], ['SDL3', true]]);
+    assert.deepEqual(bogdyMod.bogdyComponents(dir, true).filter(c => !c.ok).map(c => [c.id, c.optional]), [['DLSS', true], ['Streamline', true]]);
+  });
+
+  test('comando: ambiente limpo, pastas, console pelo picture_mode e resolução escolhida', () => {
+    const dir = makeFakeBogdy(tempDir('bogdy-cmd'));
+    const game = gameFolder();
+    let c = bogdyMod.bogdyCommand(dir, `${game}\\`, 'series-x', { PATH: 'C:\\x', BOGDY_EVIL: '1', victory_lower: '1' }, { host: { ...HOST, vendor: 'NVIDIA' }, ownedIds: ['9PLVSSH8849X'] });
+    assert.equal(c.exe, path.join(dir, 'victory-amd.exe'));
+    assert.deepEqual(c.args, ['run', path.join(game, 'game_scarlett_master.exe'), '--execute', '--console', 'series-x', '--', '-skipToIIS']);
+    assert.equal(c.env.PATH, 'C:\\x');
+    assert.equal(c.env.BOGDY_EVIL, undefined);
+    assert.equal(c.env.victory_lower, undefined);
+    assert.equal(c.env.BOGDY_GAME_DIR, game, 'sem barra no fim');
+    assert.equal(c.env.BOGDY_DATA_DIR, path.join(dir, 'data'));
+    assert.equal(c.env.BOGDY_CACHE_DIR, path.join(dir, 'cache'));
+    assert.equal(c.env.BOGDY_OWNED, '9PLVSSH8849X');
+    assert.equal(c.env.VICTORY_ULTRAWIDE, 'auto');
+    for (const k of ['BOGDY_CORE_THREADS', 'BOGDY_DLSS_PATH', 'BOGDY_RESOLUTION', 'BOGDY_D3D12_DRED', 'BOGDY_GPU_VENDOR']) assert.equal(c.env[k], undefined, k);
+
+    fs.writeFileSync(iniOf(dir), 'picture_mode = series-s\r\nresolution = 1920x1080\r\nultrawide = on\r\nhost_ray_tracing = off\r\n');
+    c = bogdyMod.bogdyCommand(dir, game, 'series-x', {}, { host: HOST, skipIntro: false, dred: true });
+    assert.deepEqual(c.args.slice(3), ['--console', 'series-s', '--']);
+    assert.deepEqual([c.env.BOGDY_RESOLUTION, c.env.VICTORY_RESOLUTION_SOURCE, c.env.VICTORY_ULTRAWIDE], ['1920x1080', 'picked', 'on']);
+    assert.deepEqual([c.env.BOGDY_CORE_THREADS, c.env.BOGDY_KEPT_MIPS_MB, c.env.BOGDY_KEEP_QUAD], ['main', '2048', 'all']);
+    assert.deepEqual([c.env.BOGDY_RT, c.env.BOGDY_RT_PRESET, c.env.BOGDY_D3D12_DRED], ['hardware', 'off', '1']);
+    // 1920x1080 numa tela Full HD é o padrão dela, não uma escolha; placa de 8 GB recebe orçamento menor.
+    c = bogdyMod.bogdyCommand(dir, game, 'series-x', {}, { host: { ...HOST, vramGB: 8, ramGB: 16, logicalCores: 12, display: { width: 1920, height: 1080 } } });
+    assert.equal(c.env.VICTORY_RESOLUTION_SOURCE, 'default');
+    assert.deepEqual(c.args.slice(5, 7), ['--stream-budget', '2500']);
+    assert.deepEqual([c.env.BOGDY_SUBRENDER_WORKERS, c.env.BOGDY_KEEP_QUAD], ['6', undefined]);
+  });
+
+  test('escolhas de abertura: gravadas, validadas e aplicadas; as variáveis extras vencem', async () => {
+    const dir = makeFakeBogdy(tempDir('bogdy-opts'));
+    const game = gameFolder();
+    assert.deepEqual(bogdyMod.readBogdyLaunch(dir), { streamBudget: null, mods: true, amdTuning: true, extra: '' });
+    for (const bad of [{ streamBudget: 100 }, { mods: 'sim' }, { extra: 'a\nb' }, { outra: 1 }, null]) await assert.rejects(() => bogdyMod.writeBogdyLaunch(dir, bad), undefined, JSON.stringify(bad));
+    await bogdyMod.writeBogdyLaunch(dir, { streamBudget: 4000, mods: false, amdTuning: false });
+    await bogdyMod.writeBogdyLaunch(dir, { extra: 'BOGDY_PROMPTS=xbox; PATH=x; VICTORY_FOO=1' });
+    const c = bogdyMod.bogdyCommand(dir, game, 'series-x', {}, { host: HOST });
+    assert.deepEqual(c.args.slice(5, 7), ['--stream-budget', '4000']);
+    assert.deepEqual([c.env.BOGDY_NO_MODS, c.env.BOGDY_CORE_THREADS, c.env.BOGDY_PROMPTS, c.env.VICTORY_FOO, c.env.PATH], ['1', undefined, 'xbox', '1', undefined]);
+  });
+
+  test('primeira abertura: settings.ini do pacote, acertado para a placa; um que já exista não é tocado', () => {
+    const amd = bogdyMod.firstSettings(DEFAULTS, { ...HOST, display: { width: 1920, height: 1080 } });
+    assert.match(amd, /resolution = 1920x1080\r\nupscaler = fsr\r\nframe_generator = xess/);
+    const nv = bogdyMod.firstSettings(DEFAULTS, { ...HOST, vendor: 'NVIDIA' });
+    assert.match(nv, /resolution = 2560x1440\r\nupscaler = default\r\nframe_generator = default\r\nantilag2 = default\r\nray_tracing = default\r\nvsync = off/);
+    const dir = makeFakeBogdy(tempDir('bogdy-first'));
+    bogdyMod.ensureFirstSettings(dir, HOST);
+    assert.equal(fs.readFileSync(iniOf(dir), 'utf8'), DEFAULTS);
+    fs.writeFileSync(iniOf(dir), 'meu');
+    bogdyMod.ensureFirstSettings(dir, HOST);
+    assert.equal(fs.readFileSync(iniOf(dir), 'utf8'), 'meu');
+  });
+
+  test('travamento da placa: a abertura seguinte liga o DRED uma vez só', async () => {
+    const dir = makeFakeBogdy(tempDir('bogdy-dred'));
+    fs.mkdirSync(path.join(dir, 'logs'));
+    bogdyMod.configureBogdyGameDir(dir, gameFolder());
+    const dred = async () => (await bogdyMod.prepareBogdyLaunch(dir, HOST)).dred;
+    bogdyMod.noteBogdyExit(dir, 1, 'host GPU device removed', true);
+    bogdyMod.noteBogdyExit(dir, 0xc000013a, 'host GPU device removed', false);
+    bogdyMod.noteBogdyExit(dir, 1, 'outro erro', false);
+    assert.equal(await dred(), false);
+    bogdyMod.noteBogdyExit(dir, 1, 'x DXGI_ERROR_DEVICE_HUNG', false);
+    assert.equal(await dred(), true);
+    assert.equal(await dred(), false);
+  });
+
+  test('controles no bindings.ini da pasta do port; edições sem desbloqueio', async () => {
+    const dir = makeFakeBogdy(tempDir('bogdy-ctl'));
+    const info = controls.readControls(dir);
+    assert.deepEqual([info.port, info.controlsFile], ['bogdy', path.join(dir, 'bindings.ini')]);
+    await controls.writeControls(dir, controls.validateControlsPatch({ options: { invert_y: '1' } }, 'bogdy'));
+    assert.equal(controls.readControls(dir).options.invert_y, '1');
+    assert.ok(!fs.existsSync(path.join(dir, 'launcher-config.json')), 'nada do launcher do VODKA');
+    assert.equal(bogdyMod.bogdyCommand(dir, gameFolder(), 'series-x', {}).env.BOGDY_MNK_BINDINGS, path.join(dir, 'bindings.ini'));
+    const before = fs.readdirSync(dir).sort();
+    const st = await editions.applyEditions(dir, { ultimate: true, vintage: false });
+    assert.equal(st.activeIds.length, 1);
+    assert.deepEqual(await editions.ensureEditions(dir, { ultimate: true, vintage: false }), { note: null });
+    assert.deepEqual(fs.readdirSync(dir).sort(), before);
+  });
+
+  test('abre o victory-amd.exe direto: stderr no play.log, stdout no play-out.log', { timeout: 60000 }, async () => {
+    const dir = makeFakeBogdy(tempDir('bogdy-launch'));
+    const game = gameFolder();
+    // O "victory-amd.exe" é uma cópia do node: "victory-amd.exe run ..." roda o script "run" da pasta.
+    fs.copyFileSync(process.execPath, path.join(dir, 'victory-amd.exe'));
+    fs.writeFileSync(
+      path.join(dir, 'run'),
+      "const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(BOGDY|VICTORY)_/.test(k)));\nconsole.log(JSON.stringify({ args: process.argv.slice(2), env, cwd: process.cwd() }));\nconsole.error('stderr: bogdy fake running');\nsetTimeout(() => {}, 6500);\n",
+    );
+    assert.equal((await launcherMod.configureGameDir(dir, game)).ok, true);
+    assert.equal(fs.readFileSync(path.join(dir, 'game-folder.txt'), 'utf8'), game);
+    const r = await launcherMod.launch(dir, 'series-s', { skipIntro: true, ownedIds: [], host: HOST });
+    assert.equal(r.ok, true, r.message);
+    for (let i = 0; i < 60 && (await launcherMod.getStatus()).running; i++) await new Promise(res => setTimeout(res, 250));
+    assert.equal((await launcherMod.getStatus()).running, false);
+    const playLog = fs.readFileSync(path.join(dir, 'logs', 'play.log'), 'utf8');
+    assert.match(playLog, /^VIceStation: .* victory-amd\.exe run /);
+    assert.match(playLog, /stderr: bogdy fake running/);
+    const out = JSON.parse(fs.readFileSync(path.join(dir, 'logs', 'play-out.log'), 'utf8').trim());
+    assert.equal(path.resolve(out.cwd).toLowerCase(), path.resolve(dir).toLowerCase());
+    assert.equal(out.env.BOGDY_GAME_DIR, game);
+    assert.ok(out.args.includes('-skipToIIS'));
+  });
+
+  test('backups com o nome do port e cópias em pasta própria', async () => {
+    const dir = makeFakeBogdy(path.join(tempDir('bogdy-bk'), 'VIctory Bogdy'));
+    savesAt(dir);
+    const b = await backupsMod.createBackup({ dir: tempDir('bogdy-bkd'), larpDir: dir, larpVersion: '2.4.0', reason: 'manual', containers: 1 });
+    assert.match(b.id, /^VIceStation-saves-VIctory-Bogdy-v2\.4\.0-\d{8}-\d{6}-manual$/);
+    assert.equal(larpBackups.backupsDirName('bogdy'), 'VIctory Bogdy backups');
+  });
+});
+
+describe('ajustes do jogo por port', () => {
+  const PORTS = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy'];
+  test('XeSS: oferecido e aceito no VODKA, no Vodka AMD e no VIctory Bogdy; recusado onde o port não tem', () => {
+    for (const port of PORTS) {
+      const has = catalogs.settingsByKeyFor(port).upscaler.choices.includes('xess');
+      assert.equal(has, ['vodka', 'vodka-rdna', 'bogdy'].includes(port), port);
+      if (has) assert.deepEqual(gs.validatePatch({ upscaler: 'xess' }, port), { upscaler: 'xess' });
+      else assert.throws(() => gs.validatePatch({ upscaler: 'xess' }, port), undefined, port);
+    }
+  });
+
+  test('VIctory Bogdy: "fullscreen" do settings.ini do pacote é mostrado como sem borda, como o motor o lê', () => {
+    assert.equal(gs.parseSettings('display_mode = fullscreen', 'bogdy').display_mode, 'borderless');
+  });
+
+  test('cada port lê e grava todas as opções e valores do próprio catálogo', () => {
+    for (const port of PORTS) {
+      for (const def of catalogs.settingsFor(port)) {
+        for (const c of def.choices) {
+          const patch = gs.validatePatch({ [def.key]: c }, port);
+          assert.equal(gs.parseSettings(gs.applySettings('', patch, port), port)[def.key], c, `${port}: ${def.key} = ${c}`);
+        }
+      }
+    }
+  });
+});
+
+// ---------- github.com local ----------
+let server;
+let base;
+const files = new Map();
+let larpReleases = [];
+let bogdyReleases = [];
+before(async () => {
+  files.set('larp-v9.9.9-windows-FULL.zip', makeFakeLarpZip(path.join(tempDir('lz'), 'l.zip'), { vendor: 'NVIDIA', version: '9.9.9' }));
+  const work = makeFakeBogdy(tempDir('bz'));
+  const zip = path.join(tempDir('bzo'), PACKAGE);
+  execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-cf', zip, '-C', work, '.']);
+  files.set(PACKAGE, fs.readFileSync(zip));
+  files.set('VIctory-Bogdy-Launcher.exe', Buffer.from('launcher'));
+  server = http.createServer((req, res) => {
+    const url = req.url.split('?')[0];
+    if (url.startsWith('/dl/')) {
+      const f = files.get(decodeURIComponent(url.split('/').pop()));
+      return f ? res.writeHead(200, { 'Content-Length': f.length }).end(f) : res.writeHead(404).end();
+    }
+    for (const [prefix, list] of [['/larpgh', larpReleases], ['/bogdy', bogdyReleases]]) {
+      if (!url.startsWith(`${prefix}/`)) continue;
+      req.url = req.url.slice(prefix.length);
+      if (serveGithubWeb(req, res, list)) return;
+    }
+    res.writeHead(404).end();
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  const asset = name => ({ name, size: files.get(name).length, browser_download_url: `${base}/dl/releases/download/v/${name}`, digest: `sha256:${sha256(files.get(name))}` });
+  larpReleases = [{ tag_name: 'v9.9.9', name: 'v9.9.9', draft: false, prerelease: false, published_at: '2026-12-09T00:00:00Z', body: '', assets: [asset('larp-v9.9.9-windows-FULL.zip')] }];
+  bogdyReleases = [
+    { tag_name: 'launcher-v1.2.0', name: 'Launcher', draft: false, prerelease: false, published_at: '2026-12-13T00:00:00Z', body: '', assets: [asset('VIctory-Bogdy-Launcher.exe')] },
+    { tag_name: 'v2.4.0', name: 'v2.4.0', draft: false, prerelease: false, published_at: '2026-12-12T00:00:00Z', body: 'notes', assets: [asset(PACKAGE)] },
+  ];
+});
+after(() => server?.close());
+
+/** Configuração pronta com uma placa e uma instalação já feita. */
+function prepared(name, gpuDetails, larpDir, extra = {}) {
+  const dir = tempDir(name);
+  fs.writeFileSync(
+    path.join(dir, 'settings.json'),
+    JSON.stringify({
+      schemaVersion: 1, language: 'pt-BR', languageChosen: true, themeMode: 'dark', legacyImported: true,
+      gameExePath: path.join(gameFolder(), 'game_scarlett_master.exe'), larpDir, profile: 'series-x',
+      portPromptSeen: true, vodkaRdnaPromptSeen: true, clancyPromptSeen: true, bogdyPromptSeen: true,
+      onboarding: { completed: true, completedAt: '2026-12-09T00:00:00Z', appVersion: '3.1.0' },
+      systemInfo: {
+        os: 'Windows 11', osName: 'Windows 11', osVersion: '24H2', osBuild: '26100', arch: '64 bits', cpu: 'CPU', cpuName: 'CPU',
+        physicalCores: 8, logicalCores: 16, ram: '32 GB', ramGB: 32, gpu: gpuDetails[0].name, gpuDetails, detectedAt: '2026-12-09T00:00:00Z',
+      },
+      ...extra,
+    }),
+  );
+  return dir;
+}
+
+describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
+  const env = () => ({ VICE_STATION_LARP_API: `${base}/larpgh`, VICE_STATION_BOGDY_API: `${base}/bogdy`, VICE_STATION_TEST_BOGDY_RUNTIMES: 'skip' });
+
+  test('releases pelas páginas do github.com, sem as do launcher', async () => {
+    const saved = { ...process.env };
+    Object.assign(process.env, env());
+    try {
+      const r = await releasesMod.fetchReleases(path.join(tempDir('brel'), 'larp-releases.json'));
+      assert.equal(r.bogdyError, undefined);
+      assert.deepEqual(r.releases.filter(x => x.port === 'bogdy').map(x => [x.tag, x.assets.map(a => a.name)]), [['v2.4.0', [PACKAGE]]]);
+    } finally {
+      for (const k of Object.keys(env())) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    }
+  });
+
+  test('aviso na inicialização, uma vez', { timeout: 90000 }, async () => {
+    const dir = prepared('bogdy-prompt', [RX], makeFakeLarp(path.join(tempDir('j'), 'Larp AMD'), { vendor: 'AMD' }), { bogdyPromptSeen: false });
+    const { app, page, errors } = await launch(dir, env());
+    try {
+      await page.waitForSelector('#port-prompt-title:has-text("VIctory Bogdy")');
+      await page.click('[data-testid="port-prompt-later"]');
+      await page.waitForSelector('[data-testid="port-prompt"]', { state: 'detached' });
+      assert.equal(readSettings(dir).bogdyPromptSeen, true);
+      assert.deepEqual(errors, [], errors.join('\n'));
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('instala ao lado do LARP City com os saves; telas com o que é do port', { timeout: 150000 }, async () => {
+    const parent = tempDir('jogos');
+    const larpDir = makeFakeLarp(path.join(parent, 'Larp AMD'), { vendor: 'AMD', version: '9.9.9' });
+    savesAt(larpDir);
+    const dir = prepared('bogdy-install', [RX], larpDir);
+    const { app, page, errors } = await launch(dir, env());
+    try {
+      await navigate(page, 'updates', 'Atualizações');
+      await page.click('[data-testid="port-bogdy"]');
+      await page.waitForSelector('[data-testid="latest-version"]:has-text("v2.4.0")');
+      await page.waitForSelector('[data-testid="bogdy-install-note"]');
+      await page.click('[data-testid="start-install"]');
+      await page.waitForSelector('[data-testid="install-result"]', { timeout: 60000 });
+      const bogdyDir = path.join(parent, 'VIctory Bogdy');
+      assert.equal(readSettings(dir).larpDir, bogdyDir, await page.locator('[data-testid="install-result"]').innerText());
+      assert.equal(readSettings(dir).larpPort, 'bogdy');
+      assert.match(fs.readFileSync(path.join(bogdyDir, 'BUILD.txt'), 'utf8'), /^VIctory Bogdy v2\.4\.0 - Windows \(FULL\)/);
+      assert.equal(fs.readFileSync(path.join(bogdyDir, 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'utf8'), 'meu save');
+      assert.deepEqual(fs.readdirSync(parent).sort(), ['Larp AMD', 'VIctory Bogdy'], 'sem temporários');
+
+      await navigate(page, 'game', 'Meu jogo');
+      await page.waitForSelector('[data-testid="larp-card-port"]:has-text("VICTORY BOGDY")');
+      await page.waitForSelector('[data-testid="larp-vendor"]:has-text("Universal")');
+      assert.equal(await page.locator('[data-testid="component-XeSS"]').getAttribute('data-ok'), '1');
+      assert.equal(await page.locator('[data-testid="edition-install"]').count(), 0);
+
+      await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      await gsTab(page, 'pad');
+      await page.waitForSelector('[data-testid="gs-ds_triggers"]');
+      await gsTab(page, 'graphics');
+      await page.waitForSelector('[data-testid="gs-host_ray_tracing"]');
+      await gsTab(page, 'larp');
+      await page.selectOption('[data-testid="bg-streamBudget"]', '4000');
+      await page.waitForSelector('[data-testid="bg-result"].ok');
+      assert.equal(JSON.parse(fs.readFileSync(path.join(bogdyDir, 'vicestation-bogdy.json'), 'utf8')).streamBudget, 4000);
+
+      await navigate(page, 'controls', 'Controles');
+      await page.waitForSelector('[data-testid="ctl-prompts"]');
+      assert.equal(await page.locator('[data-testid="ctl-tab-dualsense"]').count(), 0);
+      assert.equal(await page.locator('[data-testid="ctl-mode"]').count(), 0);
+      assert.deepEqual(errors, [], errors.join('\n'));
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('VODKA: o XeSS aparece no upscaler e é gravado no settings.ini', { timeout: 90000 }, async () => {
+    const vodkaDir = makeFakeVodka(path.join(tempDir('v'), 'VODKA'));
+    const dir = prepared('xess-ui', [RTX], vodkaDir, { larpPort: 'vodka' });
+    const { app, page, errors } = await launch(dir, env());
+    try {
+      await navigate(page, 'gameSettings', 'Ajustes do jogo');
+      await gsTab(page, 'graphics');
+      const row = page.locator('[data-testid="gs-upscaler"]');
+      await row.waitFor();
+      assert.match(await row.innerHTML(), /XeSS/);
+      const select = row.locator('select');
+      if (await select.count()) await select.selectOption('xess');
+      else await row.locator('button', { hasText: 'XeSS' }).first().click();
+      await page.click('[data-testid="gs-save"]');
+      await page.waitForSelector('[data-testid="gs-result"].ok');
+      assert.match(fs.readFileSync(iniOf(vodkaDir), 'utf8'), /upscaler\s*=\s*xess/);
+      assert.equal(await page.locator('[data-testid="gs-tab-pad"]').count(), 0);
+      assert.deepEqual(errors, [], errors.join('\n'));
+    } finally {
+      await safeClose(app);
+    }
+  });
+});

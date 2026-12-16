@@ -4,11 +4,11 @@ import { api } from '../api';
 import { useApp } from '../state/AppContext';
 import type { PortPick } from '../state/useReleases';
 
-const PORT_ORDER: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy'];
+const PORT_ORDER: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy'];
 
 /**
  * Os ports que rodam na placa, lado a lado (LARP City sempre; Vodka Nvidia na RTX; Vodka AMD na AMD
- * dedicada; Clancy em qualquer placa DX12 Ultimate), cada um com a versão mais nova e a data; a que saiu por último ganha o selo "Mais recente".
+ * dedicada; Clancy e VIctory Bogdy em qualquer placa DX12 Ultimate), cada um com a versão mais nova e a data; a que saiu por último ganha o selo "Mais recente".
  * Sem segundo port este componente não aparece.
  */
 export function PortChoice({
@@ -58,7 +58,7 @@ export function PortChoice({
               <span className="port-version" data-testid={`port-version-${port}`}>
                 {pick ? `${pick.release.tag} · ${day(pick.release.publishedAt)}${pick.release.prerelease ? ` · ${t('testBuild')}` : ''}` : loading ? t('checkingReleases') : '—'}
               </span>
-              <span>{t(port === 'vodka' ? 'portVodkaText' : port === 'vodka-rdna' ? 'portVodkaRdnaText' : port === 'clancy' ? 'portClancyText' : 'portLarpText')}</span>
+              <span>{t(port === 'vodka' ? 'portVodkaText' : port === 'vodka-rdna' ? 'portVodkaRdnaText' : port === 'clancy' ? 'portClancyText' : port === 'bogdy' ? 'portBogdyText' : 'portLarpText')}</span>
               <span
                 className="port-link"
                 role="link"

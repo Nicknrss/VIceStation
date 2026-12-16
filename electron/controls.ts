@@ -23,7 +23,7 @@ import { VODKA_CONTROLS, VODKA_SINGLE_KEY_ACTIONS } from '../shared/vodka/contro
 import { larpPaths } from './larp';
 import { log } from './logger';
 import { titleDir } from './saves';
-import { isVodkaPort, readVodkaBindings, syncLaunchOptions, validVodkaToken, vodkaBindingFile, writeVodkaBindings, type VodkaBindingsState } from './vodka-bindings';
+import { isVodkaPort, readVodkaBindings, syncLaunchOptions, usesBindingsIni, validVodkaToken, vodkaBindingFile, writeVodkaBindings, type VodkaBindingsState } from './vodka-bindings';
 
 import { T } from './i18n';
 /** Opções do menu_style.ini que o VIceStation edita. O primeiro valor é o padrão. */
@@ -203,9 +203,14 @@ export function readMenu(larpDir: string): Map<string, string> {
   return out;
 }
 
-/** Controles do VODKA/Vodka AMD: bindings.ini (pasta do jogo) + menu_style.ini, no mesmo modelo da tela. */
+/** O bindings.ini de cada port: na pasta do jogo (VODKA/Vodka AMD) ou na do próprio port (VIctory Bogdy). */
+function bindingsOf(larpDir: string): string {
+  return vodkaBindingFile(larpDir, larpPaths(larpDir).port === 'bogdy' ? null : gameDirOf(larpDir));
+}
+
+/** Controles do VODKA/Vodka AMD e do VIctory Bogdy: bindings.ini + menu_style.ini, no mesmo modelo da tela. */
 function readVodkaControls(larpDir: string, port: LarpPort): ControlsInfo {
-  const file = vodkaBindingFile(larpDir, gameDirOf(larpDir));
+  const file = bindingsOf(larpDir);
   const { state, exists } = readVodkaBindings(file);
   const menu = readMenu(larpDir);
   const menuValues: Record<string, string> = {};
@@ -234,7 +239,7 @@ function readVodkaControls(larpDir: string, port: LarpPort): ControlsInfo {
 
 export function readControls(larpDir: string): ControlsInfo {
   const port = larpPaths(larpDir).port;
-  if (isVodkaPort(port)) return readVodkaControls(larpDir, port);
+  if (usesBindingsIni(port)) return readVodkaControls(larpDir, port);
   const text = readText(controlsFile(larpDir));
   const entries = parseIni(text ?? '');
   const profile = inferProfile(entries);
@@ -271,7 +276,7 @@ async function writeAtomic(file: string, text: string): Promise<void> {
 export function validateControlsPatch(raw: unknown, port: LarpPort = 'larpcity'): ControlsPatch {
   if (!raw || typeof raw !== 'object') throw new Error(T('Alteração inválida.'));
   const p = raw as ControlsPatch;
-  if (isVodkaPort(port)) return validateVodkaPatch(p);
+  if (usesBindingsIni(port)) return validateVodkaPatch(p);
   const out: ControlsPatch = {};
   if (p.profile !== undefined) {
     if (!['classic', 'modern'].includes(p.profile)) throw new Error(T('Perfil inválido: {v0}.', { v0: String(p.profile) }));
@@ -340,7 +345,7 @@ function validateVodkaPatch(p: ControlsPatch): ControlsPatch {
 }
 
 async function writeVodkaControls(larpDir: string, patch: ControlsPatch): Promise<void> {
-  const file = vodkaBindingFile(larpDir, gameDirOf(larpDir));
+  const file = bindingsOf(larpDir);
   const { state } = readVodkaBindings(file);
   const next: VodkaBindingsState = { ...state, keys: { ...state.keys } };
   if (patch.menu?.prompts) next.prompts = patch.menu.prompts;
@@ -362,7 +367,7 @@ async function writeVodkaControls(larpDir: string, patch: ControlsPatch): Promis
     if (menuRest.ds_haptics !== undefined) launchPatch.dsHaptics = menuRest.ds_haptics !== '0';
     if (menuRest.ds_trigger_strength !== undefined) launchPatch.dsTriggerStrength = menuRest.ds_trigger_strength;
     if (menuRest.ds_lightbar !== undefined) launchPatch.dsLightbar = menuRest.ds_lightbar;
-    if (Object.keys(launchPatch).length) await syncLaunchOptions(larpDir, { launch: launchPatch });
+    if (Object.keys(launchPatch).length && isVodkaPort(larpPaths(larpDir).port)) await syncLaunchOptions(larpDir, { launch: launchPatch });
   }
   const o = patch.options ?? {};
   if (o.sensitivity !== undefined) next.sensitivity = Number(o.sensitivity);
@@ -381,7 +386,7 @@ async function writeVodkaControls(larpDir: string, patch: ControlsPatch): Promis
 }
 
 export async function writeControls(larpDir: string, patch: ControlsPatch): Promise<void> {
-  if (isVodkaPort(larpPaths(larpDir).port)) return writeVodkaControls(larpDir, patch);
+  if (usesBindingsIni(larpPaths(larpDir).port)) return writeVodkaControls(larpDir, patch);
   if (patch.menu && Object.keys(patch.menu).length) {
     const menu = readMenu(larpDir);
     for (const [k, v] of Object.entries(patch.menu)) {

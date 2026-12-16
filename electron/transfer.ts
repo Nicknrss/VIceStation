@@ -20,14 +20,13 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { LARP_RENAMED_KEYS, LARP_SETTINGS, LARP_SETTINGS_BY_KEY } from '../shared/larp/catalog';
-
-const RENAMED = new Map(LARP_RENAMED_KEYS);
-import type { BackupEntry, ImportReport } from '../shared/types';
+import { anySetting, keyInPort, settingsByKeyFor, settingsFor } from '../shared/larp/port-settings';
+import type { BackupEntry, ImportReport, LarpPort } from '../shared/types';
 import { createBackup } from './backups';
 import { LARP_CONTROLS, LARP_EXTRA_BINDINGS } from '../shared/larp/controls';
 import { CONTROL_OPTIONS, decodeText, MENU_OPTIONS, readControls, readMenu, validBinding, writeControls } from './controls';
 import { parseSettings, settingsFile, writeGameSettings } from './game-settings';
+import { larpPaths } from './larp';
 import { log } from './logger';
 import { TITLE_ID, titleDir, treeStats } from './saves';
 
@@ -45,7 +44,7 @@ export function excludedKey(key: string): boolean {
   const k = key.toLowerCase();
   return (
     ['stream_budget', 'card_budget'].includes(k) ||
-    LARP_SETTINGS_BY_KEY[k]?.section === 'layer' ||
+    anySetting(k)?.section === 'layer' ||
     k.endsWith('_dir') ||
     k.endsWith('_id') ||
     ['path', 'folder', 'dll', 'device', 'guid', 'serial'].some(w => k.includes(w))
@@ -69,9 +68,10 @@ const CONTROL_FLAGS = ['invert_y', 'wheel_invert', 'keyboard_driving'];
 // ---------------------------------------------------------------- configurações
 
 export function renderSettingsExport(larpDir: string): string {
+  const port = larpPaths(larpDir).port;
   let values: Record<string, string> = {};
   try {
-    values = parseSettings(decodeText(fs.readFileSync(settingsFile(larpDir))));
+    values = parseSettings(decodeText(fs.readFileSync(settingsFile(larpDir))), port);
   } catch {
     /* sem settings.ini: tudo no padrão */
   }
@@ -87,7 +87,7 @@ export function renderSettingsExport(larpDir: string): string {
     '',
     '[settings]',
   ];
-  for (const def of LARP_SETTINGS) {
+  for (const def of settingsFor(port)) {
     if (excludedKey(def.key)) continue;
     const v = values[def.key];
     lines.push(`${def.key} = ${v !== undefined && (v === 'default' || def.choices.includes(v)) ? v : 'default'}`);
@@ -141,7 +141,8 @@ function sameNumber(a: string, b: string): boolean {
 }
 
 /** Confere o arquivo inteiro e devolve o que será gravado, sem gravar nada. */
-export function planSettingsImport(text: string) {
+export function planSettingsImport(text: string, port: LarpPort = 'larpcity') {
+  const defs = settingsByKeyFor(port);
   const settings: Record<string, string> = {};
   const menu: Record<string, string> = {};
   const extraMenu: Record<string, string> = {};
@@ -163,8 +164,8 @@ export function planSettingsImport(text: string) {
       continue;
     }
     if (l.section === 'settings') {
-      const key = RENAMED.get(l.key) ?? l.key;
-      const def = LARP_SETTINGS_BY_KEY[key];
+      const key = keyInPort(l.key, port);
+      const def = defs[key];
       if (!def) ignored.push(name);
       else if (l.value === 'default' || def.choices.includes(l.value)) settings[key] = l.value;
       else {
@@ -206,7 +207,7 @@ const ALIAS_TO_KEY = new Map(LARP_CONTROLS.flatMap(c => c.aliases.map(a => [a, c
 
 export async function importSettingsText(larpDir: string, text: string): Promise<ImportReport> {
   if (Buffer.byteLength(text) > MAX_BYTES) throw new Error(T('Arquivo grande demais para ser uma exportação de configurações.'));
-  const plan = planSettingsImport(text);
+  const plan = planSettingsImport(text, larpPaths(larpDir).port);
   let applied = 0;
   if (Object.keys(plan.settings).length) {
     await writeGameSettings(larpDir, plan.settings);

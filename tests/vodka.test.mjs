@@ -150,6 +150,8 @@ describe('VODKA: pasta e abertura', () => {
     assert.deepEqual(vodkaMod.missingRuntimes(dir), []);
     // O script falso grava quantos componentes recebeu: a lista chegou como array, não como um texto só.
     assert.equal(fs.readFileSync(path.join(dir, 'SDL3.dll'), 'utf8').trim(), '6');
+    // O XeSS é opcional e vem num pedido à parte: se faltar, não derruba os obrigatórios.
+    assert.equal(fs.readFileSync(path.join(dir, 'xess', 'libxess.dll'), 'utf8').trim(), '1');
 
     fs.writeFileSync(path.join(dir, 'launcher-config.json'), JSON.stringify({ paths: { gameDir: 'C:\\velho', bindings: 'C:\\b.ini' }, launch: { console: 'series-s' }, language: 'pt-BR' }));
     await vodkaMod.syncLauncherConfig(dir, 'D:\\Jogo');

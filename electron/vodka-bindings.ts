@@ -201,6 +201,11 @@ export function isVodkaPort(port: LarpPort): boolean {
   return port === 'vodka' || port === 'vodka-rdna';
 }
 
+/** Ports que guardam teclado e mouse no bindings.ini (o VIctory Bogdy herdou o formato do VODKA). */
+export function usesBindingsIni(port: LarpPort): boolean {
+  return isVodkaPort(port) || port === 'bogdy';
+}
+
 /** Padrões do launcher-config.json › launch (Default do launcher oficial do VODKA). */
 export const VODKA_LAUNCH_DEFAULTS: VodkaLaunchOptions = {
   console: 'series-s',

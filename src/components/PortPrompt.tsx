@@ -1,19 +1,19 @@
 import { useState } from 'react';
 import type { LarpPort } from '../../shared/types';
 import { PORT_NAMES } from '../../shared/types';
-import { canUseClancy, canUseVodka, canUseVodkaRdna } from '../../shared/gpu';
+import { canUseBogdy, canUseClancy, canUseVodka, canUseVodkaRdna } from '../../shared/gpu';
 import { useApp } from '../state/AppContext';
 import { useLarpInfo } from '../state/useGame';
 import { useReleases } from '../state/useReleases';
 import { PortChoice } from './PortChoice';
 
-type Secondary = 'vodka' | 'vodka-rdna' | 'clancy';
-const SEEN_KEY = { vodka: 'portPromptSeen', 'vodka-rdna': 'vodkaRdnaPromptSeen', clancy: 'clancyPromptSeen' } as const;
+type Secondary = 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy';
+const SEEN_KEY = { vodka: 'portPromptSeen', 'vodka-rdna': 'vodkaRdnaPromptSeen', clancy: 'clancyPromptSeen', bogdy: 'bogdyPromptSeen' } as const;
 
 /**
  * Na inicialização, uma vez por port: quem usa outro port fica sabendo que o Vodka Nvidia (NVIDIA RTX), o
- * Vodka AMD (AMD dedicada) ou o Clancy (qualquer placa DX12 Ultimate) também roda no PC dele, com as versões
- * e qual é a mais recente. Um aviso por abertura, na ordem VODKA, Vodka AMD, Clancy. A escolha fica em Atualizações.
+ * Vodka AMD (AMD dedicada) o Clancy ou o VIctory Bogdy (qualquer placa DX12 Ultimate) também roda no PC dele, com as versões
+ * e qual é a mais recente. Um aviso por abertura, na ordem VODKA, Vodka AMD, Clancy, VIctory Bogdy. A escolha fica em Atualizações.
  */
 export function PortPrompt({ onOpenUpdates }: { onOpenUpdates(): void }) {
   const { settings } = useApp();
@@ -22,6 +22,7 @@ export function PortPrompt({ onOpenUpdates }: { onOpenUpdates(): void }) {
     ...(canUseVodka(gpus, settings.larpBuildVendor) ? (['vodka'] as const) : []),
     ...(canUseVodkaRdna(gpus, settings.larpBuildVendor) ? (['vodka-rdna'] as const) : []),
     ...(canUseClancy(gpus, settings.larpBuildVendor) ? (['clancy'] as const) : []),
+    ...(canUseBogdy(gpus, settings.larpBuildVendor) ? (['bogdy'] as const) : []),
   ];
   const secondary = candidates.find(p => !settings[SEEN_KEY[p]] && settings.larpPort !== p);
   if (!secondary) return null;
@@ -41,12 +42,13 @@ function PortPromptDialog({ secondary, onOpenUpdates }: { secondary: Secondary; 
   const close = (port: LarpPort | null) => void update({ [SEEN_KEY[secondary]]: true, ...(port ? { larpPort: port } : {}) });
   const rdna = secondary === 'vodka-rdna';
   const clancy = secondary === 'clancy';
+  const bogdy = secondary === 'bogdy';
   return (
     <div className="modal-backdrop" role="presentation">
       <div className="modal port-prompt" role="dialog" aria-modal="true" aria-labelledby="port-prompt-title" data-testid="port-prompt">
-        <div className="eyebrow">{clancy ? 'AMD · NVIDIA · Intel Arc' : rdna ? 'AMD Radeon' : 'NVIDIA RTX'}</div>
-        <h2 id="port-prompt-title">{t(clancy ? 'portPromptClancyTitle' : rdna ? 'portPromptRdnaTitle' : 'portPromptTitle')}</h2>
-        <p>{t(clancy ? 'portPromptClancyText' : rdna ? 'portPromptRdnaText' : 'portPromptText')}</p>
+        <div className="eyebrow">{clancy || bogdy ? 'AMD · NVIDIA · Intel Arc' : rdna ? 'AMD Radeon' : 'NVIDIA RTX'}</div>
+        <h2 id="port-prompt-title">{t(bogdy ? 'portPromptBogdyTitle' : clancy ? 'portPromptClancyTitle' : rdna ? 'portPromptRdnaTitle' : 'portPromptTitle')}</h2>
+        <p>{t(bogdy ? 'portPromptBogdyText' : clancy ? 'portPromptClancyText' : rdna ? 'portPromptRdnaText' : 'portPromptText')}</p>
         <PortChoice picks={releases.picks} newest={releases.newest} current={current} installed={installedPort} loading={false} onChange={setChoice} />
         <div className="button-row">
           <button

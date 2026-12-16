@@ -31,12 +31,16 @@ export const OPTION_RULES: Record<LarpOptionKey, { test: RegExp; hint: string }>
   fsr_fg_version: { test: /^(default|[0-9]+(\.[0-9]+){0,2})$/, hint: 'default ou uma versão (ex.: 3.1)' },
 };
 
+/** O executável do VIctory Bogdy, na raiz do pacote (um só para qualquer placa, apesar do nome). */
+export const BOGDY_EXE = 'victory-amd.exe';
+
 /**
- * De qual port é a pasta. Clancy: bin\clancy.exe (o pacote traz também Clancy Launcher.exe e VERSION).
+ * De qual port é a pasta. VIctory Bogdy: victory-amd.exe na raiz. Clancy: bin\clancy.exe (o pacote traz também Clancy Launcher.exe e VERSION).
  * VODKA (ou VODKA RDNA): vodka.exe sem o bin\larp.exe do LARP City.
  */
 export function portOf(dir: string): LarpPort {
   if (fs.existsSync(path.join(dir, 'bin', 'clancy.exe'))) return 'clancy';
+  if (fs.existsSync(path.join(dir, BOGDY_EXE))) return 'bogdy';
   if (fs.existsSync(path.join(dir, 'bin', 'larp.exe')) || !fs.existsSync(path.join(dir, 'vodka.exe'))) return 'larpcity';
   // RDNA: o "Port: vodka-rdna" do BUILD.txt dele, o scripts\shader-pack.sha256 que só ele traz, ou o nome da pasta.
   try {
@@ -55,9 +59,12 @@ export const larpPaths = (dir: string) => {
   return {
   port,
   /** O executável do port: bin\larp.exe (LARP City), vodka.exe (VODKA e VODKA RDNA) ou bin\clancy.exe (Clancy). */
-  larpExe: clancy ? path.join(dir, 'bin', 'clancy.exe') : port !== 'larpcity' ? path.join(dir, 'vodka.exe') : path.join(dir, 'bin', 'larp.exe'),
+  larpExe: port === 'bogdy' ? path.join(dir, BOGDY_EXE) : clancy ? path.join(dir, 'bin', 'clancy.exe') : port !== 'larpcity' ? path.join(dir, 'vodka.exe') : path.join(dir, 'bin', 'larp.exe'),
   vodkaExe: path.join(dir, 'vodka.exe'),
   clancyExe: path.join(dir, 'bin', 'clancy.exe'),
+  bogdyExe: path.join(dir, BOGDY_EXE),
+  /** build-info.json do VIctory Bogdy (SHA-256 do executável publicado). */
+  buildInfo: path.join(dir, 'build-info.json'),
   /** launcher.ini do Clancy Launcher (as escolhas dele, que o VIceStation também usa). */
   clancyIni: path.join(dir, 'launcher.ini'),
   /** VERSION do pacote do Clancy (uma linha, ex.: 1.9.0). */
@@ -99,10 +106,12 @@ export function parseBuildTxt(text: string): LarpBuild {
   const vendorText = /\bWindows\s+(AMD|NVIDIA|Intel(?:\s+Arc)?)\b/i.exec(title)?.[1]?.toUpperCase();
   const vendor: LarpBuild['vendor'] | undefined = vendorText?.startsWith('INTEL') ? 'Intel' : (vendorText as LarpBuild['vendor'] | undefined);
   const kind = /\((FULL|UPDATE)\)/i.exec(title)?.[1]?.toUpperCase() as LarpBuild['kind'] | undefined;
-  const sha = field('larp.exe SHA-256') ?? field('vodka.exe SHA-256') ?? field('clancy.exe SHA-256');
+  const sha = field('larp.exe SHA-256') ?? field('vodka.exe SHA-256') ?? field('clancy.exe SHA-256') ?? field(`${BOGDY_EXE} SHA-256`);
   const portField = field('Port')?.toLowerCase();
   const port: LarpPort =
-    portField === 'clancy' || /^Clancy\b/i.test(title)
+    portField === 'bogdy' || /^VIctory Bogdy\b/i.test(title)
+      ? 'bogdy'
+      : portField === 'clancy' || /^Clancy\b/i.test(title)
       ? 'clancy'
       : portField === 'vodka-rdna' || /^VODKA[\s-]+RDNA\b/i.test(title) || /^Vodka\s+AMD\b/i.test(title)
         ? 'vodka-rdna'
@@ -164,6 +173,24 @@ export async function writeClancyBuild(dir: string, version: string, tag?: strin
   await fsp.writeFile(path.join(dir, 'BUILD.txt'), clancyBuildTxt(version, sha, tag), 'utf8');
 }
 
+/** O BUILD.txt que o VIceStation grava numa pasta do VIctory Bogdy (o build-info.json do pacote não diz a versão). */
+export function bogdyBuildTxt(version: string, exeSha256: string, tag?: string): string {
+  const v = version.replace(/^v/i, '');
+  return [
+    `VIctory Bogdy v${v} - Windows (FULL)`,
+    'Port: bogdy',
+    `Source: https://github.com/ByBogdy/victory-bogdy/releases/tag/${tag ?? `v${v}`}`,
+    `${BOGDY_EXE} SHA-256: ${exeSha256.toUpperCase()}`,
+    'Written by VIceStation: the VIctory Bogdy package has no BUILD.txt of its own (one package for every card).',
+    '',
+  ].join('\r\n');
+}
+
+export async function writeBogdyBuild(dir: string, version: string, tag?: string): Promise<void> {
+  const sha = await sha256File(path.join(dir, BOGDY_EXE));
+  await fsp.writeFile(path.join(dir, 'BUILD.txt'), bogdyBuildTxt(version, sha, tag), 'utf8');
+}
+
 /** Versão do Clancy pelo VERSION do pacote ("1.9.0"). */
 export function clancyVersionOf(text: string | null): string | null {
   return /^\s*v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\s*$/m.exec(text ?? '')?.[1] ?? null;
@@ -219,7 +246,7 @@ const exists = (p: string) => fs.existsSync(p);
  */
 export async function inspectLarp(input: string, detectedVendor: string | null): Promise<LarpInfo> {
   let dir = path.resolve(input);
-  const isPort = (d: string) => exists(path.join(d, 'BUILD.txt')) || exists(path.join(d, 'vodka.exe')) || exists(path.join(d, 'bin', 'clancy.exe'));
+  const isPort = (d: string) => exists(path.join(d, 'BUILD.txt')) || exists(path.join(d, 'vodka.exe')) || exists(path.join(d, 'bin', 'clancy.exe')) || exists(path.join(d, BOGDY_EXE));
   if (!isPort(dir) && exists(dir)) {
     try {
       const children = (await fsp.readdir(dir, { withFileTypes: true })).filter(d => d.isDirectory() && isPort(path.join(dir, d.name)));
@@ -230,6 +257,7 @@ export async function inspectLarp(input: string, detectedVendor: string | null):
   }
   const p = larpPaths(dir);
   if (p.port === 'clancy') return inspectClancy(dir);
+  if (p.port === 'bogdy') return inspectBogdy(dir);
   if (p.port !== 'larpcity') return inspectVodka(dir, detectedVendor);
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -396,6 +424,64 @@ async function inspectClancy(dir: string): Promise<LarpInfo> {
     integrity,
     actualSha256,
     files: { larpExe: exists(p.clancyExe), launchPs1: false, configurePs1: false, optionsIni: false, seriesX: false, seriesS: false },
+    gameDir: gameDirText?.split(/\r?\n/)[0]?.trim() || null,
+    options: {},
+    problems,
+    warnings,
+    playLog: exists(p.playLog) ? p.playLog : null,
+  };
+}
+
+/**
+ * Pasta do VIctory Bogdy. Obrigatórios: victory-amd.exe e D3D12\\ (tudo vem no pacote). O SHA-256 do executável é
+ * conferido com o BUILD.txt que o VIceStation gravou ou, numa pasta extraída à mão, com o build-info.json do pacote.
+ * A versão só existe no BUILD.txt: se o executável foi trocado por fora, ela fica desconhecida.
+ */
+async function inspectBogdy(dir: string): Promise<LarpInfo> {
+  const p = larpPaths(dir);
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  const buildText = await readText(p.build);
+  const written = buildText ? parseBuildTxt(buildText) : null;
+  let published: string | null = null;
+  try {
+    const sha = (JSON.parse((await readText(p.buildInfo)) ?? '{}') as { sha256?: unknown }).sha256;
+    if (typeof sha === 'string' && /^[0-9a-f]{64}$/i.test(sha)) published = sha.toUpperCase();
+  } catch {
+    /* build-info.json ilegível: vale o BUILD.txt */
+  }
+  const own = written?.port === 'bogdy' ? written : null;
+  let integrity: LarpInfo['integrity'] = 'unknown';
+  let actualSha256: string | null = null;
+  try {
+    actualSha256 = await sha256File(p.bogdyExe);
+    const expected = own?.larpExeSha256 ?? published;
+    if (expected) integrity = actualSha256 === expected || actualSha256 === published ? 'ok' : 'mismatch';
+  } catch {
+    problems.push(T('Não foi possível ler o victory-amd.exe.'));
+  }
+  const replaced = !!own?.larpExeSha256 && !!actualSha256 && actualSha256 !== own.larpExeSha256;
+  const version = replaced ? null : (own?.version ?? null);
+  if (replaced) warnings.push(T('O victory-amd.exe foi trocado fora do VIceStation, e a versão dele é desconhecida. Reinstale pela página Atualizações.'));
+  if (!exists(p.d3d12Core)) problems.push(T('A pasta D3D12\\ do VIctory Bogdy não está na pasta: extraia o pacote inteiro ou reinstale o VIctory Bogdy pela página Atualizações.'));
+  if (!exists(p.shaderReplace)) warnings.push(T('A pasta shader-replace\\ do VIctory Bogdy não está na pasta: extraia o pacote inteiro ou reinstale o VIctory Bogdy pela página Atualizações.'));
+  const gameDirText = await readText(p.gameDirTxt);
+  return {
+    dir,
+    ok: problems.length === 0,
+    build: {
+      title: `VIctory Bogdy${version ? ` v${version}` : ''} - Windows (FULL)`,
+      version,
+      vendor: null,
+      kind: 'FULL',
+      branch: null,
+      commit: null,
+      larpExeSha256: own?.larpExeSha256 ?? published,
+      port: 'bogdy',
+    },
+    integrity,
+    actualSha256,
+    files: { larpExe: exists(p.bogdyExe), launchPs1: false, configurePs1: false, optionsIni: false, seriesX: false, seriesS: false },
     gameDir: gameDirText?.split(/\r?\n/)[0]?.trim() || null,
     options: {},
     problems,

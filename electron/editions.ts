@@ -152,6 +152,8 @@ async function readTextOrNull(file: string): Promise<string | null> {
 export function inspectEditions(dir: string | null, choice: EditionsChoice): EditionsState {
   const empty: EditionsState = { dir, choice, activeIds: [], extraIds: [], unlockerInstalled: false, hasProxyDll: false, hasDurablesDll: false, hasDurablesTxt: false };
   if (!dir) return empty;
+  // VIctory Bogdy: o próprio port aceita os pacotes por BOGDY_OWNED na abertura; não há o que instalar na pasta.
+  if (larpPaths(dir).port === 'bogdy') return { ...empty, activeIds: activeEditionIds(choice), unlockerInstalled: true };
   const p = editionsPaths(dir);
   const parsed = fs.existsSync(p.durablesTxt) ? parseDurables(fs.readFileSync(p.durablesTxt, 'utf8')) : { active: [] as string[], extra: [] as string[] };
   const hasProxyDll = fs.existsSync(p.proxyDll);
@@ -170,6 +172,7 @@ export function inspectEditions(dir: string | null, choice: EditionsChoice): Edi
 
 /** Grava durables.txt + user.env conforme a escolha (preservando outros IDs do arquivo). Devolve o estado. */
 export async function applyEditions(dir: string, choice: EditionsChoice): Promise<EditionsState> {
+  if (larpPaths(dir).port === 'bogdy') return inspectEditions(dir, choice);
   const p = editionsPaths(dir);
   const existing = await readTextOrNull(p.durablesTxt);
   const extra = existing ? parseDurables(existing).extra : [];
@@ -221,6 +224,7 @@ async function copyAtomic(src: string, target: string): Promise<void> {
  * as da versão fixada, nada é baixado. Gancho de teste: VICE_STATION_TEST_OTTER_ZIP lê o zip local.
  */
 export async function installUnlocker(dir: string): Promise<void> {
+  if (larpPaths(dir).port === 'bogdy') return;
   const p = editionsPaths(dir);
   if (await unlockerHashesOk(dir)) {
     log('info', 'Desbloqueio de edições (Otter) já está na pasta com os SHA-256 esperados.');
@@ -278,6 +282,7 @@ export async function removeUnlocker(dir: string): Promise<void> {
  * instalá-lo. Falha não impede o jogo: volta no aviso para a interface mostrar.
  */
 export async function ensureEditions(dir: string, choice: EditionsChoice): Promise<{ note: string | null }> {
+  if (larpPaths(dir).port === 'bogdy') return { note: null };
   const state = inspectEditions(dir, choice);
   const anyOn = choice.ultimate || choice.vintage;
   if (!anyOn && !state.hasDurablesTxt && !state.unlockerInstalled) return { note: null };

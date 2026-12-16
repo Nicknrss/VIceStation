@@ -21,8 +21,8 @@
  *    atingida), sobe um, até Forte.
  * Nada é gravado aqui: a lista vai para a tela, e o usuário escolhe aplicar.
  */
-import { LARP_SETTINGS } from '../shared/larp/catalog';
-import type { GpuTier, Profile, Recommendation, RecommendationInput, RecommendationsInfo } from '../shared/types';
+import { currentKey, keyInPort, qualityKeysFor, settingsByKeyFor } from '../shared/larp/port-settings';
+import type { GpuTier, LarpPort, Profile, Recommendation, RecommendationInput, RecommendationsInfo } from '../shared/types';
 
 /** Valores que o LARP usa quando o ajuste está no padrão (descrições do catálogo v1.3.0). */
 const DEFAULTS: Record<string, string> = { texture_detail: 'full', keep_graphics_pipelines: 'off', frame_generation: 'off' };
@@ -34,9 +34,7 @@ const TIERS: GpuTier[] = ['weak', 'medium', 'strong'];
 const TIER_LEVEL: Record<GpuTier, Level> = { weak: 'low', medium: 'medium', strong: 'high' };
 
 /** Opções avançadas de qualidade (Baixo/Médio/Alto/Ultra) que o jogo de fato lê. */
-export const ADVANCED_QUALITY_KEYS = LARP_SETTINGS.filter(
-  s => s.section === 'untested' && s.choices.join() === LEVELS.join() && !/no reader/i.test(s.about),
-).map(s => s.key);
+export const ADVANCED_QUALITY_KEYS = qualityKeysFor('larpcity');
 
 /** As que mais pesam na placa: um degrau abaixo do nível geral. */
 const HEAVY = /^(rt_directional_shadows|bvh_quality|global_illumination_quality|volumetrics_quality|volumetrics_lighting_quality|shadow_soft_shadows|water_simulation_quality|water_surface_wave_sim_quality|hair_simulation_quality|fur_display_quality|subsurface_scatter_quality)$/;
@@ -80,10 +78,24 @@ const dlssFg = (name: string | null, port?: string) => (port === 'vodka' ? /\bRT
 function build(input: RecommendationInput, tier: GpuTier | null): Recommendation[] {
   const out: Recommendation[] = [];
   const cur = input.settings;
+  const port: LarpPort = input.port ?? 'larpcity';
+  const defs = settingsByKeyFor(port);
+  // Clancy e VIctory Bogdy não têm options.ini: a taxa de quadros fica no settings.ini, e o orçamento de
+  // streaming eles escolhem sozinhos pela placa.
+  const hasOptions = port !== 'clancy' && port !== 'bogdy';
+  const frameRate = hasOptions ? input.options.frame_rate : cur.frame_rate === 'default' ? undefined : cur.frame_rate;
   const add = (r: Omit<Recommendation, 'current' | 'done'> & { current: string }) =>
     out.push({ ...r, done: r.current === r.value || (r.current === 'default' && DEFAULTS[r.key] === r.value) });
-  const setting = (key: string, value: string, reason: Recommendation['reason'], vars: Record<string, string | number> = {}, advanced = false) =>
+  // Só entra o que o port instalado oferece, com o nome que ele usa.
+  const setting = (name: string, value: string, reason: Recommendation['reason'], vars: Record<string, string | number> = {}, advanced = false) => {
+    const key = keyInPort(name, port);
+    if (!defs[key]?.choices.includes(value)) return;
     add({ target: 'settings', key, value, current: cur[key] ?? 'default', reason, vars, ...(advanced ? { advanced } : {}) });
+  };
+  const setFrameRate = (value: string, reason: Recommendation['reason'], vars: Record<string, string | number>) => {
+    if (hasOptions) add({ target: 'options', key: 'frame_rate', value, current: input.options.frame_rate ?? 'default', reason, vars });
+    else setting('frame_rate', value, reason, vars);
+  };
 
   const vram = input.vramGB;
   const vendor = input.gpuVendor;
@@ -118,13 +130,13 @@ function build(input: RecommendationInput, tier: GpuTier | null): Recommendation
   // 60 quadros na tela.
   if (vendor) {
     const perf = input.perf;
-    const native60 = !!perf && perf.fps >= 57 && perf.busy < 85 && input.options.frame_rate === '60';
+    const native60 = !!perf && perf.fps >= 57 && perf.busy < 85 && frameRate === '60';
     if (native60) {
-      add({ target: 'options', key: 'frame_rate', value: '60', current: input.options.frame_rate ?? 'default', reason: 'fps60native', vars: { fps: perf.fps } });
+      setFrameRate('60', 'fps60native', { fps: perf.fps });
       setting('frame_generation', 'off', 'fps60native', { fps: perf.fps });
     } else {
       const gen = vendor === 'NVIDIA' && dlssFg(input.gpuName, input.port) ? 'dlss' : 'fsr';
-      add({ target: 'options', key: 'frame_rate', value: '30', current: input.options.frame_rate ?? 'default', reason: 'fg60', vars: {} });
+      setFrameRate('30', 'fg60', {});
       setting('frame_generation', '2x', 'fg60', {});
       setting('frame_generator', gen, 'fgGenerator', { gen: gen.toUpperCase() });
     }
@@ -142,7 +154,7 @@ function build(input: RecommendationInput, tier: GpuTier | null): Recommendation
   if (vram !== null) {
     const profile: Profile = vram <= 12 ? 'series-s' : 'series-x';
     add({ target: 'profile', key: 'profile', value: profile, current: input.profile ?? 'series-x', reason: profile === 'series-s' ? 'seriesS' : 'seriesX', vars: { vram } });
-    if (vram <= 12) {
+    if (vram <= 12 && hasOptions) {
       const budget = vram <= 6 ? '2000' : '2500';
       add({ target: 'options', key: 'stream_budget', value: budget, current: input.options.stream_budget ?? 'default', reason: 'streamBudget', vars: { vram, mb: budget } });
     }
@@ -152,7 +164,8 @@ function build(input: RecommendationInput, tier: GpuTier | null): Recommendation
   if (tier) {
     const base = TIER_LEVEL[tier];
     const vramCap: Level = vram === null ? 'high' : vram <= 6 ? 'low' : vram <= 8 ? 'medium' : 'high';
-    for (const key of ADVANCED_QUALITY_KEYS) {
+    for (const own of qualityKeysFor(port)) {
+      const key = currentKey(own);
       if (key === 'rt_local_shadows') {
         setting(key, 'low', 'advRtLocalBug', {}, true);
         continue;
@@ -185,7 +198,7 @@ export function recommendFull(input: RecommendationInput): Pick<RecommendationsI
   if (!hwTier || !perf || appliedShare(items) < 0.7) return { items, tier: hwTier, tierShift: null };
   // Os ajustes recomendados já estão aplicados: a medição diz se dá para subir ou se precisa descer.
   const i = TIERS.indexOf(hwTier);
-  const cap = Number(input.options.frame_rate ?? 30) || 30;
+  const cap = Number(input.options.frame_rate ?? (input.port === 'clancy' || input.port === 'bogdy' ? input.settings.frame_rate : undefined) ?? 30) || 30;
   let shift: 'down' | 'up' | null = null;
   if (perf.busy >= 90 && perf.fps < 0.9 * Math.min(cap, 30) && i > 0) shift = 'down';
   else if (perf.busy < 65 && perf.fps >= 0.95 * cap && i < TIERS.length - 1) shift = 'up';

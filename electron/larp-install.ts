@@ -30,8 +30,9 @@ import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { InstallProgress, InstallResult, LarpPort, LarpReleaseAsset, LarpVariant } from '../shared/types';
-import { applyOptions, clancyVersionOf, inspectLarp, larpPaths, parseOptions, VODKA_OPTIONS_INI, writeClancyBuild, writeVodkaBuild } from './larp';
+import { applyOptions, clancyVersionOf, BOGDY_EXE, inspectLarp, larpPaths, parseOptions, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
 import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
+import { installBogdyRuntimes } from './bogdy';
 import { installClancyRuntimes } from './clancy';
 import { pruneBackups, slimPrevious } from './larp-backups';
 import { coreVersion, USER_AGENT } from './larp-releases';
@@ -122,11 +123,13 @@ async function migrate(from: string, to: string): Promise<string[]> {
   // configs do launcher.
   const fromPort = larpPaths(from).port;
   if (fromPort !== 'larpcity' && fromPort === larpPaths(to).port) {
-    for (const name of fromPort === 'clancy' ? CLANCY_KEEP : VODKA_KEEP) {
+    // Clancy e VIctory Bogdy: entra na pasta que o pacote novo já traz, sem sobrescrever o que é dele.
+    const merge = fromPort === 'clancy' || fromPort === 'bogdy';
+    for (const name of fromPort === 'clancy' ? CLANCY_KEEP : fromPort === 'bogdy' ? BOGDY_KEEP : VODKA_KEEP) {
       const src = path.join(from, name);
       // Clancy: as pastas bin\D3D12, bin\fsr... já vêm no pacote (só com o WHAT-GOES-HERE.txt); o que já foi
       // baixado entra nelas sem sobrescrever nada. No VODKA, o que o pacote novo já traz fica como veio.
-      if (!fs.existsSync(src) || (fromPort !== 'clancy' && fs.existsSync(path.join(to, name)))) continue;
+      if (!fs.existsSync(src) || (!merge && fs.existsSync(path.join(to, name)))) continue;
       await fsp.cp(src, path.join(to, name), { recursive: true, errorOnExist: false, force: false });
       copied.push(name);
     }
@@ -166,8 +169,12 @@ async function migrate(from: string, to: string): Promise<string[]> {
  */
 export const CLANCY_KEEP = ['bin\\D3D12', 'bin\\fsr', 'bin\\dlss', 'bin\\xess', 'bin\\sdl', 'bin\\streamline', 'mods', 'launcher.ini'];
 
+/** O que passa de uma versão do VIctory Bogdy para a seguinte, além de data\\ e game-dir.txt. */
+export const BOGDY_KEEP = ['dlss', 'streamline', 'mods', 'bindings.ini', 'game-folder.txt', 'vicestation-bogdy.json'];
+
 export function larpFolderName(variant: LarpVariant, port: LarpPort = 'larpcity'): string {
   if (port === 'clancy') return 'Clancy';
+  if (port === 'bogdy') return 'VIctory Bogdy';
   if (port === 'vodka') return 'VODKA';
   if (port === 'vodka-rdna') return 'Vodka AMD';
   return `Larp ${variant === 'Intel' ? 'Intel Arc' : variant}`;
@@ -199,6 +206,14 @@ async function prepareClancy(root: string, version: string): Promise<{ dir: stri
     /* sem VERSION: vale a tag */
   }
   await writeClancyBuild(dir, fromFile ?? version.replace(/^v/i, ''), version);
+  return { dir };
+}
+
+/** Validação de um victory-bogdy-<versão>-windows-x64….zip extraído; grava o BUILD.txt do VIceStation (versão da tag). */
+async function prepareBogdy(root: string, version: string): Promise<{ dir: string } | { problem: string }> {
+  const dir = await findBuildDir(root, 3, BOGDY_EXE);
+  if (!dir) return { problem: T('O pacote do VIctory Bogdy não contém o victory-amd.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.') };
+  await writeBogdyBuild(dir, version, version);
   return { dir };
 }
 
@@ -262,7 +277,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (!path.isAbsolute(parentDir) || !fs.existsSync(parentDir)) return fail(T('A pasta de instalação não existe.'));
     if (fs.existsSync(finalDir) && (await fsp.readdir(finalDir)).length > 0) {
       // Uma instalação anterior do LARP é guardada com a versão no nome; qualquer outra pasta não é tocada.
-      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !fs.existsSync(path.join(finalDir, 'vodka.exe')) && !fs.existsSync(path.join(finalDir, 'bin', 'clancy.exe'))) {
+      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !fs.existsSync(path.join(finalDir, 'vodka.exe')) && !fs.existsSync(path.join(finalDir, 'bin', 'clancy.exe')) && !fs.existsSync(path.join(finalDir, BOGDY_EXE))) {
         return fail(T('Já existe uma pasta "{v0}" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.', { v0: path.basename(finalDir), v1: parentDir }));
       }
       previousDir = finalDir;
@@ -330,6 +345,9 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (port === 'clancy') {
       const prepared = await prepareClancy(extractDir, job.version);
       if ('problem' in prepared) return fail(prepared.problem);
+    } else if (port === 'bogdy') {
+      const prepared = await prepareBogdy(extractDir, job.version);
+      if ('problem' in prepared) return fail(prepared.problem);
     } else if (port !== 'larpcity') {
       const prepared = await prepareVodka(extractDir, job.version, port);
       if ('problem' in prepared) return fail(prepared.problem);
@@ -358,10 +376,11 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     // 6b. VODKA: componentes de terceiros, pelo get-runtimes.ps1 do pacote (confere hash e assinatura).
     // Uma falha aqui não desfaz a instalação: o VIceStation tenta de novo antes de abrir o jogo.
     let runtimesNote = '';
-    if (port === 'clancy') {
+    if (port === 'clancy' || port === 'bogdy') {
       onProgress({ phase: 'runtimes' });
       try {
-        const notes = await installClancyRuntimes(buildDir, job.nvidia ?? job.detectedVendor === 'NVIDIA', controller.signal);
+        const install = port === 'bogdy' ? installBogdyRuntimes : installClancyRuntimes;
+        const notes = await install(buildDir, job.nvidia ?? job.detectedVendor === 'NVIDIA', controller.signal);
         if (notes.length) runtimesNote = ' ' + notes.join(' ');
       } catch (error) {
         if (controller.signal.aborted) throw error;

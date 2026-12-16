@@ -12,8 +12,8 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { LARP_RENAMED_KEYS, LARP_SETTINGS_BY_KEY, LARP_SETTINGS_VERSION } from '../shared/larp/catalog';
-import type { GameSettingsInfo } from '../shared/types';
+import { catalogVersionFor, renamedFor, settingsByKeyFor } from '../shared/larp/port-settings';
+import type { GameSettingsInfo, LarpPort } from '../shared/types';
 import { decodeText } from './controls';
 import { larpPaths } from './larp';
 import { isVodkaPort, syncLaunchOptions } from './vodka-bindings';
@@ -21,23 +21,30 @@ import { log } from './logger';
 import { titleDir } from './saves';
 
 import { T } from './i18n';
-const RENAMED = new Map(LARP_RENAMED_KEYS);
-
-/** Opções que o launch.ps1 oficial define por variável de ambiente (vencem o arquivo). */
+/**
+ * Opções que o launch.ps1 oficial (e a abertura do VODKA) define por variável de ambiente, vencendo o arquivo.
+ * O Clancy e o VIctory Bogdy não têm options.ini: neles vale o settings.ini.
+ */
 const ENV_FROM_LAUNCHER: Record<string, string> = { frame_rate: 'options.ini (frame_rate) → LARP_FRAME_RATE' };
+
+/**
+ * VIctory Bogdy: o motor só trata a resolução como escolhida pelo jogador quando esta nota acompanha o valor
+ * (o F10 dele grava "f10"); sem ela, troca pela da tela. Vai junto com toda resolução gravada aqui.
+ */
+export const BOGDY_PICKED_KEY = 'resolution_picked';
 
 export function settingsFile(larpDir: string): string {
   return path.join(titleDir(larpDir), 'settings.ini');
 }
 
-function entry(line: string): { key: string; value: string } | null {
+function entry(line: string, port: LarpPort): { key: string; value: string } | null {
   const t = line.trim();
   if (!t || t.startsWith(';') || t.startsWith('#') || t.startsWith('[')) return null;
   const eq = t.indexOf('=');
   if (eq < 0) return null;
   const key = t.slice(0, eq).trim();
   const value = t.slice(eq + 1).split(/[;#]/)[0].trim();
-  return { key: RENAMED.get(key) ?? key, value };
+  return { key: renamedFor(port).get(key) ?? key, value };
 }
 
 function inlineComment(line: string): string | null {
@@ -48,33 +55,40 @@ function inlineComment(line: string): string | null {
   return at < 0 ? null : rest.slice(at).trimEnd();
 }
 
-export function parseSettings(text: string): Record<string, string> {
+/** Valores com mais de um nome no VIctory Bogdy: o motor os lê assim, e o padrão do pacote usa "fullscreen". */
+const BOGDY_ALIASES: Record<string, Record<string, string>> = {
+  display_mode: { fullscreen: 'borderless', exclusive: 'borderless', 'borderless-fullscreen': 'borderless', borderless_fullscreen: 'borderless', window: 'windowed' },
+  frame_generator: { mvfg: 'fsr' },
+};
+
+export function parseSettings(text: string, port: LarpPort = 'larpcity'): Record<string, string> {
   const values: Record<string, string> = {};
   for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
-    const e = entry(line);
-    if (e) values[e.key] = e.value;
+    const e = entry(line, port);
+    if (e) values[e.key] = (port === 'bogdy' && BOGDY_ALIASES[e.key]?.[e.value.toLowerCase()]) || e.value;
   }
   return values;
 }
 
 /** Aplica as mudanças como o menu F10 faria, preservando todo o resto do arquivo. */
-export function applySettings(text: string, patch: Record<string, string>): string {
+export function applySettings(text: string, patch: Record<string, string>, port: LarpPort = 'larpcity'): string {
+  const defs = settingsByKeyFor(port);
   const eol = /\r\n/.test(text) ? '\r\n' : '\n';
   const lines = text.replace(/^﻿/, '').split(/\r?\n/);
   if (lines.length && lines[lines.length - 1] === '') lines.pop();
   for (const [key, value] of Object.entries(patch)) {
-    const def = LARP_SETTINGS_BY_KEY[key];
+    const def = defs[key];
     const line = `${key} = ${value}`;
     let last = -1;
     lines.forEach((l, i) => {
-      if (entry(l)?.key === key) last = i;
+      if (entry(l, port)?.key === key) last = i;
     });
     if (last >= 0) {
       const comment = inlineComment(lines[last]);
       lines[last] = comment ? `${line} ${comment}` : line;
       continue;
     }
-    const header = `[${def.section}]`;
+    const header = `[${def?.ini ?? def?.section ?? 'picture'}]`;
     const start = lines.findIndex(l => l.trim() === header);
     if (start < 0) {
       lines.push('', header, line);
@@ -89,7 +103,7 @@ export function applySettings(text: string, patch: Record<string, string>): stri
     }
     let after = start;
     for (let i = end - 1; i > start; i--) {
-      if (entry(lines[i])) {
+      if (entry(lines[i], port)) {
         after = i;
         break;
       }
@@ -99,12 +113,13 @@ export function applySettings(text: string, patch: Record<string, string>): stri
   return lines.join(eol) + eol;
 }
 
-export function validatePatch(patch: unknown): Record<string, string> {
+/** Só aceita o que o port instalado oferece: o XeSS vale no VODKA e no VIctory Bogdy, e não no LARP City. */
+export function validatePatch(patch: unknown, port: LarpPort = 'larpcity'): Record<string, string> {
   if (!patch || typeof patch !== 'object') throw new Error(T('Ajustes inválidos.'));
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
-    const def = LARP_SETTINGS_BY_KEY[key];
-    if (!def) throw new Error(`Ajuste desconhecido: ${key}.`);
+    const def = settingsByKeyFor(port)[key];
+    if (!def) throw new Error(T('Ajuste desconhecido: {v0}.', { v0: key }));
     if (typeof value !== 'string' || (value !== 'default' && !def.choices.includes(value))) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: key, v1: String(value) }));
     out[key] = value;
   }
@@ -142,20 +157,23 @@ export function readGameSettings(larpDir: string, larpVersion: string | null): G
   } catch {
     /* o LARP cria o arquivo na primeira execução */
   }
-  const values = parseSettings(text);
-  if (isVodkaPort(larpPaths(larpDir).port)) {
+  const port = larpPaths(larpDir).port;
+  const values = parseSettings(text, port);
+  if (port === 'bogdy') delete values[BOGDY_PICKED_KEY];
+  if (isVodkaPort(port)) {
     const launch = readLaunchOptions(larpDir);
     if (typeof launch.resolution === 'string' && launch.resolution && launch.resolution !== 'default') values.resolution = launch.resolution;
     if (launch.vsync === true) values.sync_interval = '1';
   }
   return {
+    port,
     file,
     exists,
     values,
-    unknownKeys: Object.keys(values).filter(k => !LARP_SETTINGS_BY_KEY[k]),
-    catalogVersion: LARP_SETTINGS_VERSION,
+    unknownKeys: Object.keys(values).filter(k => !settingsByKeyFor(port)[k]),
+    catalogVersion: catalogVersionFor(port),
     larpVersion,
-    overriddenBy: ENV_FROM_LAUNCHER,
+    overriddenBy: port === 'larpcity' || isVodkaPort(port) ? ENV_FROM_LAUNCHER : {},
   };
 }
 
@@ -169,14 +187,16 @@ export async function writeGameSettings(larpDir: string, patch: Record<string, s
   } catch {
     text = '; Ajustes do LARP City para este jogo (os mesmos do menu F10). Criado pelo VIceStation.\n; "default" mantém o valor do próprio jogo.\n';
   }
-  const next = applySettings(text, patch);
+  const port = larpPaths(larpDir).port;
+  const full = port === 'bogdy' && 'resolution' in patch ? { ...patch, [BOGDY_PICKED_KEY]: patch.resolution === 'default' ? 'none' : 'f10' } : patch;
+  const next = applySettings(text, full, port);
   const tmp = `${file}.vicestation-tmp`;
   await fsp.writeFile(tmp, next, 'utf8');
   await fsp.rename(tmp, file);
   log('info', `settings.ini atualizado (${Object.entries(patch).map(([k, v]) => `${k}=${v}`).join(', ')}).`);
   // VODKA: espelha resolução/VSync no launcher-config.json, que é de onde o launcher dele os lê.
-  if (isVodkaPort(larpPaths(larpDir).port)) {
-    const final = parseSettings(next);
+  if (isVodkaPort(port)) {
+    const final = parseSettings(next, port);
     const launchPatch: Record<string, unknown> = {};
     if ('resolution' in final) launchPatch.resolution = final.resolution;
     if ('sync_interval' in final) launchPatch.vsync = final.sync_interval === '1';

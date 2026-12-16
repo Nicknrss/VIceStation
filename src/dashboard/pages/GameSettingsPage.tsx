@@ -5,12 +5,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { LOCALES, type ClancyLaunchOptions, type GameSettingsInfo, type Locale, type VodkaLaunchOptions } from "../../../shared/types";
+import { LOCALES, type BogdyLaunchOptions, type ClancyLaunchOptions, type GameSettingsInfo, type Locale, type VodkaLaunchOptions } from "../../../shared/types";
+import type { LarpSettingDef } from "../../../shared/larp/catalog";
 import {
-  LARP_SETTINGS,
-  LARP_SETTINGS_BY_KEY,
-  type LarpSettingDef,
-} from "../../../shared/larp/catalog";
+  currentKey,
+  isAdvanced,
+  keyInPort,
+  qualityKeysFor,
+  settingsByKeyFor,
+  settingsFor,
+} from "../../../shared/larp/port-settings";
 import { coreVersion } from "../../../shared/versions";
 import { api, errorMessage } from "../../api";
 import {
@@ -34,35 +38,100 @@ type TabId =
   | "screen"
   | "graphics"
   | "interface"
+  | "pad"
   | "system"
   | "larp"
   | "advanced"
   | "files";
 
-/** Abas: o que é da tela, o que é dos gráficos, e o resto separado, em vez de uma página só para rolar. */
+/**
+ * Abas: o que é da tela, o que é dos gráficos, e o resto separado, em vez de uma página só para rolar. Cada port
+ * mostra só as opções que ele tem (settingsFor); o que não estiver listado aqui cai em Sistema.
+ */
 const TAB_KEYS: Partial<Record<TabId, string[]>> = {
   screen: [
+    "picture_mode",
     "resolution",
+    "display_mode",
+    "borderless",
+    "ultrawide",
     "frame_rate",
+    "vsync",
     "sync_interval",
     "scaling_mode",
     "gamma",
     "exposure",
+    "hdr",
+    "hdr_paper_white",
+    "hdr_peak_nits",
   ],
   graphics: [
     "upscaler",
     "upscaler_mode",
     "upscaler_sharpening",
+    "upscaler_sharpener",
+    "fsr_version",
+    "fsr_hudless",
+    "dlss_preset",
+    "ray_reconstruction",
+    "dlss_rr",
+    "title_denoisers",
+    "neural_rendering",
+    "neural_rendering_scale",
     "frame_generation",
     "frame_generator",
     "reflex",
+    "reflex_warp",
+    "frame_warp",
+    "frame_warp_reach",
+    "anti_lag",
+    "antilag2",
+    "antilag2_max_fps",
+    "fps_mode",
+    "ray_tracing",
+    "host_ray_tracing",
+    "anisotropy",
     "texture_detail",
     "taa",
     "motion_blur",
     "motion_blur_limit",
     "motion_blur_scale",
+    "depth_of_field",
+    "vignette",
+    "aim_vignette",
+    "dark_edges",
+    "heat_haze",
+    "film_grain",
+    "lens_flares",
+    "draw_scale",
+    "crowd_density",
+    "traffic_density",
   ],
-  interface: ["language", "hud_placement", "hud_scale", "first_person"],
+  interface: [
+    "language",
+    "hud_placement",
+    "hud_scale",
+    "panel_scale",
+    "first_person",
+    "first_person_fov",
+    "fov_third_on_foot",
+    "fov_third_vehicle",
+    "fov_first_on_foot",
+    "fov_first_vehicle",
+    "rain_fix",
+    "weather_fix",
+    "discord_presence",
+    "skip_intro",
+  ],
+  // Só o VIctory Bogdy guarda o controle no settings.ini; nos outros ports a aba não aparece.
+  pad: [
+    "ds_triggers",
+    "ds_strength_left",
+    "ds_strength_right",
+    "ds_haptics",
+    "ds_lightbar",
+    ...["a", "b", "x", "y", "lb", "rb", "ls", "rs", "view", "menu", "up", "down", "left", "right"].map((b) => `pad_${b}`),
+  ],
   system: ["nvapi_cvv", "keep_graphics_pipelines"],
 };
 
@@ -71,6 +140,7 @@ const TABS: { id: TabId; label: StringKey }[] = [
   { id: "screen", label: "gsTabScreen" },
   { id: "graphics", label: "gsTabGraphics" },
   { id: "interface", label: "gsTabInterface" },
+  { id: "pad", label: "controls" },
   { id: "system", label: "gsTabSystem" },
   { id: "larp", label: "gsTabLarp" },
   { id: "advanced", label: "gsTabAdvanced" },
@@ -95,16 +165,9 @@ const ADV_RULES: [AdvCat, RegExp][] = [
   ],
 ];
 const advCat = (key: string): AdvCat =>
-  ADV_RULES.find(([, re]) => re.test(key))?.[0] ?? "other";
+  ADV_RULES.find(([, re]) => re.test(currentKey(key)))?.[0] ?? "other";
 /** Presets das Opções avançadas: valem para as de qualidade (Baixo/Médio/Alto/Ultra) que o jogo lê. */
 type Preset = "low" | "medium" | "high" | "ultra" | "default";
-const QUALITY = ["low", "medium", "high", "ultra"];
-const QUALITY_KEYS = LARP_SETTINGS.filter(
-  (s) =>
-    s.section === "untested" &&
-    s.choices.join() === QUALITY.join() &&
-    !/no reader/i.test(s.about),
-).map((s) => s.key);
 const RT_TOGGLES = ["rt_dynamic_shadows", "rt_lod_light_shadows"];
 /** Acima de Baixo, o LARP desenha blocos quadrados nas sombras das luzes locais (larpcity/larp#2806). */
 const RT_LOCAL_CAP = "low";
@@ -125,6 +188,7 @@ const ICON_PATHS: Record<TabId, string> = {
   screen: "M3 5h18v11H3zM8 20h8M12 16v4",
   graphics: "M4 19l5-7 4 5 3-4 4 6zM8 8.5a1.5 1.5 0 1 0 0-.01",
   interface: "M3 4h18v16H3zM3 9h18M8 9v11",
+  pad: "M7 8h10a4 4 0 0 1 4 4v2a3 3 0 0 1-5.4 1.8L15 15H9l-.6.8A3 3 0 0 1 3 14v-2a4 4 0 0 1 4-4zM8 10v3M6.5 11.5h3M15.5 11.5h0M17.5 11.5h0",
   system:
     "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
   larp: "M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h5",
@@ -166,7 +230,7 @@ export function GameSettingsPage() {
   const [query, setQuery] = useState("");
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [live, setLive] = useState(false);
-  const [tab, setTabState] = useState<TabId>(lastTab);
+  const [openTab, setTabState] = useState<TabId>(lastTab);
   const [adv, setAdv] = useState<AdvCat | "all">("all");
   const [advQuery, setAdvQuery] = useState("");
   const [presetMsg, setPresetMsg] = useState<string | null>(null);
@@ -262,19 +326,22 @@ export function GameSettingsPage() {
     );
   }
 
+  const port = info?.port ?? "larpcity";
+  const catalog = settingsFor(port);
+  const catalogByKey = settingsByKeyFor(port);
   const inTabs = new Set(Object.values(TAB_KEYS).flat());
-  const extraSystem = LARP_SETTINGS.filter(
+  const extraSystem = catalog.filter(
     (s) =>
-      s.section !== "untested" &&
+      !isAdvanced(s) &&
       !inTabs.has(s.key) &&
       s.key !== "pipeline_cache_dir",
   );
   const defsOf = (id: TabId): LarpSettingDef[] => {
     if (id === "advanced")
-      return LARP_SETTINGS.filter((s) => s.section === "untested");
+      return catalog.filter(isAdvanced);
     const keys = TAB_KEYS[id];
     if (!keys) return [];
-    const defs = keys.map((k) => LARP_SETTINGS_BY_KEY[k]).filter(Boolean);
+    const defs = keys.map((k) => catalogByKey[k]).filter(Boolean);
     return id === "system" ? [...defs, ...extraSystem] : defs;
   };
   const advancedAll = defsOf("advanced");
@@ -289,7 +356,10 @@ export function GameSettingsPage() {
       settingLabel(def.key, locale).toLowerCase().includes(q)) &&
     (!onlyChanged || isDirty(def));
   const filtering = !!q || onlyChanged;
-  const results = TABS.map((tb) => ({
+  const tabs = TABS.filter((tb) => tb.id !== "pad" || defsOf("pad").length > 0);
+  // Na troca de port, a aba lembrada pode não existir mais.
+  const tab = tabs.some((tb) => tb.id === openTab) ? openTab : "screen";
+  const results = tabs.map((tb) => ({
     ...tb,
     defs: defsOf(tb.id).filter(matches),
   })).filter((r) => r.defs.length > 0);
@@ -302,9 +372,9 @@ export function GameSettingsPage() {
     const next: Record<string, string> = {};
     if (p === "default") for (const d of advancedAll) next[d.key] = "default";
     else {
-      for (const k of QUALITY_KEYS)
-        next[k] = k === "rt_local_shadows" ? RT_LOCAL_CAP : p;
-      for (const k of RT_TOGGLES)
+      for (const k of qualityKeysFor(port))
+        next[k] = currentKey(k) === "rt_local_shadows" ? RT_LOCAL_CAP : p;
+      for (const k of RT_TOGGLES.map((k) => keyInPort(k, port)).filter((k) => catalogByKey[k]))
         next[k] = p === "low" || p === "medium" ? "off" : "on";
     }
     const keys = Object.keys(next).filter(free);
@@ -498,7 +568,7 @@ export function GameSettingsPage() {
           aria-label={t("gsJump")}
           data-testid="gs-tabs"
         >
-          {TABS.map((tb) => {
+          {tabs.map((tb) => {
             const n = tabChanged(tb.id);
             return (
               <button
@@ -576,6 +646,7 @@ export function GameSettingsPage() {
         (tab === "screen" ||
           tab === "graphics" ||
           tab === "interface" ||
+          tab === "pad" ||
           tab === "system") && (
           <article className="settings-card" data-testid={`gs-panel-${tab}`}>
             <div className="gs-list">{defsOf(tab).map(row)}</div>
@@ -725,6 +796,7 @@ function LarpOptionsTab() {
   const vodka = port === "vodka" || port === "vodka-rdna";
   // Clancy: as opções ficam no launcher.ini (as do Clancy Launcher), não num options.ini.
   if (port === "clancy") return info.ok ? <ClancyLaunchCard /> : null;
+  if (port === "bogdy") return info.ok ? <BogdyLaunchCard /> : null;
   return (
     <>
       {!info.ok || Object.keys(info.options).length === 0 ? (
@@ -742,8 +814,8 @@ function LarpOptionsTab() {
   );
 }
 
-/** Orçamentos de streaming que o Clancy aceita (--stream-budget, 2000 a 16000 MB). */
-const CLANCY_BUDGETS = [2000, 3000, 4000, 6000, 8000, 10000, 12000, 16000];
+/** Orçamentos de streaming que o Clancy e o VIctory Bogdy aceitam (--stream-budget, 2000 a 16000 MB). */
+const STREAM_BUDGETS = [2000, 3000, 4000, 6000, 8000, 10000, 12000, 16000];
 
 /**
  * Opções de abertura do Clancy (launcher.ini, as mesmas chaves e padrões do Clancy Launcher), no lugar da tela
@@ -819,7 +891,7 @@ function ClancyLaunchCard() {
     </select>
   );
   const budget = opts.streamBudget === null ? "default" : String(opts.streamBudget);
-  const budgetChoices: [string, string][] = [["default", t("gsDefault")], ...CLANCY_BUDGETS.map((b) => [String(b), `${b} MB`] as [string, string])];
+  const budgetChoices: [string, string][] = [["default", t("gsDefault")], ...STREAM_BUDGETS.map((b) => [String(b), `${b} MB`] as [string, string])];
   if (!budgetChoices.some(([v]) => v === budget)) budgetChoices.push([budget, `${budget} MB`]);
 
   return (
@@ -872,6 +944,112 @@ function ClancyLaunchCard() {
             data-testid="cl-extra"
           />,
         )}
+      </div>
+    </article>
+  );
+}
+
+/**
+ * O que o launcher e os scripts do VIctory Bogdy decidem na abertura e não é ajuste do jogo. O resto (imagem,
+ * upscaler, controle...) fica no settings.ini dele, nas outras abas.
+ */
+function BogdyLaunchCard() {
+  const { t, settings } = useApp();
+  const [opts, setOpts] = useState<BogdyLaunchOptions | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await api.getBogdyLaunch();
+      if (r.ok && r.data) setOpts(r.data);
+      else if (!r.ok) setMsg({ ok: false, text: r.error ?? "" });
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh, settings.larpDir]);
+
+  async function save(patch: Partial<BogdyLaunchOptions>) {
+    setBusy(true);
+    setMsg(null);
+    setOpts((o) => (o ? { ...o, ...patch } : o));
+    try {
+      const r = await api.setBogdyLaunch(patch);
+      if (r.ok && r.data) {
+        setOpts(r.data);
+        setMsg({ ok: true, text: t("ctlSaved") });
+      } else {
+        setMsg({ ok: false, text: r.error ?? "" });
+        void refresh();
+      }
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+      void refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!opts) return msg ? <div className="inline-result error">{msg.text}</div> : null;
+  const budgets = [...new Set([...STREAM_BUDGETS, ...(opts.streamBudget === null ? [] : [opts.streamBudget])])].sort((a, b) => a - b);
+  const flag = (key: "mods" | "amdTuning", label: StringKey, hint: StringKey) => (
+    <label className="check-row">
+      <input type="checkbox" checked={opts[key]} disabled={busy} onChange={(e) => void save({ [key]: e.target.checked })} data-testid={`bg-${key}`} />
+      <span>
+        <strong>{t(label)}</strong>
+        <small>{t(hint)}</small>
+      </span>
+    </label>
+  );
+  return (
+    <article className="settings-card" data-testid="bogdy-launch-card">
+      <h2>{t("bgTitle")}</h2>
+      <p className="muted-note">{t("bgText")}</p>
+      {msg && (
+        <div className={`inline-result ${msg.ok ? "ok" : "error"}`} data-testid="bg-result">
+          {msg.text}
+        </div>
+      )}
+      <div className="gs-list">
+        <div className="gs-row">
+          <div className="gs-text">
+            <strong>{t("clStreamBudget")}</strong>
+            <small>{t("bgStreamBudgetHint")}</small>
+          </div>
+          <select value={opts.streamBudget ?? "default"} disabled={busy} onChange={(e) => void save({ streamBudget: e.target.value === "default" ? null : Number(e.target.value) })} data-testid="bg-streamBudget">
+            <option value="default">{t("gsDefault")}</option>
+            {budgets.map((b) => (
+              <option key={b} value={b}>{`${b} MB`}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {flag("amdTuning", "bgAmdTuning", "bgAmdTuningHint")}
+      {flag("mods", "clMods", "bgModsHint")}
+      <div className="gs-list">
+        <div className="gs-row">
+          <div className="gs-text">
+            <strong>{t("clExtra")}</strong>
+            <small>{t("bgExtraHint")}</small>
+          </div>
+          <input
+            className="text-input"
+            type="text"
+            defaultValue={opts.extra}
+            key={opts.extra}
+            disabled={busy}
+            placeholder="BOGDY_NAME=value; ..."
+            onBlur={(e) => {
+              const v = e.target.value.trim();
+              if (v !== opts.extra) void save({ extra: v });
+            }}
+            data-testid="bg-extra"
+          />
+        </div>
       </div>
     </article>
   );
@@ -1012,7 +1190,7 @@ function VodkaLaunchCard() {
   );
   const resChoices: [string, string][] = [
     ["default", t("gsDefault")],
-    ...(LARP_SETTINGS_BY_KEY.resolution?.choices.map((c) => [c, c] as [string, string]) ?? []),
+    ...(settingsByKeyFor("vodka").resolution?.choices.map((c) => [c, c] as [string, string]) ?? []),
   ];
   if (opts.resolution && !resChoices.some(([v]) => v === opts.resolution)) resChoices.push([opts.resolution, opts.resolution]);
 

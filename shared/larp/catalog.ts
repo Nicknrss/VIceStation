@@ -16,6 +16,8 @@ export interface LarpSettingDef {
   when: { kind: 'now' | 'reset' | 'start'; why?: string };
   /** Variável de ambiente que vence o arquivo. */
   env: string | null;
+  /** Seção real no settings.ini, quando o port guarda a opção fora de [picture]/[untested] (ex.: [textures]). */
+  ini?: string;
 }
 
 export const LARP_SETTINGS_VERSION = '1.3.0';

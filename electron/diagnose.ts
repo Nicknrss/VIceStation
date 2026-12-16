@@ -21,9 +21,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Diagnosis, DiagnosisAction, GpuDetails, LarpPort, LarpVariant, Profile, TroubleshootCheck } from '../shared/types';
+import { readBogdyLaunch } from './bogdy';
+import { readClancyLaunch } from './clancy';
 import { parseSettings, settingsFile } from './game-settings';
 import { readLaunchOptions } from './vodka-bindings';
-import { larpPaths, parseOptions } from './larp';
+import { BOGDY_EXE, larpPaths, parseOptions } from './larp';
 import { zroxLogStatus } from '../shared/modmenu';
 import { titleDir } from './saves';
 
@@ -125,9 +127,20 @@ export interface DiagnoseContext {
 }
 
 const isVodkaExe = (exe: string) => path.basename(exe).toLowerCase() === 'vodka.exe';
+const isBogdyExe = (exe: string) => path.basename(exe).toLowerCase() === BOGDY_EXE;
+/** Ports cujo "nvprofile" grava sempre 2 GB e responde só pelo código de saída. */
+const fixedHeapExe = (exe: string) => isVodkaExe(exe) || isBogdyExe(exe);
 const isClancyExe = (exe: string) => path.basename(exe).toLowerCase() === 'clancy.exe';
 /** O "vodka.exe nvprofile" grava sempre 2 GB (2048 MiB), sem escolha de tamanho. */
 export const VODKA_HEAP_MB = 2048;
+
+/** O stream_budget que vale na abertura: options.ini, launcher.ini (Clancy) ou vicestation-bogdy.json. */
+function budgetOf(larpDir: string, options: Record<string, string>): string | undefined {
+  const port = larpPaths(larpDir).port;
+  if (port === 'clancy') return String(readClancyLaunch(larpDir).streamBudget ?? 'default');
+  if (port === 'bogdy') return String(readBogdyLaunch(larpDir).streamBudget ?? 'default');
+  return options.stream_budget;
+}
 
 /** Ação de corrigir o shader heap, com o comando certo para cada port. */
 function nvProfileAction(port: LarpPort | undefined, mb: number, done: boolean): DiagnosisAction {
@@ -137,6 +150,15 @@ function nvProfileAction(port: LarpPort | undefined, mb: number, done: boolean):
       label: `Corrigir: shader heap ${VODKA_HEAP_MB} MiB`,
       description: T('Abre o PowerShell como administrador e roda vodka.exe nvprofile (o Windows pede confirmação).'),
       confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nvodka.exe nvprofile\n\nIsso grava o shader heap de 2 GB no perfil do driver NVIDIA para o vodka.exe. Continuar?'),
+      done,
+    };
+  }
+  if (port === 'bogdy') {
+    return {
+      id: 'nv-profile',
+      label: `Corrigir: shader heap ${VODKA_HEAP_MB} MiB`,
+      description: T('Abre o PowerShell como administrador e roda victory-amd.exe nvprofile (o Windows pede confirmação).'),
+      confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nvictory-amd.exe nvprofile\n\nIsso grava o shader heap de 2 GB no perfil do driver NVIDIA para o victory-amd.exe. Continuar?'),
       done,
     };
   }
@@ -205,8 +227,9 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   } catch {
     /* sem options.ini */
   }
+  const streamBudget = budgetOf(larpDir, options);
   try {
-    gameSettings = parseSettings(fs.readFileSync(settingsFile(larpDir), 'utf8'));
+    gameSettings = parseSettings(fs.readFileSync(settingsFile(larpDir), 'utf8'), larpPaths(larpDir).port);
   } catch {
     /* sem settings.ini */
   }
@@ -224,7 +247,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     id: mb === '2500' ? 'stream-budget-2500' : 'stream-budget-2000',
     label: `stream_budget = ${mb}`,
     description: T('Limita a memória de texturas e geometria em streaming a {v0} MB (options.ini).', { v0: mb }),
-    done: options.stream_budget === mb,
+    done: streamBudget === mb,
   });
   const zipLogs: DiagnosisAction = {
     id: 'zip-logs',
@@ -321,8 +344,9 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     const actions: DiagnosisAction[] = [];
     const steps: string[] = [];
     if (ctx.gpuVendor === 'NVIDIA' || ctx.buildVendor === 'NVIDIA') {
-      const mb = ctx.port === 'vodka' ? VODKA_HEAP_MB : recommendedHeapMb(ctx.vramGB);
+      const mb = ctx.port === 'vodka' || ctx.port === 'bogdy' ? VODKA_HEAP_MB : recommendedHeapMb(ctx.vramGB);
       if (ctx.port === 'vodka') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "vodka.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
+      else if (ctx.port === 'bogdy') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "victory-amd.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
       else steps.push(T('NVIDIA: aumente o shader heap do driver para {v0} MiB com "larp.exe nv-profile --mb {v1}" ({v2}). O VIceStation faz isso num PowerShell de administrador.', { v0: mb, v1: mb, v2: mb === 1024 ? T('placas de até 10 GB') : T('placas acima de 10 GB') }));
       actions.push(nvProfileAction(ctx.port, mb, ctx.nvHeapMb === mb));
     }
@@ -411,7 +435,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     }
     if (/\+0x2279daa/i.test(crashes)) {
       evidence.push('crashes.log: +0x2279daa');
-      if (options.stream_budget) evidence.push(`options.ini: stream_budget = ${options.stream_budget}`);
+      if (streamBudget) evidence.push(`stream_budget = ${streamBudget}`);
       return {
         ...base,
         id: 'stream-budget-low',
@@ -420,7 +444,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
         steps: [reinstallStep, T('Volte o stream_budget para default no options.ini.'), T('Para economizar VRAM, baixe a qualidade das texturas no menu F10, em vez de baixar o stream_budget.')],
         actions: [
           reinstall,
-          { id: 'stream-budget-default', label: 'stream_budget = default', description: T('Grava stream_budget = default no options.ini.'), done: !options.stream_budget || options.stream_budget === 'default' },
+          { id: 'stream-budget-default', label: 'stream_budget = default', description: T('Grava stream_budget = default no options.ini.'), done: !streamBudget || streamBudget === 'default' },
           zipLogs,
         ],
         evidence,
@@ -549,8 +573,8 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   // Parada do jogo (int3) num ponto que o guia não lista: com stream_budget manual, vale testar o automático,
   // porque o guia liga budgets baixos a paradas do próprio jogo. É uma sugestão, não a causa confirmada.
   const isBreakpoint = code === CODES.breakpoint;
-  const manualBudget = isBreakpoint && /^\d+$/.test(options.stream_budget ?? '');
-  if (manualBudget) evidence.push(`options.ini: stream_budget = ${options.stream_budget}`);
+  const manualBudget = isBreakpoint && /^\d+$/.test(streamBudget ?? '');
+  if (manualBudget) evidence.push(`stream_budget = ${streamBudget}`);
   return {
     ...base,
     id: 'unknown',
@@ -558,7 +582,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     cause: T('Este erro não está no guia de erros comuns. O play.log e o crashes.log costumam ter os detalhes.'),
     steps: [
       ...(isBreakpoint ? [reinstallStep] : []),
-      ...(manualBudget ? [T('O options.ini tem stream_budget = {v0}. O guia do LARP liga valores manuais abaixo do automático a paradas do próprio jogo: vale testar com default.', { v0: options.stream_budget })] : []),
+      ...(manualBudget ? [T('O options.ini tem stream_budget = {v0}. O guia do LARP liga valores manuais abaixo do automático a paradas do próprio jogo: vale testar com default.', { v0: streamBudget ?? '' })] : []),
       T('Veja o play.log em Meu jogo.'),
       T('Gere o pacote de logs e relate em git.larpcity.xyz/larpcity/larp/issues, conferindo antes se não há dados pessoais.'),
     ],
@@ -592,15 +616,16 @@ export async function setGpuHighPerformance(exe: string): Promise<void> {
 export async function nvHeapStatus(larpExe: string): Promise<{ available: boolean; mb: number | null; text: string }> {
   // VODKA: "vodka.exe nvprofile" não tem leitura; grava o que puder sem administrador e responde pelo código:
   // 0 gravado, 3 nada a fazer (já está), 2 precisa de administrador (ainda não está), 1 falhou.
-  if (isVodkaExe(larpExe)) {
+  if (fixedHeapExe(larpExe)) {
+    const exe = path.basename(larpExe).toLowerCase();
     try {
       await execFileAsync(larpExe, ['nvprofile'], { windowsHide: true, timeout: 30000, cwd: path.dirname(larpExe) });
-      return { available: true, mb: VODKA_HEAP_MB, text: `vodka.exe: shader heap ${VODKA_HEAP_MB} MiB` };
+      return { available: true, mb: VODKA_HEAP_MB, text: `${exe}: shader heap ${VODKA_HEAP_MB} MiB` };
     } catch (error) {
       const code = (error as { code?: unknown }).code;
-      if (code === 3) return { available: true, mb: VODKA_HEAP_MB, text: `vodka.exe: shader heap ${VODKA_HEAP_MB} MiB` };
-      if (code === 2) return { available: true, mb: null, text: 'vodka.exe nvprofile: administrator rights needed' };
-      return { available: false, mb: null, text: `vodka.exe nvprofile: ${typeof code === 'number' ? code : '?'}` };
+      if (code === 3) return { available: true, mb: VODKA_HEAP_MB, text: `${exe}: shader heap ${VODKA_HEAP_MB} MiB` };
+      if (code === 2) return { available: true, mb: null, text: `${exe} nvprofile: administrator rights needed` };
+      return { available: false, mb: null, text: `${exe} nvprofile: ${typeof code === 'number' ? code : '?'}` };
     }
   }
   try {
@@ -629,9 +654,10 @@ export function recommendedHeapMb(vramGB: number | null): 1024 | 2048 {
  */
 export async function runNvProfile(larpExe: string, mb: 1024 | 2048): Promise<string> {
   const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
-  const vodka = isVodkaExe(larpExe);
+  const vodka = fixedHeapExe(larpExe);
+  const exeName = path.basename(larpExe).toLowerCase();
   if (vodka) mb = VODKA_HEAP_MB;
-  const command = vodka ? 'vodka.exe nvprofile' : `${path.basename(larpExe).toLowerCase()} nv-profile --mb ${mb}`;
+  const command = vodka ? `${exeName} nvprofile` : `${exeName} nv-profile --mb ${mb}`;
   const inner = [
     `$host.UI.RawUI.WindowTitle = 'VIceStation - shader heap NVIDIA'`,
     `Write-Host 'VIceStation: configurando o shader heap do driver NVIDIA para ${mb} MiB' -ForegroundColor Cyan`,
@@ -651,7 +677,7 @@ export async function runNvProfile(larpExe: string, mb: 1024 | 2048): Promise<st
   } catch (error) {
     const e = error as { code?: number; stderr?: string; message: string };
     if (e.code === 1223 || /cancel/i.test(e.stderr ?? '')) throw new Error(T('A execução como administrador foi cancelada no aviso do Windows.'));
-    if (vodka) throw new Error(T('vodka.exe nvprofile falhou (código {v0}).', { v0: e.code ?? '?' }));
+    if (vodka) throw new Error(T('{v0} nvprofile falhou (código {v1}).', { v0: exeName, v1: e.code ?? '?' }));
     throw new Error(T('larp.exe nv-profile --mb {v0} falhou (código {v1}).', { v0: mb, v1: e.code ?? '?' }));
   }
   const after = await nvHeapStatus(larpExe);
@@ -887,8 +913,8 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
   }
 
   if (nvidia) {
-    const port: LarpPort = isVodkaExe(exe) ? 'vodka' : isClancyExe(exe) ? 'clancy' : 'larpcity';
-    const want = port === 'vodka' ? VODKA_HEAP_MB : recommendedHeapMb(nvidia.vramGB);
+    const port: LarpPort = isVodkaExe(exe) ? 'vodka' : isClancyExe(exe) ? 'clancy' : isBogdyExe(exe) ? 'bogdy' : 'larpcity';
+    const want = port === 'vodka' || port === 'bogdy' ? VODKA_HEAP_MB : recommendedHeapMb(nvidia.vramGB);
     const st = await nvHeapStatus(exe);
     const action = nvProfileAction(port, want, st.mb === want);
     checks.push({
@@ -910,7 +936,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
   }
 
   if (vram !== null && vram <= 12) {
-    const budget = Number(options.stream_budget);
+    const budget = Number(budgetOf(ctx.larpDir, options));
     const budgetOk = Number.isFinite(budget) && budget > 0 && budget <= 2500;
     const seriesS = ctx.profile === 'series-s';
     checks.push({
@@ -919,7 +945,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
       title: T('Memória de vídeo ({v0} GB)', { v0: vram }),
       detail:
         seriesS && budgetOk
-          ? T('Perfil Series S e stream_budget = {v0}, como o guia recomenda para placas de 8 a 12 GB.', { v0: options.stream_budget })
+          ? T('Perfil Series S e stream_budget = {v0}, como o guia recomenda para placas de 8 a 12 GB.', { v0: budget })
           : T('Em placas de 8 a 12 GB o guia recomenda o perfil Series S e stream_budget = 2500 no options.ini, para evitar falta de VRAM e o Device Removed.'),
       actions: [
         { id: 'series-s', label: T('Usar o perfil Series S'), description: T('Perfil mais leve.'), done: seriesS },
@@ -945,7 +971,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
   // Sombras com ray tracing das luzes locais acima de Baixo: blocos quadrados (larpcity/larp#2806).
   let picture: Record<string, string> = {};
   try {
-    picture = parseSettings(fs.readFileSync(settingsFile(ctx.larpDir), 'utf8'));
+    picture = parseSettings(fs.readFileSync(settingsFile(ctx.larpDir), 'utf8'), larpPaths(ctx.larpDir).port);
   } catch {
     /* sem settings.ini: o jogo usa o próprio valor, Baixo no Series X */
   }

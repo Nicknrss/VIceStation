@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.2.0 (2026-12-15)
+
+### Added
+- **VIctory Bogdy, a new port.** [VIctory Bogdy](https://github.com/ByBogdy/victory-bogdy) (ByBogdy/victory-bogdy) is a LARP-derived port built for and tested on AMD Radeon, and experimental on NVIDIA RTX and Intel Arc. Updates and the first-run setup offer it next to the other ports, and a one-time notice tells you your card also runs it. It installs into its own `VIctory Bogdy` folder with your saves; the folder you had is left untouched so you can switch back.
+- **It runs from VIceStation alone.** **Play** starts `victory-amd.exe` directly, with the command, environment and Radeon tuning of the port's own launcher and scripts (v2.4.0), without needing that launcher or PowerShell 7. The first run uses the port's own default settings, adjusted to your card and screen. With an NVIDIA card, VIceStation also downloads DLSS and Streamline from NVIDIA, kept only if the pinned SHA-256 and digital signature match.
+- **All of its settings.** Every option of its F10 menu is in **Game settings** (picture mode, ultrawide, HDR, FSR version, XeSS, Anti-Lag 2, ray tracing, DualSense, controller buttons and the advanced ones), plus the streaming budget, Radeon tuning, mods and extra variables. **Controls** edits its `bindings.ini`. Backups, troubleshooting, achievements and Xbox edition packs work on it too.
+
+### Fixed
+- **XeSS was missing.** Game settings showed LARP City's options on every port, so anything only another port has never appeared, and VIceStation refused to save it. Each port now shows its own options and values: XeSS is available on Vodka Nvidia, Vodka AMD and VIctory Bogdy, together with their other exclusive options (HDR, ray reconstruction, Anti-Lag, frame warp, field of view, crowd and traffic density and more). On VODKA, the XeSS library is downloaded when you choose it. LARP City and Clancy don't offer XeSS themselves.
+- On Clancy, the recommended setup could fail to apply, and the frame rate was shown as locked by `options.ini`, a file Clancy doesn't have.
+- Troubleshooting now writes the streaming budget where each port reads it; on Clancy it went to a file the port ignores.
+
 ## 3.1.0 (2026-12-14)
 
 ### Added

@@ -130,6 +130,10 @@ export function InstallLarp({
         <div className="muted-note" data-testid="clancy-install-note">
           {t('clancyInstallNote')}
         </div>
+      ) : asset.port === 'bogdy' ? (
+        <div className="muted-note" data-testid="bogdy-install-note">
+          {t('bogdyInstallNote')}
+        </div>
       ) : asset.port !== 'larpcity' ? (
         <div className="muted-note" data-testid="vodka-install-note">
           {t('vodkaInstallNote')}

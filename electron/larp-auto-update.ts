@@ -54,8 +54,8 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     set(deps, { status: 'checking', message: null });
     const info = await inspectLarp(s.larpDir, deps.detectedVendor());
     const installed = info.build?.version;
-    // Clancy: pacote único, sem fabricante no BUILD.txt; vale a placa detectada só para escolher o pacote.
-    const vendor = info.build?.vendor ?? (info.build?.port === 'clancy' ? (deps.detectedVendor() ?? 'NVIDIA') : null);
+    // Clancy e VIctory Bogdy: pacote único, sem fabricante no BUILD.txt; vale a placa detectada só para escolher o pacote.
+    const vendor = info.build?.vendor ?? (info.build?.port === 'clancy' || info.build?.port === 'bogdy' ? (deps.detectedVendor() ?? 'NVIDIA') : null);
     if (!installed || !vendor || info.build?.kind !== 'FULL') {
       set(deps, { status: 'idle', message: null });
       return state;

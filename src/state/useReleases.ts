@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { LarpPort, LarpRelease, LarpReleaseAsset, LarpReleasesResult } from '../../shared/types';
-import { canUseClancy, canUseVodka, canUseVodkaRdna, effectivePort } from '../../shared/gpu';
+import { canUseBogdy, canUseClancy, canUseVodka, canUseVodkaRdna, effectivePort } from '../../shared/gpu';
 import { newestPort, pickFull } from '../../shared/versions';
 import { api, errorMessage } from '../api';
 import { useApp } from './AppContext';
@@ -39,19 +39,22 @@ export function useReleases(installedPort?: LarpPort | null) {
   const rtx = canUseVodka(gpus, settings.larpBuildVendor);
   const rdna = canUseVodkaRdna(gpus, settings.larpBuildVendor);
   const clancy = canUseClancy(gpus, settings.larpBuildVendor);
+  const bogdy = canUseBogdy(gpus, settings.larpBuildVendor);
   const port = effectivePort(gpus, settings.larpBuildVendor, settings.larpPort, installedPort);
   const picks: Record<LarpPort, PortPick> = {
     larpcity: data && vendor ? pickFull(data.releases, vendor, settings.includePrereleases, 'larpcity') : null,
     vodka: data && rtx ? pickFull(data.releases, 'NVIDIA', settings.includePrereleases, 'vodka') : null,
     'vodka-rdna': data && rdna ? pickFull(data.releases, 'AMD', settings.includePrereleases, 'vodka-rdna') : null,
     clancy: data && clancy ? pickFull(data.releases, vendor ?? 'NVIDIA', settings.includePrereleases, 'clancy') : null,
+    bogdy: data && bogdy ? pickFull(data.releases, vendor ?? 'AMD', settings.includePrereleases, 'bogdy') : null,
   };
   const recommended = picks[port];
-  // O Clancy entra na escolha só com uma versão dele em mãos (ou já escolhido/instalado): a placa quase sempre
+  // O Clancy e o VIctory Bogdy entram na escolha só com uma versão deles em mãos (ou já escolhido/instalado): a placa quase sempre
   // pode, e sem release não há o que oferecer.
-  const multi = rtx || rdna || (clancy && (!!picks.clancy || port === 'clancy' || installedPort === 'clancy'));
+  const has = (p: 'clancy' | 'bogdy') => !!picks[p] || port === p || installedPort === p;
+  const multi = rtx || rdna || (clancy && has('clancy')) || (bogdy && has('bogdy'));
   const newest = multi ? newestPort(picks) : null;
-  return { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, clancy, multi, newest };
+  return { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, clancy, bogdy, multi, newest };
 }
 
 export function formatBytes(bytes: number | null | undefined): string {

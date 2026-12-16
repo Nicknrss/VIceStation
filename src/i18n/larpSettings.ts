@@ -4,8 +4,9 @@
  * texto original do LARP.
  */
 import type { Locale } from '../../shared/types';
-import { LARP_SETTINGS_BY_KEY } from '../../shared/larp/catalog';
+import { anySetting, currentKey } from '../../shared/larp/port-settings';
 import { larpDict, LARP_EN } from './larpDicts.ts';
+import { PORT_SETTINGS_DICTS, type PortSettingKey } from './locales/port-settings.ts';
 import type { AdvancedKey, ChoiceKey, SettingGroupId, SettingKey } from './larpTypes.ts';
 
 export const SETTING_GROUPS: { id: SettingGroupId; keys: string[] }[] = [
@@ -35,24 +36,40 @@ const LANGUAGE_NAMES: Record<string, string> = {
 };
 
 /** Nomes próprios: iguais em todos os idiomas. */
-const BRAND_CHOICES: Record<string, string> = { dlss: 'DLSS (NVIDIA)', fsr: 'FSR (AMD)', dittosr: 'DittoSR', ditto: 'DittoSR', boost: 'Boost', ultra: 'Ultra' };
+const BRAND_CHOICES: Record<string, string> = { dlss: 'DLSS (NVIDIA)', fsr: 'FSR (AMD)', xess: 'XeSS (Intel)', rcas: 'RCAS', cas: 'CAS', 'series-s-fsr': 'Series S + FSR', 'series-s': 'Series S', 'series-x': 'Series X', '1080p-to-1440p': '1080p → 1440p', '1080p-fsr': '1080p + FSR', 'native-1440p': '1440p', dittosr: 'DittoSR', ditto: 'DittoSR', boost: 'Boost', ultra: 'Ultra' };
 
-const setting = (key: string, locale: Locale) => {
+/** A mesma opção com chave diferente em cada port. */
+const SAME_AS: Record<string, PortSettingKey> = { dlss_rr: 'ray_reconstruction', reflex_warp: 'frame_warp', antilag2: 'anti_lag' };
+
+const portDict = (locale: Locale) => (locale === 'en' ? null : PORT_SETTINGS_DICTS[locale]);
+
+const setting = (key: string, locale: Locale): [string, string] | undefined => {
   const d = larpDict(locale);
-  return d?.settings[key as SettingKey] ?? d?.advanced[key as AdvancedKey];
+  // Ports com os nomes antigos do LARP (tex_lod_scale_global…) usam a tradução da chave atual.
+  const now = currentKey(key);
+  const own = d?.settings[now as SettingKey] ?? d?.advanced[now as AdvancedKey];
+  if (own) return own;
+  const port = portDict(locale);
+  if (!port) return undefined;
+  const button = /^pad_(\w+)$/.exec(key)?.[1];
+  if (button) {
+    const name = button.length <= 2 && button !== 'up' ? button.toUpperCase() : button[0].toUpperCase() + button.slice(1);
+    return [port.settings.pad[0].replace('{b}', port.choices[name] ?? name), port.settings.pad[1]];
+  }
+  return port.settings[(SAME_AS[key] ?? key) as PortSettingKey];
 };
 
 export function settingLabel(key: string, locale: Locale): string {
-  return setting(key, locale)?.[0] || LARP_SETTINGS_BY_KEY[key]?.label || key;
+  return setting(key, locale)?.[0] || anySetting(key)?.label || key;
 }
 
 export function settingAbout(key: string, locale: Locale): string {
-  return setting(key, locale)?.[1] || LARP_SETTINGS_BY_KEY[key]?.about || '';
+  return setting(key, locale)?.[1] || anySetting(key)?.about || '';
 }
 
 export function choiceLabel(key: string, choice: string, locale: Locale): string {
   if (key === 'language') return LANGUAGE_NAMES[choice] ?? choice;
   const d = larpDict(locale);
   if (d && choice in d.choices) return d.choices[choice as ChoiceKey];
-  return BRAND_CHOICES[choice] ?? choice;
+  return BRAND_CHOICES[choice] ?? portDict(locale)?.choices[choice] ?? choice;
 }

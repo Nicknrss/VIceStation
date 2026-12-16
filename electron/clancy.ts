@@ -53,8 +53,8 @@ const FSR_FILES: Record<string, string> = {
   'amd_fidelityfx_upscaler_dx12.dll': 'AAD4FCCCCB29084A655F9A4F9F613BD22C8C03FB4A0F8840148CC6543B4CCACE',
   'amd_fidelityfx_framegeneration_dx12.dll': 'E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6',
 };
-const DLSS_BASE = 'https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/';
-const DLSS_FILES: Record<string, string> = {
+export const DLSS_BASE = 'https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/';
+export const DLSS_FILES: Record<string, string> = {
   'nvngx_dlss.dll': 'D00B5B0AB29C3CA101B70C3A5ECB3A01B7EF33766A3383A28A18623083E6123E',
   'nvngx_dlssg.dll': '8D59D49B36410DD6B62FEF2503A5871D347415BD85D943FA0848563A95DD50C7',
   'nvngx_dlssd.dll': 'B49435AE346F227FEAFE7BBE937D88277EA0EE7323975EC06488F377FDB46CEE',
@@ -87,7 +87,7 @@ export function agilityVersion(dir: string): string {
 
 const USER_AGENT = 'VIceStation';
 
-async function download(url: string, to: string, signal?: AbortSignal): Promise<string> {
+export async function download(url: string, to: string, signal?: AbortSignal): Promise<string> {
   const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow', signal: signal ?? AbortSignal.timeout(10 * 60000) });
   if (!res.ok || !res.body) throw new Error(T('Falha no download: o servidor respondeu {v0}.', { v0: res.status }));
   const hash = createHash('sha256');
@@ -101,7 +101,7 @@ async function download(url: string, to: string, signal?: AbortSignal): Promise<
   return hash.digest('hex').toUpperCase();
 }
 
-async function sha256Of(file: string): Promise<string> {
+export async function sha256Of(file: string): Promise<string> {
   const hash = createHash('sha256');
   for await (const chunk of fs.createReadStream(file)) hash.update(chunk as Buffer);
   return hash.digest('hex').toUpperCase();
@@ -121,7 +121,7 @@ async function signers(files: string[]): Promise<Map<string, string>> {
   return out;
 }
 
-async function requireSigned(files: string[], who: string): Promise<void> {
+export async function requireSigned(files: string[], who: string): Promise<void> {
   if (process.env.VICE_STATION_TEST_CLANCY_SKIP_SIGNATURE === '1') return;
   const ok = await signers(files);
   for (const f of files) {
@@ -133,7 +133,7 @@ async function requireSigned(files: string[], who: string): Promise<void> {
   }
 }
 
-function tarExe(): string {
+export function tarExe(): string {
   return path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
 }
 
@@ -162,8 +162,8 @@ async function installAgility(dir: string, temp: string, signal?: AbortSignal): 
   log('info', `Clancy: Agility SDK ${version} instalado em ${target} (assinado pela Microsoft${known ? ', SHA-256 conferido' : ''}).`);
 }
 
-async function installFiles(dir: string, sub: string, base: string, files: Record<string, string>, who: string, signal?: AbortSignal): Promise<void> {
-  const target = path.join(dir, 'bin', sub);
+/** Baixa cada arquivo da fonte oficial para a pasta, com SHA-256 fixo e assinatura do fabricante conferidos. */
+export async function installSignedFiles(target: string, base: string, files: Record<string, string>, who: string, label: string, signal?: AbortSignal): Promise<void> {
   await fsp.mkdir(target, { recursive: true });
   const placed: string[] = [];
   for (const [name, sha] of Object.entries(files)) {
@@ -179,7 +179,7 @@ async function installFiles(dir: string, sub: string, base: string, files: Recor
     placed.push(to);
   }
   await requireSigned(placed, who);
-  log('info', `Clancy: ${sub} pronto em ${target} (${placed.length} arquivo(s) baixado(s), assinados por ${who}, SHA-256 conferido).`);
+  log('info', `${label}: ${path.basename(target)} pronto em ${target} (${placed.length} arquivo(s) baixado(s), assinados por ${who}, SHA-256 conferido).`);
 }
 
 /**
@@ -204,8 +204,8 @@ export async function installClancyRuntimes(dir: string, nvidia: boolean, signal
       }
     }
     const optional: Array<[ClancyComponent, () => Promise<void>]> = [
-      ['FSR', () => installFiles(dir, 'fsr', FSR_BASE, FSR_FILES, 'Advanced Micro Devices', signal)],
-      ['DLSS', () => installFiles(dir, 'dlss', DLSS_BASE, DLSS_FILES, 'NVIDIA Corporation', signal)],
+      ['FSR', () => installSignedFiles(path.join(dir, 'bin', 'fsr'), FSR_BASE, FSR_FILES, 'Advanced Micro Devices', 'Clancy', signal)],
+      ['DLSS', () => installSignedFiles(path.join(dir, 'bin', 'dlss'), DLSS_BASE, DLSS_FILES, 'NVIDIA Corporation', 'Clancy', signal)],
     ];
     for (const [id, run] of optional) {
       if (!missing.includes(id)) continue;

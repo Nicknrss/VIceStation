@@ -147,7 +147,10 @@ function ControlsEditor() {
   }
 
   const disabled = busy || running || !info;
-  const isVodka = !!info && (info.port === 'vodka' || info.port === 'vodka-rdna');
+  // VIctory Bogdy: o mesmo bindings.ini do VODKA; o DualSense dele fica em Ajustes do jogo (settings.ini).
+  const bogdy = info?.port === 'bogdy';
+  const isVodka = !!info && (info.port === 'vodka' || info.port === 'vodka-rdna' || bogdy);
+  const tabs = TABS.filter(tb => !bogdy || tb.id !== 'dualsense');
   const groups = isVodka ? VODKA_ACTION_GROUPS : ACTION_GROUPS;
   const labelOf = (key: string) => (isVodka ? vodkaActionLabel(key) : actionLabel(key, locale));
   const sensitivityChoices = isVodka
@@ -184,10 +187,15 @@ function ControlsEditor() {
   return (
     <div data-testid="controls-page">
       <article className="settings-card">
-        <p className="path-line">{info ? `${info.controlsFile} · ${info.menuFile}` : '…'}</p>
+        <p className="path-line">{info ? (bogdy ? info.controlsFile : `${info.controlsFile} · ${info.menuFile}`) : '…'}</p>
         {isVodka && (
           <p className="muted-note">
-            <kbd>F10</kbd> {t('vodkaKeyF10')} · <kbd>F9</kbd> {t('vodkaKeyF9')} · <kbd>F6</kbd> {t('vodkaKeyF6')} · <kbd>Alt</kbd>+<kbd>Enter</kbd> {t('vodkaKeyAltEnter')}
+            <kbd>F10</kbd> {t('vodkaKeyF10')}
+            {!bogdy && (
+              <>
+                {' '}· <kbd>F9</kbd> {t('vodkaKeyF9')} · <kbd>F6</kbd> {t('vodkaKeyF6')} · <kbd>Alt</kbd>+<kbd>Enter</kbd> {t('vodkaKeyAltEnter')}
+              </>
+            )}
           </p>
         )}
         {running && <div className="inline-result error">{t('ctlRunning')}</div>}
@@ -199,7 +207,7 @@ function ControlsEditor() {
       </article>
 
       <nav className="gs-tabs ctl-tabs" role="tablist" aria-label={t('controls')} data-testid="ctl-tabs">
-        {TABS.map(tb => (
+        {tabs.map(tb => (
           <button key={tb.id} type="button" role="tab" aria-selected={tab === tb.id} className={`gs-tab${tab === tb.id ? ' active' : ''}`} onClick={() => setTab(tb.id)} data-testid={`ctl-tab-${tb.id}`}>
             <span>{tb.label ? t(tb.label) : 'DualSense'}</span>
           </button>
@@ -211,7 +219,7 @@ function ControlsEditor() {
           <article className="settings-card">
             <h2>{t('ctlModeTitle')}</h2>
             <div className="gs-list">
-              {row(t('ctlMode'), t('ctlModeHint'), select('menu', 'controls', MODE, 'ctl-mode'))}
+              {!bogdy && row(t('ctlMode'), t('ctlModeHint'), select('menu', 'controls', MODE, 'ctl-mode'))}
               {row(t('ctlPrompts'), t('ctlPromptsHint'), select('menu', 'prompts', PROMPTS, 'ctl-prompts'))}
             </div>
             {info?.launchOverride && <div className="muted-note" data-testid="ctl-launch-note">{t('ctlLaunchOverride')}</div>}
@@ -297,7 +305,7 @@ function ControlsEditor() {
         </article>
       )}
 
-      {tab === 'dualsense' && (
+      {tab === 'dualsense' && !bogdy && (
         <article className="settings-card">
           <h2>DualSense / DualShock 4</h2>
           <div className="gs-list">

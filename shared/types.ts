@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ModMenuState, ZroxSettings } from './modmenu';
 
-export const APP_VERSION = '3.1.0';
+export const APP_VERSION = '3.2.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -25,15 +25,19 @@ export const VODKA_RDNA_REPO = { owner: 'VGLALALA', repo: 'vodka-rdna' } as cons
 /** Clancy: compatibilidade derivada do LARP, um pacote só para AMD, NVIDIA e Intel Arc (github.com/ka1qux/clancy-larp). */
 export const CLANCY_REPO = { owner: 'ka1qux', repo: 'clancy-larp' } as const;
 
-export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy';
-export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy'];
-export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD', clancy: 'Clancy' };
+/** VIctory Bogdy: derivado do LARP, um pacote só, feito e testado em AMD (github.com/ByBogdy/victory-bogdy). */
+export const BOGDY_REPO = { owner: 'ByBogdy', repo: 'victory-bogdy' } as const;
+
+export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy';
+export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy'];
+export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy' };
 /** Página de releases de cada port (o que a tela abre no navegador). */
 export const PORT_RELEASES: Record<LarpPort, string> = {
   larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}/releases`,
   vodka: `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases`,
   'vodka-rdna': `https://github.com/${VODKA_RDNA_REPO.owner}/${VODKA_RDNA_REPO.repo}/releases`,
   clancy: `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}/releases`,
+  bogdy: `https://github.com/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}/releases`,
 };
 export const GAME_EXE = 'Game_Scarlett_Master.exe';
 
@@ -111,6 +115,8 @@ export interface Settings {
   vodkaRdnaPromptSeen: boolean;
   /** O aviso de que o Clancy (um pacote para qualquer placa DX12 Ultimate) também roda no PC já foi mostrado. */
   clancyPromptSeen: boolean;
+  /** O aviso de que o VIctory Bogdy também roda no PC já foi mostrado. */
+  bogdyPromptSeen: boolean;
   /**
    * Pular a intro (vídeos de abertura da Rockstar) ao jogar: -skipToIIS para o jogo. É o padrão dos dois ports
    * (launch.ps1 sem -Intro; launcher do VODKA). Desligado, o LARP City recebe -Intro e o VODKA não passa -skipToIIS.
@@ -384,6 +390,8 @@ export interface LarpReleasesResult {
   vodkaRdnaError?: string;
   /** Falha ao consultar as releases do Clancy. */
   clancyError?: string;
+  /** Falha ao consultar as releases do VIctory Bogdy. */
+  bogdyError?: string;
 }
 
 export interface InstallDirChoice {
@@ -517,6 +525,8 @@ export interface BackupsInfo {
 }
 
 export interface GameSettingsInfo {
+  /** Port da instalação: cada um oferece as suas opções (shared/larp/port-settings.ts). */
+  port: LarpPort;
   /** data\7952987A\settings.ini */
   file: string;
   exists: boolean;
@@ -750,6 +760,18 @@ export interface PortComponent {
   optional: boolean;
 }
 
+/** Escolhas de abertura do VIctory Bogdy que não são ajustes do jogo (vicestation-bogdy.json na pasta do port). */
+export interface BogdyLaunchOptions {
+  /** --stream-budget em MB; null = o VIceStation escolhe pela placa. */
+  streamBudget: number | null;
+  /** Carregar a pasta mods\\ (o menu do port vem nela). */
+  mods: boolean;
+  /** Ajustes do motor que o pacote liga em Radeon. Sem efeito nas outras placas. */
+  amdTuning: boolean;
+  /** Pares BOGDY_NOME=valor ou VICTORY_NOME=valor, separados por ponto e vírgula. */
+  extra: string;
+}
+
 /**
  * Opções de abertura do Clancy que o Clancy Launcher guarda no launcher.ini (mesmas chaves e padrões).
  * O VIceStation as assume, grava no mesmo arquivo e aplica ao abrir o clancy.exe, como o launcher faria.
@@ -909,6 +931,9 @@ export interface ViceStationApi {
   setVodkaLaunch(patch: Partial<VodkaLaunchOptions>): Promise<IpcResult<VodkaLaunchOptions>>;
   getClancyLaunch(): Promise<IpcResult<ClancyLaunchOptions | null>>;
   setClancyLaunch(patch: Partial<ClancyLaunchOptions>): Promise<IpcResult<ClancyLaunchOptions>>;
+  /** Opções de abertura do VIctory Bogdy; null nos outros ports. */
+  getBogdyLaunch(): Promise<IpcResult<BogdyLaunchOptions | null>>;
+  setBogdyLaunch(patch: Partial<BogdyLaunchOptions>): Promise<IpcResult<BogdyLaunchOptions>>;
   /** Baixa e confere os componentes que faltam ao port instalado (VODKA, Vodka AMD, Clancy). */
   installPortComponents(): Promise<IpcResult<LarpInfo>>;
   getEditions(): Promise<IpcResult<EditionsState>>;
