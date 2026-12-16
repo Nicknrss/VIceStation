@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { PORT_NAMES, type EditionsState, type ExeResult, type LarpInfo } from "../../../shared/types";
 import { primaryGpu } from "../../../shared/gpu";
 import { api, errorMessage } from "../../api";
-import { LarpPicker, ProfilePicker } from "../../components/LarpPicker";
+import { LarpPicker, ConsoleBadge, ProfilePicker } from "../../components/LarpPicker";
 import { useApp } from "../../state/AppContext";
 import { useGameStatus, useLarpInfo } from "../../state/useGame";
 import { askConfirm } from "../../components/ConfirmDialog";
@@ -74,6 +74,15 @@ export function GamePage() {
 
   return (
     <div data-testid="game-page">
+      <article className="settings-card" data-testid="console-card">
+        <div className="console-head">
+          <h2>{t("profileLabel")}</h2>
+          <ConsoleBadge />
+        </div>
+        <p className="muted-note">{t("consoleHint")}</p>
+        <ProfilePicker />
+      </article>
+
       <article className="settings-card">
         <div className="eyebrow">{t("originalGame")}</div>
         <h2>{t("selectedExe")}</h2>
@@ -193,11 +202,6 @@ export function GamePage() {
             </button>
           </div>
         )}
-      </article>
-
-      <article className="settings-card">
-        <h2>{t("profileLabel")}</h2>
-        <ProfilePicker />
       </article>
 
       <EditionsCard />

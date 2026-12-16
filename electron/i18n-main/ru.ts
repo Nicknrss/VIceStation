@@ -503,4 +503,11 @@ export const ru: Record<string, string> = {
   "Resposta inesperada do site do VIctory Bogdy.": "Неожиданный ответ от сайта VIctory Bogdy.",
   "Tempo esgotado ao consultar o site do VIctory Bogdy.": "Время ожидания при проверке сайта VIctory Bogdy истекло.",
   "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "Microsoft Visual C++ x64, необходимый для запуска VIctory Bogdy, не установлен ({v0}). VIceStation повторит попытку при запуске игры.",
+  "O jogo abriu sem o VIceMenu: os mods estão desligados nos ajustes deste port.": "Игра открылась без VIceMenu: моды выключены в настройках этого порта.",
+  "O jogo abriu sem o VIceMenu: falta um arquivo dele. O antivírus pode tê-lo removido: restaure-o da quarentena ou reinstale o VIceStation.": "Игра открылась без VIceMenu: не хватает его файла. Возможно, его удалил антивирус: восстановите его из карантина или переустановите VIceStation.",
+  "O jogo abriu sem o VIceMenu: {v0}": "Игра открылась без VIceMenu: {v0}",
+  "Atalho inválido: use 2 ou 3 botões do controle.": "Неверная комбинация: используйте 2 или 3 кнопки геймпада.",
+  "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu было в игре. Чтобы проверить, в нём ли дело, выключите его и сыграйте одну сессию без него.",
+  "Desligar o VIceMenu": "Выключить VIceMenu",
+  "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "Игра будет открываться без меню. Включить его снова можно на вкладке VIceMenu.",
 };

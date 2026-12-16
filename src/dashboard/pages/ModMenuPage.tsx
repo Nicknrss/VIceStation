@@ -1,5 +1,6 @@
 /**
- * Aba Mod menu do VIceStation: situação no jogo, colocar/tirar do jogo, abrir junto com o jogo, funções que
+ * Aba VIceMenu: o menu de todos os ports (ViceMenuCard) e, recolhido, o menu clássico (Z-ROX), que fica como
+ * reserva. Os dois nunca entram juntos no jogo. Do clássico: situação no jogo, colocar/tirar do jogo, abrir junto com o jogo, funções que
  * ligam e desligam na hora, e editor de teclas, valores e opções. Por baixo, o motor é o Z-ROX (com crédito):
  * tudo passa pelo "Z-ROX settings.txt", que o menu relê em segundos enquanto o jogo roda; a janela dele não abre.
  */
@@ -11,6 +12,7 @@ import type {
   ZroxSettings,
 } from "../../../shared/modmenu";
 import { MENU_NAME } from "../../../shared/zroxTheme";
+import { ViceMenuCard } from "./ViceMenuCard";
 import { PadComboPicker } from "./ModMenuPadCombo";
 import type { IpcResult } from "../../../shared/types";
 import { api, errorMessage } from "../../api";
@@ -71,7 +73,7 @@ export function ModMenuPage() {
     }
   }
 
-  if (!state) return <div aria-busy="true" />;
+  if (!state) return <ViceMenuCard />;
   const menuKey =
     zrox?.entries.find((e) => e.name === "key.menu")?.value || "F4";
   const inGame: Record<
@@ -90,6 +92,10 @@ export function ModMenuPage() {
 
   return (
     <div data-testid="modmenu-page">
+      <ViceMenuCard />
+      <details className="mod-classic" data-testid="modmenu-classic">
+        <summary>{t("vmClassic")}</summary>
+        <p className="mod-note">{t("vmClassicHint")}</p>
       <article className="settings-card">
         <div className="mod-head">
           <div className="mod-brand">
@@ -98,7 +104,7 @@ export function ModMenuPage() {
             </span>
             <div>
               <h2 data-testid="modmenu-name">
-                VIce<span>Menu</span>
+                Z-ROX
               </h2>
               <p>{t("modIntro", { key: menuKey })}</p>
             </div>
@@ -119,9 +125,13 @@ export function ModMenuPage() {
         <label className="check-row">
           <input
             type="checkbox"
-            checked={settings.modMenuAutoStart}
+            checked={settings.modMenuAutoStart && !settings.viceMenu}
             onChange={(e) =>
-              void update({ modMenuAutoStart: e.target.checked })
+              void update(
+                e.target.checked
+                  ? { modMenuAutoStart: true, viceMenu: false }
+                  : { modMenuAutoStart: false },
+              )
             }
             data-testid="modmenu-autostart"
           />
@@ -198,6 +208,7 @@ export function ModMenuPage() {
           )
         )}
       </article>
+      </details>
     </div>
   );
 }

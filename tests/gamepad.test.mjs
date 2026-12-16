@@ -146,7 +146,7 @@ describe('controle', () => {
       await press(page, B.a);
       await page.waitForSelector('[data-testid="bp-page"]'); await page.waitForSelector('.bp-title:has-text("Controles")');
       await press(page, B.rb);
-      await page.waitForSelector('[data-testid="page-title"]:has-text("Mod menu")');
+      await page.waitForSelector('[data-testid="page-title"]:has-text("VIceMenu")');
       await press(page, B.b);
       await page.waitForSelector('[data-testid="bp-home"]');
       // Tirar da tela cheia por fora (F11, Win+Seta): ela volta sozinha.

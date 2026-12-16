@@ -496,5 +496,12 @@
 "O site do VIctory Bogdy respondeu {v0}.",
 "Resposta inesperada do site do VIctory Bogdy.",
 "Tempo esgotado ao consultar o site do VIctory Bogdy.",
-"O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo."
+"O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.",
+"O jogo abriu sem o VIceMenu: os mods estão desligados nos ajustes deste port.",
+"O jogo abriu sem o VIceMenu: falta um arquivo dele. O antivírus pode tê-lo removido: restaure-o da quarentena ou reinstale o VIceStation.",
+"O jogo abriu sem o VIceMenu: {v0}",
+"Atalho inválido: use 2 ou 3 botões do controle.",
+"O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.",
+"Desligar o VIceMenu",
+"O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu."
 ]

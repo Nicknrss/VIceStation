@@ -1,4 +1,14 @@
-# VIceStation — status 3.2.1
+# VIceStation — status 3.3.0
+
+## 3.3.0 (2026-12-16)
+- **VIceMenu em todos os ports** (pedido do usuário: "o VIceMenu tem que tomar o lugar do BogdyMenu"): build modificada do BogdyMenu (MIT) em `assets/vicemenu`, com o patch e as instruções em `native/vicemenu`. `electron/vicemenu.ts` instala na pasta de mods do port antes de abrir (hash do `.asi` em `VIceMenu\.vicestation`), guarda o `BogdyMenu.asi` como `.off`, migra os dados uma vez e lê a situação no `ViceHook.log`. Falha não impede o jogo: vira aviso com o motivo.
+- **Atalho único do controle** (`viceMenuPad`, regras em `shared/vicemenu.ts`): gravado em `settings.ini` do menu; com o jogo aberto vai por `vicestation.ini`. `vicestation_pad` guarda o último valor do app, para adotar o que foi trocado dentro do jogo. Aviso de conflito em View + Menu e LB + RB + View.
+- **Z-ROX** vira "menu clássico", recolhido; `viceMenu` e `modMenuAutoStart` nunca ficam ligados juntos.
+- **Conquistas pelo save** (pedido do usuário: "nós somos os responsáveis por fazer o achievements.txt"): `electron/save-awards.ts` decifra o save da história (ASAV, só leitura) e lê as marcas 1 a 54; `shared/achievement-ids.ts` liga número e conquista. A inferência por texto (`achievement-infer.ts`) foi removida. Conferido com os saves reais dos 4 ports. Elas aparecem quando o jogo salva.
+- **Series X/S**: `ProfilePicker` no alto de Meu jogo e selo (`ConsoleBadge`) no botão Jogar, com o console de fato usado (`console:get`; no VIctory Bogdy o `picture_mode` pode escolher outro).
+- **Ajustes gráficos conferidos nos 4 ports**: todas as chaves, variáveis e valores do catálogo existem nos executáveis instalados, e nenhuma variável de abertura contradiz o escolhido. Corrigido no Clancy: `weather_fix` e `frame_rate` do `launcher.ini` anulavam o `settings.ini`.
+- `VICE_STATION_TEST_GAME_PROCESSES=larp.exe` permite rodar a suíte com outro port aberto sem fechá-lo (o teste do Parar usa `taskkill` por nome).
+- **Não testado com o jogo real**: o VIceMenu dentro do jogo (em nenhum port; só a carga do plugin e do ViceHook fora dele).
 
 ## 3.2.1 (2026-12-15)
 - **VIctory Bogdy pelo git.gtahub.st** (pedido do usuário; o github.com/ByBogdy/victory-bogdy responde 451): `BOGDY_FORGE` em `shared/types.ts`; releases por `fetchForge` (API do Forgejo), com `VICE_STATION_BOGDY_API` agora no formato dessa API. O zip vem em partes `.zip.001`…: `joinZipParts` as une num asset só (`LarpReleaseAsset.parts`), e `installLarp` as baixa em ordem no mesmo arquivo e confere o SHA-256 do zip inteiro (do `SHA256SUMS.txt`, relido a cada consulta). Leituras antigas do github.com são descartadas do cache.

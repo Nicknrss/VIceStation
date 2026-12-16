@@ -67,15 +67,14 @@
 
 What it is **not**: it is not the game (no game files are included or downloaded), it is not LARP City (LARP's program files are never changed) and it is not official.
 
-## What's new in 2.6
+## What's new in 3.3
 
 | | |
 | --- | --- |
-| 🩺 **Game errors explained** | Diagnostics reads the logs of your last game and explains every warning and error from LARP and VODKA in your language, with what to do. |
-| 🧪 **VIceMenu everywhere** | The menu in the game says VIceMenu, its notifications and labels follow your language, and it only enters the game with it. |
-| 🟡 **Gold palette** | Black and gold, Vice City luxury. |
-| ⚙️ **Tidier settings** | Settings in tabs (Look, Playing, Controller, My PC, Help), a Sounds section with volume, and the LARP options in Game settings. |
-| 🗺️ **The map in your language** | Categories in all 14 languages, and only VIceStation's own Leonida map. |
+| 🧪 **VIceMenu in every port** | The same in-game menu in LARP City, VODKA, Vodka AMD, Clancy and VIctory Bogdy, with no injector. |
+| 🎮 **One shortcut for all of them** | Choose the controller buttons once; it works everywhere, even with the game open. |
+| 🏆 **Achievements that unlock on their own** | Read from what the game records in your story saves, in every port. |
+| 🟢 **Series X or Series S in plain sight** | At the top of My game and on the Play button. |
 
 Everything else, version by version: [CHANGELOG.md](CHANGELOG.md).
 
@@ -149,18 +148,18 @@ The built-in map is made from open data: the map image and landmarks from [GTADB
 
 <p align="center"><img src="docs/images/vicemenu.png" width="880" alt="VIceMenu tab"></p>
 
-**VIceMenu** is a cheat menu for **single player**: invincibility, super jump, noclip, flying car, infinite ammo, never wanted, vehicles and weapons on demand, time and weather, teleport and much more. It runs inside the game; VIceStation is where you set it up.
+**VIceMenu** is a menu for **story mode**: player, weapons, vehicles, world, time and weather, teleport, outfits and much more, the same in every port. It is on by default and gets in with the game.
 
-- **Put it in the game.** Turn on **Open the mod menu with the game** and it gets in before the intro videos. **Unload** takes it out and undoes what it turned on. The tab shows whether it is in the game.
-- **Open it in the game** with **F4**, or with the controller. In the **Controller** tab, pick the combination on big cards (**RB + ←**, the default, **LB + RB**, **L3 + R3** or **View + Menu**), or choose **Make my own** and just press the buttons on your controller.
-- **Features that switch on instantly.** The **Features** tab lists everything that can stay on (player, damage proofs, vehicles, weapons, money and police, world, camera…). Flip a switch and, with the game open, it takes effect within seconds; whatever you leave on is on again next time.
-- **Values, keys and more.** Speeds, jump height, spawn distances, the menu's own keys and controller buttons, and its language, with the range the author tested next to each value.
-- **Its own look in the game.** The menu inside the game shows the **VIceMenu** name in VIceStation's Vice City colours, its notifications say VIceMenu, and it speaks VIceStation's language. Turn off **VIceMenu look in the game** to use the engine's original look.
+- **Open it in the game** with **F4** (**F2** on VIctory Bogdy), or with the controller.
+- **One controller shortcut for all ports.** Pick a combination on big cards (**RB + ←**, the default, **RB + →**, **LB + RB** or **L3 + R3**), or choose **Make my own** and press 2 or 3 buttons. With the game open it changes at once, and a change made inside the game comes back to VIceStation. Combinations that also open the port's own settings show a warning.
+- **It never stops the game.** If the menu can't get in, the game opens without it and VIceStation says why.
+- **Your things stay.** On VIctory Bogdy it takes the place of the port's original menu and keeps your outfits and settings. Turning it off takes the plugin out and keeps what you saved.
+- **Classic menu.** The menu from earlier versions (Z-ROX) is folded away in the same tab, as a spare. The two never run together.
 
-Under the hood, VIceMenu runs on the **Z-ROX** engine, used with its author's permission. VIceStation starts it hidden (its own window never opens) and talks to it through its settings file.
+VIceMenu is a modified build of the [menu by ByBogdy](https://github.com/ByBogdy/bogdy-menu), loaded by [ViceHook](https://github.com/0x000NULL/vicehook) from the port's own `mods` folder, so no injector is needed. The changes are in [`native/vicemenu`](native/vicemenu).
 
 > [!WARNING]
-> Use it in single player only. Z-ROX is an injector, and some antivirus programs block it. If its file disappears, the tab says so: restore it from quarantine, or reinstall VIceStation.
+> Use it in story mode only. Some antivirus programs distrust game plugins: if a file disappears, the tab says so. Restore it from quarantine, or reinstall VIceStation. The classic menu uses an injector and is blocked more often.
 
 ## Play with a controller and Big Picture
 
@@ -225,7 +224,7 @@ Leave Big Picture with Start, the *Exit Big Picture* tile or **Settings › Cont
 
 <p align="center"><img src="docs/images/achievements.png" width="760" alt="Achievements (sample data)"></p>
 
-All 55 achievements (1,000 G) with gamerscore, hidden secrets and an unlock notification, each with an original icon. Mark them yourself, or let them unlock automatically from LARP's own records once a LARP version writes them. Everything stays on your PC: nothing goes to the internet or to an Xbox account. While you play, the unlock also appears as a small card over the game (a few seconds after LARP reports it — turn it off in **Settings → Playing**), and when the app opens or you play again it re-reads your save files, so achievements unlocked while VIceStation was closed are caught up too. VIceStation also keeps its own achievement journal from everything it has ever seen, so old unlocks (finishing Chapter 1 when you're already on Chapter 3) are recovered even after the game log rotates — on every port, including VODKA.
+All 55 achievements (1,000 G) with gamerscore, hidden secrets and an unlock notification, each with an original icon. They unlock on their own in every port: VIceStation reads the achievements the game records in your story saves (read only, nothing is changed) and keeps `achievements.txt` up to date, so they appear when the game saves, and the ones you already earned appear the first time you open the app. You can also mark them yourself. While you play, the unlock shows as a small card over the game (turn it off in **Settings → Playing**). Everything stays on your PC: nothing goes to the internet or to an Xbox account.
 
 ## When something goes wrong
 
@@ -295,7 +294,7 @@ VIceMenu is for single player. Don't use it anywhere other players are involved.
 <details>
 <summary><b>My antivirus removed the mod menu.</b></summary>
 
-Mod menus work by injecting into the game, and some antivirus programs flag that. Restore `Z-ROX.exe` from quarantine and allow it, or reinstall VIceStation. Everything else in VIceStation works without it.
+Some antivirus programs flag game plugins. Restore `VIceMenu.asi` or `ViceHook.dll` (or `Z-ROX.exe`, for the classic menu) from quarantine and allow it, or reinstall VIceStation. Everything else in VIceStation works without it.
 </details>
 
 <details>
@@ -346,7 +345,7 @@ npm run dist       # builds dist/VIceStation-Setup.exe
 | `electron/` | Main process: hardware detection, LARP install and updates, recommendation and auto-tuning, game settings, saves, troubleshooter, launch, map and second screen, mod menu |
 | `src/` | React interface: setup assistant, dashboard, map, Big Picture and controller navigation |
 | `shared/` | Code for both sides: the F10 settings list (`shared/larp/catalog.ts`), the map pack format (`shared/map.ts`), the mod menu settings (`shared/modmenu.ts`) and its in-game look (`shared/zroxTheme.ts`) |
-| `assets/` | Icons, the built-in map pack (`assets/map`) and the mod menu engine (`assets/modmenu`) |
+| `assets/` | Icons, the built-in map pack (`assets/map`) VIceMenu (`assets/vicemenu`, changes in `native/vicemenu`) and the classic menu engine (`assets/modmenu`) |
 | `tests/` | `node:test` and Playwright driving Electron, with local servers standing in for the release pages |
 
 How to publish a version: [docs/RELEASING.md](docs/RELEASING.md). Project notes: [PROJECT_STATUS.md](PROJECT_STATUS.md).
@@ -364,7 +363,9 @@ How to publish a version: [docs/RELEASING.md](docs/RELEASING.md). Project notes:
   - category icons: [Lucide](https://lucide.dev), ISC License.
   
   VIceStation stitched the map tiles into one image and converted both datasets to its map format. Details in [`assets/map/LICENSE.txt`](assets/map/LICENSE.txt).
-- **Z-ROX**, the engine under VIceMenu, used with its author's permission.
+- **VIceMenu** is a modified build of [bogdy-menu](https://github.com/ByBogdy/bogdy-menu), by ByBogdy, based on Kerosene, and runs on [ViceHook](https://github.com/0x000NULL/vicehook), by 0x000NULL, all under the MIT license. Every license ships in `assets/vicemenu/VIceMenu/licenses`.
+- **Achievements from the save** are read with code ported from Makita Launcher and Save Garage (GPL-3.0), with research by SumoNoir.
+- **Z-ROX**, the engine of the classic menu, used with its author's permission.
 - **UE + VCC Otter Larp Unlocker** v1.0.0, by Cupears ([github.com/Cupears/ue-vcc-otter-larp-unlocker](https://github.com/Cupears/ue-vcc-otter-larp-unlocker)): the offline entitlement module behind the Xbox edition packs in **My game**. VIceStation downloads the pinned release and verifies the SHA-256 of the zip and of each DLL before installing anything.
 - VIceStation is released under the [GPL-3.0](LICENSE), the same license as LARP City.
 

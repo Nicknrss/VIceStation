@@ -503,4 +503,11 @@ export const tr: Record<string, string> = {
   "Resposta inesperada do site do VIctory Bogdy.": "VIctory Bogdy sitesinden beklenmeyen yanıt.",
   "Tempo esgotado ao consultar o site do VIctory Bogdy.": "VIctory Bogdy sitesi kontrol edilirken zaman aşımı oldu.",
   "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "VIctory Bogdy'nin açılması için gereken Microsoft Visual C++ x64 yüklenemedi ({v0}). VIceStation oyunu başlatırken yeniden dener.",
+  "O jogo abriu sem o VIceMenu: os mods estão desligados nos ajustes deste port.": "Oyun VIceMenu olmadan açıldı: bu portun ayarlarında modlar kapalı.",
+  "O jogo abriu sem o VIceMenu: falta um arquivo dele. O antivírus pode tê-lo removido: restaure-o da quarentena ou reinstale o VIceStation.": "Oyun VIceMenu olmadan açıldı: bir dosyası eksik. Antivirüs silmiş olabilir: karantinadan geri yükleyin veya VIceStation’ı yeniden kurun.",
+  "O jogo abriu sem o VIceMenu: {v0}": "Oyun VIceMenu olmadan açıldı: {v0}",
+  "Atalho inválido: use 2 ou 3 botões do controle.": "Geçersiz kısayol: 2 veya 3 kol düğmesi kullanın.",
+  "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu oyundaydı. Nedenin o olup olmadığını görmek için kapatıp bir oturum onsuz oynayın.",
+  "Desligar o VIceMenu": "VIceMenu’yü kapat",
+  "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "Oyun menüsüz açılır. VIceMenu sekmesinden yeniden açabilirsiniz.",
 };

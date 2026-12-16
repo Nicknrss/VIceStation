@@ -271,7 +271,8 @@ export function initModMenu(d: ModMenuDeps): void {
  */
 export function startModMenuForGame(port?: string): void {
   void port;
-  if (!deps || !loadSettings().modMenuAutoStart) return;
+  // Nunca os dois menus juntos: o VIceMenu (plugin) tem a vez.
+  if (!deps || !loadSettings().modMenuAutoStart || loadSettings().viceMenu) return;
   const r = run(deps, ['--early'], true);
   if (!r.ok) log('warn', 'Mod menu não iniciou com o jogo:', r.error);
 }

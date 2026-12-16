@@ -27,7 +27,8 @@ import { log } from './logger';
 import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File'];
-const GAME_PROCESSES = ['larp.exe', 'vodka.exe', 'clancy.exe', BOGDY_EXE, 'game_scarlett_master.exe'];
+/** VICE_STATION_TEST_GAME_PROCESSES (só nos testes) limita a lista: rodar a suíte não pode fechar um jogo aberto de verdade. */
+const GAME_PROCESSES = process.env.VICE_STATION_TEST_GAME_PROCESSES?.split(',') ?? ['larp.exe', 'vodka.exe', 'clancy.exe', BOGDY_EXE, 'game_scarlett_master.exe'];
 /** Tempo em que uma falha imediata do launch.ps1 (options.ini inválido, game-dir.txt ausente…) é reportada. */
 const EARLY_FAILURE_MS = 5000;
 

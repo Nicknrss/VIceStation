@@ -503,4 +503,11 @@ export const ko: Record<string, string> = {
   "Resposta inesperada do site do VIctory Bogdy.": "VIctory Bogdy 사이트의 예상치 못한 응답입니다.",
   "Tempo esgotado ao consultar o site do VIctory Bogdy.": "VIctory Bogdy 사이트 확인 시간이 초과되었습니다.",
   "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "VIctory Bogdy 실행에 필요한 Microsoft Visual C++ x64가 설치되지 않았습니다({v0}). 게임을 시작할 때 VIceStation이 다시 시도합니다.",
+  "O jogo abriu sem o VIceMenu: os mods estão desligados nos ajustes deste port.": "VIceMenu 없이 게임이 열렸습니다: 이 포트 설정에서 모드가 꺼져 있습니다.",
+  "O jogo abriu sem o VIceMenu: falta um arquivo dele. O antivírus pode tê-lo removido: restaure-o da quarentena ou reinstale o VIceStation.": "VIceMenu 없이 게임이 열렸습니다: 파일이 없습니다. 백신이 삭제했을 수 있습니다. 격리에서 복원하거나 VIceStation을 다시 설치하세요.",
+  "O jogo abriu sem o VIceMenu: {v0}": "VIceMenu 없이 게임이 열렸습니다: {v0}",
+  "Atalho inválido: use 2 ou 3 botões do controle.": "잘못된 조합입니다. 컨트롤러 버튼 2개 또는 3개를 사용하세요.",
+  "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu가 게임에 있었습니다. 원인인지 확인하려면 끄고 한 번 플레이해 보세요.",
+  "Desligar o VIceMenu": "VIceMenu 끄기",
+  "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "메뉴 없이 게임이 열립니다. VIceMenu 탭에서 다시 켤 수 있습니다.",
 };

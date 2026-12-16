@@ -1,15 +1,15 @@
 /**
  * Conquistas locais do VIceStation. Tudo fica num arquivo na pasta de dados do app; nada vai para a
  * internet nem para o Xbox Network. Cada desbloqueio guarda a origem: 'manual' (marcado pelo jogador)
- * ou 'auto' (detectado no play.log, quando o LARP informa as conquistas que o jogo reporta).
+ * ou 'auto' (lido do save, do achievements.txt ou do play.log).
  *
- * O jogo identifica as conquistas por um número (o id do Xbox), que a lista pública não traz. O
- * VIceStation aprende cada número uma vez: a primeira vez que um número aparece, ele fica pendente até
- * o jogador dizer qual conquista é; dali em diante, o mesmo número desbloqueia a conquista sozinho.
+ * O jogo identifica as conquistas por um número de 1 a 54 (shared/achievement-ids.ts). Só um número fora
+ * dessa tabela (conteúdo novo do jogo) fica pendente até o jogador dizer qual conquista é.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID } from '../shared/achievements';
+import { achievementByNumber } from '../shared/achievement-ids';
 import type { AchievementPending, AchievementsState, AchievementUnlock, UnlockSource } from '../shared/types';
 
 import { T } from './i18n';
@@ -62,7 +62,7 @@ function load(dir: string): Doc {
   }
   if (r.xboxIds && typeof r.xboxIds === 'object') {
     for (const [x, id] of Object.entries(r.xboxIds as Record<string, unknown>)) {
-      if (XBOX_ID.test(x) && typeof id === 'string' && ACHIEVEMENTS_BY_ID.has(id)) doc.xboxIds[x] = id;
+      if (XBOX_ID.test(x) && !achievementByNumber(x) && typeof id === 'string' && ACHIEVEMENTS_BY_ID.has(id)) doc.xboxIds[x] = id;
     }
   }
   if (r.pending && typeof r.pending === 'object') {
@@ -152,20 +152,36 @@ export interface DetectResult extends UnlockResult {
 }
 
 /**
- * Aplica o que o jogo reportou: 100% de um id conhecido desbloqueia (origem 'auto'); um id novo fica
- * pendente para o jogador identificar. Cada evento é processado uma vez só, então desmarcar uma
+ * Aplica o que o jogo reportou: 100% de um id conhecido desbloqueia (origem 'auto'); um id fora da tabela
+ * fica pendente para o jogador identificar. Cada evento é processado uma vez só, então desmarcar uma
  * conquista não é desfeito por uma nova leitura do mesmo play.log.
+ *
+ * `savesRead`: os saves foram lidos, então eles decidem os palpites ('inferred') das versões até a 3.2.1:
+ * confirmados viram 'auto' com a data certa; os outros são desfeitos.
  */
-export function applyDetected(dir: string, events: DetectedEvent[]): DetectResult {
+export function applyDetected(dir: string, events: DetectedEvent[], savesRead = false): DetectResult {
   const doc = load(dir);
   const seen = new Set(doc.seen);
   const newly: string[] = [];
   const pendingAdded: string[] = [];
   let changed = false;
+  // Números que versões anteriores deixaram pendentes e que a tabela já identifica.
+  for (const [x, v] of Object.entries(doc.pending)) {
+    const id = achievementByNumber(x);
+    if (!id) continue;
+    delete doc.pending[x];
+    newly.push(...unlockIn(doc, id, 'auto', v.at));
+    changed = true;
+  }
   for (const e of events) {
     if (!XBOX_ID.test(e.xboxId) || !validDate(e.at) || e.percent < 100) continue;
     // O achievements.txt guarda o máximo de cada id: um id com 100% conta uma vez só. Uma linha do
     // play.log desse id já vale pelo arquivo também.
+    const known = achievementByNumber(e.xboxId) ?? doc.xboxIds[e.xboxId];
+    if (known && doc.unlocked[known]?.source === 'inferred') {
+      doc.unlocked[known] = { at: e.at, source: 'auto' };
+      changed = true;
+    }
     const fileKey = `file|${e.xboxId}`;
     const key = e.once ? fileKey : `${e.at}|${e.xboxId}`;
     if (seen.has(key)) continue;
@@ -176,11 +192,18 @@ export function applyDetected(dir: string, events: DetectedEvent[]): DetectResul
       doc.seen.push(fileKey);
     }
     changed = true;
-    const id = doc.xboxIds[e.xboxId];
-    if (id) newly.push(...unlockIn(doc, id, 'auto', e.at));
+    if (known) newly.push(...unlockIn(doc, known, 'auto', e.at));
     else if (!doc.pending[e.xboxId]) {
       doc.pending[e.xboxId] = { at: e.at };
       pendingAdded.push(e.xboxId);
+    }
+  }
+  if (savesRead) {
+    for (const [id, u] of Object.entries(doc.unlocked)) {
+      if (u.source !== 'inferred') continue;
+      delete doc.unlocked[id];
+      delete doc.unlocked[MYTHIC.id];
+      changed = true;
     }
   }
   if (changed) save(dir, doc);

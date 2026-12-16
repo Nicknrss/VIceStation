@@ -124,6 +124,9 @@ export interface DiagnoseContext {
   modMenuLogFile?: string | null;
   /** O autostart do VIceMenu está ligado (para a ação de desligar mostrar o estado). */
   modMenuAutoStart?: boolean;
+  /** O VIceMenu (plugin) entrou no jogo nessa sessão, e se ele segue ligado. */
+  viceMenuInGame?: boolean;
+  viceMenu?: boolean;
 }
 
 const isVodkaExe = (exe: string) => path.basename(exe).toLowerCase() === 'vodka.exe';
@@ -206,7 +209,17 @@ function modMenuWasInGame(ctx: DiagnoseContext): boolean {
 }
 
 export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
-  return diagnoseRules(ctx);
+  const found = diagnoseRules(ctx);
+  // O VIceMenu fica sempre ligado: só é suspeito quando nenhuma causa conhecida explica o fechamento.
+  if (found?.id !== 'unknown' || !ctx.viceMenuInGame) return found;
+  return {
+    ...found,
+    steps: [T('O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.'), ...found.steps],
+    actions: [
+      { id: 'disable-modmenu-autostart', label: T('Desligar o VIceMenu'), description: T('O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.'), done: ctx.viceMenu === false },
+      ...found.actions,
+    ],
+  };
 }
 
 function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {

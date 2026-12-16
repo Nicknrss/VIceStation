@@ -1,24 +1,20 @@
 /**
- * Detecção automática de conquistas. O jogo manda cada conquista para o Xbox Network; o LARP fica
- * offline, mas a proposta larpcity/larp#3313 (issue #3188) passa a guardar o que o jogo reporta:
- * - data\<TITLE ID>\achievements.txt: uma linha "<id>\t<percent>" por conquista, o maior valor reportado;
- * - play.log: "achievement unlocked id=<n>" quando uma chega a 100%.
- * Também aceita "achievement: progress reported id=<n> percent=<p>" (formato de um patch anterior).
- * Só lê arquivos: não altera o jogo nem o LARP.
+ * Detecção automática de conquistas, igual em todos os ports. Três fontes, sempre só lidas:
+ * 1. o save de história (save-awards.ts): o próprio jogo guarda nele uma marca por conquista. É a fonte
+ *    principal: nenhum port publicado até hoje grava as conquistas, mas todos guardam o mesmo save;
+ * 2. data\<TITLE ID>\achievements.txt, uma linha "<id>\t<percent>" por conquista (larpcity/larp#3313);
+ * 3. play.log: "achievement unlocked id=<n>" ou "achievement: progress reported id=<n> percent=<p>".
  *
- * O VODKA não tem o achievements.txt: lá vale o play.log (e o anterior, rotacionado) e o diário do
- * próprio VIceStation (vicestation-achievements.txt, mesmo formato), que guarda o máximo já visto
- * de cada conquista — inclusive capítulos concluídos em sessões antigas — para recuperar na leitura
- * seguinte o que o log girado já não tem. O VIceStation também grava o próprio achievements.txt
- * (superset mesclado pelo máximo, no formato do LARP) nos três ports: o arquivo passa a existir
- * ao lado do settings.ini mesmo onde o motor não o escreve.
+ * Quem escreve o achievements.txt é o VIceStation, em todos os ports, no formato do LARP: o máximo já
+ * visto de cada conquista, sem nunca perder o que o motor tiver gravado. Um diário ao lado
+ * (vicestation-achievements.txt) guarda o histórico mesmo se o arquivo, o save ou o log sumirem.
  */
 import fs from 'node:fs';
-import { applyDetected, readAchievements, unlockAchievement, type DetectedEvent, type DetectResult } from './achievements';
-import { extractRuns, inferAchievements } from './achievement-infer';
+import { applyDetected, type DetectedEvent, type DetectResult } from './achievements';
+import { readStorySaves } from './save-awards';
 import path from 'node:path';
 import { larpPaths } from './larp';
-import { TITLE_ID, titleDir, treeStats } from './saves';
+import { TITLE_ID } from './saves';
 import { log } from './logger';
 
 const ANSI = /\x1b\[[0-9;]*m/g;
@@ -222,6 +218,14 @@ export function scanPlayLog(larpDir: string, userData: string, now = new Date())
   const note = (id: string, percent: number) => {
     if (percent > (seenProgress.get(id) ?? 0)) seenProgress.set(id, percent);
   };
+  // O save de história vem primeiro: cada conquista entra com a data do save mais antigo que já a tem.
+  const stories = readStorySaves(larpDir, (file, error) => log('warn', `Save não lido para as conquistas (${path.basename(path.dirname(path.dirname(file)))}):`, error));
+  const firstSeen = new Map<number, string>();
+  for (const s of stories) for (const id of s.ids) if (!firstSeen.has(id) || s.savedAt < firstSeen.get(id)!) firstSeen.set(id, s.savedAt);
+  for (const [id, at] of [...firstSeen].sort((a, b) => a[1].localeCompare(b[1]) || a[0] - b[0])) {
+    events.push({ xboxId: String(id), percent: 100, at, once: true });
+    note(String(id), 100);
+  }
   // Todos os ports gravam logs\play.log (o VIceStation junta a saída do vodka.exe ali também);
   // o log de erros do motor (play.log.err) e o anterior rotacionado (play.log.prev) entram junto
   // para o VODKA não ficar de fora nem perder o que o log novo ainda não tem.
@@ -265,76 +269,12 @@ export function scanPlayLog(larpDir: string, userData: string, now = new Date())
   if (grew) writeJournal(larpDir, journal);
   // E o achievements.txt em si, nos três ports: é ele que fica ao lado do settings.ini.
   syncAchievementsFile(larpDir, journal);
-  const detected = applyDetected(userData, events);
-  // Inferência pelo save: o que o progresso no save já garante (capítulo alcançado, missão
-  // nomeada, gasto alto...) desbloqueia mesmo sem evento do log — marcado como inferido.
-  const inferredNewly: string[] = [];
-  const saveText = readSaveText(larpDir);
-  if (saveText) {
-    const already = new Set(Object.keys(detected.state.unlocked));
-    for (const id of inferAchievements(saveText, already)) {
-      try {
-        inferredNewly.push(...unlockAchievement(userData, id, 'inferred', now).newly);
-      } catch {
-        /* id inválido não deveria acontecer; segue */
-      }
-    }
-  }
-  if (!events.length && inferredNewly.length === 0 && detected.pendingAdded.length === 0) return null;
-  const result: DetectResult = inferredNewly.length
-    ? { state: readAchievements(userData), newly: [...detected.newly, ...inferredNewly], pendingAdded: detected.pendingAdded }
-    : detected;
+  if (!events.length) return null;
+  const result = applyDetected(userData, events, stories.length > 0);
   if (result.newly.length || result.pendingAdded.length) {
-    log('info', `Conquistas detectadas no play.log: ${result.newly.join(', ') || '—'}; novas a identificar: ${result.pendingAdded.join(', ') || '—'}${inferredNewly.length ? `; inferidas do save: ${inferredNewly.join(', ')}` : ''}`);
+    log('info', `Conquistas detectadas: ${result.newly.join(', ') || '—'}; números desconhecidos: ${result.pendingAdded.join(', ') || '—'}`);
   }
   return result;
-}
-
-let lastInferSig = '';
-let lastInferText = '';
-
-/** Texto legível dos blobs do save (saves\ + storage\), com cache pela assinatura da árvore. */
-export function readSaveText(larpDir: string): string {
-  const tdir = titleDir(larpDir);
-  let sig = '';
-  try {
-    const s = treeStats(tdir);
-    sig = `${larpDir}|${s.files}:${s.bytes}:${Math.round(s.newest)}`;
-  } catch {
-    return '';
-  }
-  if (sig && sig === lastInferSig) return lastInferText;
-  const parts: string[] = [];
-  let budget = 16 * 1024 * 1024;
-  const walk = (d: string) => {
-    if (budget <= 0) return;
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(d, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of entries) {
-      if (budget <= 0) return;
-      const full = path.join(d, e.name);
-      if (e.isDirectory()) walk(full);
-      else if (e.isFile()) {
-        try {
-          const st = fs.statSync(full);
-          if (st.size > 8 * 1024 * 1024) continue;
-          budget -= st.size;
-          parts.push(extractRuns(fs.readFileSync(full)));
-        } catch {
-          /* arquivo travado: segue */
-        }
-      }
-    }
-  };
-  walk(path.join(tdir, 'saves'));
-  walk(path.join(tdir, 'storage'));
-  lastInferSig = sig;
-  lastInferText = parts.join('\n');
-  return lastInferText;
 }
 
 /**

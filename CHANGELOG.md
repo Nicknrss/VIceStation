@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.3.0 (2026-12-16)
+
+### Added
+- **VIceMenu in every port.** The excellent menu that ships with VIctory Bogdy, made by ByBogdy, is now VIceMenu: same features, VIceStation's name and look, in LARP City, Vodka Nvidia, Vodka AMD, Clancy and VIctory Bogdy. It is on by default and gets in with the game through the ports' own mods folder, with no injector. On VIctory Bogdy it takes the original menu's place and keeps your outfits and settings. Story mode only. You can turn it off in the **VIceMenu** tab. It is new on LARP City, VODKA and Clancy: if something goes wrong there, turn it off and play without it.
+- **One controller shortcut for all ports.** Pick how the menu opens (RB + ←, RB + →, LB + RB, L3 + R3) or press your own 2 or 3 buttons. It applies to every port, changes at once with the game open, and if you change it inside the game VIceStation follows. VIceStation warns you when a combination also opens the port's own settings.
+- **If the menu can't get in, the game still opens**, and VIceStation tells you why: mods turned off in the port, a file removed by the antivirus, or the error itself.
+- **Series X or Series S in plain sight.** The choice is now at the top of **My game**, and a badge on the **Play** button shows which one the game will use.
+
+### Fixed
+- **Achievements now unlock on their own, in every port.** VIceStation reads the achievements the game itself records in your story saves, all 54 of them (plus the Platinum-style one for getting them all), and writes `achievements.txt`. The ones you already earned show up the first time you open this version; new ones show up when the game saves. Guesses made by earlier versions are confirmed or undone by what the save says. Saves are only read, never changed.
+- **Clancy: settings that had no effect.** Turning the weather fix off in **Game settings**, or picking a frame rate, could be overridden by `launcher.ini` when the game opened. What you choose in Game settings now wins.
+- **VIctory Bogdy: Series X or S chosen in My game** could be ignored because of the picture mode. Choosing a console now switches a picture mode made for the other one back to default.
+
+### Changed
+- The previous menu (Z-ROX) stays in the VIceMenu tab as a spare, folded away. The two never run together.
+
 ## 3.2.1 (2026-12-15)
 
 Hotfix: this version only fixes VIctory Bogdy. Nothing else changed since 3.2.0.

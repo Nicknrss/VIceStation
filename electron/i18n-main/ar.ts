@@ -503,4 +503,11 @@ export const ar: Record<string, string> = {
   "Resposta inesperada do site do VIctory Bogdy.": "استجابة غير متوقعة من موقع VIctory Bogdy.",
   "Tempo esgotado ao consultar o site do VIctory Bogdy.": "انتهت مهلة التحقق من موقع VIctory Bogdy.",
   "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "لم يُثبَّت Visual C++ x64 من Microsoft الذي يحتاجه VIctory Bogdy للتشغيل ({v0}). سيحاول VIceStation مرة أخرى عند تشغيل اللعبة.",
+  "O jogo abriu sem o VIceMenu: os mods estão desligados nos ajustes deste port.": "فُتحت اللعبة بدون VIceMenu: التعديلات متوقفة في إعدادات هذا الإصدار.",
+  "O jogo abriu sem o VIceMenu: falta um arquivo dele. O antivírus pode tê-lo removido: restaure-o da quarentena ou reinstale o VIceStation.": "فُتحت اللعبة بدون VIceMenu: أحد ملفاتها مفقود. ربما حذفه برنامج الحماية: استعده من العزل أو أعد تثبيت VIceStation.",
+  "O jogo abriu sem o VIceMenu: {v0}": "فُتحت اللعبة بدون VIceMenu: {v0}",
+  "Atalho inválido: use 2 ou 3 botões do controle.": "اختصار غير صالح: استخدم زرّين أو ثلاثة من وحدة التحكم.",
+  "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "كانت VIceMenu داخل اللعبة. لمعرفة ما إذا كانت السبب، أوقفها والعب جلسة بدونها.",
+  "Desligar o VIceMenu": "إيقاف VIceMenu",
+  "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "ستُفتح اللعبة بدون القائمة. يمكنك تشغيلها مجددًا من تبويب VIceMenu.",
 };

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { LarpInfo, Profile } from '../../shared/types';
 import { api, errorMessage } from '../api';
 import { useApp } from '../state/AppContext';
@@ -55,11 +55,39 @@ export function LarpPicker({ info, onInfo }: { info: LarpInfo | null; onInfo(inf
   );
 }
 
+/** O console que o port vai usar de verdade ao jogar (no VIctory Bogdy, o modo de imagem pode escolher outro). */
+export function useConsole(): Profile {
+  const { settings } = useApp();
+  const chosen = settings.profile ?? recommendedProfile(settings.systemInfo) ?? 'series-x';
+  const [real, setReal] = useState<Profile>(chosen);
+  useEffect(() => {
+    let alive = true;
+    setReal(chosen);
+    void api.getConsole(chosen).then(p => alive && setReal(p));
+    return () => {
+      alive = false;
+    };
+    // settings inteiro: escolher de novo o mesmo console também pode ter mudado o modo de imagem do port.
+  }, [chosen, settings]);
+  return real;
+}
+
+/** Selo "Series X" / "Series S" do modo em uso. */
+export function ConsoleBadge() {
+  const { t } = useApp();
+  const id = useConsole();
+  return (
+    <span className={`console-badge ${id}`} data-testid="console-badge" data-console={id}>
+      {t(id === 'series-s' ? 'seriesS' : 'seriesX')}
+    </span>
+  );
+}
+
 /** Escolha do perfil Series X / Series S com a recomendação baseada na VRAM. */
 export function ProfilePicker() {
   const { t, settings, update } = useApp();
   const rec = recommendedProfile(settings.systemInfo);
-  const current = settings.profile ?? rec ?? 'series-x';
+  const current = useConsole();
   const options: { id: Profile; title: 'seriesX' | 'seriesS'; text: 'seriesXText' | 'seriesSText' }[] = [
     { id: 'series-x', title: 'seriesX', text: 'seriesXText' },
     { id: 'series-s', title: 'seriesS', text: 'seriesSText' },

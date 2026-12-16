@@ -115,7 +115,8 @@ export function Dashboard() {
     () =>
       api.onAchievementsDetected(r => {
         setAchPending(r.state.pending.length);
-        if (r.newly.length) setAchToasts(r.newly);
+        // Histórico recuperado de uma vez (primeira leitura do save): avisa só as três mais recentes.
+        if (r.newly.length) setAchToasts(r.newly.slice(-3));
       }),
     [],
   );

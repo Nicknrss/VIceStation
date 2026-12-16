@@ -503,4 +503,11 @@ export const nl: Record<string, string> = {
   "Resposta inesperada do site do VIctory Bogdy.": "Onverwacht antwoord van de VIctory Bogdy-site.",
   "Tempo esgotado ao consultar o site do VIctory Bogdy.": "Time-out bij het controleren van de VIctory Bogdy-site.",
   "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "Microsoft Visual C++ x64, dat VIctory Bogdy nodig heeft om te starten, is niet geïnstalleerd ({v0}). VIceStation probeert het opnieuw wanneer je het spel start.",
+  "O jogo abriu sem o VIceMenu: os mods estão desligados nos ajustes deste port.": "Het spel is geopend zonder VIceMenu: mods staan uit in de instellingen van deze port.",
+  "O jogo abriu sem o VIceMenu: falta um arquivo dele. O antivírus pode tê-lo removido: restaure-o da quarentena ou reinstale o VIceStation.": "Het spel is geopend zonder VIceMenu: er ontbreekt een bestand. Je antivirus heeft het misschien verwijderd: zet het terug uit quarantaine of installeer VIceStation opnieuw.",
+  "O jogo abriu sem o VIceMenu: {v0}": "Het spel is geopend zonder VIceMenu: {v0}",
+  "Atalho inválido: use 2 ou 3 botões do controle.": "Ongeldige combinatie: gebruik 2 of 3 controllerknoppen.",
+  "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu zat in het spel. Zet het uit en speel een sessie zonder om te zien of dat de oorzaak was.",
+  "Desligar o VIceMenu": "VIceMenu uitzetten",
+  "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "Het spel opent dan zonder het menu. Je zet het weer aan op het tabblad VIceMenu.",
 };

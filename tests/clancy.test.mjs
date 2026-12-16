@@ -22,6 +22,7 @@ const require = createRequire(import.meta.url);
 const releasesMod = require(path.join(ROOT, 'build/electron/larp-releases.js'));
 const larpMod = require(path.join(ROOT, 'build/electron/larp.js'));
 const clancyMod = require(path.join(ROOT, 'build/electron/clancy.js'));
+const gameSettingsMod = require(path.join(ROOT, 'build/electron/game-settings.js'));
 const backupsMod = require(path.join(ROOT, 'build/electron/backups.js'));
 const larpBackups = require(path.join(ROOT, 'build/electron/larp-backups.js'));
 const launcherMod = require(path.join(ROOT, 'build/electron/launcher.js'));
@@ -154,7 +155,7 @@ describe('Clancy: pasta, launcher.ini e abertura', () => {
     assert.deepEqual(clancyMod.clancyPatchToIni({ streamBudget: null, audioLock: 'off' }), { stream_budget: 'default', audio_lock: 'off' });
   });
 
-  test('comando de abertura igual ao do Clancy Launcher: argumentos, pastas, componentes, escolhas e CLANCY_* do sistema fora', () => {
+  test('comando de abertura igual ao do Clancy Launcher: argumentos, pastas, componentes, escolhas e CLANCY_* do sistema fora', async () => {
     const dir = makeFakeClancy(tempDir('clancy-cmd'));
     const game = tempDir('clancy-game');
     fs.writeFileSync(path.join(game, 'game_scarlett_master.exe'), 'x');
@@ -200,6 +201,16 @@ describe('Clancy: pasta, launcher.ini e abertura', () => {
     assert.equal(c.env.NOT_CLANCY, undefined);
     assert.equal(c.env.CLANCY_PRIORITY, 'high', 'as extras vêm por último e vencem');
     assert.equal(c.env.CLANCY_FRAME_RATE, undefined, '30/40/60 ficam no menu do jogo');
+
+    // O escolhido nos Ajustes do jogo (settings.ini) não pode ser anulado pelo launcher.ini.
+    fs.writeFileSync(path.join(dir, 'launcher.ini'), 'weather_fix = on\nframe_rate = 90\n');
+    c = clancyMod.clancyCommand(dir, game, 'series-x', {});
+    assert.equal(c.env.CLANCY_WEATHER_FIX, '1');
+    assert.equal(c.env.CLANCY_FRAME_RATE, '90');
+    await gameSettingsMod.writeGameSettings(dir, { weather_fix: 'off', frame_rate: '60' });
+    c = clancyMod.clancyCommand(dir, game, 'series-x', {});
+    assert.equal(c.env.CLANCY_WEATHER_FIX, undefined);
+    assert.equal(c.env.CLANCY_FRAME_RATE, undefined);
   });
 
   test('componentes: com o download desligado nos testes, nada é baixado; com tudo presente, nada falta', async () => {

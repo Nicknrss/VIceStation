@@ -33,6 +33,7 @@ import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { InstallProgress, InstallResult, LarpPort, LarpReleaseAsset, LarpVariant } from '../shared/types';
 import { applyOptions, clancyVersionOf, BOGDY_EXE, inspectLarp, larpPaths, parseOptions, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
 import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
+import { carryViceMenu } from './vicemenu';
 import { installBogdyRuntimes } from './bogdy';
 import { installClancyRuntimes } from './clancy';
 import { pruneBackups, slimPrevious } from './larp-backups';
@@ -134,6 +135,12 @@ async function migrate(from: string, to: string): Promise<string[]> {
       await fsp.cp(src, path.join(to, name), { recursive: true, errorOnExist: false, force: false });
       copied.push(name);
     }
+  }
+  // No LARP City e no Clancy a pasta de mods fica em bin\\, fora do que é copiado acima.
+  try {
+    if (carryViceMenu(from, to)) copied.push('VIceMenu');
+  } catch (error) {
+    log('warn', 'Dados do VIceMenu não copiados para a instalação nova:', error);
   }
   const src = larpPaths(from);
   const dst = larpPaths(to);

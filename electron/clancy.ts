@@ -29,6 +29,7 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { promisify } from 'node:util';
 import type { ClancyLaunchOptions, PortComponent, Profile } from '../shared/types';
+import { readGameSettings } from './game-settings';
 import { larpPaths } from './larp';
 import { log } from './logger';
 import { T } from './i18n';
@@ -421,11 +422,19 @@ export function clancyCommand(
   }
   if (s.audio_lock === 'on') set('CLANCY_AUDIO_LOCK', '1');
   else if (s.audio_lock === 'off') set('CLANCY_AUDIO_LOCK', '0');
-  if (on(s.weather_fix)) set('CLANCY_WEATHER_FIX', '1');
+  // Uma variável vence o settings.ini do port: o que foi escolhido nos Ajustes do jogo não pode ser anulado por ela.
+  let chosen: Record<string, string> = {};
+  try {
+    chosen = readGameSettings(dir, null).values;
+  } catch {
+    /* sem settings.ini */
+  }
+  const isChosen = (key: string) => !!chosen[key] && chosen[key] !== 'default';
+  if (on(s.weather_fix) && !isChosen('weather_fix')) set('CLANCY_WEATHER_FIX', '1');
   if (!on(s.rt_omm)) set('CLANCY_RT_OMM', '0');
   // Taxa de quadros fora dos degraus do menu (30/40/60): só por variável.
   const rate = Number.parseInt(s.frame_rate, 10);
-  if (Number.isInteger(rate) && rate > 0 && ![30, 40, 60].includes(rate)) set('CLANCY_FRAME_RATE', String(rate));
+  if (Number.isInteger(rate) && rate > 0 && ![30, 40, 60].includes(rate) && !isChosen('frame_rate')) set('CLANCY_FRAME_RATE', String(rate));
   if (on(s.even_pacing)) set('CLANCY_EVEN_PACING', '1');
   if (on(s.metrics)) set('CLANCY_METRICS', path.join(p.logsDir, `metrics-${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}.csv`));
   if (on(s.pipelines_all)) set('CLANCY_PIPELINES_ALL', '1');

@@ -315,7 +315,9 @@ describe('Mod menu', { timeout: 600000 }, () => {
     );
     const { page, app, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_MODMENU_DIR: mod });
     try {
-      await navigate(page, 'modmenu', 'Mod menu');
+      await navigate(page, 'modmenu', 'VIceMenu');
+      // O menu clássico fica recolhido, como reserva.
+      await page.click('[data-testid="modmenu-classic"] > summary');
       await page.waitForSelector('[data-testid="modmenu-status"][data-state="off"]');
       assert.match(await page.textContent('[data-testid="modmenu-page"]'), /F4/);
       // O executável que vem com o app é copiado para a pasta do menu.
@@ -399,9 +401,10 @@ describe('Mod menu', { timeout: 600000 }, () => {
       await page.click('[data-testid="modmenu-autostart"]');
       await page.waitForFunction(() => document.querySelector('[data-testid="modmenu-autostart"]')?.checked);
       assert.equal(readSettings(dir).modMenuAutoStart, true);
+      assert.equal(readSettings(dir).viceMenu, false, 'nunca os dois menus juntos');
 
-      // Identidade própria (VIceMenu), com crédito ao motor; a janela do Z-ROX não existe mais.
-      assert.equal(await page.textContent('[data-testid="modmenu-name"]'), 'VIceMenu');
+      // Nome do motor, para não confundir com o VIceMenu; a janela do Z-ROX não existe mais.
+      assert.equal(await page.textContent('[data-testid="modmenu-name"]'), 'Z-ROX');
       assert.match(await page.textContent('[data-testid="modmenu-credit"]'), /Z-ROX/);
       assert.equal(await page.locator('[data-testid="modmenu-window"]').count(), 0);
       // Funções (primeira aba): ligar/desligar grava na hora, sem botão Salvar.
@@ -429,7 +432,7 @@ describe('Mod menu', { timeout: 600000 }, () => {
       assert.match(text, /\r\nnum\.fast_run = 1\.8\r\n/);
       assert.match(text, /\r\nstart\.player\.1 = 0\r\n/);
       assert.match(text, /# check 0123/);
-      assert.match(await page.textContent('[data-testid="modmenu-page"] .mod-head'), /F3/);
+      assert.match(await page.textContent('[data-testid="modmenu-classic"] .mod-head'), /F3/);
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);

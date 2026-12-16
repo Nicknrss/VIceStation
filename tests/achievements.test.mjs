@@ -1,5 +1,6 @@
 // Conquistas locais: base de dados, armazenamento (achievements.json) e a página com a notificação.
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -10,7 +11,8 @@ import { ROOT } from './_helpers.mjs';
 const require = createRequire(import.meta.url);
 const store = require(path.join(ROOT, 'build/electron/achievements.js'));
 const watch = require(path.join(ROOT, 'build/electron/achievement-watch.js'));
-const infer = require(path.join(ROOT, 'build/electron/achievement-infer.js'));
+const awards = require(path.join(ROOT, 'build/electron/save-awards.js'));
+const ids = require(path.join(ROOT, 'build/shared/achievement-ids.js'));
 const { ACHIEVEMENTS } = await import('../shared/achievements.ts');
 const { ACHIEVEMENT_NAMES, ACHIEVEMENT_DESCRIPTIONS } = await import('../shared/achievement-texts.ts');
 
@@ -203,54 +205,54 @@ describe('detecção automática (play.log)', () => {
   test('nº novo fica pendente; identificado uma vez, o mesmo nº desbloqueia sozinho; cada evento conta uma vez', () => {
     const dir = tempDir('ach-auto');
     const ev = (at, xboxId, percent = 100) => ({ at, xboxId, percent });
-    let r = store.applyDetected(dir, [ev('2026-12-09T10:00:00.000Z', '12'), ev('2026-12-09T10:01:00.000Z', '3', 40)]);
+    let r = store.applyDetected(dir, [ev('2026-12-09T10:00:00.000Z', '112'), ev('2026-12-09T10:01:00.000Z', '103', 40)]);
     assert.deepEqual(r.newly, []);
-    assert.deepEqual(r.pendingAdded, ['12']); // 40% não conta
-    assert.deepEqual(r.state.pending, [{ xboxId: '12', at: '2026-12-09T10:00:00.000Z' }]);
+    assert.deepEqual(r.pendingAdded, ['112']); // 40% não conta
+    assert.deepEqual(r.state.pending, [{ xboxId: '112', at: '2026-12-09T10:00:00.000Z' }]);
 
-    r = store.assignXboxId(dir, '12', 'baited-my-tackle');
+    r = store.assignXboxId(dir, '112', 'baited-my-tackle');
     assert.deepEqual(r.newly, ['baited-my-tackle']);
     assert.deepEqual(r.state.unlocked['baited-my-tackle'], { at: '2026-12-09T10:00:00.000Z', source: 'auto' });
-    assert.deepEqual(r.state.xboxIds, { 12: 'baited-my-tackle' });
+    assert.deepEqual(r.state.xboxIds, { 112: 'baited-my-tackle' });
     assert.deepEqual(r.state.pending, []);
-    assert.throws(() => store.assignXboxId(dir, '12', 'trust'), /pendente/);
+    assert.throws(() => store.assignXboxId(dir, '112', 'trust'), /pendente/);
 
     // Desmarcar e reler o mesmo log não desbloqueia de novo; um evento novo do mesmo nº, sim.
     store.lockAchievement(dir, 'baited-my-tackle');
-    assert.deepEqual(store.applyDetected(dir, [ev('2026-12-09T10:00:00.000Z', '12')]).newly, []);
-    r = store.applyDetected(dir, [ev('2026-12-10T09:00:00.000Z', '12')]);
+    assert.deepEqual(store.applyDetected(dir, [ev('2026-12-09T10:00:00.000Z', '112')]).newly, []);
+    r = store.applyDetected(dir, [ev('2026-12-10T09:00:00.000Z', '112')]);
     assert.deepEqual(r.newly, ['baited-my-tackle']);
     assert.equal(r.state.unlocked['baited-my-tackle'].source, 'auto');
 
     // Uma conquista não recebe dois números; descartar remove o pendente.
-    store.applyDetected(dir, [ev('2026-12-10T09:05:00.000Z', '99')]);
-    assert.throws(() => store.assignXboxId(dir, '99', 'baited-my-tackle'), /nº 12/);
-    assert.throws(() => store.assignXboxId(dir, '99', MYTHIC.id), /Mítica/);
-    assert.deepEqual(store.dismissPending(dir, '99').pending, []);
+    store.applyDetected(dir, [ev('2026-12-10T09:05:00.000Z', '199')]);
+    assert.throws(() => store.assignXboxId(dir, '199', 'baited-my-tackle'), /nº 112/);
+    assert.throws(() => store.assignXboxId(dir, '199', MYTHIC.id), /Mítica/);
+    assert.deepEqual(store.dismissPending(dir, '199').pending, []);
   });
 
   test('formato da proposta larpcity/larp#3313: achievements.txt e "achievement unlocked" no play.log', () => {
-    assert.deepEqual(watch.parseAchievementsFile('# larp achievement progress: <id>\\t<percent>, the highest the title reported\r\n12\t100\n3\t40\nlixo\n 50 100 \n'), ['12', '50']);
+    assert.deepEqual(watch.parseAchievementsFile('# larp achievement progress: <id>\\t<percent>, the highest the title reported\r\n112\t100\n103\t40\nlixo\n 150 100 \n'), ['112', '150']);
     const larp = tempDir('larp-3313');
     const ud = tempDir('ud-3313');
     fs.mkdirSync(path.join(larp, 'data', '7952987A'), { recursive: true });
     fs.mkdirSync(path.join(larp, 'logs'), { recursive: true });
-    fs.writeFileSync(path.join(larp, 'data', '7952987A', 'achievements.txt'), '# x\n12\t100\n3\t40\n');
+    fs.writeFileSync(path.join(larp, 'data', '7952987A', 'achievements.txt'), '# x\n112\t100\n103\t40\n');
     const now = new Date('2026-12-10T08:00:00Z');
     let r = watch.scanPlayLog(larp, ud, now);
-    assert.deepEqual(r.pendingAdded, ['12']);
-    store.assignXboxId(ud, '12', 'baited-my-tackle');
+    assert.deepEqual(r.pendingAdded, ['112']);
+    store.assignXboxId(ud, '112', 'baited-my-tackle');
     assert.equal(store.readAchievements(ud).unlocked['baited-my-tackle'].at, '2026-12-10T08:00:00.000Z');
     // Desmarcada, reler o mesmo arquivo não a desbloqueia de novo.
     store.lockAchievement(ud, 'baited-my-tackle');
     assert.deepEqual(watch.scanPlayLog(larp, ud).newly, []);
     // Uma conquista nova chega pelo log (com data) e pelo arquivo: conta uma vez só.
-    fs.writeFileSync(path.join(larp, 'logs', 'play.log'), `${E}[2m2026-12-10T09:00:00.5Z${E}[0m ${E}[32m INFO${E}[0m ${E}[2mlarp_hle::achievements${E}[0m${E}[2m:${E}[0m achievement unlocked ${E}[3mid${E}[0m${E}[2m=${E}[0m3`);
-    fs.writeFileSync(path.join(larp, 'data', '7952987A', 'achievements.txt'), '# x\n12\t100\n3\t100\n');
+    fs.writeFileSync(path.join(larp, 'logs', 'play.log'), `${E}[2m2026-12-10T09:00:00.5Z${E}[0m ${E}[32m INFO${E}[0m ${E}[2mlarp_hle::achievements${E}[0m${E}[2m:${E}[0m achievement unlocked ${E}[3mid${E}[0m${E}[2m=${E}[0m103`);
+    fs.writeFileSync(path.join(larp, 'data', '7952987A', 'achievements.txt'), '# x\n112\t100\n103\t100\n');
     r = watch.scanPlayLog(larp, ud);
-    assert.deepEqual(r.pendingAdded, ['3']);
-    assert.deepEqual(r.state.pending, [{ xboxId: '3', at: '2026-12-10T09:00:00.500Z' }]);
-    store.dismissPending(ud, '3');
+    assert.deepEqual(r.pendingAdded, ['103']);
+    assert.deepEqual(r.state.pending, [{ xboxId: '103', at: '2026-12-10T09:00:00.500Z' }]);
+    store.dismissPending(ud, '103');
     assert.deepEqual(watch.scanPlayLog(larp, ud).pendingAdded, []);
   });
 
@@ -259,9 +261,9 @@ describe('detecção automática (play.log)', () => {
     const last = others.at(-1);
     fs.writeFileSync(
       path.join(dir, 'achievements.json'),
-      JSON.stringify({ unlocked: Object.fromEntries(others.slice(0, -1).map(a => [a.id, { at: '2026-12-01T00:00:00Z', source: 'manual' }])), xboxIds: { 7: last.id } }),
+      JSON.stringify({ unlocked: Object.fromEntries(others.slice(0, -1).map(a => [a.id, { at: '2026-12-01T00:00:00Z', source: 'manual' }])), xboxIds: {} }),
     );
-    const r = store.applyDetected(dir, [{ xboxId: '7', percent: 100, at: '2026-12-09T10:00:00.000Z' }]);
+    const r = store.applyDetected(dir, [{ xboxId: '54', percent: 100, at: '2026-12-09T10:00:00.000Z' }]);
     assert.deepEqual(r.newly, [last.id, MYTHIC.id]);
     assert.equal(r.state.unlocked[MYTHIC.id].source, 'auto');
   });
@@ -271,26 +273,26 @@ describe('detecção automática (play.log)', () => {
     const larpDir = JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).larpDir;
     const playLog = path.join(larpDir, 'logs', 'play.log');
     fs.mkdirSync(path.dirname(playLog), { recursive: true });
-    fs.writeFileSync(playLog, ['larp 1.3.0', logLine('2026-12-09T18:10:56.784596Z', '12', 100)].join('\n'));
+    fs.writeFileSync(playLog, ['larp 1.3.0', logLine('2026-12-09T18:10:56.784596Z', '112', 100)].join('\n'));
     const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
     try {
       await page.waitForSelector('[data-testid="nav-dot-achievements"]', { timeout: 15000 });
       await navigate(page, 'achievements', 'Conquistas');
       await page.click('[data-testid="ach-sound"]');
-      await page.waitForSelector('[data-testid="ach-pending-12"]:has-text("Conquista nº 12 do jogo")');
-      await page.selectOption('[data-testid="ach-pending-select-12"]', 'baited-my-tackle');
-      await page.click('[data-testid="ach-pending-assign-12"]');
+      await page.waitForSelector('[data-testid="ach-pending-112"]:has-text("Conquista nº 112 do jogo")');
+      await page.selectOption('[data-testid="ach-pending-select-112"]', 'baited-my-tackle');
+      await page.click('[data-testid="ach-pending-assign-112"]');
       await page.waitForSelector('[data-testid="ach-toast"]:has-text("10 G – Isca no anzol")');
       await page.waitForSelector('[data-testid="ach-auto-baited-my-tackle"]:has-text("Automática")');
       await page.waitForSelector('[data-testid="ach-pending"]', { state: 'detached' });
-      await page.waitForSelector('[data-testid="ach-auto-status"]:has-text("1 conquista")');
+      await page.waitForSelector('[data-testid="ach-auto-status"]:has-text("automaticamente: 1")');
       await page.waitForSelector('[data-testid="ach-toast"]', { state: 'detached', timeout: 10000 });
 
       // Desmarca; o jogo reporta de novo numa sessão nova: volta sozinho, sem perguntar.
       await autoConfirm(page);
       await page.click('[data-testid="ach-relock-baited-my-tackle"]');
       await page.waitForSelector('[data-testid="ach-score"]:has-text("0 / 1000 G")');
-      fs.appendFileSync(playLog, '\n' + logLine('2026-12-09T19:00:00Z', '12', 100));
+      fs.appendFileSync(playLog, '\n' + logLine('2026-12-09T19:00:00Z', '112', 100));
       await navigate(page, 'overview', 'Visão geral');
       await navigate(page, 'achievements', 'Conquistas');
       await page.waitForSelector('[data-testid="ach-toast"]:has-text("Isca no anzol")');
@@ -310,13 +312,13 @@ describe('detecção em todos os ports (VODKA)', () => {
     fs.writeFileSync(path.join(dir, 'vodka.exe'), 'x');
     fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'logs', 'play.log.err'), logLine('2026-12-10T09:00:00.5Z', '12', 100));
-    fs.writeFileSync(path.join(dir, 'data', 'achievements.txt'), '50\t100\n');
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log.err'), logLine('2026-12-10T09:00:00.5Z', '112', 100));
+    fs.writeFileSync(path.join(dir, 'data', 'achievements.txt'), '150\t100\n');
     const r = watch.scanPlayLog(dir, ud, new Date('2026-12-10T10:00:00Z'));
-    assert.deepEqual(r.pendingAdded, ['12', '50']);
-    const assigned = store.assignXboxId(ud, '12', 'baited-my-tackle');
+    assert.deepEqual(r.pendingAdded, ['112', '150']);
+    const assigned = store.assignXboxId(ud, '112', 'baited-my-tackle');
     assert.deepEqual(assigned.newly, ['baited-my-tackle']);
-    assert.equal(store.assignXboxId(ud, '50', 'trust').newly.length, 1);
+    assert.equal(store.assignXboxId(ud, '150', 'trust').newly.length, 1);
   });
 });
 
@@ -325,49 +327,49 @@ describe('histórico de conquistas (revista do que já foi feito)', () => {
     const dir = tempDir('ach-historia');
     fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'data', '7952987A'), { recursive: true });
-    // Sessão antiga: terminou o capítulo 1 (id 12 a 100%) e andou no id 3 (40%).
-    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), `${logLine('2026-12-01T10:00:00Z', '12', 100)}\n${logLine('2026-12-01T10:05:00Z', '3', 40)}\n`);
+    // Sessão antiga: terminou o capítulo 1 (id 112 a 100%) e andou no id 103 (40%).
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), `${logLine('2026-12-01T10:00:00Z', '112', 100)}\n${logLine('2026-12-01T10:05:00Z', '103', 40)}\n`);
     const ud1 = tempDir('ud-historia-1');
     const r1 = watch.scanPlayLog(dir, ud1, new Date('2026-12-10T00:00:00Z'));
-    assert.deepEqual(r1.pendingAdded, ['12']);
+    assert.deepEqual(r1.pendingAdded, ['112']);
     const journal = fs.readFileSync(watch.journalFile(dir), 'utf8');
-    assert.match(journal, /^12\t100$/m);
-    assert.match(journal, /^3\t40$/m);
+    assert.match(journal, /^112\t100$/m);
+    assert.match(journal, /^103\t40$/m);
     // E o achievements.txt em si é gravado pelo VIceStation ao lado do settings.ini (o LARP dele não existia aqui).
     const achFile = fs.readFileSync(watch.achievementsFile(dir), 'utf8');
     assert.match(achFile, /^# larp achievement progress:/);
-    assert.match(achFile, /^12\t100$/m);
-    assert.match(achFile, /^3\t40$/m);
+    assert.match(achFile, /^112\t100$/m);
+    assert.match(achFile, /^103\t40$/m);
 
     // O log gira (sessão nova) e aquela linha some do play.log atual.
     fs.writeFileSync(path.join(dir, 'logs', 'play.log'), 'sessão nova\n');
     // Um usuário novo (dados apagados) ainda recupera o histórico pelo diário do port.
     const ud2 = tempDir('ud-historia-2');
     const r2 = watch.scanPlayLog(dir, ud2, new Date('2026-12-10T01:00:00Z'));
-    assert.deepEqual(r2.pendingAdded, ['12'], 'conquista do capítulo 1 revista só pelo diário');
-    assert.deepEqual(store.assignXboxId(ud2, '12', 'baited-my-tackle').newly, ['baited-my-tackle']);
+    assert.deepEqual(r2.pendingAdded, ['112'], 'conquista do capítulo 1 revista só pelo diário');
+    assert.deepEqual(store.assignXboxId(ud2, '112', 'baited-my-tackle').newly, ['baited-my-tackle']);
 
     // E o progresso parcial guardado vira desbloqueio quando o arquivo do save completar.
-    fs.writeFileSync(path.join(dir, 'data', '7952987A', 'achievements.txt'), '3\t100\n');
+    fs.writeFileSync(path.join(dir, 'data', '7952987A', 'achievements.txt'), '103\t100\n');
     const r3 = watch.scanPlayLog(dir, ud2, new Date('2026-12-10T02:00:00Z'));
-    assert.deepEqual(r3.pendingAdded, ['3']);
+    assert.deepEqual(r3.pendingAdded, ['103']);
   });
 
   test('play.log rotacionado (play.log.prev) também é revisto', () => {
     const dir = tempDir('ach-rot');
     fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), `${logLine('2026-12-01T10:00:00Z', '50', 100)}\n`);
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), `${logLine('2026-12-01T10:00:00Z', '150', 100)}\n`);
     watch.rotatePlayLog(dir);
     assert.ok(!fs.existsSync(path.join(dir, 'logs', 'play.log')));
     assert.ok(fs.existsSync(path.join(dir, 'logs', 'play.log.prev')));
     const r = watch.scanPlayLog(dir, tempDir('ud-rot'), new Date('2026-12-10T00:00:00Z'));
-    assert.ok(r.pendingAdded.includes('50'));
+    assert.ok(r.pendingAdded.includes('150'));
   });
 
   test('log arquivado antes de girar recupera a sessão jogada por fora (sem diário nem achievements.txt)', () => {
     const dir = tempDir('ach-archive');
     fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), `${logLine('2026-12-01T10:00:00Z', '50', 100)}\n`);
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), `${logLine('2026-12-01T10:00:00Z', '150', 100)}\n`);
     watch.archivePlayLog(dir, new Date('2026-12-10T00:00:00Z'));
     // Sessões seguintes giram o log várias vezes; o arquivo some e o diário é apagado junto.
     fs.writeFileSync(path.join(dir, 'logs', 'play.log'), 'sessão nova\n');
@@ -377,38 +379,116 @@ describe('histórico de conquistas (revista do que já foi feito)', () => {
       /* ainda não havia diário */
     }
     const r = watch.scanPlayLog(dir, tempDir('ud-archive'), new Date('2026-12-10T01:00:00Z'));
-    assert.ok(r.pendingAdded.includes('50'), 'veio do log arquivado');
+    assert.ok(r.pendingAdded.includes('150'), 'veio do log arquivado');
   });
 });
 
-describe('inferência pelo save (quem está no capítulo 3, carro tunado...)', () => {
-  const none = new Set();
-  test('capítulo referenciado implica os anteriores; concluído explícito inclui o atual', () => {
-    assert.deepEqual(infer.inferAchievements('progress: current chapter 3, mercury rising', none), ['paradise-lost', 't-s-ass-drug-money']);
-    assert.deepEqual(infer.inferAchievements('chapter 3 complete\nchapter 4 current', none), ['paradise-lost', 't-s-ass-drug-money', 'vice-city-baby']);
-    assert.deepEqual(infer.inferAchievements('capitulo 2 liberado', none), ['paradise-lost']);
-    assert.deepEqual(infer.inferAchievements('sem nada aqui', none), []);
+/** LZ4 só com literais, para montar um save de teste no formato real (o VIceStation só lê). */
+function lz4Literals(data) {
+  const extra = data.length - 15;
+  return Buffer.concat([Buffer.from([0xf0]), Buffer.alloc(Math.floor(extra / 255), 255), Buffer.from([extra % 255]), data]);
+}
+function storySave(numbers, { percent = 49.5, savedAt = '2026-12-10T10:00:00Z' } = {}) {
+  const section = Buffer.from(JSON.stringify({ '$0x7a47cb05': { '$0x3000010d': { '$0x0d01aa6b': [
+    { '$0xe3232852': { $data: '0x11111111' }, '$0x272d68ad': [] },
+    { '$0xe3232852': { $data: '0x348d4be2' }, '$0x272d68ad': ids.ACHIEVEMENT_SAVE_HASHES.map((h, i) => ({ '$0xb96168ee': { $data: h }, '$0x5b6d61b8': numbers.includes(i + 1) })) },
+  ] } } }));
+  const head = Buffer.alloc(36);
+  head.write('JSAV');
+  [3, 1, 0, 0x3000010d, 0, 0, 36, section.length].forEach((v, i) => head.writeUInt32LE(v, 4 + i * 4));
+  const jsav = Buffer.concat([head, section]);
+  const packed = lz4Literals(jsav);
+  const pad = 16 - (packed.length % 16);
+  const cipher = crypto.createCipheriv('aes-256-ctr', Buffer.from('76a15074d1daeea87a1d19efac61e8bab3cce5a19658c5f5cb998d2261919eb2', 'hex'), Buffer.from('6370edc3c58aa56eaac4550b68556e06', 'hex'));
+  const body = cipher.update(Buffer.concat([packed, Buffer.alloc(pad, pad)]));
+  const h = Buffer.alloc(0x170);
+  h.write('ASAV');
+  for (const [o, v] of [[4, 2], [8, 1], [12, 3], [16, 0x180], [20, 0x170], [0x18, 0x170 + packed.length], [0x1c, 0x170 + jsav.length], [0x168, 0x170 + body.length + 32]]) h.writeUInt32LE(v, o);
+  h.writeBigUInt64LE(BigInt(Date.parse(savedAt) / 1000), 0x20);
+  h.writeFloatLE(percent, 0x158);
+  h.writeUInt32LE(awards.headerChecksum(h), 0x160);
+  return Buffer.concat([h, body, Buffer.alloc(32)]);
+}
+/** Grava o save num contêiner como os ports fazem: <slot>~<hash>\\v<n>\\manifest + blobs 0, 1... */
+function putSave(dir, slot, version, data) {
+  const v = path.join(dir, 'data', '7952987A', 'saves', '0009000000000001', 'cfg', `${slot}~0123456789abcdef`, `v${version}`);
+  fs.mkdirSync(v, { recursive: true });
+  const text = t => {
+    const b = Buffer.from(t);
+    const n = Buffer.alloc(4);
+    n.writeUInt32LE(b.length);
+    return Buffer.concat([n, b]);
+  };
+  fs.writeFileSync(path.join(v, 'manifest'), Buffer.concat([slot, slot, 'Save Game Header', 'Save Game Data'].map(text)));
+  fs.writeFileSync(path.join(v, '0'), 'cabeçalho');
+  fs.writeFileSync(path.join(v, '1'), data);
+}
+
+describe('conquistas lidas do save de história (todos os ports)', () => {
+  test('números 1 a 54 na ordem da lista, marcas únicas, a Mítica sem número', () => {
+    assert.equal(ids.ACHIEVEMENT_SAVE_HASHES.length, 54);
+    assert.equal(new Set(ids.ACHIEVEMENT_SAVE_HASHES).size, 54);
+    assert.equal(ids.achievementByNumber('1'), 'just-like-paradise');
+    assert.equal(ids.achievementByNumber(52), 'treat-yo-self');
+    for (const bad of ['0', '55', 'x', '']) assert.equal(ids.achievementByNumber(bad), null);
+    assert.ok(!Array.from({ length: 54 }, (_, i) => ids.achievementByNumber(i + 1)).includes(MYTHIC.id));
   });
 
-  test('missão nomeada e gasto/tuning viram as conquistas delas', () => {
-    const ids = infer.inferAchievements('Gone Fishing reward claimed; rideout customs tuned engine $120,000 spent', none);
-    assert.ok(ids.includes('just-like-paradise'), ids.join(','));
-    assert.ok(ids.includes('treat-yo-self'), ids.join(','));
-    assert.ok(!infer.inferAchievements('bought a cheap car for $500', none).includes('treat-yo-self'));
+  test('save íntegro é lido; adulterado, cortado ou de outro tipo é recusado', () => {
+    const good = storySave([1, 19, 52]);
+    assert.deepEqual(awards.decodeStorySave(good), { percent: 49.5, savedAt: '2026-12-10T10:00:00.000Z', ids: [1, 19, 52] });
+    assert.deepEqual(awards.decodeStorySave(storySave([1], { percent: 100 })).ids, [1, 13]);
+    const flipped = Buffer.from(good);
+    flipped[0x30] ^= 1;
+    assert.throws(() => awards.decodeStorySave(flipped));
+    assert.throws(() => awards.decodeStorySave(good.subarray(0, good.length - 40)));
+    assert.throws(() => awards.decodeStorySave(Buffer.from('player chapter 3 tuned $150,000')));
+    assert.throws(() => awards.lz4Block(Buffer.from([0x0f, 1, 0, 0]), 100));
   });
 
-  test('scanPlayLog desbloqueia as inferidas do save com origem inferred', () => {
-    const dir = tempDir('ach-infer');
-    const blobDir = path.join(dir, 'data', '7952987A', 'saves', 'slot1');
-    fs.mkdirSync(blobDir, { recursive: true });
-    fs.writeFileSync(path.join(blobDir, '0'), 'player progress current chapter 3 rideout customs tuned $150,000 spent_total');
-    const ud = tempDir('ud-infer');
-    const r = watch.scanPlayLog(dir, ud, new Date('2026-12-10T00:00:00Z'));
-    assert.ok(r.newly.includes('paradise-lost'), r.newly.join(','));
-    assert.ok(r.newly.includes('treat-yo-self'), r.newly.join(','));
-    assert.equal(r.state.unlocked['paradise-lost'].source, 'inferred');
-    // Segunda leitura não repete nem desfaz.
-    const again = watch.scanPlayLog(dir, ud, new Date('2026-12-10T01:00:00Z'));
-    assert.equal(again, null);
+  for (const [port, exe] of [['LARP City', 'bin/larp.exe'], ['VODKA', 'vodka.exe'], ['Clancy', 'bin/clancy.exe'], ['VIctory Bogdy', 'victory-amd.exe']]) {
+    test(`${port}: desbloqueia com a data do save mais antigo e grava o achievements.txt`, () => {
+      const dir = tempDir('ach-save');
+      fs.mkdirSync(path.dirname(path.join(dir, exe)), { recursive: true });
+      fs.writeFileSync(path.join(dir, exe), 'x');
+      putSave(dir, 'SARC0001', 1, storySave([1], { savedAt: '2026-12-01T10:00:00Z' }));
+      putSave(dir, 'SARC0015', 8, storySave([1, 2], { savedAt: '2026-12-05T10:00:00Z' }));
+      const ud = tempDir('ud-save');
+      const r = watch.scanPlayLog(dir, ud);
+      assert.deepEqual(r.newly, ['just-like-paradise', 'paradise-lost']);
+      assert.deepEqual(r.state.unlocked['just-like-paradise'], { at: '2026-12-01T10:00:00.000Z', source: 'auto' });
+      assert.deepEqual(r.pendingAdded, []);
+      assert.match(fs.readFileSync(watch.achievementsFile(dir), 'utf8'), /^1\t100\n2\t100$/m);
+      // O jogo salva de novo (versão nova do contêiner): só a conquista nova aparece.
+      putSave(dir, 'SARC0015', 9, storySave([1, 2, 21], { savedAt: '2026-12-16T04:30:51Z' }));
+      assert.deepEqual(watch.scanPlayLog(dir, ud).newly, ['road-to-rehabilitation']);
+      assert.deepEqual(watch.scanPlayLog(dir, ud).newly, []);
+      assert.match(fs.readFileSync(watch.achievementsFile(dir), 'utf8'), /^21\t100$/m);
+      // Desmarcada à mão, não volta sozinha.
+      store.lockAchievement(ud, 'paradise-lost');
+      assert.deepEqual(watch.scanPlayLog(dir, ud).newly, []);
+    });
+  }
+
+  test('palpites das versões antigas: o save confirma ou desfaz; pendentes conhecidos se resolvem', () => {
+    const dir = tempDir('ach-old');
+    putSave(dir, 'SARC0000', 1, storySave([52], { savedAt: '2026-12-13T10:00:00Z' }));
+    const ud = tempDir('ud-old');
+    const old = { at: '2026-12-14T00:00:00Z', source: 'inferred' };
+    fs.writeFileSync(path.join(ud, 'achievements.json'), JSON.stringify({ unlocked: { 'treat-yo-self': old, trust: old, 'top-fun': { ...old, source: 'manual' } }, pending: { 19: { at: '2026-12-02T00:00:00Z' } }, xboxIds: { 52: 'trust' } }));
+    const r = watch.scanPlayLog(dir, ud);
+    assert.deepEqual(r.state.unlocked, {
+      'treat-yo-self': { at: '2026-12-13T10:00:00.000Z', source: 'auto' },
+      'top-fun': { ...old, source: 'manual' },
+      'baited-my-tackle': { at: '2026-12-02T00:00:00Z', source: 'auto' },
+    });
+    assert.deepEqual(r.state.pending, []);
+  });
+
+  test('um save ilegível não atrapalha os outros', () => {
+    const dir = tempDir('ach-bad');
+    putSave(dir, 'SARC0000', 1, Buffer.from('lixo'));
+    putSave(dir, 'SARC0001', 1, storySave([3]));
+    assert.deepEqual(watch.scanPlayLog(dir, tempDir('ud-bad')).newly, ['t-s-ass-drug-money']);
   });
 });

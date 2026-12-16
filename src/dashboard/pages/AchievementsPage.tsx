@@ -160,7 +160,7 @@ export function AchievementsPage() {
         </div>
         <p className="muted-note">{t('achHowText')}</p>
         <p className="muted-note" data-testid="ach-auto-status">
-          {t('achAutoStatus', { n: Object.keys(state?.xboxIds ?? {}).length })}
+          {t('achAutoStatus', { n: Object.values(state?.unlocked ?? {}).filter(u => u.source === 'auto').length })}
         </p>
         {state?.corrupt && <div className="error-text">{t('achCorrupt')}</div>}
         {error && <div className="error-text" data-testid="ach-error">{error}</div>}

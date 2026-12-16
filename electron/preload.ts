@@ -128,6 +128,15 @@ const api: ViceStationApi = {
     ipcRenderer.on('displays:changed', fn);
     return () => ipcRenderer.removeListener('displays:changed', fn);
   },
+  getConsole: profile => ipcRenderer.invoke('console:get', profile),
+  getViceMenu: () => ipcRenderer.invoke('vicemenu:get'),
+  onViceMenu: cb => {
+    const fn = (_e: unknown, s: Parameters<typeof cb>[0]) => cb(s);
+    ipcRenderer.on('vicemenu:state', fn);
+    return () => ipcRenderer.removeListener('vicemenu:state', fn);
+  },
+  setViceMenuPad: pad => ipcRenderer.invoke('vicemenu:set-pad', pad),
+  viceMenuOpenFolder: () => ipcRenderer.invoke('vicemenu:open-folder'),
   getModMenu: () => ipcRenderer.invoke('modmenu:get'),
   onModMenu: cb => {
     const fn = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);

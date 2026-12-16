@@ -961,6 +961,29 @@ body[data-theme='light'] .log-view {
 .play-icon {
   font-size: 11px;
 }
+.console-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.console-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mod-classic {
+  margin-top: 16px;
+}
+.mod-classic > summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: 13px;
+}
 .play-icon.running {
   width: 9px;
   height: 9px;

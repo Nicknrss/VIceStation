@@ -1206,7 +1206,7 @@ function VodkaLaunchCard() {
 
       <h3>{t("vlSecLaunch")}</h3>
       <div className="gs-list">
-        {row(t("profileLabel"), "", sel(opts.console, [["series-x", t("seriesX")], ["series-s", t("seriesS")]], (v) => { void save({ console: v }); void update({ profile: v as "series-x" | "series-s" }); }, "vl-console"))}
+        {row(t("profileLabel"), "", sel(settings.profile ?? opts.console, [["series-x", t("seriesX")], ["series-s", t("seriesS")]], (v) => { void save({ console: v }); void update({ profile: v as "series-x" | "series-s" }); }, "vl-console"))}
         {row(settingLabel("resolution", locale), "", sel(opts.resolution || "default", resChoices, (v) => void save({ resolution: v }), "vl-resolution"))}
         {row(t("vsyncTitle"), t("vsyncHint"), <input type="checkbox" checked={opts.vsync} disabled={disabled} onChange={(e) => void toggleVsync(e.target.checked)} data-testid="vl-vsync" />)}
         {check("skipIntroLabel", opts.skipIntro, (v) => { void save({ skipIntro: v }); void update({ skipIntro: v }); })}

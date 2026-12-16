@@ -9,13 +9,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
 import { inspectLarp, larpPaths, readPlayLog, writeBogdyBuild, writeClancyBuild, writeOptions, writeVodkaBuild } from './larp';
 import { clancyComponents, clancyPatchToIni, installClancyRuntimes, readClancyLaunch, writeClancyIni } from './clancy';
-import { bogdyComponents, installBogdyRuntimes, readBogdyLaunch, finishBogdyInstall, writeBogdyLaunch, type BogdyHost } from './bogdy';
+import { bogdyComponents, consoleFor, installBogdyRuntimes, readBogdyLaunch, finishBogdyInstall, writeBogdyLaunch, type BogdyHost } from './bogdy';
 import { installRuntimes, vodkaComponents } from './vodka';
 import { listSaves, titleDir } from './saves';
 import { readControls, validateControlsPatch, writeControls } from './controls';
@@ -33,6 +33,9 @@ import { AchievementOverlay, overlayPayloads } from './overlay';
 import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
 import { closeMapWindow, displayRects, initMap, openMapForGame, stopMap, type MapMainDeps } from './map-main';
+import { padFromGame, prepareViceMenu, sendPadToGame, viceMenuState, viceMenuWasInGame, type ViceMenuPrepared } from './vicemenu';
+import { normalizeViceMenuPad } from '../shared/vicemenu';
+import { resourceDir } from './resources';
 import { initModMenu, modMenuLanguageChanged, modMenuThemeChanged, refreshModMenu, startModMenuForGame, unloadModMenu } from './modmenu-main';
 
 // Imagem do mapa interativo (vsmap://map/image): precisa ser registrado antes do app ficar pronto.
@@ -179,6 +182,72 @@ function bogdyHost(): BogdyHost {
   };
 }
 
+/** Console que o port vai usar: no VIctory Bogdy, o modo de imagem do settings.ini pode escolher outro. */
+function realConsole(profile: Profile): Profile {
+  const dir = loadSettings().larpDir;
+  if (!dir || !fs.existsSync(dir) || larpPaths(dir).port !== 'bogdy') return profile;
+  try {
+    return consoleFor(readGameSettings(dir, null).values.picture_mode, profile);
+  } catch {
+    return profile;
+  }
+}
+
+/** Trocado em Meu jogo no VIctory Bogdy: um modo de imagem do outro console deixaria a escolha sem efeito. */
+async function clearPictureModeOf(profile: Profile): Promise<void> {
+  const dir = loadSettings().larpDir;
+  if (!dir || realConsole(profile) === profile || (await getStatus()).running) return;
+  await writeGameSettings(dir, { picture_mode: 'default' });
+}
+
+// ---------- VIceMenu (plugin em todos os ports) ----------
+let viceMenuLast: ViceMenuPrepared | null = null;
+
+async function viceMenuInfo() {
+  const s = loadSettings();
+  const st = await getStatus();
+  return viceMenuState({ larpDir: s.larpDir, enabled: s.viceMenu, pad: s.viceMenuPad, game: { running: st.running, startedAt: st.startedAt }, last: viceMenuLast });
+}
+
+async function broadcastViceMenu(): Promise<void> {
+  const state = await viceMenuInfo();
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('vicemenu:state', state);
+}
+
+/** Instala (ou tira) o menu no port; devolve o aviso para a mensagem de lançamento, vazio se deu certo. */
+function installViceMenu(dir: string): string {
+  const s = loadSettings();
+  const r = prepareViceMenu({ larpDir: dir, source: process.env.VICE_STATION_VICEMENU_DIR || resourceDir('vicemenu'), enabled: s.viceMenu, pad: s.viceMenuPad, locale: s.language });
+  viceMenuLast = r;
+  if (r.pad !== s.viceMenuPad) updateSettings({ viceMenuPad: r.pad });
+  if (r.ok) return '';
+  log('warn', `VIceMenu não instalado em ${dir}: ${r.problem}`, r.error ?? '');
+  return ` ${
+    r.problem === 'mods-off'
+      ? T('O jogo abriu sem o VIceMenu: os mods estão desligados nos ajustes deste port.')
+      : r.problem === 'missing'
+        ? T('O jogo abriu sem o VIceMenu: falta um arquivo dele. O antivírus pode tê-lo removido: restaure-o da quarentena ou reinstale o VIceStation.')
+        : T('O jogo abriu sem o VIceMenu: {v0}', { v0: r.error ?? '' })
+  }`;
+}
+
+/** Ligado ou desligado na aba, ou outra pasta de jogo: já deixa o port como pedido (com o jogo fechado). */
+async function applyViceMenu(): Promise<void> {
+  const dir = loadSettings().larpDir;
+  if (dir && fs.existsSync(dir) && !(await getStatus()).running) installViceMenu(dir);
+  await broadcastViceMenu();
+}
+
+function adoptViceMenuPad(): void {
+  const s = loadSettings();
+  if (!s.viceMenu || !s.larpDir || !fs.existsSync(s.larpDir)) return;
+  const pad = padFromGame(s.larpDir, s.viceMenuPad);
+  if (!pad) return;
+  updateSettings({ viceMenuPad: pad });
+  log('info', `VIceMenu: atalho trocado dentro do jogo para ${pad}; vale em todos os ports.`);
+  void broadcastViceMenu();
+}
+
 function registerIpc(): void {
   handle('app:info', (): AppInfo => ({
     version: APP_VERSION,
@@ -191,15 +260,37 @@ function registerIpc(): void {
 
   handle('settings:get', () => loadSettings());
   handle('stats:get', () => readPlayStats(app.getPath('userData')));
-  handle('settings:update', (_e, patch: SettingsPatch) => {
+  handle('settings:update', async (_e, patch: SettingsPatch) => {
+    if (patch?.profile) await clearPictureModeOf(patch.profile).catch(error => log('warn', 'Modo de imagem não ajustado ao console:', error));
     const next = updateSettings(patch ?? {});
     if (patch?.themeMode) applyThemeMode(next.themeMode);
     // Big Picture: tela cheia; ao sair, volta à janela.
     if (patch && 'bigPicture' in patch) mainWindow?.setFullScreen(next.bigPicture);
     if (patch && 'discordPresence' in patch) void refreshDiscord();
     if (patch && 'modMenuTheme' in patch) modMenuThemeChanged();
+    if (patch && ('viceMenu' in patch || 'larpDir' in patch)) void applyViceMenu();
     if (patch?.language) modMenuLanguageChanged(next.language);
     return next;
+  });
+  handle('console:get', (_e, value: unknown) => realConsole(value === 'series-s' ? 'series-s' : 'series-x'));
+  handle('vicemenu:get', () => viceMenuInfo());
+  handle('vicemenu:set-pad', async (_e, value: unknown) => {
+    const pad = normalizeViceMenuPad(value);
+    if (!pad) return { ok: false, error: T('Atalho inválido: use 2 ou 3 botões do controle.') };
+    const s = updateSettings({ viceMenuPad: pad });
+    try {
+      if (s.viceMenu && s.larpDir && fs.existsSync(s.larpDir)) {
+        if ((await getStatus()).running) sendPadToGame(s.larpDir, pad);
+        else installViceMenu(s.larpDir);
+      }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+    return { ok: true, data: await viceMenuInfo() };
+  });
+  handle('vicemenu:open-folder', async () => {
+    const dir = (await viceMenuInfo()).dir;
+    if (dir) await shell.openPath(dir);
   });
   handle('settings:import-legacy', (_e, data: LegacyLocalData) => {
     const next = importLegacy(data ?? {});
@@ -491,13 +582,16 @@ function registerIpc(): void {
     } catch (error) {
       log('warn', 'Varredura de conquistas antes de jogar falhou:', error);
     }
+    // VIceMenu na pasta de mods do port, com o atalho e o idioma do VIceStation. Se falhar, o jogo abre sem ele.
+    const menuNote = (await getStatus()).running ? '' : installViceMenu(info.dir);
     const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost() });
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok) openMapForGame(mapDeps);
     if (result.ok) startModMenuForGame(info.build?.port);
     if (result.ok && s.achievementOverlay) achievementOverlay.prepare();
     if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: [path.basename(larpPaths(info.dir).larpExe)] });
-    return backupNote && result.ok ? { ...result, message: result.message + backupNote + editionsNote } : editionsNote && result.ok ? { ...result, message: result.message + editionsNote } : result;
+    const notes = backupNote + editionsNote + menuNote;
+    return notes && result.ok ? { ...result, message: result.message + notes } : result;
   });
 
   // ---------- Saves e backups ----------
@@ -573,7 +667,10 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
-      await writeGameSettings(ctx.dir, validatePatch(patch, larpPaths(ctx.dir).port));
+      const port = larpPaths(ctx.dir).port;
+      const valid = validatePatch(patch, port);
+      await writeGameSettings(ctx.dir, valid);
+      if (port === 'clancy' && (valid.weather_fix === 'on' || valid.weather_fix === 'off')) await writeClancyIni(ctx.dir, { weather_fix: valid.weather_fix });
       return readGameSettings(ctx.dir, ctx.version);
     }),
   );
@@ -648,6 +745,8 @@ function registerIpc(): void {
       for (const k of Object.keys(patch)) if (!known.has(k)) throw new Error(T('Ajuste desconhecido: {v0}.', { v0: k }));
       const values = clancyPatchToIni(patch as Partial<ClancyLaunchOptions>);
       await writeClancyIni(ctx.dir, values);
+      // A mesma opção existe nos Ajustes do jogo (settings.ini), que vence: as duas mostram a última escolha.
+      if (values.weather_fix) await writeGameSettings(ctx.dir, { weather_fix: values.weather_fix });
       log('info', `launcher.ini do Clancy atualizado (${Object.entries(values).map(([k, v]) => `${k}=${v}`).join(', ')}).`);
       return readClancyLaunch(ctx.dir);
     }),
@@ -1006,6 +1105,8 @@ function registerIpc(): void {
       port: info.build?.port ?? 'larpcity',
       modMenuLogFile: path.join(process.env.VICE_STATION_MODMENU_DIR || path.join(app.getPath('userData'), 'modmenu'), 'Data', 'zrox.log'),
       modMenuAutoStart: s.modMenuAutoStart,
+      viceMenuInGame: viceMenuWasInGame(session.larpDir, Date.parse(session.at) - session.durationSec * 1000 - 60_000),
+      viceMenu: s.viceMenu,
     });
   });
   handle('diagnosis:log', async () => {
@@ -1084,7 +1185,7 @@ function registerIpc(): void {
           return T('Reinstalação do LARP City {v0} iniciada. O andamento aparece no topo da página e em Atualizações.', { v0: st.version ?? '' });
         }
         case 'disable-modmenu-autostart':
-          updateSettings({ modMenuAutoStart: false });
+          updateSettings({ modMenuAutoStart: false, viceMenu: false });
           return T('Autostart do VIceMenu desligado. Jogue uma sessão sem o menu para testar.');
         case 'unload-modmenu': {
           const r = unloadModMenu();
@@ -1327,7 +1428,7 @@ if (!app.requestSingleInstanceLock()) {
         void refreshDiscord();
         // Sobre o jogo: só quando o toast interno não está à vista (jogando ou minimizado).
         if (loadSettings().achievementOverlay && (gameIsRunning || mainWindow?.isMinimized())) {
-          achievementOverlay.show(overlayPayloads(r));
+          achievementOverlay.show(overlayPayloads({ newly: r.newly.slice(-3) }));
         }
       },
       intervalMs: Number(process.env.VICE_STATION_ACH_SCAN_MS) || 4000,
@@ -1341,6 +1442,9 @@ if (!app.requestSingleInstanceLock()) {
       void refreshDiscord();
       if (!status.running) stopWindowPlacement();
       refreshModMenu();
+      // O atalho trocado dentro do jogo passa a valer em todos os ports.
+      if (!status.running) setTimeout(adoptViceMenuPad, 1500);
+      void broadcastViceMenu();
       // Ao jogar de novo, relê o arquivo do save: o que foi desbloqueado sem o app aberto entra aqui.
       if (status.running) setTimeout(() => achievementWatch?.scanNow(), 2000);
       if (!status.running) setTimeout(() => achievementWatch?.scanNow(), 1500);

@@ -10,6 +10,7 @@ import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { LOCALES, PALETTES, type Palette, type GpuDetails, type LegacyLocalData, type Locale, type Settings, type SettingsPatch, type SystemInfo, type ThemeMode } from '../shared/types';
+import { normalizeViceMenuPad, VICEMENU_DEFAULT_PAD } from '../shared/vicemenu';
 import { matchLocale } from '../shared/locale';
 import { setMainLocale } from './i18n';
 import { log } from './logger';
@@ -48,6 +49,8 @@ const DEFAULTS: Settings = {
   mapMonitor: null,
   secondScreen: true,
   modMenuAutoStart: false,
+  viceMenu: true,
+  viceMenuPad: VICEMENU_DEFAULT_PAD,
   modMenuTheme: true,
   discordPresence: true,
   gamepadNav: true,
@@ -156,6 +159,8 @@ function normalize(raw: unknown): Settings {
     mapMonitor: Number.isInteger(r.mapMonitor) ? (r.mapMonitor as number) : null,
     secondScreen: r.secondScreen !== false,
     modMenuAutoStart: r.modMenuAutoStart === true,
+    viceMenu: r.viceMenu !== false,
+    viceMenuPad: normalizeViceMenuPad(r.viceMenuPad) ?? VICEMENU_DEFAULT_PAD,
     modMenuTheme: r.modMenuTheme !== false,
     discordPresence: r.discordPresence !== false,
     gamepadNav: r.gamepadNav !== false,

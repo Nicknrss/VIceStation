@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api';
 import { useApp } from '../state/AppContext';
 import { formatDuration, recommendedProfile, useGameStatus } from '../state/useGame';
 import { askConfirm } from './ConfirmDialog';
+import { ConsoleBadge } from './LarpPicker';
 
 /**
  * Botão "Jogar" real: chama o main process, que valida a instalação (BUILD.txt, SHA-256 do larp.exe,
@@ -102,6 +103,7 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
           {running ? '' : '▶'}
         </span>
         <span>{label}</span>
+        <ConsoleBadge />
       </button>
       {running && (
         <button className="button secondary stop-button" disabled={stopping} onClick={() => void stop()} data-testid="stop">

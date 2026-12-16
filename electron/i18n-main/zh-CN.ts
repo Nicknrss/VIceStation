@@ -503,4 +503,11 @@ export const zhCN: Record<string, string> = {
   "Resposta inesperada do site do VIctory Bogdy.": "VIctory Bogdy 网站的响应异常。",
   "Tempo esgotado ao consultar o site do VIctory Bogdy.": "查询 VIctory Bogdy 网站超时。",
   "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "VIctory Bogdy 启动所需的 Microsoft Visual C++ x64 未能安装（{v0}）。启动游戏时 VIceStation 会再次尝试。",
+  "O jogo abriu sem o VIceMenu: os mods estão desligados nos ajustes deste port.": "游戏启动时未加载 VIceMenu：此移植版的设置中已关闭模组。",
+  "O jogo abriu sem o VIceMenu: falta um arquivo dele. O antivírus pode tê-lo removido: restaure-o da quarentena ou reinstale o VIceStation.": "游戏启动时未加载 VIceMenu：缺少其文件。可能被杀毒软件删除：请从隔离区恢复，或重新安装 VIceStation。",
+  "O jogo abriu sem o VIceMenu: {v0}": "游戏启动时未加载 VIceMenu：{v0}",
+  "Atalho inválido: use 2 ou 3 botões do controle.": "无效的组合键：请使用 2 或 3 个手柄按钮。",
+  "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "当时游戏中加载了 VIceMenu。要确认是否由它引起，请将其关闭后再玩一次。",
+  "Desligar o VIceMenu": "关闭 VIceMenu",
+  "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "游戏将不带菜单启动。可在 VIceMenu 标签页重新开启。",
 };

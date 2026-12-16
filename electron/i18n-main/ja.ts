@@ -503,4 +503,11 @@ export const ja: Record<string, string> = {
   "Resposta inesperada do site do VIctory Bogdy.": "VIctory Bogdy サイトからの予期しない応答です。",
   "Tempo esgotado ao consultar o site do VIctory Bogdy.": "VIctory Bogdy サイトの確認がタイムアウトしました。",
   "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "VIctory Bogdy の起動に必要な Microsoft Visual C++ x64 をインストールできませんでした（{v0}）。ゲームの起動時に VIceStation がもう一度試します。",
+  "O jogo abriu sem o VIceMenu: os mods estão desligados nos ajustes deste port.": "VIceMenu なしでゲームを起動しました: この移植版の設定で MOD がオフです。",
+  "O jogo abriu sem o VIceMenu: falta um arquivo dele. O antivírus pode tê-lo removido: restaure-o da quarentena ou reinstale o VIceStation.": "VIceMenu なしでゲームを起動しました: ファイルがありません。ウイルス対策ソフトが削除した可能性があります。隔離から復元するか、VIceStation を再インストールしてください。",
+  "O jogo abriu sem o VIceMenu: {v0}": "VIceMenu なしでゲームを起動しました: {v0}",
+  "Atalho inválido: use 2 ou 3 botões do controle.": "無効な組み合わせです。コントローラーのボタンを 2 つまたは 3 つ使ってください。",
+  "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu がゲームに入っていました。原因かどうか確かめるには、オフにして一度プレイしてください。",
+  "Desligar o VIceMenu": "VIceMenu をオフにする",
+  "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "メニューなしでゲームが起動します。VIceMenu タブで再びオンにできます。",
 };

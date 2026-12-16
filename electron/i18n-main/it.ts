@@ -503,4 +503,11 @@ export const it: Record<string, string> = {
   "Resposta inesperada do site do VIctory Bogdy.": "Risposta imprevista dal sito di VIctory Bogdy.",
   "Tempo esgotado ao consultar o site do VIctory Bogdy.": "Tempo scaduto durante il controllo del sito di VIctory Bogdy.",
   "O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.": "Visual C++ x64 di Microsoft, necessario per avviare VIctory Bogdy, non è stato installato ({v0}). VIceStation riproverà all'avvio del gioco.",
+  "O jogo abriu sem o VIceMenu: os mods estão desligados nos ajustes deste port.": "Il gioco si è aperto senza VIceMenu: i mod sono disattivati nelle impostazioni di questo port.",
+  "O jogo abriu sem o VIceMenu: falta um arquivo dele. O antivírus pode tê-lo removido: restaure-o da quarentena ou reinstale o VIceStation.": "Il gioco si è aperto senza VIceMenu: manca un suo file. Forse l’antivirus l’ha rimosso: ripristinalo dalla quarantena o reinstalla VIceStation.",
+  "O jogo abriu sem o VIceMenu: {v0}": "Il gioco si è aperto senza VIceMenu: {v0}",
+  "Atalho inválido: use 2 ou 3 botões do controle.": "Scorciatoia non valida: usa 2 o 3 pulsanti del controller.",
+  "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu era nel gioco. Per capire se è stato lui, disattivalo e gioca una sessione senza.",
+  "Desligar o VIceMenu": "Disattiva VIceMenu",
+  "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "Il gioco si aprirà senza il menu. Puoi riattivarlo nella scheda VIceMenu.",
 };
