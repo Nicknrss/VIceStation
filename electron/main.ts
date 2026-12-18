@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
@@ -453,6 +453,7 @@ function registerIpc(): void {
       PORT_PAGES.clancy,
       PORT_PAGES.bogdy,
       `${VODKA_FORGE}/${VODKA_MIRROR_REPO.owner}/${VODKA_MIRROR_REPO.repo}`,
+      `${BOGDY_MIRROR_FORGE}/${BOGDY_MIRROR_REPO.owner}/${BOGDY_MIRROR_REPO.repo}`,
     ];
     if (typeof url === 'string' && allowed.some(a => url === a || url.startsWith(a + '/'))) await shell.openExternal(url);
   });

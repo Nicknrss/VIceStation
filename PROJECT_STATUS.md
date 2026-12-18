@@ -1,4 +1,9 @@
-# VIceStation — status 3.3.1
+# VIceStation — status 3.3.2
+
+## 3.3.2 (2026-12-18)
+- **VIctory Bogdy de dois servidores** (pedido do usuário: "a partir de agora a gente tem que analisar esses dois servidores"): o site oficial passou a ser `git.victorybogdy.com/victory-bogdy/victory-bogdy` (Forgejo, mesmo formato: zip em partes + `SHA256SUMS.txt`), que já tem V2.6.0 e V2.7.0; o `git.gtahub.st/ByBogdy` parou na V2.5.0 e virou reserva (`BOGDY_MIRROR_FORGE`/`BOGDY_MIRROR_REPO`). `fetchReleases` consulta os dois em paralelo e une por tag (`mergeReleases`, oficial na frente); erro só se os dois falharem. Hashes guardados por servidor (`bogdySums`, `bogdyMirrorSums`). Nos testes: `VICE_STATION_BOGDY_API` (oficial) e `VICE_STATION_BOGDY_MIRROR` (reserva).
+- O novo site entrega os arquivos direto (sem redirecionar para o `lucia.st`).
+- Verificado com os sites reais: V2.4.0 a V2.7.0 listadas pelo site oficial; as 4 partes da V2.7.0 baixadas e unidas batem com o SHA-256 publicado. **Não testado**: o jogo real pela V2.7.0.
 
 ## 3.3.1 (2026-12-16)
 - **"Falha na instalação: fetch failed" no VIctory Bogdy** (relato de usuários): `installLarp` e `download` (componentes) faziam um `fetch` só; qualquer falha de conexão numa das 4 partes cancelava tudo e a causa não aparecia. Agora os dois usam `electron/net-download.ts` (`fetchToFile`): até 6 falhas seguidas sem progresso, retomada por `Range`, rodízio entre o fetch do Node e o `net.fetch` do Chromium (proxy e certificados do Windows), causa no log e mensagem com o servidor que falhou. O SHA-256 passou a ser calculado no arquivo pronto.

@@ -13,7 +13,8 @@
  *    Um pacote por release: vodka-win64.zip, com o sha256 publicado pelo GitHub ou pelo SHA256SUMS.txt.
  *  - VODKA RDNA (VGLALALA/vodka-rdna, só AMD Radeon): pelas páginas comuns do github.com (sem espelho
  *    próprio até aqui). Um pacote por release: vodka-rdna-win64.zip, na mesma estrutura do VODKA.
- *  - VIctory Bogdy (ByBogdy/victory-bogdy, qualquer placa DX12 Ultimate): só em git.gtahub.st (API do Forgejo);
+ *  - VIctory Bogdy (qualquer placa DX12 Ultimate): git.victorybogdy.com (site oficial) e git.gtahub.st (reserva),
+ *    ambos pela API do Forgejo e unidos por tag;
  *    o repositório do github.com saiu do ar em dez/2026. O zip vem em partes (.zip.001, .002…), unidas aqui
  *    num arquivo só (joinZipParts) com o sha256 do zip inteiro, do SHA256SUMS.txt.
  *
@@ -31,7 +32,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, VODKA_RDNA_REPO, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, VODKA_RDNA_REPO, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
 import { T } from './i18n';
 export { compareVersions, coreVersion, pickFull } from '../shared/versions';
 
@@ -154,8 +155,10 @@ export function mergeReleases(primary: LarpRelease[], secondary: LarpRelease[]):
  *                            VICE_STATION_LARP_API e sem esta, o VODKA RDNA não é consultado
  *   VICE_STATION_CLANCY_API  páginas no formato do github.com/ka1qux/clancy-larp; com VICE_STATION_LARP_API
  *                            e sem esta, o Clancy não é consultado
- *   VICE_STATION_BOGDY_API   API do Forgejo do VIctory Bogdy (git.gtahub.st); com VICE_STATION_LARP_API e sem
- *                            esta, o VIctory Bogdy não é consultado
+ *   VICE_STATION_BOGDY_API   API do Forgejo do VIctory Bogdy (git.victorybogdy.com); com VICE_STATION_LARP_API e
+ *                            sem esta, o VIctory Bogdy não é consultado
+ *   VICE_STATION_BOGDY_MIRROR API do Forgejo da reserva do VIctory Bogdy (git.gtahub.st); com
+ *                            VICE_STATION_BOGDY_API ou VICE_STATION_LARP_API e sem esta, a reserva não é consultada
  */
 const trim = (u: string) => u.replace(/\/+$/, '');
 export function repoBase(): string {
@@ -186,6 +189,10 @@ export function clancyBase(): string | null {
 export function bogdyBase(): string | null {
   if (process.env.VICE_STATION_BOGDY_API) return trim(process.env.VICE_STATION_BOGDY_API);
   return process.env.VICE_STATION_LARP_API ? null : BOGDY_FORGE;
+}
+export function bogdyMirrorBase(): string | null {
+  if (process.env.VICE_STATION_BOGDY_MIRROR) return trim(process.env.VICE_STATION_BOGDY_MIRROR);
+  return process.env.VICE_STATION_BOGDY_API || process.env.VICE_STATION_LARP_API ? null : BOGDY_MIRROR_FORGE;
 }
 
 export const PORT_PAGES: Record<LarpPort, string> = {
@@ -535,7 +542,7 @@ const forgeWanted = (port: LarpPort, name: string) =>
 export const FORGE_LIMIT = 50;
 
 /**
- * Releases de um port pela API do Forgejo (LARP City: git.larpcity.xyz; VODKA: espelho git.gtahub.st; VIctory Bogdy: git.gtahub.st).
+ * Releases de um port pela API do Forgejo (LARP City: git.larpcity.xyz; VODKA: espelho git.gtahub.st; VIctory Bogdy: git.victorybogdy.com e git.gtahub.st).
  * O Forgejo não publica o sha256 de cada arquivo: ele vem das notas da release ou, se faltar lá, do
  * SHA256SUMS.txt da própria release (guardado por tag, porque não muda). Sem hash, o pacote ainda é
  * validado pelo BUILD.txt depois de extraído (e o merge com o github.com completa o hash que faltar).
@@ -614,6 +621,7 @@ interface ReleaseCaches {
   clancyWeb?: WebCache;
   /** Hashes do SHA256SUMS.txt das releases do VIctory Bogdy, por tag. */
   bogdySums?: Record<string, Record<string, string>>;
+  bogdyMirrorSums?: Record<string, Record<string, string>>;
   /** Até a 3.2.0: páginas do github.com do VIctory Bogdy (o repositório saiu de lá). Descartado. */
   bogdyWeb?: WebCache;
 }
@@ -724,24 +732,39 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   const clancy = clancyResult.list;
   const clancyError = clancy ? undefined : clancyResult.error;
 
-  // VIctory Bogdy: só o git.gtahub.st. As tags launcher-v* do mesmo repositório não têm o pacote e saem no filtro.
+  // VIctory Bogdy: o site oficial (git.victorybogdy.com) e a reserva (git.gtahub.st), unidos por tag, com o oficial na
+  // frente: é ele que tem as versões novas e entrega os arquivos sem redirecionar para outro domínio. A reserva só
+  // completa o que faltar ou vale sozinha quando o oficial não responde. As tags launcher-v* não têm o pacote e
+  // saem no filtro.
   const bb = bogdyBase();
-  const bogdyResult = bb
-    ? await fetchSource(async () => {
-        const r = await fetchForge(bb, caches.bogdySums ?? {}, BOGDY_REPO, 'bogdy');
-        next.bogdySums = r.sums;
-        return parseReleases(r.raw, 'bogdy');
-      }, T('Tempo esgotado ao consultar o site do VIctory Bogdy.'))
-    : ({ list: null } as { list: LarpRelease[] | null; error?: string });
-  const bogdy = bogdyResult.list;
-  const bogdyError = bogdy ? undefined : bogdyResult.error;
+  const bmb = bogdyMirrorBase();
+  const none = Promise.resolve({ list: null } as { list: LarpRelease[] | null; error?: string });
+  const [bogdyMain, bogdyMirror] = await Promise.all([
+    bb
+      ? fetchSource(async () => {
+          const r = await fetchForge(bb, caches.bogdySums ?? {}, BOGDY_REPO, 'bogdy');
+          next.bogdySums = r.sums;
+          return parseReleases(r.raw, 'bogdy');
+        }, T('Tempo esgotado ao consultar o site do VIctory Bogdy.'))
+      : none,
+    bmb
+      ? fetchSource(async () => {
+          const r = await fetchForge(bmb, caches.bogdyMirrorSums ?? {}, BOGDY_MIRROR_REPO, 'bogdy');
+          next.bogdyMirrorSums = r.sums;
+          return parseReleases(r.raw, 'bogdy');
+        }, T('Tempo esgotado ao consultar o site do VIctory Bogdy.'))
+      : none,
+  ]);
+  const bogdy =
+    bogdyMain.list && bogdyMirror.list ? mergeReleases(bogdyMain.list, bogdyMirror.list) : (bogdyMain.list ?? bogdyMirror.list);
+  const bogdyError = bogdy ? undefined : (bogdyMain.error ?? bogdyMirror.error);
 
   const releases = [
     ...(larp ?? fromPrevious('larpcity')),
     ...(vodka ?? (vb || vfb ? fromPrevious('vodka') : [])),
     ...(vodkaRdna ?? (rb ? fromPrevious('vodka-rdna') : [])),
     ...(clancy ?? (cb ? fromPrevious('clancy') : [])),
-    ...(bogdy ?? (bb ? fromPrevious('bogdy').filter(r => !r.htmlUrl.startsWith('https://github.com/')) : [])),
+    ...(bogdy ?? (bb || bmb ? fromPrevious('bogdy').filter(r => !r.htmlUrl.startsWith('https://github.com/')) : [])),
   ].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const fresh = !!larp;
   const result: LarpReleasesResult = {

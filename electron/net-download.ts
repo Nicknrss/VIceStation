@@ -4,7 +4,8 @@
  *  - alterna entre a rede do Node e a do Chromium (net.fetch), que usa o proxy e os certificados do Windows;
  *  - se não der, diz qual servidor não respondeu e o motivo, no lugar do "fetch failed" do Node.
  *
- * O servidor que falha pode não ser o do endereço: o git.gtahub.st entrega os arquivos pelo lucia.st, e quem tem
+ * O servidor que falha pode não ser o do endereço: o git.gtahub.st (reserva do VIctory Bogdy) entrega os arquivos
+ * pelo lucia.st, e quem tem
  * só esse segundo domínio bloqueado vê as versões normalmente, mas não baixa nenhuma.
  */
 import { net } from 'electron';

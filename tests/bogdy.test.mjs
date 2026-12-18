@@ -1,5 +1,5 @@
 /**
- * VIctory Bogdy (git.gtahub.st/ByBogdy/victory-bogdy) e os ajustes do jogo por port (XeSS e companhia):
+ * VIctory Bogdy (git.victorybogdy.com, reserva git.gtahub.st) e os ajustes do jogo por port (XeSS e companhia):
  *  - regras de placa, pacote universal e releases (as tags launcher-v* do repositório ficam de fora);
  *  - pasta reconhecida pelo victory-amd.exe, BUILD.txt próprio, integridade pelo build-info.json do pacote;
  *  - abertura direta do victory-amd.exe, com o ambiente que o launcher e os scripts PLAY do pacote montam;
@@ -276,12 +276,13 @@ describe('ajustes do jogo por port', () => {
   });
 });
 
-// ---------- github.com e git.gtahub.st locais ----------
+// ---------- github.com, git.victorybogdy.com e git.gtahub.st locais ----------
 let server;
 let base;
 const files = new Map();
 let larpReleases = [];
 let bogdyReleases = [];
+let mirrorReleases = null;
 let part2Calls = 0;
 before(async () => {
   files.set('larp-v9.9.9-windows-FULL.zip', makeFakeLarpZip(path.join(tempDir('lz'), 'l.zip'), { vendor: 'NVIDIA', version: '9.9.9' }));
@@ -301,8 +302,11 @@ before(async () => {
       if (f && url.endsWith('.002') && ++part2Calls === 1) return req.socket.destroy();
       return f ? res.writeHead(200, { 'Content-Length': f.length }).end(f) : res.writeHead(404).end();
     }
-    if (url === '/bogdy/api/v1/repos/ByBogdy/victory-bogdy/releases') {
+    if (url === '/bogdy/api/v1/repos/victory-bogdy/victory-bogdy/releases') {
       return bogdyReleases ? res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(bogdyReleases)) : res.writeHead(503).end();
+    }
+    if (url === '/bogdymirror/api/v1/repos/ByBogdy/victory-bogdy/releases') {
+      return mirrorReleases ? res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(mirrorReleases)) : res.writeHead(503).end();
     }
     if (url.startsWith('/larpgh/')) {
       req.url = req.url.slice('/larpgh'.length);
@@ -316,7 +320,7 @@ before(async () => {
   larpReleases = [{ tag_name: 'v9.9.9', name: 'v9.9.9', draft: false, prerelease: false, published_at: '2026-12-09T00:00:00Z', body: '', assets: [asset('larp-v9.9.9-windows-FULL.zip')] }];
   // Como a API do Forgejo: sem digest; o hash do zip inteiro só está no SHA256SUMS.txt.
   const forge = name => ({ ...asset(name), digest: undefined });
-  const page = tag => `https://git.gtahub.st/ByBogdy/victory-bogdy/releases/tag/${tag}`;
+  const page = tag => `https://git.victorybogdy.com/victory-bogdy/victory-bogdy/releases/tag/${tag}`;
   bogdyReleases = [
     { tag_name: 'launcher-v1.7.1', name: 'Launcher', draft: false, prerelease: false, published_at: '2026-12-16T00:56:42Z', body: '', html_url: page('launcher-v1.7.1'), assets: [forge('VIctory-Bogdy-Launcher.exe')] },
     { tag_name: 'v2.4.0', name: 'v2.4.0', draft: false, prerelease: false, published_at: '2026-12-16T00:20:04Z', body: `SHA-256 (ZIP): ${'d'.repeat(64)}`, html_url: page('v2.4.0'), assets: ['SHA256SUMS.txt', `${PACKAGE}.002`, `${PACKAGE}.001`, `${PACKAGE}.003`].map(forge) },
@@ -347,7 +351,40 @@ function prepared(name, gpuDetails, larpDir, extra = {}) {
 describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
   const env = () => ({ VICE_STATION_LARP_API: `${base}/larpgh`, VICE_STATION_BOGDY_API: `${base}/bogdy`, VICE_STATION_TEST_BOGDY_RUNTIMES: 'skip' });
 
-  test('releases pelo git.gtahub.st: partes unidas, hash do SHA256SUMS.txt, sem as do launcher; fora do ar, vale a última leitura', async () => {
+  test('os dois servidores juntos: o oficial na frente, a reserva completa e vale sozinha se o oficial cair', async () => {
+    const saved = { ...process.env };
+    const both = { ...env(), VICE_STATION_BOGDY_MIRROR: `${base}/bogdymirror` };
+    Object.assign(process.env, both);
+    const online = bogdyReleases;
+    const old = { ...online[1], tag_name: 'v2.3.0', name: 'v2.3.0', published_at: '2026-12-15T00:00:00Z', html_url: 'https://git.gtahub.st/ByBogdy/victory-bogdy/releases/tag/v2.3.0' };
+    mirrorReleases = [{ ...online[1], html_url: 'https://git.gtahub.st/ByBogdy/victory-bogdy/releases/tag/v2.4.0' }, old];
+    try {
+      const cache = path.join(tempDir('bmir'), 'larp-releases.json');
+      const tags = r => r.releases.filter(x => x.port === 'bogdy').map(x => [x.tag, x.htmlUrl.split('/')[2]]);
+      const r = await releasesMod.fetchReleases(cache);
+      assert.equal(r.bogdyError, undefined);
+      assert.deepEqual(tags(r), [['v2.4.0', 'git.victorybogdy.com'], ['v2.3.0', 'git.gtahub.st']]);
+
+      bogdyReleases = null;
+      const onlyMirror = await releasesMod.fetchReleases(cache);
+      assert.equal(onlyMirror.bogdyError, undefined, 'a reserva respondeu');
+      assert.deepEqual(tags(onlyMirror), [['v2.4.0', 'git.gtahub.st'], ['v2.3.0', 'git.gtahub.st']]);
+
+      mirrorReleases = null;
+      const off = await releasesMod.fetchReleases(cache);
+      assert.match(off.bogdyError, /VIctory Bogdy respondeu 503/);
+      assert.equal(off.releases.filter(x => x.port === 'bogdy').length, 2, 'vale a última leitura');
+    } finally {
+      bogdyReleases = online;
+      mirrorReleases = null;
+      for (const k of Object.keys(both)) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    }
+  });
+
+  test('releases pelo site oficial: partes unidas, hash do SHA256SUMS.txt, sem as do launcher; fora do ar, vale a última leitura', async () => {
     const saved = { ...process.env };
     Object.assign(process.env, env());
     try {

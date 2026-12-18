@@ -1,5 +1,5 @@
 /**
- * VIctory Bogdy (git.gtahub.st/ByBogdy/victory-bogdy): derivado do LARP, um pacote só, feito e testado em Radeon.
+ * VIctory Bogdy (git.victorybogdy.com/victory-bogdy/victory-bogdy): derivado do LARP, um pacote só, feito e testado em Radeon.
  * O VIceStation assume o papel do "VIctory-Bogdy-Launcher.exe" e dos scripts PLAY do pacote (v2.4.0), sem
  * depender do PowerShell 7 que eles pedem:
  *

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3.2 (2026-12-18)
+
+Hotfix: this version only changes where VIctory Bogdy comes from. Nothing else changed since 3.3.1.
+
+### Changed
+- **VIctory Bogdy from its new official site.** VIctory Bogdy now publishes at [git.victorybogdy.com](https://git.victorybogdy.com/victory-bogdy/victory-bogdy/releases), and the old address (git.gtahub.st) stopped at V2.5.0. VIceStation now reads both and joins them by version, with the official site first: V2.6.0 and V2.7.0 show up in **Updates**, and if one site is down the other is enough. The package is still downloaded in parts, joined, and checked against its SHA-256 before anything is extracted.
+- The new site serves the files itself, without sending you to a second address, so the "can see the version but can't download it" problem from 3.3.1 should no longer happen when it is the one answering.
+
 ## 3.3.1 (2026-12-16)
 
 Hotfix: this version only fixes downloads. Nothing else changed since 3.3.0.
