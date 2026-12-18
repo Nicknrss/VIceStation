@@ -169,6 +169,42 @@ describe('interface', () => {
     }
   });
 
+  test('ordem em que pegou: nº de cada uma, primeira e mais recente com a data, três jeitos de ordenar', { timeout: 90000 }, async () => {
+    const [a, b, c, d] = [ACHIEVEMENTS[5], ACHIEVEMENTS[2], ACHIEVEMENTS[9], ACHIEVEMENTS[1]];
+    const userData = seed({
+      [d.id]: { at: '2026-12-10T21:00:00.000Z', source: 'auto' },
+      [c.id]: { at: '2026-12-03T12:00:00.000Z', source: 'auto' },
+      [a.id]: { at: '2026-12-01T09:30:00.000Z', source: 'manual' },
+      [b.id]: { at: '2026-12-03T12:00:00.000Z', source: 'auto' },
+    });
+    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
+    try {
+      await navigate(page, 'achievements', 'Conquistas');
+      // Mesma data (lidas do mesmo save): vale a ordem da lista.
+      for (const [x, n] of [[a, 1], [b, 2], [c, 3], [d, 4]]) await page.waitForSelector(`[data-testid="ach-rank-${x.id}"]:text-is("#${n}")`);
+      assert.equal(await page.locator(`[data-testid="ach-rank-${a.id}"]`).getAttribute('title'), '1ª conquista desbloqueada');
+      await page.waitForSelector('[data-testid="ach-first"]:has-text("Primeira conquista"):has-text("2026")');
+      await page.waitForSelector('[data-testid="ach-latest"]:has-text("Mais recente")');
+      assert.match(await page.locator('[data-testid="ach-first"]').innerText(), /1 de dezembro de 2026/);
+      assert.match(await page.locator('[data-testid="ach-latest"]').innerText(), /10 de dezembro de 2026/);
+
+      const ids = async () => (await page.locator('[data-testid="ach-list"] > li').evaluateAll(els => els.map(e => e.getAttribute('data-testid')))).map(t => t.slice(4));
+      // Padrão: mais recentes primeiro (depois da Mítica).
+      assert.deepEqual((await ids()).slice(1, 5), [d.id, c.id, b.id, a.id]);
+      await page.click('[data-testid="ach-sort-oldest"]');
+      assert.deepEqual((await ids()).slice(0, 4), [a.id, b.id, c.id, d.id]);
+      await page.click('[data-testid="ach-sort-list"]');
+      assert.deepEqual(await ids(), ACHIEVEMENTS.map(x => x.id));
+      // A escolha fica guardada.
+      await navigate(page, 'overview', 'Visão geral');
+      await navigate(page, 'achievements', 'Conquistas');
+      assert.equal(await page.locator('[data-testid="ach-sort"]').getAttribute('data-value'), 'list');
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
   test('a última conquista dispara também a Mítica, uma notificação depois da outra', { timeout: 90000 }, async () => {
     const pre = Object.fromEntries(others.slice(0, -1).map(a => [a.id, { at: '2026-12-01T00:00:00Z', source: 'manual' }]));
     const last = others.at(-1);
@@ -298,6 +334,43 @@ describe('detecção automática (play.log)', () => {
       await page.waitForSelector('[data-testid="ach-toast"]:has-text("Isca no anzol")');
       await page.waitForSelector('[data-testid="ach-score"]:has-text("10 / 1000 G")');
       assert.equal(await page.locator('[data-testid="ach-pending"]').count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+});
+
+describe('aviso sobre o jogo (overlay)', () => {
+  test('conquista detectada com o app minimizado: o aviso aparece por cima de tudo, no canto inferior direito', { timeout: 120000 }, async () => {
+    const userData = seed();
+    const larpDir = JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).larpDir;
+    const playLog = path.join(larpDir, 'logs', 'play.log');
+    fs.mkdirSync(path.dirname(playLog), { recursive: true });
+    fs.writeFileSync(playLog, 'larp 1.3.0\n');
+    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9', VICE_STATION_ACH_SCAN_MS: '500' });
+    try {
+      await page.waitForSelector('[data-testid="page-title"]');
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize());
+      fs.appendFileSync(playLog, logLine('2026-12-18T20:00:00Z', '1', 100) + '\n');
+      const shown = async () =>
+        app.evaluate(({ BrowserWindow, screen }) => {
+          const w = BrowserWindow.getAllWindows().find(x => !x.isDestroyed() && x.isVisible() && decodeURIComponent(x.webContents.getURL()).includes('overlay-card'));
+          if (!w) return null;
+          return { html: decodeURIComponent(w.webContents.getURL()), top: w.isAlwaysOnTop(), focusable: w.isFocusable(), bounds: w.getBounds(), area: screen.getPrimaryDisplay().bounds };
+        });
+      let o = null;
+      for (let i = 0; i < 60 && !o; i++) {
+        o = await shown();
+        if (!o) await new Promise(r => setTimeout(r, 250));
+      }
+      assert.ok(o, 'o aviso apareceu');
+      assert.equal(o.top, true);
+      assert.equal(o.focusable, false, 'não rouba o foco do jogo');
+      assert.match(o.html, /Conquista desbloqueada/);
+      assert.match(o.html, /<svg/, 'com o ícone da conquista');
+      assert.ok(o.bounds.x + o.bounds.width <= o.area.x + o.area.width && o.bounds.x > o.area.x + o.area.width / 2, 'à direita');
+      assert.ok(o.bounds.y > o.area.y + o.area.height / 2, 'embaixo');
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);

@@ -1,6 +1,6 @@
 /**
  * Aviso de conquista sobre o jogo (overlay): payloads a partir do resultado da detecção,
- * HTML escapado, retângulo no canto da tela; e o interruptor em Configurações › Jogar.
+ * HTML escapado, retângulo no canto inferior direito da tela; e o interruptor em Configurações › Jogar.
  * A janela em si só surge com jogo/minimizado — aqui ficam as regras puras e a preferência.
  */
 import assert from 'node:assert/strict';
@@ -17,11 +17,11 @@ const { setMainLocale } = require(path.join(ROOT, 'build/electron/i18n.js'));
 after(cleanup);
 
 describe('Overlay de conquistas: regras puras', () => {
-  test('payloads resolvem nome e gamerscore das recém-desbloqueadas, ignoram ids desconhecidos', () => {
+  test('payloads resolvem nome (no idioma do app) e gamerscore das recém-desbloqueadas, ignoram ids desconhecidos', () => {
     setMainLocale('pt-BR');
     const items = overlay.overlayPayloads({ newly: ['just-like-paradise', 'a-long-road', 'id-que-nao-existe'] });
     assert.equal(items.length, 2);
-    assert.equal(items[0].name, 'Just Like Paradise');
+    assert.equal(items[0].name, 'Igualzinho ao paraíso', 'no idioma do app, como na página');
     assert.equal(items[1].gamerscore, 100);
     assert.equal(items[0].subtitle, 'Conquista desbloqueada');
     assert.deepEqual(overlay.overlayPayloads({ newly: [] }), []);
@@ -35,11 +35,25 @@ describe('Overlay de conquistas: regras puras', () => {
     assert.ok(!overlay.toastHtml({ name: 'X', subtitle: 'Y', gamerscore: 0 }).includes('0G'), 'platinum 0G sem selo');
   });
 
-  test('retângulo fica no canto superior direito com margem, cabendo em telas pequenas', () => {
-    assert.deepEqual(overlay.overlayRect({ x: 0, y: 0, width: 1920, height: 1040 }), { x: 1920 - 380 - 14, y: 14, width: 380, height: 104 });
+  test('retângulo fica no canto inferior direito com margem (como a Steam), cabendo em telas pequenas', () => {
+    assert.deepEqual(overlay.overlayRect({ x: 0, y: 0, width: 1920, height: 1080 }), { x: 1920 - 360 - 24, y: 1080 - 96 - 24, width: 360, height: 96 });
     const small = overlay.overlayRect({ x: 100, y: 50, width: 320, height: 600 });
-    assert.equal(small.x, 100 + 320 - small.width - 14);
-    assert.ok(small.width >= 240 && small.width <= 320 - 28);
+    assert.equal(small.x, 100 + 320 - small.width - 24);
+    assert.equal(small.y, 50 + 600 - 96 - 24);
+    assert.ok(small.width >= 240 && small.width <= 320 - 24);
+  });
+
+  test('aviso no idioma do app, com descrição, ícone na cor do nível e a Mítica com título próprio', () => {
+    setMainLocale('en');
+    const [a, m] = overlay.overlayPayloads({ newly: ['just-like-paradise', 'vice-got-a-price'] });
+    assert.deepEqual([a.name, a.subtitle, a.mythic], ['Just Like Paradise', 'Achievement unlocked', false]);
+    assert.equal(a.description, 'Complete Gone Fishing.');
+    assert.deepEqual([m.subtitle, m.mythic], ['Mythic achievement unlocked', true]);
+    const html = overlay.toastHtml(a);
+    assert.match(html, /<svg[^>]*>.*<path d="M/s);
+    assert.match(html, /#c98a55/, 'bronze');
+    assert.match(html, /Complete Gone Fishing\./);
+    setMainLocale('pt-BR');
   });
 });
 

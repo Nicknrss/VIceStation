@@ -82,6 +82,7 @@ export const es: Record<string, string> = {
   "Comando de descarregar o VIceMenu enviado.": "Comando de descarga de VIceMenu enviado.",
   "O mod menu não foi inicializado.": "El mod menu no se inicializó.",
   "Conquista desbloqueada": "Logro desbloqueado",
+  "Conquista Mítica desbloqueada": "Logro Mítico desbloqueado",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Error al descargar el desbloqueo de ediciones: el servidor respondió {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "La descarga del desbloqueo de ediciones no coincide (SHA-256). No se instaló nada.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Uno de los archivos del desbloqueo de ediciones no coincide (SHA-256). No se instaló nada.",

@@ -82,6 +82,7 @@ export const ar: Record<string, string> = {
   "Comando de descarregar o VIceMenu enviado.": "تم إرسال أمر تفريغ VIceMenu.",
   "O mod menu não foi inicializado.": "لم يتم تهيئة قائمة التعديل.",
   "Conquista desbloqueada": "تم فتح الإنجاز",
+  "Conquista Mítica desbloqueada": "تم فتح إنجاز أسطوري",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "فشل تنزيل فتح الإصدارات: رد الخادم بـ {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "تنزيل فتح الإصدارات غير مطابق (SHA-256). لم يتم تثبيت أي شيء.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "أحد ملفات فتح الإصدارات غير مطابق (SHA-256). لم يتم تثبيت أي شيء.",

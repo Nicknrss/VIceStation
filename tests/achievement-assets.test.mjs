@@ -1,7 +1,7 @@
 // Toda conquista tem ícone próprio e descrição traduzida nos 13 idiomas além do inglês original.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { ROOT } from './_helpers.mjs';
 
@@ -9,11 +9,9 @@ const { ACHIEVEMENTS } = await import('../shared/achievements.ts');
 const { ACHIEVEMENT_DESCRIPTIONS, achievementDescription } = await import('../shared/achievement-texts.ts');
 const { LOCALES } = await import('../shared/types.ts');
 
-test('cada conquista tem um ícone próprio', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/components/AchievementIcon.tsx'), 'utf8');
-  const block = src.slice(src.indexOf('const ICONS'), src.indexOf('};', src.indexOf('const ICONS')));
-  const mapped = new Set([...block.matchAll(/^\s+'?([\w-]+)'?: '(\w+)',$/gm)].map(m => m[1]));
-  assert.deepEqual(ACHIEVEMENTS.map(a => a.id).filter(id => !mapped.has(id)), []);
+test('cada conquista tem um ícone próprio', async () => {
+  const { ICONS, GLYPHS } = createRequire(import.meta.url)(path.join(ROOT, 'build/shared/achievement-glyphs.js'));
+  assert.deepEqual(ACHIEVEMENTS.map(a => a.id).filter(id => !ICONS[id] || !GLYPHS[ICONS[id]]), []);
 });
 
 test('descrições traduzidas em todos os idiomas, com o inglês original como reserva', () => {

@@ -82,6 +82,7 @@ export const tr: Record<string, string> = {
   "Comando de descarregar o VIceMenu enviado.": "VIceMenu boşaltma komutu gönderildi.",
   "O mod menu não foi inicializado.": "Mod menü başlatılmadı.",
   "Conquista desbloqueada": "Başarım açıldı",
+  "Conquista Mítica desbloqueada": "Efsanevi başarımın kilidi açıldı",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Sürüm kilidi açma indirilemiyor: sunucu {v0} yanıtını verdi.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Sürüm kilidi açma indirmesi eşleşmiyor (SHA-256). Hiçbir şey kurulmadı.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Sürüm kilidi açma dosyalarından biri eşleşmiyor (SHA-256). Hiçbir şey kurulmadı.",

@@ -82,6 +82,7 @@ export const ru: Record<string, string> = {
   "Comando de descarregar o VIceMenu enviado.": "Команда выгрузки VIceMenu отправлена.",
   "O mod menu não foi inicializado.": "Мод-меню не инициализировано.",
   "Conquista desbloqueada": "Достижение разблокировано",
+  "Conquista Mítica desbloqueada": "Мифическое достижение открыто",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Не удалось скачать разблокировку изданий: сервер ответил {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Скачивание разблокировки изданий не совпадает (SHA-256). Ничего не установлено.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Один из файлов разблокировки изданий не совпадает (SHA-256). Ничего не установлено.",

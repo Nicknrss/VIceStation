@@ -82,6 +82,7 @@ export const en: Record<string, string> = {
   "Comando de descarregar o VIceMenu enviado.": "Unload command for VIceMenu sent.",
   "O mod menu não foi inicializado.": "The mod menu was not initialized.",
   "Conquista desbloqueada": "Achievement unlocked",
+  "Conquista Mítica desbloqueada": "Mythic achievement unlocked",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Edition unlocker download failed: the server replied {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "The edition unlocker download does not match (SHA-256). Nothing was installed.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "One of the edition unlocker files does not match (SHA-256). Nothing was installed.",

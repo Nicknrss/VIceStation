@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.4.0 (2026-12-18)
+
+### Fixed
+- **Achievement notifications now show up over the game.** Until now you could hear the unlock sound while playing, but nothing appeared on screen: the notice window sat at a level Windows puts behind a full-screen game, and it always went to the main monitor. It now uses the highest level, comes to the front for every notice and appears on the monitor the game is on. It still never takes focus from the game. (A game in true exclusive full screen lets nothing draw over it; the ports run borderless, where it works.)
+
+### Changed
+- **Steam-style notice**: it slides up in the bottom-right corner with the achievement's own icon in its trophy colour, its name and description in your language, and the gamerscore. The Mythic one has its own title.
+
+### Added
+- **The order you unlocked them in.** Each unlocked achievement shows its number (#1 is your first) and the date and time you got it. The top of **Achievements** shows your first and your most recent one.
+- **Sort the list** by most recent, by the order you unlocked them, or by the game's list order. Your choice is remembered.
+
 ## 3.3.2 (2026-12-18)
 
 Hotfix: this version only changes where VIctory Bogdy comes from. Nothing else changed since 3.3.1.

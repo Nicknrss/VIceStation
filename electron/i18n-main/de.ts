@@ -82,6 +82,7 @@ export const de: Record<string, string> = {
   "Comando de descarregar o VIceMenu enviado.": "Befehl zum Entladen von VIceMenu gesendet.",
   "O mod menu não foi inicializado.": "Das Mod-Menü wurde nicht initialisiert.",
   "Conquista desbloqueada": "Erfolg freigeschaltet",
+  "Conquista Mítica desbloqueada": "Mythischer Erfolg freigeschaltet",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Download des Editions-Unlockers fehlgeschlagen: Der Server antwortete {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Der Download des Editions-Unlockers stimmt nicht überein (SHA-256). Nichts wurde installiert.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Eine der Dateien des Editions-Unlockers stimmt nicht überein (SHA-256). Nichts wurde installiert.",

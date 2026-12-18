@@ -1,4 +1,9 @@
-# VIceStation — status 3.3.2
+# VIceStation — status 3.4.0
+
+## 3.4.0 (2026-12-18)
+- **Aviso de conquista sobre o jogo** (pedido do usuário: "dá para escutar o barulho da conquista, só que ela não aparece na tela… tipo a Steam"): o som vem do toast interno (`chime`), mas a janela de `electron/overlay.ts` ficava no nível `'floating'` (atrás do jogo em tela cheia) e sempre no monitor principal. Agora usa o nível `'screen-saver'`, `moveTop()` a cada aviso e o monitor do jogo (`setDisplay`, anotado na abertura: o escolhido na Visão geral, o do VIceStation ou o principal). Estilo Steam: canto inferior direito, sobe e some, ícone da conquista (desenhos movidos para `shared/achievement-glyphs.ts`), nome e descrição no idioma do app; a Mítica com título próprio (frase nova no processo principal).
+- **Ordem e datas na página de Conquistas** (pedido do usuário): nº de cada desbloqueio (`unlockOrder`: por data; na mesma data, a ordem da lista, a Mítica por último), data e hora por extenso, primeira e mais recente no resumo e o seletor de ordem (mais recentes / ordem em que pegou / ordem da lista, guardado em `vicestation.achievementSort`). As datas são as de detecção; pelo save, a do save mais antigo em que a conquista aparece.
+- **Não testado com o jogo real**: se o aviso aparece por cima de cada port. O teste e2e confere janela visível, sempre por cima, sem foco e no canto inferior direito, com o app minimizado.
 
 ## 3.3.2 (2026-12-18)
 - **VIctory Bogdy de dois servidores** (pedido do usuário: "a partir de agora a gente tem que analisar esses dois servidores"): o site oficial passou a ser `git.victorybogdy.com/victory-bogdy/victory-bogdy` (Forgejo, mesmo formato: zip em partes + `SHA256SUMS.txt`), que já tem V2.6.0 e V2.7.0; o `git.gtahub.st/ByBogdy` parou na V2.5.0 e virou reserva (`BOGDY_MIRROR_FORGE`/`BOGDY_MIRROR_REPO`). `fetchReleases` consulta os dois em paralelo e une por tag (`mergeReleases`, oficial na frente); erro só se os dois falharem. Hashes guardados por servidor (`bogdySums`, `bogdyMirrorSums`). Nos testes: `VICE_STATION_BOGDY_API` (oficial) e `VICE_STATION_BOGDY_MIRROR` (reserva).

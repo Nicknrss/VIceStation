@@ -82,6 +82,7 @@ export const nl: Record<string, string> = {
   "Comando de descarregar o VIceMenu enviado.": "Ontlading commando voor VIceMenu verzonden.",
   "O mod menu não foi inicializado.": "Het modmenu is niet geïnitialiseerd.",
   "Conquista desbloqueada": "Prestatie ontgrendeld",
+  "Conquista Mítica desbloqueada": "Mythische prestatie ontgrendeld",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Download van de editie-ontgrendeling mislukt: de server antwoordde {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "De download van de editie-ontgrendeling komt niet overeen (SHA-256). Er is niets geïnstalleerd.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Een van de bestanden van de editie-ontgrendeling komt niet overeen (SHA-256). Er is niets geïnstalleerd.",

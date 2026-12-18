@@ -82,6 +82,7 @@ export const ja: Record<string, string> = {
   "Comando de descarregar o VIceMenu enviado.": "VIceMenu のアンロードコマンドを送信しました。",
   "O mod menu não foi inicializado.": "モッドメニューは初期化されませんでした。",
   "Conquista desbloqueada": "実績の解除",
+  "Conquista Mítica desbloqueada": "ミシック実績を解除しました",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "エディション解除のダウンロードに失敗しました。サーバーは {v0} を返しました。",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "エディション解除のダウンロードが一致しません（SHA-256）。何もインストールされていません。",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "エディション解除のファイルの1つが一致しません（SHA-256）。何もインストールされていません。",

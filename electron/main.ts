@@ -568,6 +568,11 @@ function registerIpc(): void {
     // Monitor do jogo (pixels reais do Windows), anotado antes de minimizar: o escolhido na Visão geral;
     // senão, o do VIceStation (opção de Configurações).
     const placement = displayRects(s.gameMonitor) ?? (s.gameOnAppMonitor && mainWindow && !mainWindow.isDestroyed() ? appMonitor(mainWindow) : null);
+    // O mesmo monitor em pixels lógicos, para o aviso de conquista aparecer onde o jogo está.
+    const gameDisplay =
+      (s.gameMonitor !== null && screen.getAllDisplays().find(d => d.id === s.gameMonitor)) ||
+      (s.gameOnAppMonitor && mainWindow && !mainWindow.isDestroyed() ? screen.getDisplayMatching(mainWindow.getNormalBounds()) : null);
+    achievementOverlay.setDisplay(gameDisplay || null);
     // Sai da frente do jogo assim que ele é disparado; volta se ele falhar logo no início.
     const minimize = s.minimizeOnLaunch && !!mainWindow && !mainWindow.isDestroyed();
     if (minimize) {
@@ -589,7 +594,7 @@ function registerIpc(): void {
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok) openMapForGame(mapDeps);
     if (result.ok) startModMenuForGame(info.build?.port);
-    if (result.ok && s.achievementOverlay) achievementOverlay.prepare();
+    if (result.ok && s.achievementOverlay) achievementOverlay.prepare(gameDisplay);
     if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: [path.basename(larpPaths(info.dir).larpExe)] });
     const notes = backupNote + editionsNote + menuNote;
     return notes && result.ok ? { ...result, message: result.message + notes } : result;

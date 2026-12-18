@@ -82,6 +82,7 @@ export const ko: Record<string, string> = {
   "Comando de descarregar o VIceMenu enviado.": "VIceMenu 언로드 명령을 전송했습니다.",
   "O mod menu não foi inicializado.": "모드 메뉴가 초기화되지 않았습니다.",
   "Conquista desbloqueada": "도전 과제 달성",
+  "Conquista Mítica desbloqueada": "신화 도전 과제 달성",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "에디션 언록 다운로드 실패: 서버가 {v0} 응답을 보냈습니다.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "에디션 언록 다운로드가 일치하지 않습니다(SHA-256). 아무것도 설치되지 않았습니다.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "에디션 언록 파일 중 하나가 일치하지 않습니다(SHA-256). 아무것도 설치되지 않았습니다.",

@@ -82,6 +82,7 @@ export const pl: Record<string, string> = {
   "Comando de descarregar o VIceMenu enviado.": "Wysłano polecenie rozładowania VIceMenu.",
   "O mod menu não foi inicializado.": "Mod menu nie zostało zainicjowane.",
   "Conquista desbloqueada": "Odblokowano osiągnięcie",
+  "Conquista Mítica desbloqueada": "Mityczne osiągnięcie odblokowane",
   "Falha no download do desbloqueio de edições: o servidor respondeu {v0}.": "Pobieranie odblokowania edycji nie powiodło się: serwer odpowiedział {v0}.",
   "O download do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Pobrany plik odblokowania edycji nie pasuje (SHA-256). Nic nie zainstalowano.",
   "Um dos arquivos do desbloqueio de edições não confere (SHA-256). Nada foi instalado.": "Jeden z plików odblokowania edycji nie pasuje (SHA-256). Nic nie zainstalowano.",

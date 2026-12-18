@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ACHIEVEMENTS, ACHIEVEMENTS_TOTAL_G, type AchievementDef } from '../../../shared/achievements';
+import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID, ACHIEVEMENTS_TOTAL_G, type AchievementDef } from '../../../shared/achievements';
 import { achievementDescription, achievementName } from '../../../shared/achievement-texts';
 import type { AchievementsState } from '../../../shared/types';
 import { api, errorMessage } from '../../api';
@@ -24,6 +24,10 @@ export function AchievementsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sound, setSound] = useState(() => localStorage.getItem(ACH_SOUND_KEY) !== 'off');
+  const [sort, setSort] = useState<SortMode>(() => {
+    const v = localStorage.getItem(ACH_SORT_KEY);
+    return v === 'oldest' || v === 'list' ? v : 'recent';
+  });
   /**
    * Desbloqueios que valem para a ORDEM da lista: os de quando a página abriu ou o filtro mudou. Uma conquista
    * marcada agora fica no mesmo lugar; se pulasse para o topo, a rolagem do navegador iria atrás dela e a
@@ -49,6 +53,17 @@ export function AchievementsPage() {
   const count = ACHIEVEMENTS.filter(a => unlocked[a.id]).length;
   const pct = Math.round((earnedG / ACHIEVEMENTS_TOTAL_G) * 100);
 
+  // Nº de cada conquista na ordem em que foi desbloqueada (1 = a primeira de todas).
+  const ordinals = useMemo(() => unlockOrder(unlocked), [unlocked]);
+  const first = ordinals.order[0];
+  const latest = ordinals.order[ordinals.order.length - 1];
+  const when = (at: string) => new Date(at).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' });
+  const changeSort = (m: SortMode) => {
+    setSort(m);
+    setSortBase(unlocked);
+    localStorage.setItem(ACH_SORT_KEY, m);
+  };
+
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return ACHIEVEMENTS.filter(a => {
@@ -59,16 +74,24 @@ export function AchievementsPage() {
       const visible = !a.hidden || isUnlocked || revealed.has(a.id);
       return a.name.toLowerCase().includes(q) || achievementName(a.id, a.name, locale).toLowerCase().includes(q) || (visible && (a.description.toLowerCase().includes(q) || achievementDescription(a.id, a.description, locale).toLowerCase().includes(q)));
     }).sort((a, b) => {
-      // Mítica primeiro; depois desbloqueadas (mais recentes antes) e então a ordem da lista.
+      const order = unlockOrder(sortBase ?? unlocked).rank;
+      const ra = order.get(a.id);
+      const rb = order.get(b.id);
+      // Ordem em que pegou: desbloqueadas da primeira à última, depois as que faltam na ordem da lista.
+      if (sort === 'oldest') {
+        if (ra !== undefined && rb !== undefined) return ra - rb;
+        if (ra !== undefined || rb !== undefined) return ra !== undefined ? -1 : 1;
+        return 0;
+      }
+      // As outras duas: Mítica primeiro.
       if (a.mythic !== b.mythic) return a.mythic ? -1 : 1;
-      const order = sortBase ?? unlocked;
-      const ua = order[a.id]?.at;
-      const ub = order[b.id]?.at;
-      if (ua && ub) return ub.localeCompare(ua);
-      if (ua || ub) return ua ? -1 : 1;
+      if (sort === 'list') return 0;
+      // Mais recentes: desbloqueadas da última à primeira, depois a ordem da lista.
+      if (ra !== undefined && rb !== undefined) return rb - ra;
+      if (ra !== undefined || rb !== undefined) return ra !== undefined ? -1 : 1;
       return 0;
     });
-  }, [filter, query, unlocked, revealed, locale, sortBase]);
+  }, [filter, query, unlocked, revealed, locale, sortBase, sort]);
 
   const clearToasts = useCallback(() => setToasts([]), []);
 
@@ -158,6 +181,22 @@ export function AchievementsPage() {
         <div className="ach-bar" aria-hidden="true">
           <span style={{ width: `${pct}%` }} />
         </div>
+        {first && latest && (
+          <div className="ach-timeline" data-testid="ach-timeline">
+            <div data-testid="ach-first">
+              <span className="eyebrow">{t('achFirst')}</span>
+              <strong>{achievementName(first.id, ACHIEVEMENTS_BY_ID.get(first.id)!.name, locale)}</strong>
+              <span>{when(first.at)}</span>
+            </div>
+            {latest.id !== first.id && (
+              <div data-testid="ach-latest">
+                <span className="eyebrow">{t('achLatest')}</span>
+                <strong>{achievementName(latest.id, ACHIEVEMENTS_BY_ID.get(latest.id)!.name, locale)}</strong>
+                <span>{when(latest.at)}</span>
+              </div>
+            )}
+          </div>
+        )}
         <p className="muted-note">{t('achHowText')}</p>
         <p className="muted-note" data-testid="ach-auto-status">
           {t('achAutoStatus', { n: Object.values(state?.unlocked ?? {}).filter(u => u.source === 'auto').length })}
@@ -185,6 +224,13 @@ export function AchievementsPage() {
           ))}
         </div>
         <input className="text-input" type="search" placeholder={t('achSearch')} value={query} onChange={e => setQuery(e.target.value)} data-testid="ach-search" />
+        <div className="segmented ach-sort" role="group" aria-label={t('achSortLabel')} data-testid="ach-sort" data-value={sort}>
+          {(['recent', 'oldest', 'list'] as SortMode[]).map(m => (
+            <button key={m} className={sort === m ? 'active' : ''} aria-pressed={sort === m} onClick={() => changeSort(m)} data-testid={`ach-sort-${m}`}>
+              {t(m === 'recent' ? 'achSortRecent' : m === 'oldest' ? 'achSortOldest' : 'achSortList')}
+            </button>
+          ))}
+        </div>
         <label className="check-row">
           <input type="checkbox" checked={sound} onChange={toggleSound} data-testid="ach-sound" />
           {t('achSound')}
@@ -208,7 +254,10 @@ export function AchievementsPage() {
                 <div className="ach-desc">{secret ? t('achSecretHint') : achievementDescription(a.id, a.description, locale)}</div>
                 {u && (
                   <div className="ach-date">
-                    {t('achUnlockedOn', { date: new Date(u.at).toLocaleString(locale) })}
+                    <span className="ach-rank" title={t('achOrdinal', { n: ordinals.rank.get(a.id)! })} data-testid={`ach-rank-${a.id}`}>
+                      #{ordinals.rank.get(a.id)}
+                    </span>
+                    {t('achUnlockedOn', { date: when(u.at) })}
                     {u.source === 'auto' && (
                       <span className="ach-tag auto" data-testid={`ach-auto-${a.id}`}>
                         {t('achAutoTag')}
@@ -250,6 +299,29 @@ export function AchievementsPage() {
       {toasts.length > 0 && <AchievementToast queue={toasts} onDone={clearToasts} />}
     </>
   );
+}
+
+type SortMode = 'recent' | 'oldest' | 'list';
+const ACH_SORT_KEY = 'vicestation.achievementSort';
+const LIST_INDEX = new Map(ACHIEVEMENTS.map((a, i) => [a.id, i]));
+
+/**
+ * Ordem em que as conquistas foram desbloqueadas: pela data e, na mesma data (várias lidas do mesmo save), pela
+ * ordem da lista. A Mítica, que vem junto com a última, fica sempre depois das outras da mesma data.
+ */
+function unlockOrder(unlocked: AchievementsState['unlocked']): { order: { id: string; at: string }[]; rank: Map<string, number> } {
+  const order = Object.entries(unlocked)
+    .filter(([id]) => LIST_INDEX.has(id))
+    .map(([id, u]) => ({ id, at: u.at }))
+    .sort((a, b) => {
+      const d = Date.parse(a.at) - Date.parse(b.at);
+      if (d) return d;
+      const ma = ACHIEVEMENTS_BY_ID.get(a.id)?.mythic ? 1 : 0;
+      const mb = ACHIEVEMENTS_BY_ID.get(b.id)?.mythic ? 1 : 0;
+      if (ma !== mb) return ma - mb;
+      return LIST_INDEX.get(a.id)! - LIST_INDEX.get(b.id)!;
+    });
+  return { order, rank: new Map(order.map((x, i) => [x.id, i + 1])) };
 }
 
 /** Uma conquista que o jogo reportou por número: o jogador escolhe qual é, uma vez só. */
