@@ -7,7 +7,7 @@ import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map'
 import type { ModMenuState, ZroxSettings } from './modmenu';
 import type { ViceMenuState } from './vicemenu';
 
-export const APP_VERSION = '3.4.0';
+export const APP_VERSION = '3.5.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -39,6 +39,17 @@ export const BOGDY_MIRROR_REPO = { owner: 'ByBogdy', repo: 'victory-bogdy' } as 
 export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy';
 export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy'];
 export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy' };
+/** Pasta, ao lado da do jogo, onde ficam as cópias das versões anteriores de cada port. */
+export const PORT_BACKUP_DIRS: Record<LarpPort, string> = { larpcity: 'Larp backups', vodka: 'VODKA backups', 'vodka-rdna': 'Vodka AMD backups', clancy: 'Clancy backups', bogdy: 'VIctory Bogdy backups' };
+/**
+ * Nome da build exata para mostrar ao usuário e gravar nos logs: o LARP City leva o fabricante da build
+ * ("LARP City AMD"); os outros ports têm um pacote por fabricante ou um só, e o nome já diz qual é.
+ */
+export function portBuildName(port: LarpPort | null | undefined, vendor?: string | null): string {
+  const p = port ?? 'larpcity';
+  if (p !== 'larpcity' || !vendor) return PORT_NAMES[p];
+  return `LARP City ${vendor === 'Intel' ? 'Intel Arc' : vendor}`;
+}
 /** Página de releases de cada port (o que a tela abre no navegador). */
 export const PORT_RELEASES: Record<LarpPort, string> = {
   larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}/releases`,
@@ -175,8 +186,16 @@ export interface Settings {
   modMenuAutoStart: boolean;
   /** VIceMenu (plugin em todos os ports): entra sozinho no jogo. Com ele ligado, o menu clássico (Z-ROX) não abre. */
   viceMenu: boolean;
-  /** Botões do controle que abrem o VIceMenu, os mesmos em todos os ports (ex.: RB+Left). */
+  /** Botões do controle que abrem o VIceMenu, os mesmos em todos os ports (ex.: RB+Down). */
   viceMenuPad: string;
+  /** O atalho já passou pela troca do padrão RB + ← para RB + ↓ (3.5.0). Feita uma vez só: depois, RB + ← é escolha. */
+  viceMenuPadV2: boolean;
+  /**
+   * Abertura compatível: o jogo abre como o launcher do próprio port abriria, sem os extras do VIceStation
+   * (VIceMenu, mod menu, variáveis dos Ajustes do jogo, ajustes Radeon do VIctory Bogdy, aviso de conquistas e
+   * janela movida para outro monitor). Para quem o jogo fecha só quando aberto pelo VIceStation.
+   */
+  compatLaunch: boolean;
   /** Visual do VIceMenu (nome e cores do VIceStation) no menu dentro do jogo; desligado, o visual original do Z-ROX. */
   modMenuTheme: boolean;
   /** Mostrar no Discord que está jogando (Rich Presence), com tempo de jogo e conquistas. */
@@ -644,7 +663,10 @@ export interface VodkaLaunchOptions {
   dlssInt8: string;
   rt: string;
   mipBias: number | null;
+  /** 0 = automático; 5 a 8 = escolhido (o launcher do VODKA corrige outros valores para essa faixa). */
   subrenderWorkers: number;
+  /** LARP_RAIN_FIX (VODKA 0.8). */
+  rainFix?: boolean;
   lazyPipelines: boolean;
   prepareMode: string;
   perfOverlay: boolean;
@@ -823,7 +845,7 @@ export interface GameStatus {
   pid: number | null;
   startedAt: string | null;
   /** Última execução encerrada (iniciada pelo VIceStation). */
-  lastExit: { code: number | null; at: string; durationSec: number; stoppedByUser?: boolean; exitKind?: ExitKind } | null;
+  lastExit: { code: number | null; at: string; durationSec: number; stoppedByUser?: boolean; exitKind?: ExitKind; compat?: boolean } | null;
 }
 
 export interface LaunchResult {
@@ -848,12 +870,14 @@ export interface ViceStationApi {
   writeLarpOptions(options: Partial<Record<LarpOptionKey, string>>): Promise<LarpInfo>;
   configureGameDir(): Promise<LaunchResult>;
   stopGame(): Promise<LaunchResult>;
-  launchGame(opts?: { ignoreVendorMismatch?: boolean }): Promise<LaunchResult>;
+  launchGame(opts?: { ignoreVendorMismatch?: boolean; compat?: boolean }): Promise<LaunchResult>;
   getGameStatus(): Promise<GameStatus>;
   onGameStatus(cb: (status: GameStatus) => void): () => void;
   readPlayLog(lines: number): Promise<string>;
   openPath(target: 'larp' | 'game' | 'logs-larp'): Promise<void>;
   listLarpReleases(force?: boolean): Promise<LarpReleasesResult>;
+  /** A última lista salva (sem rede), ou null. */
+  cachedLarpReleases(): Promise<LarpReleasesResult | null>;
   chooseInstallDir(): Promise<InstallDirChoice | null>;
   installLarp(request: InstallRequest): Promise<InstallResult>;
   cancelInstall(): Promise<void>;

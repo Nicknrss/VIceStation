@@ -36,14 +36,16 @@ function read(): PadState[] {
 
 const isPlayStation = (id: string) => /054c|dualsense|dualshock|wireless controller/i.test(id);
 
-export function GamepadTester() {
+/** autoCapture: abre já gravando (aba própria do teste). Onde o teste divide a página com outras coisas, começa desligado. */
+export function GamepadTester({ autoCapture = false }: { autoCapture?: boolean }) {
   const { t } = useApp();
   const [pads, setPads] = useState<PadState[]>([]);
   const [selected, setSelected] = useState(0);
   const [seen, setSeen] = useState<Record<string, Set<number>>>({});
   const [rumble, setRumble] = useState<string | null>(null);
-  // Gravando os botões: a navegação pelo controle fica pausada. Back + Start juntos encerram.
-  const [capture, setCapture] = useState(false);
+  // Gravando os botões: a navegação pelo controle fica pausada. Back + Start juntos encerram. Começa ligado: sem isso,
+  // quem testava pelo controle trocava de aba e de página a cada LB/RB, direcional ou B.
+  const [capture, setCapture] = useState(autoCapture);
   const raf = useRef(0);
 
   useEffect(() => {

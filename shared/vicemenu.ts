@@ -7,8 +7,12 @@ import type { LarpPort } from './types';
 /** Botões que o menu aceita no atalho, na ordem em que ele os escreve. */
 export const VICEMENU_BUTTONS = ['LB', 'RB', 'LT', 'RT', 'LS', 'RS', 'View', 'Menu', 'A', 'B', 'X', 'Y', 'Up', 'Down', 'Left', 'Right'] as const;
 
-/** O atalho de fábrica: RB + direcional para a esquerda. */
-export const VICEMENU_DEFAULT_PAD = 'RB+Left';
+/**
+ * O atalho de fábrica: RB + direcional para baixo (pedido do usuário na 3.5.0: é dos poucos que não esbarram em
+ * comandos do próprio jogo). Até a 3.4.0 era RB + ← (VICEMENU_OLD_DEFAULT_PAD).
+ */
+export const VICEMENU_DEFAULT_PAD = 'RB+Down';
+export const VICEMENU_OLD_DEFAULT_PAD = 'RB+Left';
 
 /** Atalho na forma em que o menu o grava (2 ou 3 botões, em ordem); null se não for válido. "auto" é o padrão. */
 export function normalizeViceMenuPad(value: unknown): string | null {

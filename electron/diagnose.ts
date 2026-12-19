@@ -253,7 +253,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   const seriesS: DiagnosisAction = {
     id: 'series-s',
     label: T('Usar o perfil Series S'),
-    description: T('Mais leve: o LARP recomenda para placas de 6 a 12 GB de VRAM.'),
+    description: T('Mais leve: o {port} recomenda para placas de 6 a 12 GB de VRAM.'),
     done: ctx.profile === 'series-s',
   };
   const budget = (mb: '2500' | '2000'): DiagnosisAction => ({
@@ -265,17 +265,17 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   const zipLogs: DiagnosisAction = {
     id: 'zip-logs',
     label: T('Gerar pacote de logs (larp zip-logs)'),
-    description: T('Ferramenta do próprio LARP: junta os logs num .zip para relatar o problema. Confira o conteúdo antes de compartilhar.'),
+    description: T('Ferramenta do próprio {port}: junta os logs num .zip para relatar o problema. Confira o conteúdo antes de compartilhar.'),
   };
 
   // 0x80000003: a correção mais segura é reinstalar o LARP do zero, ficando só com os saves (decisão do projeto).
   const reinstall: DiagnosisAction = {
     id: 'reinstall-larp',
-    label: T('Reinstalar o LARP do zero (ficam só os saves)'),
+    label: T('Reinstalar o {port} do zero (ficam só os saves)'),
     description: T('Baixa a build FULL de novo na mesma pasta e traz só os saves. Opções, controles, ajustes do F10 e o cache de shaders voltam ao padrão; a versão atual vira uma cópia em "Larp backups".'),
-    confirm: T('O VIceStation vai reinstalar o LARP City do zero, na mesma pasta:\n\n• ficam só os saves (data\\7952987A\\saves e storage);\n• options.ini, controles, ajustes do F10 e o cache de shaders voltam ao padrão (o primeiro início monta o cache de novo e pode demorar);\n• a versão atual vira uma cópia em "Larp backups", e o resto da pasta data\\ antiga fica em "(vX anterior)".\n\nFeche o jogo antes. Continuar?'),
+    confirm: T('O VIceStation vai reinstalar o {port} do zero, na mesma pasta:\n\n• ficam só os saves (data\\7952987A\\saves e storage);\n• options.ini, controles, ajustes do F10 e o cache de shaders voltam ao padrão (o primeiro início monta o cache de novo e pode demorar);\n• a versão atual vira uma cópia em "Larp backups", e o resto da pasta data\\ antiga fica em "(vX anterior)".\n\nFeche o jogo antes. Continuar?'),
   };
-  const reinstallStep = T('Para este código, a correção mais segura é reinstalar o LARP do zero mantendo só os saves: isso desfaz qualquer arquivo ou ajuste que tenha ficado em mau estado.');
+  const reinstallStep = T('Para este código, a correção mais segura é reinstalar o {port} do zero mantendo só os saves: isso desfaz qualquer arquivo ou ajuste que tenha ficado em mau estado.');
 
   const find = (re: RegExp, label: string) => {
     const m = re.exec(logs);
@@ -288,8 +288,8 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     return {
       ...base,
       id: 'no-replacement-shaders',
-      title: T('O LARP foi iniciado fora do pacote completo'),
-      cause: T('O larp.exe não encontrou as pastas shader-replace\\, dlss\\ e fsr\\ ao lado dele: a instalação do LARP está incompleta.'),
+      title: T('O {port} foi iniciado fora do pacote completo'),
+      cause: T('O larp.exe não encontrou as pastas shader-replace\\, dlss\\ e fsr\\ ao lado dele: a instalação do {port} está incompleta.'),
       steps: [T('Reinstale a build FULL pela página Atualizações (o VIceStation baixa e valida o pacote completo).'), T('Inicie sempre pelo VIceStation, series-x.cmd ou series-s.cmd, nunca abrindo o larp.exe direto.')],
       actions: [{ id: 'open-updates', label: T('Abrir Atualizações'), description: T('Reinstalar a build FULL.') }],
       evidence,
@@ -308,18 +308,18 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     return {
       ...base,
       id: 'unsupported-gpu',
-      title: T('A placa de vídeo não é compatível com o LARP City'),
+      title: T('A placa de vídeo não é compatível com o {port}'),
       cause: noMesh
-        ? T('O LARP informou que a {v0} não tem mesh shaders e shader model 6.6 (SV_Barycentrics), recursos do DirectX 12 Ultimate que o jogo exige. Não é defeito nem configuração: o recurso não existe nessa placa.', { v0: gpu })
+        ? T('O {port} informou que a {v0} não tem mesh shaders e shader model 6.6 (SV_Barycentrics), recursos do DirectX 12 Ultimate que o jogo exige. Não é defeito nem configuração: o recurso não existe nessa placa.', { v0: gpu })
         : noBarriers
-          ? T('O LARP recusou a {v0} porque ela não tem "enhanced barriers" do DirectX 12, que ele exige. Sem uma placa compatível, o jogo fecha logo no início; os erros que aparecem depois (como WaterTarget) são consequência disso.', { v0: gpu })
-          : T('O LARP parou porque a {v0} não tem ray tracing em DirectX (DXR), que ele exige.', { v0: gpu }),
+          ? T('O {port} recusou a {v0} porque ela não tem "enhanced barriers" do DirectX 12, que ele exige. Sem uma placa compatível, o jogo fecha logo no início; os erros que aparecem depois (como WaterTarget) são consequência disso.', { v0: gpu })
+          : T('O {port} parou porque a {v0} não tem ray tracing em DirectX (DXR), que ele exige.', { v0: gpu }),
       steps: [
-        T('Não há ajuste que resolva: o LARP City não suporta NVIDIA GTX 10 e GTX 16, AMD RX 400/500 (Polaris), RX Vega, RX 5000 (RDNA 1) e a maioria das placas integradas.'),
+        T('Não há ajuste que resolva: o {port} não suporta NVIDIA GTX 10 e GTX 16, AMD RX 400/500 (Polaris), RX Vega, RX 5000 (RDNA 1) e a maioria das placas integradas.'),
         T('O jogo precisa de uma placa com DirectX 12 Ultimate, como NVIDIA RTX 20 ou mais nova, AMD RX 6000 ou mais nova, ou Intel Arc.'),
         T('Se a sua placa for uma dessas e o erro aparecer mesmo assim, atualize o driver de vídeo.'),
       ],
-      actions: [zipLogs, { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') }],
+      actions: [zipLogs, { id: 'open-logs', label: T('Abrir a pasta de logs do {port}'), description: T('play.log e pacotes gerados.') }],
       evidence,
     };
   }
@@ -337,7 +337,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
       ...base,
       id: 'game-files-incomplete',
       title: T('Falta um arquivo do jogo na pasta dele'),
-      cause: T('O game_scarlett_master.exe precisa de {v0}, que não está na pasta do jogo. Sem ele, o jogo fecha logo ao abrir. O arquivo é do jogo, não do LARP: reinstalar o LARP não resolve.', { v0: list }),
+      cause: T('O game_scarlett_master.exe precisa de {v0}, que não está na pasta do jogo. Sem ele, o jogo fecha logo ao abrir. O arquivo é do jogo, não do {port}: reinstalar o {port} não resolve.', { v0: list }),
       steps: [
         T('Confira se {v0} está na pasta do jogo, ao lado do game_scarlett_master.exe.', { v0: list }),
         T('Se faltar, refaça a cópia do jogo a partir da sua mídia original.'),
@@ -345,7 +345,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
       ],
       actions: [
         { id: 'open-game-folder', label: T('Abrir a pasta do jogo'), description: T('Para conferir os arquivos.') },
-        { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },
+        { id: 'open-logs', label: T('Abrir a pasta de logs do {port}'), description: T('play.log e pacotes gerados.') },
       ],
       evidence,
     };
@@ -413,15 +413,15 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
         cause: T('O compilador de shaders do driver AMD falhou durante a compilação (comum nas RX 9060 XT, 9070 e 9070 XT).'),
         steps: [
           T('Atualize para a build Windows AMD mais recente, inclusive a de teste (AMD Radeon [Test]).'),
-          T('Limpe a pasta cache do LARP antes de abrir de novo. O cache de shaders será montado outra vez (30 a 60 minutos na primeira abertura).'),
+          T('Limpe a pasta cache do {port} antes de abrir de novo. O cache de shaders será montado outra vez (30 a 60 minutos na primeira abertura).'),
         ],
         actions: [
           { id: 'enable-test-builds', label: T('Ver builds AMD de teste'), description: T('Ativa as builds de teste e abre Atualizações.') },
           {
             id: 'clear-cache',
             label: T('Limpar o cache de shaders'),
-            description: T('Apaga a pasta cache\\ do LARP (não toca em saves nem configurações).'),
-            confirm: T('Apagar a pasta cache\\ desta instalação do LARP?\n\nSaves e configurações não são afetados. Na próxima abertura o jogo monta o cache de shaders de novo, o que pode levar de 30 a 60 minutos.'),
+            description: T('Apaga a pasta cache\\ do {port} (não toca em saves nem configurações).'),
+            confirm: T('Apagar a pasta cache\\ desta instalação do {port}?\n\nSaves e configurações não são afetados. Na próxima abertura o jogo monta o cache de shaders de novo, o que pode levar de 30 a 60 minutos.'),
           },
           zipLogs,
         ],
@@ -485,8 +485,8 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
         ...base,
         id: 'custom-resolution',
         title: T('Resolução personalizada não suportada nesta build'),
-        cause: T('A build do LARP não aceitou a resolução definida no settings.ini ao iniciar (corrigido nas versões mais novas).'),
-        steps: [reinstallStep, T('Volte a resolução para o padrão do jogo (remove o efeito da linha resolution do settings.ini).'), T('Ou atualize o LARP City.')],
+        cause: T('A build do {port} não aceitou a resolução definida no settings.ini ao iniciar (corrigido nas versões mais novas).'),
+        steps: [reinstallStep, T('Volte a resolução para o padrão do jogo (remove o efeito da linha resolution do settings.ini).'), T('Ou atualize o {port}.')],
         actions: [
           reinstall,
           { id: 'reset-resolution', label: T('Voltar a resolução para o padrão'), description: T('Grava resolution = default no settings.ini.'), done: !gameSettings.resolution || gameSettings.resolution === 'default' },
@@ -523,7 +523,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
           label: T('Descarregar o VIceMenu do jogo'),
           description: T('Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).'),
         },
-        { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },
+        { id: 'open-logs', label: T('Abrir a pasta de logs do {port}'), description: T('play.log e pacotes gerados.') },
       ],
       evidence,
     };
@@ -552,7 +552,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
           description: T('Pede administrador e vale depois de reiniciar o Windows.'),
         },
         zipLogs,
-        { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },
+        { id: 'open-logs', label: T('Abrir a pasta de logs do {port}'), description: T('play.log e pacotes gerados.') },
       ],
       evidence,
     };
@@ -577,7 +577,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
           description: T('Grava useMfgUnlocker = false no launcher-config do VODKA (o menu de configurações dele).'),
         },
         zipLogs,
-        { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },
+        { id: 'open-logs', label: T('Abrir a pasta de logs do {port}'), description: T('play.log e pacotes gerados.') },
       ],
       evidence,
     };
@@ -595,7 +595,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     cause: T('Este erro não está no guia de erros comuns. O play.log e o crashes.log costumam ter os detalhes.'),
     steps: [
       ...(isBreakpoint ? [reinstallStep] : []),
-      ...(manualBudget ? [T('O options.ini tem stream_budget = {v0}. O guia do LARP liga valores manuais abaixo do automático a paradas do próprio jogo: vale testar com default.', { v0: streamBudget ?? '' })] : []),
+      ...(manualBudget ? [T('O options.ini tem stream_budget = {v0}. O guia do {port} liga valores manuais abaixo do automático a paradas do próprio jogo: vale testar com default.', { v0: streamBudget ?? '' })] : []),
       T('Veja o play.log em Meu jogo.'),
       T('Gere o pacote de logs e relate em git.larpcity.xyz/larpcity/larp/issues, conferindo antes se não há dados pessoais.'),
     ],
@@ -603,7 +603,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
       ...(isBreakpoint ? [reinstall] : []),
       ...(manualBudget ? [{ id: 'stream-budget-default' as const, label: 'stream_budget = default', description: T('Grava stream_budget = default no options.ini.') }] : []),
       zipLogs,
-      { id: 'open-logs', label: T('Abrir a pasta de logs do LARP'), description: T('play.log e pacotes gerados.') },
+      { id: 'open-logs', label: T('Abrir a pasta de logs do {port}'), description: T('play.log e pacotes gerados.') },
     ],
     evidence,
   };
@@ -919,8 +919,8 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
       title: T('Placa de vídeo ({v0})', { v0: main.name }),
       detail:
         support.status === 'ok'
-          ? T('Placa com DirectX 12 Ultimate, que o LARP exige (mesh shaders, shader model 6.6 e ray tracing).')
-          : T('A {v0} é da família {v1}, que não tem os recursos do DirectX 12 Ultimate que o LARP exige (mesh shaders, shader model 6.6, ray tracing, enhanced barriers). O jogo fecha logo ao abrir, e nenhum ajuste resolve. É preciso uma placa como NVIDIA RTX 20 ou mais nova, AMD RX 6000 ou mais nova, ou Intel Arc.', { v0: main.name, v1: support.family }),
+          ? T('Placa com DirectX 12 Ultimate, que o {port} exige (mesh shaders, shader model 6.6 e ray tracing).')
+          : T('A {v0} é da família {v1}, que não tem os recursos do DirectX 12 Ultimate que o {port} exige (mesh shaders, shader model 6.6, ray tracing, enhanced barriers). O jogo fecha logo ao abrir, e nenhum ajuste resolve. É preciso uma placa como NVIDIA RTX 20 ou mais nova, AMD RX 6000 ou mais nova, ou Intel Arc.', { v0: main.name, v1: support.family }),
       actions: [],
     });
   }
@@ -996,7 +996,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     title: T('Sombras com ray tracing das luzes locais'),
     detail: rtLocalOk
       ? T('Em Baixo ou no padrão do jogo: sem os blocos quadrados nas sombras.')
-      : T('Está em {v0}. Acima de Baixo, o LARP desenha blocos quadrados nas sombras perto de lâmpadas, em lugares fechados e à noite (larpcity/larp#2806). Volte para Baixo e reinicie o jogo.', { v0: rtLocal }),
+      : T('Está em {v0}. Acima de Baixo, o {port} desenha blocos quadrados nas sombras perto de lâmpadas, em lugares fechados e à noite (larpcity/larp#2806). Volte para Baixo e reinicie o jogo.', { v0: rtLocal }),
     actions: rtLocalOk ? [] : [{ id: 'rt-local-low', label: T('Usar Baixo em rt_local_shadows'), description: T('Grava rt_local_shadows = low no settings.ini. Vale depois de reiniciar o jogo.') }],
   });
 

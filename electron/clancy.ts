@@ -371,6 +371,34 @@ function gameExeIn(gameDir: string): string {
 const STORE_ULTIMATE = '9PN4LLBR8RCH';
 const STORE_VICE_CITY = '9PLVSSH8849X';
 
+/** Tamanhos que o menu do jogo já tem: os outros vão por CLANCY_RESOLUTION (system.rs › RES_SIZES). */
+const CLANCY_RES_SIZES = ['3840x2160', '2560x1440', '1920x1080', '1664x936', '1600x900', '1280x720', '5120x2160', '3840x1600', '3440x1440', '2560x1080', '5120x1440', '3840x1080'];
+
+/** CLANCY_RESOLUTION para uma escolha de resolução (play.rs › resolution_variable); "monitor" usa a tela escolhida. */
+export function clancyResolutionVariable(choice: string | undefined, monitor: string | undefined): string | null {
+  const c = (choice ?? '').trim();
+  if (!c || c === 'default') return null;
+  let size: string | null = c;
+  if (c === 'monitor') {
+    size = null;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { screen } = require('electron') as typeof import('electron');
+      const displays = screen?.getAllDisplays?.() ?? [];
+      const want = (monitor ?? 'primary').trim();
+      const primary = screen.getPrimaryDisplay();
+      const d = want && want !== 'primary' ? (displays.find(x => x.label && x.label.toLowerCase() === want.toLowerCase()) ?? primary) : primary;
+      const w = Math.round(d.size.width * d.scaleFactor);
+      const h = Math.round(d.size.height * d.scaleFactor);
+      if (w > 0 && h > 0 && w % 2 === 0 && h % 2 === 0) size = `${w}x${h}`;
+    } catch {
+      /* fora do Electron (testes): sem a tela, fica o tamanho do jogo */
+    }
+  }
+  if (!size || !/^\d+x\d+$/.test(size) || CLANCY_RES_SIZES.includes(size)) return null;
+  return size;
+}
+
 /** Comando e ambiente para abrir o jogo pelo Clancy, como o Clancy Launcher monta (play.rs › environment/arguments). */
 export function clancyCommand(
   dir: string,
@@ -407,6 +435,18 @@ export function clancyCommand(
     set('CLANCY_FSR_PATH', path.join(bin, 'fsr'));
     if (s.fsr_version === '3.1') set('CLANCY_FSR_VERSION', '3');
   }
+  // O que o Clancy 1.10 passa e o VIceStation não passava (play.rs › environment): XeSS FG, resolução fora da
+  // lista do jogo, anisotropia, distância de texturas, SDL3, DLSS antigo, teclado nativo (TrueKeys) e espera de
+  // pipelines. Sem elas o jogo abria diferente do launcher do Clancy com os mesmos ajustes.
+  const xess = ({ 'xess 2x': '2', 'xess 3x': '3', 'xess 4x': '4' } as Record<string, string>)[s.frame_generation ?? ''];
+  if (xess && ['libxess_fg.dll', 'libxell.dll'].every(f => fs.existsSync(path.join(bin, 'xess', f)))) {
+    set('CLANCY_XESS_FG', xess);
+    set('CLANCY_XESS_PATH', path.join(bin, 'xess'));
+  }
+  const size = clancyResolutionVariable(s.resolution, s.monitor);
+  if (size) set('CLANCY_RESOLUTION', size);
+  if (on(s.anisotropy)) set('CLANCY_ANISOTROPY', '16');
+  if (on(s.amd_texture_distance)) set('CLANCY_AMD_TEXTURE_DISTANCE', '1');
   if (s.audio_lock === 'on') set('CLANCY_AUDIO_LOCK', '1');
   else if (s.audio_lock === 'off') set('CLANCY_AUDIO_LOCK', '0');
   // Uma variável vence o settings.ini do port: o que foi escolhido nos Ajustes do jogo não pode ser anulado por ela.
@@ -422,11 +462,20 @@ export function clancyCommand(
   // Taxa de quadros fora dos degraus do menu (30/40/60): só por variável.
   const rate = Number.parseInt(s.frame_rate, 10);
   if (Number.isInteger(rate) && rate > 0 && ![30, 40, 60].includes(rate) && !isChosen('frame_rate')) set('CLANCY_FRAME_RATE', String(rate));
+  if (on(s.sdl_pads) && fs.existsSync(path.join(bin, 'sdl', 'SDL3.dll'))) set('CLANCY_SDL_PATH', path.join(bin, 'sdl'));
+  const dlssVersion = (s.dlss_version ?? 'newest').trim();
+  if (dlssVersion && dlssVersion !== 'newest' && fs.existsSync(path.join(bin, `dlss-${dlssVersion}`, 'nvngx_dlss.dll'))) {
+    set('CLANCY_DLSS_PATH', path.join(bin, `dlss-${dlssVersion}`));
+    if (dlssVersion.startsWith('3.')) set('CLANCY_DLSS_PRESET', '0');
+  }
+  if (on(s.native_keys) && ['amd_fidelityfx_loader_xbox_original.dll', 'amd_fidelityfx_loader_xbox.dll', 'truekeys.ini'].every(f => fs.existsSync(path.join(gameDir, f))))
+    set('CLANCY_CONTROLS', 'pad');
   if (on(s.even_pacing)) set('CLANCY_EVEN_PACING', '1');
   if (on(s.metrics)) set('CLANCY_METRICS', path.join(p.logsDir, `metrics-${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}.csv`));
   if (on(s.pipelines_all)) set('CLANCY_PIPELINES_ALL', '1');
   if (on(s.priority)) set('CLANCY_PRIORITY', 'above_normal');
   if (on(s.mmcss)) set('CLANCY_MMCSS', '1');
+  if (s.pipeline_wait && s.pipeline_wait !== 'off') set('CLANCY_PIPELINE_WAIT_MS', s.pipeline_wait);
   if (!on(s.mods)) set('CLANCY_NO_MODS', '1');
   // Edições: as do VIceStation (parâmetro) unidas às do launcher.ini.
   const owned = [

@@ -211,6 +211,27 @@ describe('Clancy: pasta, launcher.ini e abertura', () => {
     c = clancyMod.clancyCommand(dir, game, 'series-x', {});
     assert.equal(c.env.CLANCY_WEATHER_FIX, undefined);
     assert.equal(c.env.CLANCY_FRAME_RATE, undefined);
+
+    // O que o Clancy 1.10 passa e o VIceStation não passava (play.rs › environment).
+    fs.mkdirSync(path.join(dir, 'bin', 'xess'), { recursive: true });
+    for (const f of ['libxess_fg.dll', 'libxell.dll']) fs.writeFileSync(path.join(dir, 'bin', 'xess', f), 'x');
+    fs.mkdirSync(path.join(dir, 'bin', 'sdl'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'bin', 'sdl', 'SDL3.dll'), 'x');
+    fs.mkdirSync(path.join(dir, 'bin', 'dlss-3.7.20'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'bin', 'dlss-3.7.20', 'nvngx_dlss.dll'), 'x');
+    fs.writeFileSync(
+      path.join(dir, 'launcher.ini'),
+      'frame_generation = xess 3x\nresolution = 2560x1600\nanisotropy = on\namd_texture_distance = on\nsdl_pads = on\ndlss_version = 3.7.20\npipeline_wait = 500\n',
+    );
+    c = clancyMod.clancyCommand(dir, game, 'series-x', {});
+    assert.deepEqual([c.env.CLANCY_XESS_FG, c.env.CLANCY_XESS_PATH], ['3', path.join(dir, 'bin', 'xess')]);
+    assert.equal(c.env.CLANCY_RESOLUTION, '2560x1600', 'tamanho fora da lista do jogo');
+    assert.deepEqual([c.env.CLANCY_ANISOTROPY, c.env.CLANCY_AMD_TEXTURE_DISTANCE], ['16', '1']);
+    assert.equal(c.env.CLANCY_SDL_PATH, path.join(dir, 'bin', 'sdl'));
+    assert.deepEqual([c.env.CLANCY_DLSS_PATH, c.env.CLANCY_DLSS_PRESET], [path.join(dir, 'bin', 'dlss-3.7.20'), '0']);
+    assert.equal(c.env.CLANCY_PIPELINE_WAIT_MS, '500');
+    fs.writeFileSync(path.join(dir, 'launcher.ini'), 'resolution = 1920x1080\n');
+    assert.equal(clancyMod.clancyCommand(dir, game, 'series-x', {}).env.CLANCY_RESOLUTION, undefined, 'tamanho da lista: o menu do jogo');
   });
 
   test('componentes: com o download desligado nos testes, nada é baixado; com tudo presente, nada falta', async () => {

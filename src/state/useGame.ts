@@ -20,7 +20,7 @@ export function useGameArt(): GameArt | null {
 
 /** Inspeciona a pasta do LARP salva (BUILD.txt, integridade, options.ini, game-dir.txt). */
 export function useLarpInfo() {
-  const { settings } = useApp();
+  const { settings, setInstalledBuild } = useApp();
   const [info, setInfo] = useState<LarpInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const dir = settings.larpDir;
@@ -33,16 +33,20 @@ export function useLarpInfo() {
     const mine = ++requestRef.current;
     if (!dir) {
       setInfo(null);
+      setInstalledBuild(null);
       return;
     }
     setLoading(true);
     try {
       const next = await api.inspectLarp(dir);
-      if (requestRef.current === mine) setInfo(next);
+      if (requestRef.current === mine) {
+        setInfo(next);
+        setInstalledBuild(next.build ? { port: next.build.port, vendor: next.build.vendor } : null);
+      }
     } finally {
       if (requestRef.current === mine) setLoading(false);
     }
-  }, [dir]);
+  }, [dir, setInstalledBuild]);
 
   useEffect(() => {
     void refresh();

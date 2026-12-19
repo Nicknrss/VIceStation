@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { PORT_NAMES, PORTS, type LarpBackup, type LarpPort, type LarpVariant } from '../shared/types';
+import { PORT_BACKUP_DIRS, PORT_NAMES, PORTS, type LarpBackup, type LarpPort, type LarpVariant } from '../shared/types';
 import { applyOptions, BOGDY_EXE, inspectLarp, parseOptions } from './larp';
 import { coreVersion } from './larp-releases';
 import { log } from './logger';
@@ -26,8 +26,7 @@ import { log } from './logger';
 import { T } from './i18n';
 export const BACKUPS_DIR = 'Larp backups';
 /** Pasta das cópias de cada port: "Larp backups" (LARP City), "VODKA backups", "Vodka AMD backups" ou "Clancy backups". */
-export const backupsDirName = (port: LarpPort): string =>
-  port === 'vodka' ? 'VODKA backups' : port === 'vodka-rdna' ? 'Vodka AMD backups' : port === 'clancy' ? 'Clancy backups' : port === 'bogdy' ? 'VIctory Bogdy backups' : BACKUPS_DIR;
+export const backupsDirName = (port: LarpPort): string => PORT_BACKUP_DIRS[port] ?? BACKUPS_DIR;
 export const MARKER = 'vicestation-backup.json';
 export const KEEP = 2;
 export const MAX_AGE_DAYS = 30;
@@ -227,7 +226,7 @@ export async function pruneBackups(larpDir: string | null, now = Date.now()): Pr
 
 function findBackup(list: LarpBackup[], id: unknown): LarpBackup {
   const b = typeof id === 'string' ? list.find(x => x.id === id) : undefined;
-  if (!b) throw new Error(T('Cópia do LARP não encontrada.'));
+  if (!b) throw new Error(T('Cópia do {port} não encontrada.'));
   return b;
 }
 

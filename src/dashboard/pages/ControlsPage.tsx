@@ -322,7 +322,7 @@ function ControlsEditor() {
         <article className="settings-card">
           <h2>{t('ctlTester')}</h2>
           <div className="muted-note">{t('ctlTesterHint')}</div>
-          <GamepadTester />
+          <GamepadTester autoCapture />
           <div className="muted-note">{t('ctlNoPadRemap')}</div>
         </article>
       )}

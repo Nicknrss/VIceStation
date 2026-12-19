@@ -3,7 +3,7 @@
  * aqui guardamos apenas a cópia mais recente devolvida por ele.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { AppInfo, EffectiveTheme, Locale, Settings, SettingsPatch } from '../../shared/types';
+import { PORT_BACKUP_DIRS, portBuildName, type AppInfo, type EffectiveTheme, type LarpPort, type Locale, type Settings, type SettingsPatch } from '../../shared/types';
 import { createT, matchLocale, type TFunction } from '../i18n';
 import { api } from '../api';
 import { setSoundVolume } from '../gamepad/sounds';
@@ -18,6 +18,8 @@ interface AppState {
   t: TFunction;
   update(patch: SettingsPatch): Promise<Settings>;
   setSettings(next: Settings): void;
+  /** Port e fabricante da build instalada (lidos ao inspecionar a pasta): dão o {port} dos textos. */
+  setInstalledBuild(build: { port: LarpPort; vendor: string | null } | null): void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -27,7 +29,14 @@ export function AppProvider({ info, initial, children }: { info: AppInfo; initia
   const [theme, setTheme] = useState<EffectiveTheme>('dark');
   const systemLocale = useMemo(() => matchLocale(info.locale), [info.locale]);
   const locale = settings.languageChosen ? settings.language : systemLocale;
-  const t = useMemo(() => createT(locale), [locale]);
+  const [installed, setInstalled] = useState<{ port: LarpPort; vendor: string | null } | null>(null);
+  const setInstalledBuild = useCallback((b: { port: LarpPort; vendor: string | null } | null) => {
+    setInstalled(prev => (prev?.port === b?.port && prev?.vendor === b?.vendor ? prev : b));
+  }, []);
+  // Sem a pasta inspecionada ainda, vale o port escolhido (ou o LARP City).
+  const port = installed?.port ?? settings.larpPort ?? 'larpcity';
+  const vendor = installed ? installed.vendor : null;
+  const t = useMemo(() => createT(locale, { port: portBuildName(port, vendor), backups: PORT_BACKUP_DIRS[port] }), [locale, port, vendor]);
 
   useEffect(() => {
     let alive = true;
@@ -68,8 +77,8 @@ export function AppProvider({ info, initial, children }: { info: AppInfo; initia
   }, []);
 
   const value = useMemo<AppState>(
-    () => ({ info, settings, locale, systemLocale, theme, t, update, setSettings }),
-    [info, settings, locale, systemLocale, theme, t, update],
+    () => ({ info, settings, locale, systemLocale, theme, t, update, setSettings, setInstalledBuild }),
+    [info, settings, locale, systemLocale, theme, t, update, setInstalledBuild],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

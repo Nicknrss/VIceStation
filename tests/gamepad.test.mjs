@@ -110,10 +110,9 @@ describe('controle', () => {
       await page.waitForFunction(() => !document.body.hasAttribute('data-big-picture'));
       await until(() => readSettings(userData).bigPicture === false);
 
-      // Controles > teste: enquanto grava os botões, RB não troca de página; Back + Start encerra.
+      // Controles > teste: já abre gravando os botões; RB não troca de página; Back + Start encerra.
       await navigate(page, 'controls', 'Controles');
       await page.click('[data-testid="ctl-tab-tester"]');
-      await page.click('[data-testid="pad-capture"]');
       await page.waitForSelector('[data-gamepad-capture="on"]');
       await press(page, B.rb);
       await page.waitForSelector('[data-testid="pad-btn-5"].ok');

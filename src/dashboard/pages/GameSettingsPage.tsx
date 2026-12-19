@@ -1237,7 +1237,7 @@ function VodkaLaunchCard() {
         {row(t("vlKeptMips"), "", numField("vl-kept-mips", opts.keptMipsMb, (v) => void save({ keptMipsMb: v })))}
         {row(t("vlDstorage"), "", numField("vl-dstorage", opts.dstorageCacheGb, (v) => void save({ dstorageCacheGb: v })))}
         {row(t("vlMipBias"), "", numField("vl-mip-bias", opts.mipBias, (v) => void save({ mipBias: v })))}
-        {row(t("vlSubrender"), "", numField("vl-subrender", opts.subrenderWorkers, (v) => void save({ subrenderWorkers: v ?? 8 })))}
+        {row(t("vlSubrender"), "", numField("vl-subrender", opts.subrenderWorkers, (v) => void save({ subrenderWorkers: v ?? 0 })))}
       </div>
 
       <h3>{t("vlSecMods")}</h3>

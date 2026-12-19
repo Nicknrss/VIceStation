@@ -17,7 +17,7 @@ export function UpdatesPage() {
   const { t, settings, setSettings, update, locale } = useApp();
   const larp = useLarpInfo();
   const installedPort = larp.info?.build?.port ?? null;
-  const { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, multi, newest } = useReleases(installedPort);
+  const { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, multi, newest, offered } = useReleases(installedPort);
   const [showInstall, setShowInstall] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
@@ -158,7 +158,8 @@ export function UpdatesPage() {
             newest={newest}
             current={port}
             installed={installedPort}
-            loading={loading && !data}
+            loading={loading}
+            offered={offered}
             onChange={p => void update({ larpPort: p })}
           />
         )}

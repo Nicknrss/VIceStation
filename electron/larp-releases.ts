@@ -630,6 +630,16 @@ interface ReleaseCaches {
  * Busca as releases dos dois ports. Cada um falha sozinho: sem resposta, vale o que foi lido na última
  * consulta daquele port (fromCache). O VODKA só é consultado quando há endereço para ele (fora dos testes).
  */
+/** A última lista salva, sem ir à rede: a tela mostra todos os ports na hora e troca quando a consulta nova chega. */
+export function cachedReleases(cacheFile: string): LarpReleasesResult | null {
+  try {
+    const previous = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) as LarpReleasesResult;
+    return Array.isArray(previous.releases) ? { ...previous, fromCache: true } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResult> {
   const webFile = path.join(path.dirname(cacheFile), 'larp-releases-web.json');
   let caches: ReleaseCaches = {};
@@ -665,7 +675,8 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
       return { list: null, error: errorText(error, timeout) };
     }
   };
-  const [fromForge, fromGithub] = await Promise.all([
+  // Os cinco ports são consultados ao mesmo tempo: em sequência, a tela de Atualizações esperava um por um.
+  const larpGroup = Promise.all([
     forge
       ? fetchSource(async () => {
           const r = await fetchForge(forge, caches.forgeSums ?? {}, LARP_REPO, 'larpcity');
@@ -679,16 +690,13 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
       return parseReleases(r.raw, 'larpcity');
     }, T('Tempo esgotado ao consultar o GitHub.')),
   ]);
-  const larp =
-    fromForge.list && fromGithub.list ? mergeReleases(fromGithub.list, fromForge.list) : (fromGithub.list ?? fromForge.list);
-  const larpError = larp ? undefined : (fromForge.error ?? fromGithub.error);
 
   // VODKA: github.com e o espelho oficial git.gtahub.st, unidos por tag — com o github.com como fonte
   // principal (é ele que publica o sha256 de cada arquivo) e o espelho completando o que só ele tem ou
   // valendo sozinho quando o github.com não responde.
   const vb = vodkaBase();
   const vfb = vodkaForgeBase();
-  const [vodkaGithub, vodkaMirror] = await Promise.all([
+  const vodkaGroup = Promise.all([
     vb
       ? fetchSource(async () => {
           const r = await fetchGithubWeb(vb, `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}`, caches.vodkaWeb ?? {});
@@ -704,33 +712,26 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
         }, T('Tempo esgotado ao consultar o site do VODKA.'))
       : Promise.resolve({ list: null } as { list: LarpRelease[] | null; error?: string }),
   ]);
-  const vodka =
-    vodkaGithub.list && vodkaMirror.list ? mergeReleases(vodkaGithub.list, vodkaMirror.list) : (vodkaGithub.list ?? vodkaMirror.list);
-  const vodkaError = vodka ? undefined : (vodkaGithub.error ?? vodkaMirror.error);
 
   // VODKA RDNA: só o github.com (sem espelho próprio até aqui), páginas comuns como o VODKA.
   const rb = vodkaRdnaBase();
-  const vodkaRdnaResult = rb
-    ? await fetchSource(async () => {
+  const rdnaGroup = rb
+    ? fetchSource(async () => {
         const r = await fetchGithubWeb(rb, `https://github.com/${VODKA_RDNA_REPO.owner}/${VODKA_RDNA_REPO.repo}`, caches.vodkaRdnaWeb ?? {});
         next.vodkaRdnaWeb = r.next;
         return parseReleases(r.raw, 'vodka-rdna');
       }, T('Tempo esgotado ao consultar o GitHub.'))
-    : { list: null } as { list: LarpRelease[] | null; error?: string };
-  const vodkaRdna = vodkaRdnaResult.list;
-  const vodkaRdnaError = vodkaRdna ? undefined : vodkaRdnaResult.error;
+    : Promise.resolve({ list: null } as { list: LarpRelease[] | null; error?: string });
 
   // Clancy: só o github.com (ka1qux/clancy-larp), páginas comuns como o VODKA RDNA.
   const cb = clancyBase();
-  const clancyResult = cb
-    ? await fetchSource(async () => {
+  const clancyGroup = cb
+    ? fetchSource(async () => {
         const r = await fetchGithubWeb(cb, `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}`, caches.clancyWeb ?? {});
         next.clancyWeb = r.next;
         return parseReleases(r.raw, 'clancy');
       }, T('Tempo esgotado ao consultar o GitHub.'))
-    : ({ list: null } as { list: LarpRelease[] | null; error?: string });
-  const clancy = clancyResult.list;
-  const clancyError = clancy ? undefined : clancyResult.error;
+    : Promise.resolve({ list: null } as { list: LarpRelease[] | null; error?: string });
 
   // VIctory Bogdy: o site oficial (git.victorybogdy.com) e a reserva (git.gtahub.st), unidos por tag, com o oficial na
   // frente: é ele que tem as versões novas e entrega os arquivos sem redirecionar para outro domínio. A reserva só
@@ -739,7 +740,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   const bb = bogdyBase();
   const bmb = bogdyMirrorBase();
   const none = Promise.resolve({ list: null } as { list: LarpRelease[] | null; error?: string });
-  const [bogdyMain, bogdyMirror] = await Promise.all([
+  const bogdyGroup = Promise.all([
     bb
       ? fetchSource(async () => {
           const r = await fetchForge(bb, caches.bogdySums ?? {}, BOGDY_REPO, 'bogdy');
@@ -755,6 +756,23 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
         }, T('Tempo esgotado ao consultar o site do VIctory Bogdy.'))
       : none,
   ]);
+  const [[fromForge, fromGithub], [vodkaGithub, vodkaMirror], vodkaRdnaResult, clancyResult, [bogdyMain, bogdyMirror]] = await Promise.all([
+    larpGroup,
+    vodkaGroup,
+    rdnaGroup,
+    clancyGroup,
+    bogdyGroup,
+  ]);
+  const larp =
+    fromForge.list && fromGithub.list ? mergeReleases(fromGithub.list, fromForge.list) : (fromGithub.list ?? fromForge.list);
+  const larpError = larp ? undefined : (fromForge.error ?? fromGithub.error);
+  const vodka =
+    vodkaGithub.list && vodkaMirror.list ? mergeReleases(vodkaGithub.list, vodkaMirror.list) : (vodkaGithub.list ?? vodkaMirror.list);
+  const vodkaError = vodka ? undefined : (vodkaGithub.error ?? vodkaMirror.error);
+  const vodkaRdna = vodkaRdnaResult.list;
+  const vodkaRdnaError = vodkaRdna ? undefined : vodkaRdnaResult.error;
+  const clancy = clancyResult.list;
+  const clancyError = clancy ? undefined : clancyResult.error;
   const bogdy =
     bogdyMain.list && bogdyMirror.list ? mergeReleases(bogdyMain.list, bogdyMirror.list) : (bogdyMain.list ?? bogdyMirror.list);
   const bogdyError = bogdy ? undefined : (bogdyMain.error ?? bogdyMirror.error);

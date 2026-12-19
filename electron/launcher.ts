@@ -149,7 +149,7 @@ export async function configureGameDir(larpDir: string, gameDir: string): Promis
       return { ok: false, message: T('Não foi possível gravar o game-dir.txt: {v0}', { v0: error instanceof Error ? error.message : String(error) }) };
     }
     log('info', `${PORT_NAMES[port]}: pasta do jogo registrada: ${gameDir}`);
-    return { ok: true, message: T('Pasta do jogo registrada no LARP: {v0}', { v0: gameDir }) };
+    return { ok: true, message: T('Pasta do jogo registrada no {port}: {v0}', { v0: gameDir }) };
   }
   // O configure.ps1 confere o jogo com Test-Path sem -LiteralPath: numa pasta com [ ] (ex.: "Jogo [GRUPO]")
   // os colchetes viram curinga e ele diz "no game_scarlett_master.exe" mesmo com o arquivo lá. Nesse caso o
@@ -164,7 +164,7 @@ export async function configureGameDir(larpDir: string, gameDir: string): Promis
       return { ok: false, message: T('Não foi possível gravar o game-dir.txt: {v0}', { v0: error instanceof Error ? error.message : String(error) }) };
     }
     log('info', `game-dir.txt gravado pelo VIceStation (pasta com [ ], que o configure.ps1 não aceita): ${gameDir}`);
-    return { ok: true, message: T('Pasta do jogo registrada no LARP: {v0}', { v0: gameDir }) };
+    return { ok: true, message: T('Pasta do jogo registrada no {port}: {v0}', { v0: gameDir }) };
   }
   const script = larpPaths(larpDir).configurePs1;
   log('info', 'Executando configure.ps1 -GameDir', gameDir);
@@ -175,12 +175,12 @@ export async function configureGameDir(larpDir: string, gameDir: string): Promis
       timeout: 30000,
     });
     log('info', '[configure.ps1]', stdout.trim());
-    return { ok: true, message: T('Pasta do jogo registrada no LARP: {v0}', { v0: gameDir }) };
+    return { ok: true, message: T('Pasta do jogo registrada no {port}: {v0}', { v0: gameDir }) };
   } catch (error) {
     const e = error as { stderr?: string; message?: string };
     const detail = (e.stderr || e.message || String(error)).trim();
     log('error', 'configure.ps1 falhou:', detail);
-    return { ok: false, message: T('O configure.ps1 do LARP falhou: {v0}', { v0: detail.split(/\r?\n/)[0] }) };
+    return { ok: false, message: T('O configure.ps1 do {port} falhou: {v0}', { v0: detail.split(/\r?\n/)[0] }) };
   }
 }
 
@@ -196,7 +196,14 @@ function acceptsIntro(script: string): boolean {
 export async function launch(
   larpDir: string,
   profile: Profile,
-  { skipIntro = true, ownedIds = [], nvidia = false, host = NO_HOST }: { skipIntro?: boolean; ownedIds?: string[]; nvidia?: boolean; host?: BogdyHost } = {},
+  {
+    skipIntro = true,
+    ownedIds = [],
+    nvidia = false,
+    host = NO_HOST,
+    gpu = {},
+    compat = false,
+  }: { skipIntro?: boolean; ownedIds?: string[]; nvidia?: boolean; host?: BogdyHost; gpu?: { vendor?: string | null; name?: string | null }; compat?: boolean } = {},
 ): Promise<LaunchResult> {
   const current = await getStatus();
   if (current.running) {
@@ -214,7 +221,7 @@ export async function launch(
     const prepared = await prepareBogdyLaunch(larpDir, host);
     if (!prepared.ok) return prepared;
     scriptNote = prepared.note;
-    const { exe, args, env } = bogdyCommand(larpDir, prepared.gameDir, profile, process.env, { skipIntro, ownedIds, host, dred: prepared.dred });
+    const { exe, args, env } = bogdyCommand(larpDir, prepared.gameDir, profile, process.env, { skipIntro, ownedIds, host, dred: prepared.dred, compat });
     log('info', `Iniciando o jogo pelo VIctory Bogdy: ${BOGDY_EXE} ${args.join(' ')} em ${larpDir}`);
     fs.mkdirSync(larpPaths(larpDir).logsDir, { recursive: true });
     playLog = fs.createWriteStream(larpPaths(larpDir).playLog, { flags: 'w' });
@@ -236,7 +243,7 @@ export async function launch(
     const prepared = await prepareVodkaLaunch(larpDir);
     if (!prepared.ok) return prepared;
     scriptNote = prepared.note;
-    const { exe, args, env } = vodkaCommand(larpDir, prepared.gameDir, profile, process.env, skipIntro, ownedIds);
+    const { exe, args, env } = vodkaCommand(larpDir, prepared.gameDir, profile, process.env, skipIntro, ownedIds, gpu, compat);
     log('info', `Iniciando o jogo pelo VODKA: vodka.exe ${args.join(' ')} em ${larpDir}`);
     // logs\play.log: o mesmo lugar do LARP City (o launch.ps1 grava lá). Cada abertura recomeça o arquivo.
     fs.mkdirSync(larpPaths(larpDir).logsDir, { recursive: true });
@@ -254,6 +261,7 @@ export async function launch(
     log('info', `Iniciando o jogo: ${path.basename(launchScript.script)} ${extra.join(' ')} em ${larpDir}`);
     child = spawn('powershell.exe', args, { cwd: larpDir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   }
+  if (compat) log('info', 'Abertura compatível: sem VIceMenu, mod menu, aviso de conquistas, janela movida nem variáveis extras do VIceStation.');
   const started = Date.now();
   const output: string[] = [];
   const tag = bogdy ? `[${BOGDY_EXE}]` : clancy ? '[clancy.exe]' : vodka ? '[vodka.exe]' : '[launch.ps1]';
@@ -295,14 +303,14 @@ export async function launch(
     const exitKind = classifyExit(code, stoppedByUser, tail);
     if (bogdy) noteBogdyExit(larpDir, code, tail, stoppedByUser);
     log(exitKind === 'crash' ? 'warn' : 'info', `Jogo encerrado (${exitKind}): código ${code} após ${durationSec} s`);
-    setStatus({ running: false, source: null, pid: null, startedAt: null, lastExit: { code, at: new Date().toISOString(), durationSec, stoppedByUser, exitKind } });
+    setStatus({ running: false, source: null, pid: null, startedAt: null, lastExit: { code, at: new Date().toISOString(), durationSec, stoppedByUser, exitKind, compat } });
   });
 
   const early = await Promise.race([exited, new Promise<'running'>(r => setTimeout(() => r('running'), EARLY_FAILURE_MS))]);
   if (early === 'running') return { ok: true, message: T('Jogo iniciado. A primeira execução de uma versão nova monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.') + (scriptNote ? ` ${scriptNote}` : '') };
   if (early === 0) return { ok: true, message: bogdy ? T('O VIctory Bogdy terminou sem erro.') : clancy ? T('O Clancy terminou sem erro.') : vodka ? T('O VODKA terminou sem erro.') : T('O launch.ps1 terminou sem erro.') };
   const reason = output.filter(l => !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)).slice(-3).join(' ') || T('código {v0}', { v0: early });
-  return { ok: false, message: bogdy ? T('O VIctory Bogdy não iniciou: {v0}', { v0: reason }) : clancy ? T('O Clancy não iniciou: {v0}', { v0: reason }) : vodka ? T('O VODKA não iniciou: {v0}', { v0: reason }) : T('O LARP não iniciou: {v0}', { v0: reason }) };
+  return { ok: false, message: bogdy ? T('O VIctory Bogdy não iniciou: {v0}', { v0: reason }) : clancy ? T('O Clancy não iniciou: {v0}', { v0: reason }) : vodka ? T('O VODKA não iniciou: {v0}', { v0: reason }) : T('O {port} não iniciou: {v0}', { v0: reason }) };
 }
 
 /**

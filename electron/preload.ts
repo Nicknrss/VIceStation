@@ -38,6 +38,7 @@ const api: ViceStationApi = {
   readPlayLog: lines => ipcRenderer.invoke('larp:play-log', lines),
   openPath: target => ipcRenderer.invoke('shell:open-path', target),
   listLarpReleases: force => ipcRenderer.invoke('larp:releases', force),
+  cachedLarpReleases: () => ipcRenderer.invoke('larp:releases-cached'),
   chooseInstallDir: () => ipcRenderer.invoke('larp:choose-install-dir'),
   installLarp: request => ipcRenderer.invoke('larp:install', request),
   cancelInstall: () => ipcRenderer.invoke('larp:install-cancel'),

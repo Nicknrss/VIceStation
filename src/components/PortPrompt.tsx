@@ -49,7 +49,7 @@ function PortPromptDialog({ secondary, onOpenUpdates }: { secondary: Secondary; 
         <div className="eyebrow">{clancy || bogdy ? 'AMD · NVIDIA · Intel Arc' : rdna ? 'AMD Radeon' : 'NVIDIA RTX'}</div>
         <h2 id="port-prompt-title">{t(bogdy ? 'portPromptBogdyTitle' : clancy ? 'portPromptClancyTitle' : rdna ? 'portPromptRdnaTitle' : 'portPromptTitle')}</h2>
         <p>{t(bogdy ? 'portPromptBogdyText' : clancy ? 'portPromptClancyText' : rdna ? 'portPromptRdnaText' : 'portPromptText')}</p>
-        <PortChoice picks={releases.picks} newest={releases.newest} current={current} installed={installedPort} loading={false} onChange={setChoice} />
+        <PortChoice picks={releases.picks} newest={releases.newest} current={current} installed={installedPort} loading={releases.loading} offered={releases.offered} onChange={setChoice} />
         <div className="button-row">
           <button
             className="button primary"

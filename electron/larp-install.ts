@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { InstallProgress, InstallResult, LarpPort, LarpReleaseAsset, LarpVariant } from '../shared/types';
+import { portBuildName, type InstallProgress, type InstallResult, type LarpPort, type LarpReleaseAsset, type LarpVariant } from '../shared/types';
 import { applyOptions, clancyVersionOf, BOGDY_EXE, inspectLarp, larpPaths, parseOptions, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
 import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
 import { carryViceMenu } from './vicemenu';
@@ -264,13 +264,15 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
   // Nome fixo por fabricante ("Larp AMD", "Larp NVIDIA", "Larp Intel Arc"): fácil de achar e o mesmo a cada versão.
   // Numa atualização, a versão nova entra na própria pasta da instalação atual, com o mesmo nome.
   const port: LarpPort = asset.port ?? 'larpcity';
+  // Nome da build exata para o log ("LARP City AMD", "Vodka AMD", "VIctory Bogdy"...).
+  const buildName = portBuildName(port, asset.variant);
   const finalDir = job.targetDir ?? path.join(parentDir, larpFolderName(asset.variant, port));
   let previousDir: string | null = null;
   const zipFile = path.join(staging, asset.name);
   const extractDir = path.join(staging, 'extract');
   const fail = (message: string): InstallResult => {
     // Toda falha vai para o log: sem isso, uma instalação que não termina não deixa pista.
-    log('warn', `Instalação do LARP (${asset.name}) não concluída: ${message}`);
+    log('warn', `Instalação do ${buildName} (${asset.name}) não concluída: ${message}`);
     onProgress({ phase: 'error', message });
     return { ok: false, message };
   };
@@ -446,16 +448,16 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
       }
     }
     const extra = (migrated.length ? T(' Copiado da instalação anterior: {v0}.', { v0: migrated.join(', ') }) : '') + backupNote + runtimesNote;
-    log('info', `LARP City instalado em ${finalDir}.${extra}`);
+    log('info', `${buildName} instalado em ${finalDir}.${extra}`);
     onProgress({ phase: 'done', message: finalDir });
     return { ok: true, larpDir: finalDir, message: T('{v0} instalado em {v1}.{v2}', { v0: info.build.title, v1: finalDir, v2: extra }) };
   } catch (error) {
     if (controller.signal.aborted) {
       onProgress({ phase: 'cancelled' });
-      log('info', 'Instalação do LARP cancelada pelo usuário.');
+      log('info', `Instalação do ${buildName} cancelada pelo usuário.`);
       return { ok: false, message: T('Instalação cancelada. Nenhum arquivo foi mantido.') };
     }
-    log('error', 'Instalação do LARP falhou:', error);
+    log('error', `Instalação do ${buildName} falhou:`, error);
     const msg = error instanceof Error ? error.message : String(error);
     return fail(/ENOSPC/.test(msg) ? T('Espaço em disco esgotado durante a instalação. Nada foi instalado.') : T('Falha na instalação: {v0}', { v0: msg }));
   } finally {

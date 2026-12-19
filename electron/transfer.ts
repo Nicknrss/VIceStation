@@ -125,7 +125,7 @@ export function parseSettingsExport(text: string): Line[] {
   const version = Number(header('version'));
   const format = header('format');
   if (!Number.isInteger(version) || (format !== undefined && format.toLowerCase() !== FORMAT)) {
-    throw new Error(T('Este arquivo não é uma exportação de configurações do LARP (falta [larp-settings] version).'));
+    throw new Error(T('Este arquivo não é uma exportação de configurações do {port} (falta [larp-settings] version).'));
   }
   if (version < 1 || version > VERSION) throw new Error(T('Versão {v0} do arquivo não é lida por esta versão (lê até {v1}).', { v0: version, v1: VERSION }));
   // A última linha de uma chave repetida vale, como no LARP.
@@ -274,7 +274,7 @@ export async function exportSaves(larpDir: string, dest: string): Promise<{ file
   const tdir = titleDir(larpDir);
   const parts = SAVE_PARTS.filter(p => fs.existsSync(path.join(tdir, p)));
   const files = parts.reduce((n, p) => n + treeStats(path.join(tdir, p)).files, 0);
-  if (!files) throw new Error(T('Não há saves nesta instalação do LARP City para exportar.'));
+  if (!files) throw new Error(T('Não há saves nesta instalação do {port} para exportar.'));
   const partial = `${dest}.partial`;
   await fsp.rm(partial, { force: true });
   try {

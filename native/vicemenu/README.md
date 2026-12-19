@@ -11,6 +11,11 @@ VIceMenu is the in-game menu VIceStation installs in every port. It is a modifie
 - the controller shortcut takes two or three buttons, has its own row on the VIceMenu page, and nothing is reserved;
 - `VIceMenu\vicestation.ini` (`stamp=`, `menu_pad=`) lets VIceStation change the shortcut while the game runs;
 - Clancy is recognised and gets the LARP keys; the VIctory Bogdy start screen only shows in VIctory Bogdy.
+- the controller shortcut defaults to RB + d-pad down (VIceStation 3.5.0; it was RB + d-pad left);
+- `src/vicestation_extras.cpp` (VIceStation 3.5.0): a **Music** page (the station playing, Skip Song; picking a song is
+  not offered, as no native for it is known) and **Spawner > Special Vehicles** (Gauntlet Hellfire, Zorrusso and
+  Tempesta, armoured, cycling through each model's factory presets; Armor Vehicle You're In for any car), with their
+  texts in the eight menu languages.
 
 ## Build (Visual Studio 2022 Build Tools, C++ workload)
 

@@ -226,7 +226,7 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     const { app, page } = await launch(ud, { VICE_STATION_LARP_API: base, VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '300' });
     try {
       // Desligada, ainda avisa que há versão nova (na Visão geral e no menu).
-      await page.waitForSelector('[data-testid="auto-update-banner"]:has-text("Nova versão do LARP City disponível: v9.9.9")', { timeout: 30000 });
+      await page.waitForSelector('[data-testid="auto-update-banner"]:has-text("Nova versão do LARP City AMD disponível: v9.9.9")', { timeout: 30000 });
       await page.waitForSelector('[data-testid="nav-dot-updates"]');
       await navigate(page, 'updates', 'Atualizações');
       await page.waitForSelector('[data-testid="update-status"]:has-text("Nova versão disponível")');
@@ -255,7 +255,7 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     let run = await launch(ud, env);
     try {
       await run.page.waitForSelector('[data-testid="update-prompt"][data-kind="larp"]', { timeout: 30000 });
-      assert.match(await run.page.locator('[data-testid="update-prompt"]').innerText(), /Nova atualização do LARP City encontrada[\s\S]*v9\.9\.9[\s\S]*Deseja atualizar agora\?/);
+      assert.match(await run.page.locator('[data-testid="update-prompt"]').innerText(), /Nova atualização do LARP City AMD encontrada[\s\S]*v9\.9\.9[\s\S]*Deseja atualizar agora\?/);
       await run.page.click('[data-testid="update-prompt-no"]');
       await run.page.waitForSelector('[data-testid="update-prompt"]', { state: 'detached' });
       await run.page.waitForTimeout(2000);

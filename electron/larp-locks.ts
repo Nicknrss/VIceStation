@@ -25,7 +25,7 @@ export async function releaseLarpDir(): Promise<void> {
     try {
       await fn();
     } catch (error) {
-      log('warn', 'Falha ao soltar a pasta do LARP:', error);
+      log('warn', 'Falha ao soltar a pasta do jogo:', error);
     }
   }
 }

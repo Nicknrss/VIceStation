@@ -114,7 +114,7 @@ describe('diagnóstico: logs reais', () => {
     const d = dg.diagnose(ctx(-2147483645));
     assert.equal(d.id, 'unknown');
     assert.deepEqual(d.actions.slice(0, 2).map(a => a.id), ['reinstall-larp', 'stream-budget-default']);
-    assert.match(d.steps[0], /reinstalar o LARP do zero/);
+    assert.match(d.steps[0], /reinstalar o LARP City do zero/);
     assert.match(d.steps[1], /2500/);
     write('ok\n', 'breakpoint at game_scarlett_master.exe+0x1330a44\n');
     assert.deepEqual(dg.diagnose(ctx(-2147483645)).actions.slice(0, 2).map(a => a.id), ['reinstall-larp', 'zip-logs']);
@@ -138,7 +138,7 @@ describe('diagnóstico: logs reais', () => {
     const d = dg.diagnose(ctx(-2147483645));
     assert.equal(d.id, 'game-files-incomplete');
     assert.match(d.cause, /amd_fidelityfx_loader_xbox\.dll/);
-    assert.match(d.cause, /reinstalar o LARP não resolve/);
+    assert.match(d.cause, /reinstalar o LARP City não resolve/);
     assert.deepEqual(d.actions.map(a => a.id), ['open-game-folder', 'open-logs']);
     assert.ok(d.evidence.some(e => /4 missing/.test(e)));
     // Log que funciona: o DLL aparece em "bound" e o exe tem 0 missing; aí vale a regra geral do 0x80000003.

@@ -333,7 +333,13 @@ export function bogdyCommand(
   gameDir: string,
   profile: Profile,
   env: NodeJS.ProcessEnv = process.env,
-  { skipIntro = true, ownedIds = [], host = NO_HOST, dred = false }: { skipIntro?: boolean; ownedIds?: string[]; host?: BogdyHost; dred?: boolean } = {},
+  {
+    skipIntro = true,
+    ownedIds = [],
+    host = NO_HOST,
+    dred = false,
+    compat = false,
+  }: { skipIntro?: boolean; ownedIds?: string[]; host?: BogdyHost; dred?: boolean; compat?: boolean } = {},
 ): { exe: string; args: string[]; env: NodeJS.ProcessEnv } {
   const out: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(env)) if (!/^(BOGDY|VICTORY)_/i.test(k)) out[k] = v;
@@ -375,7 +381,9 @@ export function bogdyCommand(
   }
   let budget = launch.streamBudget;
   if (host.vendor === 'AMD') {
-    if (launch.amdTuning) Object.assign(out, amdEnv(host));
+    // Os ajustes Radeon copiados do ENV_AMD da v2.4.0: na abertura compatível o motor fica com os padrões dele
+    // (motores mais novos mudaram o significado de algumas dessas variáveis).
+    if (launch.amdTuning && !compat) Object.assign(out, amdEnv(host));
     if (budget === null && host.vramGB !== null) budget = host.vramGB <= 6.5 ? 2000 : host.vramGB <= 8.5 ? 2500 : null;
     if (values.host_ray_tracing === 'off' && !isOldRadeon(host)) Object.assign(out, { BOGDY_RT: 'hardware', BOGDY_RT_PRESET: 'off', VICTORY_RT_OFF_FROM_FILE: '1' });
   }

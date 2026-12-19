@@ -45,7 +45,7 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
     }
   }
 
-  async function play(ignoreVendorMismatch = false) {
+  async function play(ignoreVendorMismatch = false, compat = false) {
     setBusy(true);
     setResult(null);
     try {
@@ -62,11 +62,11 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
         }
       }
       if (!ignoreVendorMismatch) await nvidiaPreflight();
-      const r = await api.launchGame({ ignoreVendorMismatch });
+      const r = await api.launchGame({ ignoreVendorMismatch, ...(compat ? { compat: true } : {}) });
       const mismatch = /^vendor-mismatch:(\w+):(\w+)$/.exec(r.message);
       if (mismatch) {
         setBusy(false);
-        if ((await askConfirm(t('vendorMismatchConfirm', { build: mismatch[1], gpu: mismatch[2] })))) await play(true);
+        if ((await askConfirm(t('vendorMismatchConfirm', { build: mismatch[1], gpu: mismatch[2] })))) await play(true, compat);
         return;
       }
       setResult({ ok: r.ok, text: r.message });
@@ -93,6 +93,8 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
     }
   }
 
+  // O jogo fechou sozinho numa abertura normal: oferece abrir como o launcher do próprio port abriria.
+  const crashed = !!status?.lastExit && status.lastExit.exitKind === 'crash' && !status.lastExit.stoppedByUser && !status.lastExit.compat && !settings.compatLaunch;
   const label = busy ? t('launching') : running ? (status?.source === 'external' ? t('gameRunningExternal') : t('gameRunning')) : t('play');
 
   return (
@@ -125,6 +127,14 @@ export function LaunchButton({ large = false }: { large?: boolean }) {
             : status.lastExit.exitKind === 'user'
               ? t('closedByUser', { duration: formatDuration(status.lastExit.durationSec) })
               : t('lastSession', { duration: formatDuration(status.lastExit.durationSec), code: status.lastExit.code ?? '?' })}
+        </div>
+      )}
+      {!result && !running && crashed && (
+        <div className="launch-note" data-testid="crash-compat">
+          {t('crashCompatHint')}{' '}
+          <button className="button secondary small" disabled={!ready || busy} onClick={() => void play(false, true)} data-testid="crash-compat-play">
+            {t('crashCompatButton')}
+          </button>
         </div>
       )}
     </div>

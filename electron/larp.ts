@@ -22,7 +22,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import type { LarpBuild, LarpInfo, LarpOptionKey, LarpPort } from '../shared/types';
+import { portBuildName, type LarpBuild, type LarpInfo, type LarpOptionKey, type LarpPort } from '../shared/types';
 
 import { T } from './i18n';
 export const OPTION_RULES: Record<LarpOptionKey, { test: RegExp; hint: string }> = {
@@ -128,6 +128,38 @@ export function parseBuildTxt(text: string): LarpBuild {
     larpExeSha256: sha && /^[0-9a-f]{64}$/i.test(sha) ? sha.toUpperCase() : null,
     port,
   };
+}
+
+/**
+ * Nome da build instalada na pasta ("LARP City AMD", "Vodka AMD", "Clancy"...), para os textos e o log.
+ * Guardado por pasta e data do BUILD.txt: as mensagens chamam isto muitas vezes.
+ */
+const buildNameCache = new Map<string, { mtime: number; name: string; port: LarpPort }>();
+export function installedBuild(dir: string | null | undefined): { port: LarpPort; name: string } {
+  if (!dir) return { port: 'larpcity', name: portBuildName('larpcity') };
+  const file = path.join(dir, 'BUILD.txt');
+  let mtime = -1;
+  try {
+    mtime = fs.statSync(file).mtimeMs;
+  } catch {
+    /* sem BUILD.txt: vale só o port da pasta */
+  }
+  const hit = buildNameCache.get(dir);
+  if (hit && hit.mtime === mtime) return hit;
+  let port = portOf(dir);
+  let vendor: string | null = null;
+  if (mtime >= 0) {
+    try {
+      const b = parseBuildTxt(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+      vendor = b.vendor;
+      if (port === 'larpcity') port = b.port;
+    } catch {
+      /* ilegível: sem fabricante */
+    }
+  }
+  const entry = { mtime, port, name: portBuildName(port, vendor) };
+  buildNameCache.set(dir, entry);
+  return entry;
 }
 
 /** Versão do VODKA pelo CHANGELOG.md do pacote (primeiro "## 0.5.5 — ..."). */
@@ -281,7 +313,7 @@ export async function inspectLarp(input: string, detectedVendor: string | null):
   if (!files.larpExe) problems.push(T('bin\\larp.exe não encontrado.'));
   if (!files.launchPs1) problems.push(T('bin\\launch.ps1 não encontrado.'));
   if (!files.configurePs1) problems.push(T('bin\\configure.ps1 não encontrado.'));
-  if (!files.optionsIni) warnings.push(T('options.ini não encontrado; o LARP usará os valores padrão.'));
+  if (!files.optionsIni) warnings.push(T('options.ini não encontrado; o {port} usará os valores padrão.'));
 
   let integrity: LarpInfo['integrity'] = 'unknown';
   let actualSha256: string | null = null;
@@ -507,7 +539,7 @@ export async function writeOptions(dir: string, patch: Partial<Record<LarpOption
   }
   const file = larpPaths(dir).options;
   const text = await readText(file);
-  if (text === null) throw new Error(T('options.ini não encontrado na pasta do LARP.'));
+  if (text === null) throw new Error(T('options.ini não encontrado na pasta do {port}.'));
   const next = applyOptions(text, patch);
   // Cópia de segurança antes de alterar, e escrita atômica.
   await fsp.copyFile(file, `${file}.bak`);

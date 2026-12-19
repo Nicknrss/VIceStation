@@ -319,7 +319,8 @@ export function Onboarding() {
                   newest={releases.newest}
                   current={releases.port}
                   installed={larpInstalledPort}
-                  loading={releases.loading && !releases.data}
+                  loading={releases.loading}
+                  offered={releases.offered}
                   onChange={p => void update({ larpPort: p })}
                 />
               )}

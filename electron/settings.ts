@@ -10,7 +10,7 @@ import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { LOCALES, PALETTES, type Palette, type GpuDetails, type LegacyLocalData, type Locale, type Settings, type SettingsPatch, type SystemInfo, type ThemeMode } from '../shared/types';
-import { normalizeViceMenuPad, VICEMENU_DEFAULT_PAD } from '../shared/vicemenu';
+import { normalizeViceMenuPad, VICEMENU_DEFAULT_PAD, VICEMENU_OLD_DEFAULT_PAD } from '../shared/vicemenu';
 import { matchLocale } from '../shared/locale';
 import { setMainLocale } from './i18n';
 import { log } from './logger';
@@ -51,6 +51,8 @@ const DEFAULTS: Settings = {
   modMenuAutoStart: false,
   viceMenu: true,
   viceMenuPad: VICEMENU_DEFAULT_PAD,
+  viceMenuPadV2: true,
+  compatLaunch: false,
   modMenuTheme: true,
   discordPresence: true,
   gamepadNav: true,
@@ -160,7 +162,13 @@ function normalize(raw: unknown): Settings {
     secondScreen: r.secondScreen !== false,
     modMenuAutoStart: r.modMenuAutoStart === true,
     viceMenu: r.viceMenu !== false,
-    viceMenuPad: normalizeViceMenuPad(r.viceMenuPad) ?? VICEMENU_DEFAULT_PAD,
+    // Até a 3.4.0 o padrão era RB + ←: quem estava nele passa para o novo (RB + ↓), uma vez só.
+    viceMenuPad:
+      r.viceMenuPadV2 !== true && normalizeViceMenuPad(r.viceMenuPad) === VICEMENU_OLD_DEFAULT_PAD
+        ? VICEMENU_DEFAULT_PAD
+        : (normalizeViceMenuPad(r.viceMenuPad) ?? VICEMENU_DEFAULT_PAD),
+    viceMenuPadV2: true,
+    compatLaunch: r.compatLaunch === true,
     modMenuTheme: r.modMenuTheme !== false,
     discordPresence: r.discordPresence !== false,
     gamepadNav: r.gamepadNav !== false,

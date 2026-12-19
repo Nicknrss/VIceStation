@@ -97,8 +97,8 @@ const PRESETS: Preset[] = [
 
 /** No VIceMenu, sem View + Menu: esses botões já abrem os ajustes do próprio port (viceMenuPadConflict). */
 const VICE_PRESETS: Preset[] = [
-  { value: "RB+Left", buttons: ["RB", "Left"], isDefault: true },
-  { value: "RB+Right", buttons: ["RB", "Right"] },
+  { value: "RB+Down", buttons: ["RB", "Down"], isDefault: true },
+  { value: "RB+Left", buttons: ["RB", "Left"] },
   { value: "LB+RB", buttons: ["LB", "RB"] },
   { value: "LS+RS", buttons: ["LS", "RS"] },
 ];

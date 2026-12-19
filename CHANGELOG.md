@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.5.0 (2026-12-19)
+
+### Fixed
+- **Texts name the port you actually use.** Update prompts, automatic update messages, Windows notifications, game settings, controls, saves, Troubleshooter and log explanations always said "LARP City", even with Vodka, Clancy or VIctory Bogdy installed. They now name the exact build: "LARP City AMD", "Vodka Nvidia", "Vodka AMD", "Clancy" or "VIctory Bogdy", with that port's backup folder. VIceStation's own log names the exact build too.
+- **Updates shows every port at once.** The page waited for each port's releases one after another, so LARP City and Vodka appeared first and the others only later. All ports are now checked at the same time, the last saved list shows up immediately, and every port your card can run is on screen from the start, marked "checking" until its version arrives.
+- **The controller tester no longer moves you around the app.** Opening the tester tab now starts recording the buttons right away, so LB/RB, the d-pad and B test the controller instead of switching tabs and pages. Press Back and Start together (or click Stop testing) to navigate again.
+- **Vodka starts the way its own launcher does.** A player reported Vodka crashing when started from VIceStation but working from Vodka's own launcher. VIceStation now follows the Vodka 0.8.1 launcher: the MFG Unlocker is loaded only on the cards and frame generation settings where Vodka loads it (never on an RTX 50, never together with DLSS INT8), Vodka AMD never gets DLSS, INT8 or the Unlocker, sub-render threads stay automatic unless you pick 5 to 8, and Rain Fix, XeSS frame generation and TrueKeys compatibility are passed on like Vodka does.
+- **Clancy gets everything its launcher passes.** XeSS frame generation, sizes outside the game's own list (2560x1600, your monitor's), anisotropy, AMD texture distance, SDL3 controllers, an older DLSS, native keyboard (TrueKeys) and pipeline wait are now passed like the Clancy 1.10 launcher does.
+
+### Changed
+- **The VIceMenu controller shortcut is now RB + d-pad down by default**: one of the few combinations that doesn't clash with the game. If you were on the old default (RB + d-pad left), you're moved to the new one once; a shortcut you picked yourself stays.
+
+### Added
+- **Compatible launch** (Settings > Play). Starts the game the way the port's own launcher would: no VIceMenu, mod menu, achievement pop-up or window moving, and no VIceStation-only variables (game settings passed as variables, the Radeon tuning copied from VIctory Bogdy 2.4.0). When the game closes on its own, VIceStation offers **Start in compatible mode** for the next try.
+- **VIceMenu: Music.** Shows the station playing in your vehicle and skips to the next song. Picking a specific song isn't possible yet: the game has no known function for it, and the page says so.
+- **VIceMenu: Spawner > Special Vehicles.** The unique gang hideout cars that are gone once sold (Gauntlet Hellfire, Zorrusso, Tempesta), spawned armoured (bulletproof tyres, strong body and axles). Each spawn uses the next of the model's factory looks, so the hideout one comes round. **Armor Vehicle You're In** does the same for any car.
+
 ## 3.4.0 (2026-12-18)
 
 ### Fixed

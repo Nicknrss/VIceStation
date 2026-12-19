@@ -288,6 +288,18 @@ export function SettingsPage() {
           <label className="check-row">
             <input
               type="checkbox"
+              checked={settings.compatLaunch}
+              onChange={(e) => void update({ compatLaunch: e.target.checked })}
+              data-testid="compat-launch"
+            />
+            <span>
+              <strong>{t("compatLaunch")}</strong>
+              <small>{t("compatLaunchHint")}</small>
+            </span>
+          </label>
+          <label className="check-row">
+            <input
+              type="checkbox"
               checked={settings.gameOnAppMonitor}
               onChange={(e) =>
                 void update({ gameOnAppMonitor: e.target.checked })

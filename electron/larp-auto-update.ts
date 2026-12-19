@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { InstallProgress, LarpAutoUpdateState, LarpVariant } from '../shared/types';
 import { compareVersions, coreVersion, pickFull } from '../shared/versions';
-import { inspectLarp } from './larp';
+import { inspectLarp, installedBuild } from './larp';
 import { installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
 import { log } from './logger';
@@ -88,7 +88,7 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
       set(deps, { status: 'waiting-game', version: pick.release.tag, message: null });
       return state;
     }
-    log('info', `Atualização automática do LARP: ${installed} → ${pick.release.tag} em ${s.larpDir}`);
+    log('info', `Atualização automática do ${installedBuild(s.larpDir).name}: ${installed} → ${pick.release.tag} em ${s.larpDir}`);
     set(deps, { status: 'installing', kind: 'update', version: pick.release.tag, message: null });
     const result = await installLarp({
       asset: pick.asset,
@@ -108,7 +108,7 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     }
     return state;
   } catch (error) {
-    log('error', 'Atualização automática do LARP falhou:', error);
+    log('error', `Atualização automática do ${installedBuild(deps.settings().larpDir).name} falhou:`, error);
     set(deps, { status: 'error', message: error instanceof Error ? error.message : String(error) });
     return state;
   } finally {
@@ -124,7 +124,7 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
  */
 export async function runCleanReinstall(deps: AutoUpdateDeps): Promise<LarpAutoUpdateState> {
   const s = deps.settings();
-  if (!s.larpDir || !fs.existsSync(path.join(s.larpDir, 'BUILD.txt'))) throw new Error(T('Nenhuma instalação do LARP City configurada.'));
+  if (!s.larpDir || !fs.existsSync(path.join(s.larpDir, 'BUILD.txt'))) throw new Error(T('Nenhuma instalação do {port} configurada.'));
   if (busy || isInstalling()) throw new Error(T('Já existe uma instalação em andamento.'));
   if (await deps.gameRunning()) throw new Error(T('Feche o jogo antes: os saves podem estar sendo gravados.'));
   const info = await inspectLarp(s.larpDir, deps.detectedVendor());
@@ -141,10 +141,11 @@ export async function runCleanReinstall(deps: AutoUpdateDeps): Promise<LarpAutoU
         .find(x => x.asset)
     : undefined;
   const pick = same?.asset ? { release: same.release, asset: same.asset } : pickFull(releases.releases, vendor, s.includePrereleases, port);
-  if (!pick) throw new Error(T('Nenhuma build FULL do LARP City para {v0} foi encontrada.', { v0: vendor }));
+  if (!pick) throw new Error(T('Nenhuma build FULL do {port} para {v0} foi encontrada.', { v0: vendor }));
   busy = true;
   const larpDir = s.larpDir;
-  log('info', `Reinstalação limpa do LARP (só saves): ${pick.release.tag} em ${larpDir}`);
+  const buildName = installedBuild(larpDir).name;
+  log('info', `Reinstalação limpa do ${buildName} (só saves): ${pick.release.tag} em ${larpDir}`);
   set(deps, { status: 'installing', kind: 'reinstall', version: pick.release.tag, message: null });
   void (async () => {
     try {
@@ -165,7 +166,7 @@ export async function runCleanReinstall(deps: AutoUpdateDeps): Promise<LarpAutoU
         set(deps, { status: 'error', message: result.message });
       }
     } catch (error) {
-      log('error', 'Reinstalação limpa do LARP falhou:', error);
+      log('error', `Reinstalação limpa do ${buildName} falhou:`, error);
       set(deps, { status: 'error', message: error instanceof Error ? error.message : String(error) });
     } finally {
       busy = false;

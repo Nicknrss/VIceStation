@@ -145,6 +145,10 @@ describe('VIctory Bogdy: pasta e abertura', () => {
     assert.equal(c.env.VICTORY_RESOLUTION_SOURCE, 'default');
     assert.deepEqual(c.args.slice(5, 7), ['--stream-budget', '2500']);
     assert.deepEqual([c.env.BOGDY_SUBRENDER_WORKERS, c.env.BOGDY_KEEP_QUAD], ['6', undefined]);
+    // Abertura compatível: sem os ajustes Radeon copiados da v2.4.0; o resto igual.
+    c = bogdyMod.bogdyCommand(dir, game, 'series-x', {}, { host: { ...HOST, vramGB: 8, ramGB: 16, logicalCores: 12 }, compat: true });
+    assert.deepEqual([c.env.BOGDY_CORE_THREADS, c.env.BOGDY_HOST_MAX_WAVE, c.env.BOGDY_SUBRENDER_WORKERS], [undefined, undefined, undefined]);
+    assert.equal(c.env.BOGDY_GAME_DIR, game);
   });
 
   test('escolhas de abertura: gravadas, validadas e aplicadas; as variáveis extras vencem', async () => {

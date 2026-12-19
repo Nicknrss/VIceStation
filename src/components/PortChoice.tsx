@@ -17,6 +17,7 @@ export function PortChoice({
   current,
   installed,
   loading,
+  offered,
   onChange,
 }: {
   picks: Record<LarpPort, PortPick>;
@@ -24,11 +25,13 @@ export function PortChoice({
   current: LarpPort;
   installed?: LarpPort | null;
   loading?: boolean;
+  /** Os ports a mostrar (useReleases): todos de uma vez, mesmo os que ainda estão sendo consultados. */
+  offered?: LarpPort[];
   onChange(port: LarpPort): void;
 }) {
   const { t, locale } = useApp();
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
-  const ports = PORT_ORDER.filter(p => p === 'larpcity' || picks[p] || p === current || p === installed);
+  const ports = PORT_ORDER.filter(p => p === 'larpcity' || picks[p] || p === current || p === installed || offered?.includes(p));
   return (
     <fieldset className="port-choice" data-testid="port-choice">
       <legend>{t('portChoiceTitle')}</legend>

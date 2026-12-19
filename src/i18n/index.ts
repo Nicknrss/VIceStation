@@ -6,11 +6,16 @@ export type { StringKey };
 
 export type TFunction = (key: StringKey, vars?: Record<string, string | number>) => string;
 
-export function createT(locale: Locale): TFunction {
+/**
+ * defaults: valores que valem em toda frase sem precisar passar em cada t(), como {port} (o nome da build
+ * instalada, ex.: "Vodka AMD") e {backups} (a pasta das cópias desse port). O que for passado em vars vence.
+ */
+export function createT(locale: Locale, defaults?: Record<string, string | number>): TFunction {
   const dict = dictionaries[locale];
   return (key, vars) => {
     let text = dict[key] ?? fallback[key] ?? key;
-    if (vars) for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
+    const all = defaults ? { ...defaults, ...vars } : vars;
+    if (all) for (const [k, v] of Object.entries(all)) text = text.replaceAll(`{${k}}`, String(v));
     return text;
   };
 }

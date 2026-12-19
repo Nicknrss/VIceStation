@@ -6375,10 +6375,10 @@ zn40y&kg~|xIz^Pj#y{fNflNShnF#{3SSAwvDZu<CQEY6m0F{}!G~EAx!L2<}OjWcc
 P00000NkvXXu0mjfz#VL9
 
 diff --git a/data/locales/de-DE.ini b/data/locales/de-DE.ini
-index 4d8b66d..4c96b82 100644
+index 4d8b66d..c22fe59 100644
 --- a/data/locales/de-DE.ini
 +++ b/data/locales/de-DE.ini
-@@ -12072,3 +12072,9 @@ text.8240D8E1BA5931DF=Alles fallen lassen
+@@ -12072,3 +12072,35 @@ text.8240D8E1BA5931DF=Alles fallen lassen
  text.2FE65AB6D8635072=Alles Schwebende fällt, sofort.
  text.83DA5C0FB42E770D=Tornado, Schwarzes Loch, Fahrzeugkanone, Superschlag, Bodenstampfer, Telekinese, Auto- und Passantenregen, Meteoritenschauer, Erdbeben und mehr: 24 Spielzeuge für die Welt um dich herum.
  text.C2E58910227A5AB4=Hotkeys zurückgesetzt: %s / %s / %s / %s / %s / %s
@@ -6388,11 +6388,37 @@ index 4d8b66d..4c96b82 100644
 +text.12E963166A39325B=Die Taste und die Controller-Tasten, die das Menü öffnen. Hier drücken, dann die neue Taste, oder eine Controller-Taste halten und eine andere drücken. Rechts: zurück auf automatisch. VIceStation nutzt dieselben Tasten in jedem Port.
 +text.AE804C97C4B4ECB7=Die Taste, die das Menü öffnet, Engine, Favoriten, Suche und Lizenzen.
 +text.68F55E85EDB784AA=Basiert auf dem Menü von ByBogdy
++# VIceMenu (VIceStation 3.5.0): Music and Special Vehicles
++text.9CA372A6096DDD54=Musik
++text.5A409CE76BF0ECC9=Spezialfahrzeuge
++text.49C07286781E1A19=Laufender Sender
++text.D551EE53EF1CF857=Der Radiosender des Fahrzeugs, in dem du sitzt.
++text.5405F115AD9299F7=Song überspringen
++text.DEEAEABB3859ED3D=Der aktuelle Sender spielt den nächsten Song.
++text.5F28767C47E98CF2=Steig zuerst in ein Fahrzeug mit eingeschaltetem Radio
++text.D95B4655CAB723B9=Diese Spielversion hat keine Funktion zum Überspringen von Songs
++text.70C1C00D5B2B0CA1=Nächster Song
++text.9343888884C1D860=Sender
++text.150A2DDB3CEFAF32=Wie viele Radiosender das Spiel freigeschaltet hat.
++text.CC7F888B9C6A9F98=Song auswählen
++text.3209AA2636067105=Noch nicht möglich: Das Spiel hat keine bekannte Funktion, mit der ein Plugin den Song eines Senders (oder den Sender selbst) wählt. Song überspringen funktioniert; diese Seite bekommt es, sobald das Radio des Spiels erforscht ist.
++text.C9497246268AD201=Radio aus
++text.AD87EA01B15856DE=Nicht in einem Fahrzeug
++text.1CD9A41A6D8CCCC0=Sender %d
++text.D2C2DB4EE8950C68=Das Auto aus dem Gang-Versteck, gepanzert: kugelsichere Reifen und verstärkte Karosserie. Jedes Spawnen nimmt den nächsten seiner %d Werkslooks, bis der aus dem Versteck dran ist.
++text.E1643ABA3DD73E87=Gauntlet Hellfire (gepanzert)
++text.5782E79EC2D42AE1=Zorrusso (gepanzert)
++text.39FF4A0321F497E5=Tempesta (gepanzert)
++text.1F772CDCD0A55140=Aktuelles Fahrzeug panzern
++text.D4FB85B341398ECA=Kugelsichere Reifen, verstärkte Karosserie und Achsen am Auto, in dem du sitzt, solange es existiert: für eins aus Fahrzeug-Spawner > Versionen oder jedes andere.
++text.A129DA6FEB07DB2D=Fahrzeug gepanzert
++text.5DDAD79400116277=Die Autos aus Gang-Verstecken, die nach dem Verkauf weg sind (Gauntlet Hellfire, Zorrusso, Tempesta), gepanzert; oder panzere das Auto, in dem du sitzt.
++text.686DEF95A5B23AF1=Der Sender in deinem Fahrzeug und Song überspringen.
 diff --git a/data/locales/en-US.ini b/data/locales/en-US.ini
-index a4e6779..48815f0 100644
+index a4e6779..599cf13 100644
 --- a/data/locales/en-US.ini
 +++ b/data/locales/en-US.ini
-@@ -18375,3 +18375,9 @@ text.20B788C958983A7E=Type part of a row's name: every page is searched.
+@@ -18375,3 +18375,35 @@ text.20B788C958983A7E=Type part of a row's name: every page is searched.
  text.B2C11C304EAF90B3=By ByBogdy: engine, favourites, search and licences.
  text.4CEFDB2696C704D6=By ByBogdy. Story mode only.
  text.AF91B9948B2A38FC=Neon Rosa Dark
@@ -6402,11 +6428,37 @@ index a4e6779..48815f0 100644
 +text.12E963166A39325B=The key and the pad buttons that open the menu. Press this, then the new key, or hold one pad button and press another. Right: back to automatic. VIceStation keeps the same buttons for every port.
 +text.AE804C97C4B4ECB7=The button that opens the menu, engine, favourites, search and licences.
 +text.68F55E85EDB784AA=Based on ByBogdy's menu
++# VIceMenu (VIceStation 3.5.0): Music and Special Vehicles
++text.9CA372A6096DDD54=Music
++text.5A409CE76BF0ECC9=Special Vehicles
++text.49C07286781E1A19=Station Playing
++text.D551EE53EF1CF857=The radio station of the vehicle you're in.
++text.5405F115AD9299F7=Skip Song
++text.DEEAEABB3859ED3D=The station you're on plays its next song.
++text.5F28767C47E98CF2=Get in a vehicle with the radio on first
++text.D95B4655CAB723B9=This game build doesn't have the native to skip songs
++text.70C1C00D5B2B0CA1=Next song
++text.9343888884C1D860=Stations
++text.150A2DDB3CEFAF32=How many radio stations the game has unlocked.
++text.CC7F888B9C6A9F98=Choose the Song
++text.3209AA2636067105=Not possible yet: the game has no known native to pick a station's song (or the station itself) for a plugin. Skip Song is the working route; this page gets it once the game's radio is mapped.
++text.C9497246268AD201=Radio off
++text.AD87EA01B15856DE=Not in a vehicle
++text.1CD9A41A6D8CCCC0=Station %d
++text.D2C2DB4EE8950C68=The gang hideout car, armoured: bulletproof tyres and a strong body. Each spawn uses the next of its %d factory looks, so the hideout one comes round.
++text.E1643ABA3DD73E87=Gauntlet Hellfire (Armored)
++text.5782E79EC2D42AE1=Zorrusso (Armored)
++text.39FF4A0321F497E5=Tempesta (Armored)
++text.1F772CDCD0A55140=Armor Vehicle You're In
++text.D4FB85B341398ECA=Bulletproof tyres, a strong body and strong axles on the car you're in, held while it exists: for one picked in Vehicle Spawner > Versions, or any other.
++text.A129DA6FEB07DB2D=Vehicle armored
++text.5DDAD79400116277=The gang hideout cars that are gone once sold (Gauntlet Hellfire, Zorrusso, Tempesta), armoured; or armour the car you're in.
++text.686DEF95A5B23AF1=The station playing in your vehicle and Skip Song.
 diff --git a/data/locales/es-MX.ini b/data/locales/es-MX.ini
-index 3cfaf6b..dcd3f26 100644
+index 3cfaf6b..78fa2fc 100644
 --- a/data/locales/es-MX.ini
 +++ b/data/locales/es-MX.ini
-@@ -12878,3 +12878,9 @@ text.DFC7FFEDA2507D90=Nadie a quien vestir
+@@ -12878,3 +12878,35 @@ text.DFC7FFEDA2507D90=Nadie a quien vestir
  text.35007363FA5C20EC=Este ViceHook.dll no puede recargar con una combinación del mando: reinstala Bogdy Menu
  text.23DA5A8C0DD52F1A=Este ViceHook.dll usa Insert para recargar los plugins: reinstala Bogdy Menu
  text.EDF355BEB3F25644=Los gatillos adaptativos y la barra de luz de tu mando de PlayStation están apagados: un SDL3.dll en la carpeta de la capa hace que lea los mandos por SDL. Borra ese SDL3.dll (ViceHook.log dice dónde está)
@@ -6416,11 +6468,37 @@ index 3cfaf6b..dcd3f26 100644
 +text.12E963166A39325B=La tecla y los botones del control que abren el menú. Presiona aquí y luego la nueva tecla, o mantén un botón del control y presiona otro. Derecha: vuelve a automático. VIceStation usa los mismos botones en todos los ports.
 +text.AE804C97C4B4ECB7=El botón que abre el menú, motor, favoritos, búsqueda y licencias.
 +text.68F55E85EDB784AA=Basado en el menú de ByBogdy
++# VIceMenu (VIceStation 3.5.0): Music and Special Vehicles
++text.9CA372A6096DDD54=Música
++text.5A409CE76BF0ECC9=Vehículos especiales
++text.49C07286781E1A19=Emisora sonando
++text.D551EE53EF1CF857=La emisora del vehículo en el que estás.
++text.5405F115AD9299F7=Saltar canción
++text.DEEAEABB3859ED3D=La emisora en la que estás pone la siguiente canción.
++text.5F28767C47E98CF2=Primero sube a un vehículo con la radio encendida
++text.D95B4655CAB723B9=Esta versión del juego no tiene la función para saltar canciones
++text.70C1C00D5B2B0CA1=Siguiente canción
++text.9343888884C1D860=Emisoras
++text.150A2DDB3CEFAF32=Cuántas emisoras ha desbloqueado el juego.
++text.CC7F888B9C6A9F98=Elegir la canción
++text.3209AA2636067105=Aún no es posible: el juego no tiene ninguna función conocida para que un plugin elija la canción de una emisora (ni la emisora). Saltar canción es la vía que funciona; esta página la tendrá cuando se mapee la radio del juego.
++text.C9497246268AD201=Radio apagada
++text.AD87EA01B15856DE=No estás en un vehículo
++text.1CD9A41A6D8CCCC0=Emisora %d
++text.D2C2DB4EE8950C68=El coche del escondite de la banda, blindado: neumáticos antibalas y carrocería reforzada. Cada vez que lo generas sale el siguiente de sus %d aspectos de fábrica, hasta llegar al del escondite.
++text.E1643ABA3DD73E87=Gauntlet Hellfire (blindado)
++text.5782E79EC2D42AE1=Zorrusso (blindado)
++text.39FF4A0321F497E5=Tempesta (blindado)
++text.1F772CDCD0A55140=Blindar el vehículo actual
++text.D4FB85B341398ECA=Neumáticos antibalas, carrocería y ejes reforzados en el coche en el que estás, mientras exista: para uno elegido en Generador de vehículos > Versiones, o cualquier otro.
++text.A129DA6FEB07DB2D=Vehículo blindado
++text.5DDAD79400116277=Los coches de los escondites de bandas que desaparecen al venderlos (Gauntlet Hellfire, Zorrusso, Tempesta), blindados; o blinda el coche en el que estás.
++text.686DEF95A5B23AF1=La emisora que suena en tu vehículo y Saltar canción.
 diff --git a/data/locales/fr-FR.ini b/data/locales/fr-FR.ini
-index 72f65a5..3e6992b 100644
+index 72f65a5..197f00f 100644
 --- a/data/locales/fr-FR.ini
 +++ b/data/locales/fr-FR.ini
-@@ -12317,3 +12317,9 @@ text.8240D8E1BA5931DF=Tout faire tomber
+@@ -12317,3 +12317,35 @@ text.8240D8E1BA5931DF=Tout faire tomber
  text.2FE65AB6D8635072=Tout ce qui flotte tombe, tout de suite.
  text.83DA5C0FB42E770D=Tornade, trou noir, Pistolet à véhicules, super coup de poing, frappe au sol, télékinésie, pluie de voitures et de piétons, pluie de météores, tremblement de terre et plus : 24 jouets pour le monde autour de vous.
  text.C2E58910227A5AB4=Raccourcis réinitialisés : %s / %s / %s / %s / %s / %s
@@ -6430,11 +6508,37 @@ index 72f65a5..3e6992b 100644
 +text.12E963166A39325B=La touche et les boutons de la manette qui ouvrent le menu. Appuyez ici puis sur la nouvelle touche, ou maintenez un bouton et appuyez sur un autre. Droite : retour à l’automatique. VIceStation garde les mêmes boutons dans tous les ports.
 +text.AE804C97C4B4ECB7=Le bouton qui ouvre le menu, moteur, favoris, recherche et licences.
 +text.68F55E85EDB784AA=D’après le menu de ByBogdy
++# VIceMenu (VIceStation 3.5.0): Music and Special Vehicles
++text.9CA372A6096DDD54=Musique
++text.5A409CE76BF0ECC9=Véhicules spéciaux
++text.49C07286781E1A19=Station en cours
++text.D551EE53EF1CF857=La station de radio du véhicule où vous êtes.
++text.5405F115AD9299F7=Passer la chanson
++text.DEEAEABB3859ED3D=La station écoutée passe à la chanson suivante.
++text.5F28767C47E98CF2=Montez d'abord dans un véhicule avec la radio allumée
++text.D95B4655CAB723B9=Cette version du jeu n'a pas la fonction pour passer les chansons
++text.70C1C00D5B2B0CA1=Chanson suivante
++text.9343888884C1D860=Stations
++text.150A2DDB3CEFAF32=Le nombre de stations de radio débloquées par le jeu.
++text.CC7F888B9C6A9F98=Choisir la chanson
++text.3209AA2636067105=Pas encore possible : le jeu n'a aucune fonction connue permettant à un plugin de choisir la chanson d'une station (ni la station). Passer la chanson est la voie qui marche ; cette page l'aura quand la radio du jeu sera cartographiée.
++text.C9497246268AD201=Radio éteinte
++text.AD87EA01B15856DE=Pas dans un véhicule
++text.1CD9A41A6D8CCCC0=Station %d
++text.D2C2DB4EE8950C68=La voiture de la planque du gang, blindée : pneus pare-balles et carrosserie renforcée. Chaque apparition prend le suivant de ses %d aspects d'usine, jusqu'à celui de la planque.
++text.E1643ABA3DD73E87=Gauntlet Hellfire (blindée)
++text.5782E79EC2D42AE1=Zorrusso (blindée)
++text.39FF4A0321F497E5=Tempesta (blindée)
++text.1F772CDCD0A55140=Blinder le véhicule actuel
++text.D4FB85B341398ECA=Pneus pare-balles, carrosserie et essieux renforcés sur la voiture où vous êtes, tant qu'elle existe : pour une choisie dans Apparition de véhicules > Versions, ou n'importe quelle autre.
++text.A129DA6FEB07DB2D=Véhicule blindé
++text.5DDAD79400116277=Les voitures des planques de gangs qui disparaissent une fois vendues (Gauntlet Hellfire, Zorrusso, Tempesta), blindées ; ou blindez la voiture où vous êtes.
++text.686DEF95A5B23AF1=La station écoutée dans votre véhicule et Passer la chanson.
 diff --git a/data/locales/pt-BR.ini b/data/locales/pt-BR.ini
-index 1a10889..a7dc63e 100644
+index 1a10889..57e8d1c 100644
 --- a/data/locales/pt-BR.ini
 +++ b/data/locales/pt-BR.ini
-@@ -12895,3 +12895,9 @@ text.8240D8E1BA5931DF=Derrubar tudo
+@@ -12895,3 +12895,35 @@ text.8240D8E1BA5931DF=Derrubar tudo
  text.2FE65AB6D8635072=Tudo o que flutua cai, agora.
  text.83DA5C0FB42E770D=Tornado, buraco negro, Canhão de veículos, super soco, pancada no chão, telecinese, chuva de carros e pedestres, chuva de meteoros, terremoto e mais: 24 brinquedos para o mundo ao seu redor.
  text.C2E58910227A5AB4=Teclas de atalho redefinidas: %s / %s / %s / %s / %s / %s
@@ -6444,11 +6548,37 @@ index 1a10889..a7dc63e 100644
 +text.12E963166A39325B=A tecla e os botões do controle que abrem o menu. Aperte aqui e depois a nova tecla, ou segure um botão do controle e aperte outro. Direita: volta ao automático. O VIceStation usa os mesmos botões em todos os ports.
 +text.AE804C97C4B4ECB7=O botão que abre o menu, motor, favoritos, busca e licenças.
 +text.68F55E85EDB784AA=Com base no menu do ByBogdy
++# VIceMenu (VIceStation 3.5.0): Music and Special Vehicles
++text.9CA372A6096DDD54=Música
++text.5A409CE76BF0ECC9=Veículos especiais
++text.49C07286781E1A19=Rádio tocando
++text.D551EE53EF1CF857=A rádio do veículo em que você está.
++text.5405F115AD9299F7=Pular música
++text.DEEAEABB3859ED3D=A rádio em que você está toca a próxima música.
++text.5F28767C47E98CF2=Entre num veículo com o rádio ligado primeiro
++text.D95B4655CAB723B9=Esta versão do jogo não tem a função para pular músicas
++text.70C1C00D5B2B0CA1=Próxima música
++text.9343888884C1D860=Rádios
++text.150A2DDB3CEFAF32=Quantas rádios o jogo já liberou.
++text.CC7F888B9C6A9F98=Escolher a música
++text.3209AA2636067105=Ainda não é possível: o jogo não tem nenhuma função conhecida para um plugin escolher a música de uma rádio (nem a própria rádio). Pular música é o caminho que funciona; esta página ganha a opção quando o rádio do jogo for mapeado.
++text.C9497246268AD201=Rádio desligado
++text.AD87EA01B15856DE=Fora de um veículo
++text.1CD9A41A6D8CCCC0=Rádio %d
++text.D2C2DB4EE8950C68=O carro do esconderijo da gangue, blindado: pneus à prova de bala e carroceria reforçada. Cada vez que você gera, vem o próximo dos %d visuais de fábrica dele, até chegar ao do esconderijo.
++text.E1643ABA3DD73E87=Gauntlet Hellfire (blindado)
++text.5782E79EC2D42AE1=Zorrusso (blindado)
++text.39FF4A0321F497E5=Tempesta (blindado)
++text.1F772CDCD0A55140=Blindar o veículo atual
++text.D4FB85B341398ECA=Pneus à prova de bala, carroceria e eixos reforçados no carro em que você está, mantidos enquanto ele existir: para um escolhido em Gerador de veículos > Versões, ou qualquer outro.
++text.A129DA6FEB07DB2D=Veículo blindado
++text.5DDAD79400116277=Os carros dos esconderijos de gangue que somem quando vendidos (Gauntlet Hellfire, Zorrusso, Tempesta), blindados; ou blinde o carro em que você está.
++text.686DEF95A5B23AF1=A rádio tocando no seu veículo e Pular música.
 diff --git a/data/locales/ru-RU.ini b/data/locales/ru-RU.ini
-index 9b129e8..bfcbfc3 100644
+index 9b129e8..ab8838c 100644
 --- a/data/locales/ru-RU.ini
 +++ b/data/locales/ru-RU.ini
-@@ -13094,3 +13094,9 @@ text.8240D8E1BA5931DF=Сбросить всё
+@@ -13094,3 +13094,35 @@ text.8240D8E1BA5931DF=Сбросить всё
  text.2FE65AB6D8635072=Всё парящее падает, сейчас.
  text.83DA5C0FB42E770D=Торнадо, чёрная дыра, пушка-автомёт, суперудар, удар о землю, телекинез, дождь из машин и прохожих, метеоритный дождь, землетрясение и многое другое: 24 игрушки для мира вокруг вас.
  text.C2E58910227A5AB4=Горячие клавиши сброшены: %s / %s / %s / %s / %s / %s
@@ -6458,11 +6588,37 @@ index 9b129e8..bfcbfc3 100644
 +text.12E963166A39325B=Клавиша и кнопки геймпада, открывающие меню. Нажмите здесь, затем новую клавишу, или удерживайте одну кнопку и нажмите другую. Вправо: вернуть автоматически. VIceStation использует те же кнопки во всех портах.
 +text.AE804C97C4B4ECB7=Кнопка открытия меню, движок, избранное, поиск и лицензии.
 +text.68F55E85EDB784AA=На основе меню ByBogdy
++# VIceMenu (VIceStation 3.5.0): Music and Special Vehicles
++text.9CA372A6096DDD54=Музыка
++text.5A409CE76BF0ECC9=Особые машины
++text.49C07286781E1A19=Текущая станция
++text.D551EE53EF1CF857=Радиостанция машины, в которой вы сидите.
++text.5405F115AD9299F7=Следующая песня
++text.DEEAEABB3859ED3D=Текущая станция включает следующую песню.
++text.5F28767C47E98CF2=Сначала сядьте в машину с включённым радио
++text.D95B4655CAB723B9=В этой версии игры нет функции для пропуска песен
++text.70C1C00D5B2B0CA1=Следующая песня
++text.9343888884C1D860=Станции
++text.150A2DDB3CEFAF32=Сколько радиостанций открыто в игре.
++text.CC7F888B9C6A9F98=Выбрать песню
++text.3209AA2636067105=Пока невозможно: в игре нет известной функции, чтобы плагин выбрал песню станции (или саму станцию). Работает «Следующая песня»; эта страница получит выбор, когда радио игры будет изучено.
++text.C9497246268AD201=Радио выключено
++text.AD87EA01B15856DE=Не в машине
++text.1CD9A41A6D8CCCC0=Станция %d
++text.D2C2DB4EE8950C68=Машина из убежища банды, бронированная: пуленепробиваемые шины и усиленный кузов. Каждый вызов берёт следующий из %d заводских вариантов, пока не попадётся тот, что из убежища.
++text.E1643ABA3DD73E87=Gauntlet Hellfire (бронированный)
++text.5782E79EC2D42AE1=Zorrusso (бронированный)
++text.39FF4A0321F497E5=Tempesta (бронированный)
++text.1F772CDCD0A55140=Бронировать текущую машину
++text.D4FB85B341398ECA=Пуленепробиваемые шины, усиленный кузов и мосты для машины, в которой вы сидите, пока она существует: для выбранной в Создании машин > Версии или любой другой.
++text.A129DA6FEB07DB2D=Машина бронирована
++text.5DDAD79400116277=Машины из убежищ банд, которые пропадают после продажи (Gauntlet Hellfire, Zorrusso, Tempesta), бронированные; или бронируйте машину, в которой сидите.
++text.686DEF95A5B23AF1=Станция в вашей машине и «Следующая песня».
 diff --git a/data/locales/tr-TR.ini b/data/locales/tr-TR.ini
-index 1584a30..de4cc28 100644
+index 1584a30..e1a47d0 100644
 --- a/data/locales/tr-TR.ini
 +++ b/data/locales/tr-TR.ini
-@@ -12368,3 +12368,9 @@ text.8240D8E1BA5931DF=Hepsini Düşür
+@@ -12368,3 +12368,35 @@ text.8240D8E1BA5931DF=Hepsini Düşür
  text.2FE65AB6D8635072=Süzülen her şey hemen düşer.
  text.83DA5C0FB42E770D=Hortum, Kara Delik, Araç Silahı, Süper Yumruk, Yer Darbesi, Telekinezi, Araba ve Yaya Yağmuru, Meteor Yağmuru, Deprem ve daha fazlası: etrafındaki dünya için 24 oyuncak.
  text.C2E58910227A5AB4=Kısayol tuşları sıfırlandı: %s / %s / %s / %s / %s / %s
@@ -6472,11 +6628,37 @@ index 1584a30..de4cc28 100644
 +text.12E963166A39325B=Menüyü açan tuş ve kol düğmeleri. Buna, sonra yeni tuşa basın ya da bir kol düğmesini basılı tutup başka birine basın. Sağ: otomatiğe dön. VIceStation tüm portlarda aynı düğmeleri kullanır.
 +text.AE804C97C4B4ECB7=Menüyü açan düğme, motor, favoriler, arama ve lisanslar.
 +text.68F55E85EDB784AA=ByBogdy menüsü temel alındı
++# VIceMenu (VIceStation 3.5.0): Music and Special Vehicles
++text.9CA372A6096DDD54=Müzik
++text.5A409CE76BF0ECC9=Özel araçlar
++text.49C07286781E1A19=Çalan istasyon
++text.D551EE53EF1CF857=İçinde olduğun aracın radyo istasyonu.
++text.5405F115AD9299F7=Şarkıyı geç
++text.DEEAEABB3859ED3D=Dinlediğin istasyon sonraki şarkıya geçer.
++text.5F28767C47E98CF2=Önce radyosu açık bir araca bin
++text.D95B4655CAB723B9=Bu oyun sürümünde şarkı geçme işlevi yok
++text.70C1C00D5B2B0CA1=Sonraki şarkı
++text.9343888884C1D860=İstasyonlar
++text.150A2DDB3CEFAF32=Oyunun açtığı radyo istasyonu sayısı.
++text.CC7F888B9C6A9F98=Şarkıyı seç
++text.3209AA2636067105=Henüz mümkün değil: oyunda bir eklentinin istasyonun şarkısını (ya da istasyonu) seçmesi için bilinen bir işlev yok. Şarkıyı geç çalışan yol; oyunun radyosu çözüldüğünde bu sayfaya eklenecek.
++text.C9497246268AD201=Radyo kapalı
++text.AD87EA01B15856DE=Araçta değil
++text.1CD9A41A6D8CCCC0=İstasyon %d
++text.D2C2DB4EE8950C68=Çete saklanma yerindeki araba, zırhlı: kurşun geçirmez lastikler ve güçlendirilmiş gövde. Her çağırmada %d fabrika görünümünden sıradaki gelir; saklanma yerindeki de sırası gelince çıkar.
++text.E1643ABA3DD73E87=Gauntlet Hellfire (zırhlı)
++text.5782E79EC2D42AE1=Zorrusso (zırhlı)
++text.39FF4A0321F497E5=Tempesta (zırhlı)
++text.1F772CDCD0A55140=Bindiğin aracı zırhla
++text.D4FB85B341398ECA=Bindiğin arabaya kurşun geçirmez lastikler, güçlendirilmiş gövde ve akslar; araç var olduğu sürece: Araç Çağırıcı > Sürümler'den seçilen ya da herhangi biri için.
++text.A129DA6FEB07DB2D=Araç zırhlandı
++text.5DDAD79400116277=Satılınca kaybolan çete saklanma yeri arabaları (Gauntlet Hellfire, Zorrusso, Tempesta), zırhlı; ya da bindiğin arabayı zırhla.
++text.686DEF95A5B23AF1=Aracında çalan istasyon ve Şarkıyı geç.
 diff --git a/data/locales/zh-CN.ini b/data/locales/zh-CN.ini
-index 6917bea..e783f60 100644
+index 6917bea..4fde88e 100644
 --- a/data/locales/zh-CN.ini
 +++ b/data/locales/zh-CN.ini
-@@ -14928,3 +14928,9 @@ text.8240D8E1BA5931DF=全部落下
+@@ -14928,3 +14928,35 @@ text.8240D8E1BA5931DF=全部落下
  text.2FE65AB6D8635072=所有漂浮的东西立即落下。
  text.83DA5C0FB42E770D=龙卷风、黑洞、载具枪、超级拳、地面重击、念力、汽车雨和行人雨、流星雨、地震等：为你周围的世界准备的 24 个玩具。
  text.C2E58910227A5AB4=快捷键已重置：%s / %s / %s / %s / %s / %s
@@ -6486,6 +6668,32 @@ index 6917bea..e783f60 100644
 +text.12E963166A39325B=打开菜单的按键和手柄按钮。先按此项，再按新按键；或按住一个手柄按钮再按另一个。右：恢复自动。VIceStation 在所有移植版中使用相同的按钮。
 +text.AE804C97C4B4ECB7=打开菜单的按钮、引擎、收藏、搜索和许可证。
 +text.68F55E85EDB784AA=基于 ByBogdy 的菜单
++# VIceMenu (VIceStation 3.5.0): Music and Special Vehicles
++text.9CA372A6096DDD54=音乐
++text.5A409CE76BF0ECC9=特殊载具
++text.49C07286781E1A19=正在播放的电台
++text.D551EE53EF1CF857=你所在载具的电台。
++text.5405F115AD9299F7=跳过歌曲
++text.DEEAEABB3859ED3D=当前电台播放下一首歌。
++text.5F28767C47E98CF2=请先进入开着电台的载具
++text.D95B4655CAB723B9=此游戏版本没有跳过歌曲的函数
++text.70C1C00D5B2B0CA1=下一首
++text.9343888884C1D860=电台数
++text.150A2DDB3CEFAF32=游戏已解锁的电台数量。
++text.CC7F888B9C6A9F98=选择歌曲
++text.3209AA2636067105=暂不支持：游戏中没有已知的函数可让插件选择电台的歌曲（或电台本身）。可用的是“跳过歌曲”；游戏电台研究清楚后此页会加入该功能。
++text.C9497246268AD201=电台已关闭
++text.AD87EA01B15856DE=不在载具中
++text.1CD9A41A6D8CCCC0=电台 %d
++text.D2C2DB4EE8950C68=帮派藏身处的那辆车，已装甲：防弹轮胎、加固车身。每次生成都会使用其 %d 种出厂外观中的下一种，总会轮到藏身处那一款。
++text.E1643ABA3DD73E87=Gauntlet Hellfire（装甲）
++text.5782E79EC2D42AE1=Zorrusso（装甲）
++text.39FF4A0321F497E5=Tempesta（装甲）
++text.1F772CDCD0A55140=装甲当前载具
++text.D4FB85B341398ECA=为你所在的车装上防弹轮胎、加固车身和车轴，车辆存在期间一直保持：适用于在载具生成器 > 版本中选的车或任何其他车。
++text.A129DA6FEB07DB2D=载具已装甲
++text.5DDAD79400116277=帮派藏身处那些卖掉就没了的车（Gauntlet Hellfire、Zorrusso、Tempesta），已装甲；或为你所在的车装甲。
++text.686DEF95A5B23AF1=你载具中正在播放的电台和跳过歌曲。
 diff --git a/data/locations.txt b/data/locations.txt
 index e057531..6be2258 100644
 --- a/data/locations.txt
@@ -6705,10 +6913,32 @@ index 58c1779..3a7be0f 100644
              marker = marker || contains(lo, n, kKeroseneInstanceMarker);
          }
 diff --git a/src/main.cpp b/src/main.cpp
-index 5b83f02..f4f58da 100644
+index 5b83f02..410be9c 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -155,7 +155,7 @@ void buildMenus() {
+@@ -107,9 +107,13 @@ void buildMenus() {
+     const int mission = world::buildMission();
+     const int addonsM = addons::buildMenu();
+     const int settingsM = settingsm::buildMenu();
++    const int musicM = vsx::buildMusic();
++    const int specialM = vsx::buildSpecialVehicles();
+     (void)locs;
+ 
+     ui::get(spawnerM)
++        .link("Special Vehicles", specialM, "The gang hideout cars that are gone once sold (Gauntlet Hellfire, Zorrusso, "
++              "Tempesta), armoured; or armour the car you're in.")
+         .link("Vehicle Spawner", vspawner, "Every vehicle in the game by category, police, coast guard, military and taxi versions, "
+               "no trackers, spawn inside, despawn previous, placement.")
+         .link("Ped Spawner", peds::spawnerMenu(), "Any ped in front of you: story characters, police, gangs, animals, by "
+@@ -139,6 +143,7 @@ void buildMenus() {
+             .link("Weapons", weaponsM, "Every weapon by name, loadouts, infinite ammo, explosive rounds and gun modes.")
+             .link("Vehicle", vehicleM, "Repair and flip, Auto Drive, Vehicle Modifications (paint, presets, a police siren, nitrous), performance, "
+                   "Grip, Vehicle Jump, fuel and keys, the speedometer.")
++            .link("Music", musicM, "The station playing in your vehicle and Skip Song.")
+             .link("Teleport", teleportM, "The waypoint, Undo Last Teleport, 1,400+ named places, your saved locations, coordinates.")
+             .link("Spawner", spawnerM, "Vehicles, peds and bodyguards, and anything by its hash.")
+             .link("World", worldM, "Time and weather, clear the area, freeze traffic, riot mode, traffic and peds, gravity, "
+@@ -155,7 +160,7 @@ void buildMenus() {
              .link("Mission", mission, "Force a mission fail.");
          if (addons::known() > 0)
              m.link("Addons", addonsM, "Pages added by other plugins that use Bogdy Menu's addon API.");
@@ -6717,7 +6947,7 @@ index 5b83f02..f4f58da 100644
          m.link("Settings", settingsM, "Appearance, language, hotkeys (keyboard and controller), "
                 "Remember Options, NEW tags, experimental options, turn everything off.");
      };
-@@ -241,6 +241,7 @@ void uiMain() {
+@@ -241,6 +246,7 @@ void uiMain() {
                  if (!ui::vhReload())
                      util::notify("This ViceHook.dll can't reload on a pad combo: reinstall Bogdy Menu");
              }
@@ -6725,7 +6955,15 @@ index 5b83f02..f4f58da 100644
              PERF("keybinds::tick", keybinds::tick(now));  // Key Bindings (0.11.0): after the menu, which had this frame's keys first
              PERF("bookmarks::tickHotkeys", bookmarks::tickHotkeys());
              PERF("models::validateSome", models::validateSome(40));
-@@ -305,10 +306,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
+@@ -255,6 +261,7 @@ void uiMain() {
+             PERF("updates::tick", updates::tick(now));
+             PERF("weapons::tick", weapons::tick(now));
+             PERF("vehicles::tick", vehicles::tick(now));
++            PERF("vsx::tick", vsx::tick(now));
+             PERF("wardrobe::tick", wardrobe::tick(now));
+             PERF("teleport::tick", teleport::tick(now));
+             PERF("speedometer::tick", speedometer::tick(now));
+@@ -305,10 +312,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
          g_module = module;
          DisableThreadLibraryCalls(module);
          if (!vicehook::ensure()) {
@@ -6739,10 +6977,24 @@ index 5b83f02..f4f58da 100644
          scriptRegister(module, jobs::workerMain);
          keyboardHandlerRegister(ui::onKeyboard);
 diff --git a/src/menu.h b/src/menu.h
-index 79ddc91..5de3eac 100644
+index 79ddc91..9f9337c 100644
 --- a/src/menu.h
 +++ b/src/menu.h
-@@ -566,6 +566,7 @@ namespace bodyguards {
+@@ -360,6 +360,13 @@ void toggle();
+ bool active();
+ void tick(double now);  // UI fiber, every frame: the hotkey, and stops it on arrival or when you take over
+ }  // namespace vautodrive
++// VIceMenu (VIceStation 3.5.0, vicestation_extras.cpp): the Music page (the station playing, Skip Song) and Special
++// Vehicles (the gang hideout cars, armoured). UI fiber.
++namespace vsx {
++int buildMusic();
++int buildSpecialVehicles();
++void tick(double now);
++}  // namespace vsx
+ namespace vehicles {
+ int buildSpawner();
+ int buildOptions();
+@@ -566,6 +573,7 @@ namespace bodyguards {
  inline bool isBodyguard(const Entity& e) { return isBodyguard(toHandle(e)); }
  }  // namespace bodyguards
  namespace settingsm {
@@ -7505,7 +7757,7 @@ z_j3|>KIpR;W^U(K{oq={8|B@9ryl!?%-&*9NkI1YYDI9~!Dya0<9JspK=Dzq1O-(H
 nesAVo#NhJoyD`|?+wuPZr4ec?owF2U00000NkvXXu0mjfMKh7c
 
 diff --git a/src/settings.cpp b/src/settings.cpp
-index 9dcbb49..4f39d21 100644
+index 9dcbb49..9446860 100644
 --- a/src/settings.cpp
 +++ b/src/settings.cpp
 @@ -246,6 +246,32 @@ bool hotkeyUsesPad(int combo, std::string* who) {
@@ -7548,7 +7800,7 @@ index 9dcbb49..4f39d21 100644
 -                         "# Pad combos (menu_pad, clean_pad, ...: two buttons held together): two of A B X Y LB RB LT RT LS RS\n"
 -                         "# View Menu Up Down Left Right, as RB+Left; none (menu_pad: auto, RB+Left). Not RB+Right (ViceMenu's).\n"
 +                         "# Pad combos (menu_pad, clean_pad, ...: two or three buttons held together) of A B X Y LB RB LT RT LS RS\n"
-+                         "# View Menu Up Down Left Right, as RB+Left; none (menu_pad: auto, RB+Left).\n"
++                         "# View Menu Up Down Left Right, as RB+Down; none (menu_pad: auto, RB+Down).\n"
                           "# Reload Plugins: its key is ViceHook's own (ViceHook.ini beside ViceHook.dll: [keys] reload_key=Insert, or\n"
                           "# none); reload_plugins_pad is Bogdy Menu's.\n"
                           "# Key Bindings: keybind.N=<[Ctrl+][Alt+][Shift+]key, or none>|<pad combo, or none>|<when: 0 always, 1 on\n"
@@ -7596,9 +7848,18 @@ index 0c81689..c1f30e2 100644
          bool ok = GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &a) && a.nFileSizeHigh == 0 && a.nFileSizeLow == size;
          if (!ok) {
 diff --git a/src/ui.cpp b/src/ui.cpp
-index 391f98b..658318b 100644
+index 391f98b..1158afd 100644
 --- a/src/ui.cpp
 +++ b/src/ui.cpp
+@@ -799,7 +799,7 @@ int g_swallowUp = 0;        // the captured key: its release is not a press for
+ WORD g_padNow = 0, g_padPrev = 0, g_padSwallow = 0;
+ WORD g_capFirst = 0;        // capturing: the first pad button held (a combo is it and the next one pressed)
+ bool g_capLone = false;     // capturing: a single button was pressed and let go (the row says to hold it)
+-constexpr WORD kMenuPadAuto = 0x0200 | 0x0004;  // RB + d-pad left
++constexpr WORD kMenuPadAuto = 0x0200 | 0x0002;  // VIceMenu (VIceStation 3.5.0): RB + d-pad down (was RB + d-pad left)
+ constexpr WORD kPadNav = 0x0001 | 0x0002 | 0x0004 | 0x0008 | 0x1000 | 0x2000;  // what the open menu moves with
+ }  // namespace
+ 
 @@ -835,6 +835,15 @@ static bool underBandaid() {
      }();
      return detected;
@@ -7711,3 +7972,161 @@ index c990f9f..1c84258 100644
          CreateDirectoryW(dir.c_str(), nullptr);
      }
      return dir;
+diff --git a/src/vicestation_extras.cpp b/src/vicestation_extras.cpp
+new file mode 100644
+index 0000000..7bbf8c8
+--- /dev/null
++++ b/src/vicestation_extras.cpp
+@@ -0,0 +1,152 @@
++// VIceMenu (VIceStation 3.5.0): two pages asked for by VIceStation's players.
++//
++// Music: the radio of the vehicle you're in. What the game lets a plugin do with its radio today (the ViceHook native
++// list for the game 1.0.2.1): read the station that is playing (GET_PLAYER_RADIO_STATION_INDEX, GET_RADIO_STATION_NAME),
++// count the stations (GET_NUM_UNLOCKED_RADIO_STATIONS) and skip to the next song (SKIP_RADIO_FORWARD). No native that
++// picks a station or a song is known in this build, so choosing the exact song is not offered: the page says so.
++//
++// Special Vehicles: the unique cars the game parks in gang hideouts, armoured, that are gone for good once sold
++// (Gauntlet Hellfire, Zorrusso, Tempesta). Each one is spawned as the Vehicle Spawner spawns (its rules), armoured by
++// the menu (bulletproof tyres, a strong body and axles, held while it exists), on the next of its model's own factory
++// presets each time: the hideout car is one of them, so spawning it again goes through every look. Armour Vehicle You're
++// In does the same for any car (the one found in Versions, for one).
++//
++// UI fiber (menu actions, tick); the spawn's callback runs on the worker fiber.
++#include "menu.h"
++
++#include <cstring>
++#include <vector>
++
++namespace vsx {
++namespace {
++constexpr uint64_t kStationIndex = 0x3F95236C1750883Bull;  // GET_PLAYER_RADIO_STATION_INDEX
++constexpr uint64_t kStationName = 0xFB9357464D7135EAull;   // GET_RADIO_STATION_NAME (a const char* in this build's scripts)
++constexpr uint64_t kStations = 0xAF1FE2180E9DF134ull;      // GET_NUM_UNLOCKED_RADIO_STATIONS
++constexpr uint64_t kSkip = 0x71D163DA92244226ull;          // SKIP_RADIO_FORWARD
++constexpr uint64_t kHasRadio = 0x0045375EEF69681Dull;      // DOES_PLAYER_VEH_HAVE_RADIO
++
++struct Special {
++    const char* model;
++    const char* label;
++};
++constexpr Special kSpecials[] = {
++    {"gauntlet4", "Gauntlet Hellfire (Armored)"},
++    {"zorrusso", "Zorrusso (Armored)"},
++    {"tempesta", "Tempesta (Armored)"},
++};
++
++std::vector<Vehicle> g_armored;  // what the menu armoured: held every second while it exists
++double g_next = 0;
++
++// The station's name as the game gives it: a pointer read inside SEH, so a build where the native returns something
++// else (a hash) shows a number instead of crashing the game.
++bool copyName(const char* p, char* out, size_t n) {
++    __try {
++        size_t i = 0;
++        for (; i + 1 < n && p[i]; ++i) out[i] = p[i];
++        out[i] = 0;
++        return true;
++    } __except (1) {
++        return false;
++    }
++}
++
++int stationIndex() {
++    if (!game::vehicle().valid() || !game::nativeOk(kStationIndex)) return -1;
++    if (game::nativeOk(kHasRadio) && !vh::invoke<BOOL>(kHasRadio)) return -1;
++    const int i = vh::invoke<int>(kStationIndex);
++    return i >= 0 && i < 254 ? i : -1;  // 255: the radio is off
++}
++
++std::string stationText() {
++    const int i = stationIndex();
++    if (i < 0) return game::vehicle().valid() ? i18n::tr("Radio off") : i18n::tr("Not in a vehicle");
++    if (game::nativeOk(kStationName)) {
++        const char* p = vh::invoke<const char*>(kStationName, i);
++        char buf[96] = {};
++        if (reinterpret_cast<uintptr_t>(p) > 0x10000 && copyName(p, buf, sizeof(buf))) {
++            bool ok = buf[0] != 0;
++            for (const char* c = buf; *c && ok; ++c) ok = static_cast<unsigned char>(*c) >= 0x20;
++            if (ok) return buf;
++        }
++    }
++    return util::fmt(i18n::tr("Station %d").c_str(), i + 1);
++}
++
++void armour(const Vehicle& v) {
++    if (!game::exists(v)) return;
++    VEHICLE::SET_VEHICLE_TYRES_CAN_BURST(v, FALSE);
++    VEHICLE::SET_VEHICLE_STRONG(v, TRUE);
++    VEHICLE::SET_VEHICLE_HAS_STRONG_AXLES(v, TRUE);
++    for (const Vehicle& x : g_armored)
++        if (x == v) return;
++    g_armored.push_back(v);
++}
++
++// The model's own kit presets, from data\vehicle_parts.txt (its first kit): the next one each spawn.
++std::string setupFor(const Special& s) {
++    const std::vector<vshop::Kit>& kits = vshop::kitsOf(s.model);
++    vpresets::Setup out;
++    out.name = s.label;
++    if (!kits.empty()) out.presets = kits[0].presets;
++    return out.presets.empty() ? std::string() : vpresets::encode(out);
++}
++}  // namespace
++
++int buildMusic() {
++    const int id = ui::create("Music", "vicestation_music");
++    ui::get(id)
++        .info("Station Playing", "The radio station of the vehicle you're in.", [] { return stationText(); })
++        .action("Skip Song", "The station you're on plays its next song.", [] {
++            if (stationIndex() < 0) return util::notify("Get in a vehicle with the radio on first");
++            if (!game::nativeOk(kSkip)) return util::notify("This game build doesn't have the native to skip songs");
++            vh::invoke<void>(kSkip);
++            util::notify("Next song");
++        })
++        .info("Stations", "How many radio stations the game has unlocked.", [] {
++            return game::nativeOk(kStations) ? util::fmt("%d", vh::invoke<int>(kStations)) : std::string("-");
++        })
++        .action("Choose the Song", "Not possible yet: the game has no known native to pick a station's song (or the station "
++                "itself) for a plugin. Skip Song is the working route; this page gets it once the game's radio is mapped.", {})
++        .na();
++    return id;
++}
++
++int buildSpecialVehicles() {
++    const int id = ui::create("Special Vehicles", "vicestation_special");
++    ui::get(id).rebuild = [](ui::Menu& m) {
++        for (const Special& s : kSpecials) {
++            const Special sp = s;
++            m.action(sp.label, util::fmt(i18n::tr("The gang hideout car, armoured: bulletproof tyres and a strong body. Each "
++                     "spawn uses the next of its %d factory looks, so the hideout one comes round.").c_str(),
++                     int(vshop::kitsOf(sp.model).empty() ? 0 : vshop::kitsOf(sp.model)[0].presets.size())),
++                     [sp] {
++                         const std::string setup = setupFor(sp);
++                         vehicles::spawnWith(util::modelKey(sp.model), i18n::tr(sp.label), setup, [](const Vehicle& v) { armour(v); });
++                     });
++        }
++        m.action("Armor Vehicle You're In", "Bulletproof tyres, a strong body and strong axles on the car you're in, held "
++                 "while it exists: for one picked in Vehicle Spawner > Versions, or any other.", [] {
++            const Vehicle v = game::vehicle();
++            if (!v.valid()) return util::notify("Get in a vehicle first");
++            armour(v);
++            util::notify("Vehicle armored");
++        });
++    };
++    return id;
++}
++
++void tick(double now) {
++    if (now < g_next) return;
++    g_next = now + 1.0;
++    for (size_t i = 0; i < g_armored.size();) {
++        const Vehicle v = g_armored[i];
++        if (!game::exists(v)) {
++            g_armored.erase(g_armored.begin() + long(i));
++            continue;
++        }
++        VEHICLE::SET_VEHICLE_TYRES_CAN_BURST(v, FALSE);  // a script can turn it back: held, as Indestructible does
++        ++i;
++    }
++}
++}  // namespace vsx

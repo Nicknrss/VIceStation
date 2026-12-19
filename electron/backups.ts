@@ -148,7 +148,7 @@ export interface CreateOptions {
 export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
   const tdir = titleDir(o.larpDir);
   const stats = treeStats(tdir);
-  if (!fs.existsSync(tdir) || stats.files === 0) throw new Error(T('Não há saves nesta instalação do LARP City para copiar.'));
+  if (!fs.existsSync(tdir) || stats.files === 0) throw new Error(T('Não há saves nesta instalação do {port} para copiar.'));
   const port = larpPaths(o.larpDir).port;
   const folder = portBackupDir(o.dir, port);
   await fsp.mkdir(folder, { recursive: true });

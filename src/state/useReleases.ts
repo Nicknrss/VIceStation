@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LarpPort, LarpRelease, LarpReleaseAsset, LarpReleasesResult } from '../../shared/types';
 import { canUseBogdy, canUseClancy, canUseVodka, canUseVodkaRdna, effectivePort } from '../../shared/gpu';
 import { newestPort, pickFull } from '../../shared/versions';
@@ -22,7 +22,9 @@ export function useReleases(installedPort?: LarpPort | null) {
   const refresh = useCallback(async (force = false) => {
     setLoading(true);
     try {
-      setData(await api.listLarpReleases(force));
+      const fresh = await api.listLarpReleases(force);
+      gotFresh.current = true;
+      setData(fresh);
     } catch (e) {
       setData({ releases: [], fetchedAt: null, fromCache: false, error: errorMessage(e) });
     } finally {
@@ -30,8 +32,20 @@ export function useReleases(installedPort?: LarpPort | null) {
     }
   }, []);
 
+  // A lista salva aparece na hora, com todos os ports; a consulta nova substitui quando chegar.
+  const gotFresh = useRef(false);
   useEffect(() => {
+    let alive = true;
+    void api
+      .cachedLarpReleases?.()
+      .then(cached => {
+        if (alive && cached && !gotFresh.current) setData(prev => prev ?? cached);
+      })
+      .catch(() => undefined);
     void refresh();
+    return () => {
+      alive = false;
+    };
   }, [refresh]);
 
   const gpus = settings.systemInfo?.gpuDetails;
@@ -51,10 +65,23 @@ export function useReleases(installedPort?: LarpPort | null) {
   const recommended = picks[port];
   // O Clancy e o VIctory Bogdy entram na escolha só com uma versão deles em mãos (ou já escolhido/instalado): a placa quase sempre
   // pode, e sem release não há o que oferecer.
-  const has = (p: 'clancy' | 'bogdy') => !!picks[p] || port === p || installedPort === p;
+  // Enquanto a primeira consulta não volta, eles já aparecem (com "Consultando..."), em vez de surgirem depois.
+  const pending = loading && !data;
+  const has = (p: 'clancy' | 'bogdy') => !!picks[p] || port === p || installedPort === p || pending;
   const multi = rtx || rdna || (clancy && has('clancy')) || (bogdy && has('bogdy'));
   const newest = multi ? newestPort(picks) : null;
-  return { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, clancy, bogdy, multi, newest };
+  /** Os ports que a tela mostra, todos de uma vez: os que rodam na placa, mais o escolhido e o instalado. */
+  const offered = (['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy'] as LarpPort[]).filter(
+    p =>
+      p === 'larpcity' ||
+      p === port ||
+      p === installedPort ||
+      (p === 'vodka' && rtx) ||
+      (p === 'vodka-rdna' && rdna) ||
+      (p === 'clancy' && clancy && has('clancy')) ||
+      (p === 'bogdy' && bogdy && has('bogdy')),
+  );
+  return { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, clancy, bogdy, multi, newest, offered };
 }
 
 export function formatBytes(bytes: number | null | undefined): string {

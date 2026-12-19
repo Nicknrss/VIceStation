@@ -121,7 +121,7 @@ describe('VODKA: pasta e abertura', () => {
     fs.writeFileSync(path.join(dir, 'streamline', 'sl.interposer.dll'), 'x');
     fs.mkdirSync(path.join(dir, 'mfg'));
     fs.writeFileSync(path.join(dir, 'mfg', 'MFGUnlocker.dll'), 'x');
-    const { exe, args, env } = vodkaMod.vodkaCommand(dir, game, 'series-s', { PATH: 'p', LARP_DATA_DIR: 'C:\\outro', LARP_PIPELINE_WORKERS: '4' });
+    const { exe, args, env } = vodkaMod.vodkaCommand(dir, game, 'series-s', { PATH: 'p', LARP_DATA_DIR: 'C:\\outro', LARP_PIPELINE_WORKERS: '4' }, true, [], { vendor: 'NVIDIA', name: 'NVIDIA GeForce RTX 3070' });
     assert.equal(exe, path.join(dir, 'vodka.exe'));
     assert.deepEqual(args, ['run', path.join(game, 'game_scarlett_master.exe'), '--execute', '--console', 'series-s', '--stream-budget', '2500', '--', '-skipToIIS']);
     assert.equal(env.LARP_GAME_DIR, game);
@@ -141,6 +141,62 @@ describe('VODKA: pasta e abertura', () => {
     assert.equal(x.env.LARP_FRAME_RATE, undefined);
     // "Pular a intro" desligado: sem -skipToIIS depois do --.
     assert.deepEqual(vodkaMod.vodkaCommand(dir, game, 'series-x', {}, false).args.slice(-1), ['--']);
+  });
+
+  test('DLSS como o launcher 0.8.1: MFG Unlocker só onde ele carrega, nunca com o INT8, nada de DLSS fora da NVIDIA', () => {
+    const dir = makeFakeVodka(tempDir('vodka-dlss'));
+    const game = tempDir('vodka-dlss-game');
+    fs.writeFileSync(path.join(game, 'game_scarlett_master.exe'), 'x');
+    fs.mkdirSync(path.join(dir, 'streamline'));
+    fs.writeFileSync(path.join(dir, 'streamline', 'sl.interposer.dll'), 'x');
+    fs.mkdirSync(path.join(dir, 'mfg'));
+    fs.writeFileSync(path.join(dir, 'mfg', 'MFGUnlocker.dll'), 'x');
+    const run = (name, vendor = 'NVIDIA', env = {}) => vodkaMod.vodkaCommand(dir, game, 'series-x', env, true, [], { vendor, name }).env;
+    assert.equal(vodkaMod.nvidiaArch('NVIDIA GeForce RTX 3070'), 'ampere');
+    assert.equal(vodkaMod.nvidiaArch('NVIDIA GeForce RTX 2060 SUPER'), 'turing');
+    assert.equal(vodkaMod.nvidiaArch('NVIDIA GeForce RTX 4070 Ti'), 'ada');
+    assert.equal(vodkaMod.nvidiaArch('NVIDIA GeForce RTX 5080'), 'blackwell');
+    // RTX 50: o Unlocker nunca entra (o launcher não carrega; era a diferença do VIceStation até a 3.4.0).
+    assert.equal(run('NVIDIA GeForce RTX 5080').LARP_MFG_UNLOCKER, undefined);
+    // RTX 40 sem geração de quadros DLSS acima de 2x: sem Unlocker; com 3x de DLSS no settings.ini, com.
+    assert.equal(run('NVIDIA GeForce RTX 4070').LARP_MFG_UNLOCKER, undefined);
+    assert.equal(run('NVIDIA GeForce RTX 4070', 'NVIDIA', { LARP_FRAME_GENERATION: '3x', LARP_FRAME_GENERATOR: 'dlss' }).LARP_MFG_UNLOCKER, path.join(dir, 'mfg', 'MFGUnlocker.dll'));
+    // XeSS escolhido: nada de plugin do DLSS, e o LARP_XESS_FG vai junto.
+    const xess = run('NVIDIA GeForce RTX 3070', 'NVIDIA', { LARP_FRAME_GENERATOR: 'xess', LARP_FRAME_GENERATION: '2x' });
+    assert.equal(xess.LARP_MFG_UNLOCKER, undefined);
+    assert.equal(xess.LARP_XESS_FG, '2');
+    // INT8 numa RTX 30: o proxy INT8 e a geração dele, sem o Unlocker.
+    const cfg = path.join(dir, 'launcher-config.json');
+    fs.writeFileSync(cfg, JSON.stringify({ launch: { dlssInt8: 'auto', dlssPreset: 'k' } }));
+    const int8 = run('NVIDIA GeForce RTX 3060');
+    assert.equal(int8.LARP_MFG_UNLOCKER, undefined);
+    assert.equal(int8.LARP_DLSS_INT8, 'auto');
+    assert.equal(int8.LARP_DLSS_INT8_FG, '1');
+    assert.equal(int8.LARP_DLSS_PRESET, 'k');
+    // Placa AMD: nada de DLSS, INT8 ou Unlocker, mesmo com eles salvos no launcher-config.
+    const amd = run('AMD Radeon RX 9070 XT', 'AMD');
+    for (const k of ['LARP_MFG_UNLOCKER', 'LARP_DLSS_INT8', 'LARP_DLSS_INT8_FG', 'LARP_DLSS_PRESET']) assert.equal(amd[k], undefined, k);
+    // Threads de sub-render: automático sem a variável; um valor fora da faixa vai para 5 a 8.
+    assert.equal(amd.LARP_SUBRENDER_WORKERS, undefined);
+    fs.writeFileSync(cfg, JSON.stringify({ launch: { subrenderWorkers: 3, rainFix: true } }));
+    const w = run('NVIDIA GeForce RTX 3070');
+    assert.equal(w.LARP_SUBRENDER_WORKERS, '5');
+    assert.equal(w.LARP_RAIN_FIX, '1');
+  });
+
+  test('abertura compatível: sem as variáveis dos Ajustes do jogo nem o options.ini do VIceStation', () => {
+    const dir = makeFakeVodka(tempDir('vodka-compat'));
+    const game = tempDir('vodka-compat-game');
+    fs.writeFileSync(path.join(game, 'game_scarlett_master.exe'), 'x');
+    fs.writeFileSync(path.join(dir, 'options.ini'), larpMod.VODKA_OPTIONS_INI.replace('frame_rate = default', 'frame_rate = 30').replace('stream_budget = default', 'stream_budget = 2500'));
+    const normal = vodkaMod.vodkaCommand(dir, game, 'series-x', {}, true, [], { vendor: 'NVIDIA', name: 'NVIDIA GeForce RTX 3070' });
+    const compat = vodkaMod.vodkaCommand(dir, game, 'series-x', {}, true, [], { vendor: 'NVIDIA', name: 'NVIDIA GeForce RTX 3070' }, true);
+    assert.equal(normal.env.LARP_FRAME_RATE, '30');
+    assert.equal(compat.env.LARP_FRAME_RATE, undefined);
+    assert.ok(normal.args.includes('--stream-budget'));
+    assert.ok(!compat.args.includes('--stream-budget'));
+    assert.equal(compat.env.LARP_GAME_DIR, game);
+    assert.equal(compat.env.LARP_DATA_DIR, path.join(dir, 'data'));
   });
 
   test('componentes: o get-runtimes.ps1 do pacote recebe a lista certa; launcher-config.json mantém as escolhas do usuário', async () => {

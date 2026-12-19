@@ -151,7 +151,7 @@ The built-in map is made from open data: the map image and landmarks from [GTADB
 **VIceMenu** is a menu for **story mode**: player, weapons, vehicles, world, time and weather, teleport, outfits and much more, the same in every port. It is on by default and gets in with the game.
 
 - **Open it in the game** with **F4** (**F2** on VIctory Bogdy), or with the controller.
-- **One controller shortcut for all ports.** Pick a combination on big cards (**RB + ←**, the default, **RB + →**, **LB + RB** or **L3 + R3**), or choose **Make my own** and press 2 or 3 buttons. With the game open it changes at once, and a change made inside the game comes back to VIceStation. Combinations that also open the port's own settings show a warning.
+- **One controller shortcut for all ports.** Pick a combination on big cards (**RB + ↓**, the default, **RB + ←**, **LB + RB** or **L3 + R3**), or choose **Make my own** and press 2 or 3 buttons. With the game open it changes at once, and a change made inside the game comes back to VIceStation. Combinations that also open the port's own settings show a warning.
 - **It never stops the game.** If the menu can't get in, the game opens without it and VIceStation says why.
 - **Your things stay.** On VIctory Bogdy it takes the place of the port's original menu and keeps your outfits and settings. Turning it off takes the plugin out and keeps what you saved.
 - **Classic menu.** The menu from earlier versions (Z-ROX) is folded away in the same tab, as a spare. The two never run together.

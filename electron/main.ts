@@ -9,11 +9,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, PORT_BACKUP_DIRS, portBuildName, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
-import { inspectLarp, larpPaths, readPlayLog, writeBogdyBuild, writeClancyBuild, writeOptions, writeVodkaBuild } from './larp';
+import { inspectLarp, installedBuild, larpPaths, readPlayLog, writeBogdyBuild, writeClancyBuild, writeOptions, writeVodkaBuild } from './larp';
 import { clancyComponents, clancyPatchToIni, installClancyRuntimes, readClancyLaunch, writeClancyIni } from './clancy';
 import { bogdyComponents, consoleFor, installBogdyRuntimes, readBogdyLaunch, finishBogdyInstall, writeBogdyLaunch, type BogdyHost } from './bogdy';
 import { installRuntimes, vodkaComponents } from './vodka';
@@ -49,7 +49,7 @@ function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
 }
 import { diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, removeForeignShaders, runHagsOn, runNvProfile, runPagefileManaged, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
-import { fetchReleases, PORT_PAGES } from './larp-releases';
+import { cachedReleases, fetchReleases, PORT_PAGES } from './larp-releases';
 import { approveAndRun, getAutoUpdateState, runAutoUpdate, runCleanReinstall, type AutoUpdateDeps } from './larp-auto-update';
 import * as larpBackups from './larp-backups';
 import { configureGameDir, getStatus, launch, onStatusChange, stopGame } from './launcher';
@@ -58,13 +58,19 @@ import { scanLarpLogs } from './log-scan';
 import { importLegacy, loadSettings, updateSettings } from './settings';
 import { detectSystem } from './system';
 
-import { setMainLocale, T } from './i18n';
+import { setMainDefaults, setMainLocale, T } from './i18n';
 import { readPlayStats, recordSession } from './play-stats';
 import { startDiscordPresence, type DiscordPresence } from './discord-presence';
 import { onReleaseLarpDir } from './larp-locks';
 import { ACHIEVEMENTS } from '../shared/achievements';
 import { matchLocale } from '../shared/locale';
 import { compareVersions, pickFull } from '../shared/versions';
+
+// {port} e {backups} das mensagens: a build da pasta configurada agora (ex.: "Vodka AMD", "LARP City NVIDIA").
+setMainDefaults(() => {
+  const b = installedBuild(loadSettings().larpDir);
+  return { port: b.name, backups: PORT_BACKUP_DIRS[b.port] };
+});
 const isDev = process.argv.includes('--dev');
 const DEV_URL = 'http://localhost:5173';
 
@@ -340,6 +346,7 @@ function registerIpc(): void {
     return info;
   };
 
+  handle('larp:releases-cached', () => cachedReleases(releasesCache()));
   handle('larp:releases', (_e, force: unknown) => {
     void force;
     return fetchReleases(releasesCache());
@@ -388,8 +395,8 @@ function registerIpc(): void {
     const switching = portSwitch || (!!currentVendor && currentVendor !== asset.variant);
     const targetDir = req.replaceCurrent && hasCurrent && !switching ? current : null;
     const migrateFrom = targetDir ?? (switching ? current : typeof req.migrateFrom === 'string' && path.isAbsolute(req.migrateFrom) ? req.migrateFrom : null);
-    if (portSwitch) log('info', `Troca de port: ${currentBuild?.port} → ${asset.port}, ao lado de ${current} (só os saves)`);
-    else if (switching) log('info', `Troca de build do LARP: ${currentVendor} → ${asset.variant}, ao lado de ${current}`);
+    if (portSwitch) log('info', `Troca de port: ${portBuildName(currentBuild?.port, currentBuild?.vendor)} → ${portBuildName(asset.port, asset.variant)}, ao lado de ${current} (só os saves)`);
+    else if (switching) log('info', `Troca de build: ${portBuildName('larpcity', currentVendor)} → ${portBuildName('larpcity', asset.variant)}, ao lado de ${current}`);
     // Port diferente da pasta de origem (instalação nova com "trazer saves"): só os saves servem.
     const fromOtherPort = !!migrateFrom && fs.existsSync(migrateFrom) && larpPaths(migrateFrom).port !== asset.port;
     const result = await installLarp({
@@ -410,7 +417,7 @@ function registerIpc(): void {
       const older = !!newest && compareVersions(newest.release.tag, release.tag) > 0;
       updateSettings({ larpDir: result.larpDir, larpHoldVersion: older ? release.tag : null, larpPort: asset.port });
       if (asset.port === 'bogdy') finishBogdyInstall(result.larpDir, s.gameExePath, bogdyHost());
-      if (older) log('info', `Versão anterior do LARP instalada a pedido (${release.tag}); atualizações paradas nela até o usuário liberar.`);
+      if (older) log('info', `Versão anterior do ${portBuildName(asset.port, asset.variant)} instalada a pedido (${release.tag}); atualizações paradas nela até o usuário liberar.`);
       if (larpUpdateDeps) void runAutoUpdate(larpUpdateDeps);
     }
     return result;
@@ -418,7 +425,7 @@ function registerIpc(): void {
   handle('larp:install-cancel', () => cancelInstall());
   handle('larp:release-hold', async () => {
     updateSettings({ larpHoldVersion: null });
-    log('info', 'Atualizações do LARP liberadas de novo.');
+    log('info', `Atualizações do ${installedBuild(loadSettings().larpDir).name} liberadas de novo.`);
     if (larpUpdateDeps) void runAutoUpdate(larpUpdateDeps);
     return loadSettings();
   });
@@ -429,9 +436,9 @@ function registerIpc(): void {
   handle('larp-backups:restore', (_e, id: unknown) =>
     result(async () => {
       const dir = loadSettings().larpDir;
-      if (!dir || !fs.existsSync(path.join(dir, 'BUILD.txt'))) throw new Error(T('Nenhuma instalação do LARP City configurada.'));
+      if (!dir || !fs.existsSync(path.join(dir, 'BUILD.txt'))) throw new Error(T('Nenhuma instalação do {port} configurada.'));
       if (isInstalling() || getAutoUpdateState().status === 'installing') throw new Error(T('Já existe uma instalação em andamento.'));
-      if ((await getStatus()).running) throw new Error(T('Feche o jogo antes de restaurar outra versão do LARP City.'));
+      if ((await getStatus()).running) throw new Error(T('Feche o jogo antes de restaurar outra versão do {port}.'));
       const r = await larpBackups.restoreBackup(dir, id);
       return r.version ?? '?';
     }),
@@ -481,7 +488,7 @@ function registerIpc(): void {
       }
     }
     info = withComponents(info);
-    log(info.ok ? 'info' : 'warn', 'Pasta do LARP inspecionada:', info.dir, info.build?.title ?? '(sem BUILD.txt)', 'integridade', info.integrity, info.problems);
+    log(info.ok ? 'info' : 'warn', `Pasta do ${portBuildName(info.build?.port, info.build?.vendor)} inspecionada:`, info.dir, info.build?.title ?? '(sem BUILD.txt)', 'integridade', info.integrity, info.problems);
     if (info.ok) updateSettings({ larpDir: info.dir, larpPort: info.build?.port ?? 'larpcity' });
     return info;
   });
@@ -491,7 +498,7 @@ function registerIpc(): void {
   });
   handle('larp:write-options', async (_e, patch: Partial<Record<LarpOptionKey, string>>) => {
     const dir = loadSettings().larpDir;
-    if (!dir) throw new Error(T('A pasta do LARP City não está configurada.'));
+    if (!dir) throw new Error(T('A pasta do {port} não está configurada.'));
     await writeOptions(dir, patch ?? {});
     log('info', 'options.ini atualizado:', patch);
     return inspectLarp(dir, gpuVendor());
@@ -504,7 +511,7 @@ function registerIpc(): void {
   /** Garante que game-dir.txt aponta para a pasta do executável escolhido; roda configure.ps1 se preciso. */
   async function ensureGameDir(force: boolean): Promise<LaunchResult> {
     const s = loadSettings();
-    if (!s.larpDir) return { ok: false, message: T('Selecione a pasta do LARP City em Meu jogo.') };
+    if (!s.larpDir) return { ok: false, message: T('Selecione a pasta do {port} em Meu jogo.') };
     if (!s.gameExePath || !fs.existsSync(s.gameExePath)) return { ok: false, message: T('O executável do jogo (Game_Scarlett_Master.exe) não foi encontrado. Selecione-o em Meu jogo.') };
     const gameDir = path.dirname(s.gameExePath);
     const info = await inspectLarp(s.larpDir, gpuVendor());
@@ -530,10 +537,13 @@ function registerIpc(): void {
       }
     }
   };
-  handle('game:launch', async (_e, opts: { ignoreVendorMismatch?: boolean } | undefined): Promise<LaunchResult> => {
+  handle('game:launch', async (_e, opts: { ignoreVendorMismatch?: boolean; compat?: boolean } | undefined): Promise<LaunchResult> => {
     const s = loadSettings();
-    if (!s.larpDir) return { ok: false, message: T('Selecione a pasta do LARP City em Meu jogo.') };
-    if (isInstalling()) return { ok: false, message: T('O LARP City está sendo atualizado. Espere terminar para jogar.') };
+    // Abertura compatível (opção em Configurações, ou só desta vez depois de o jogo fechar sozinho): como o
+    // launcher do próprio port abriria, sem os extras do VIceStation.
+    const compat = opts?.compat === true || s.compatLaunch;
+    if (!s.larpDir) return { ok: false, message: T('Selecione a pasta do {port} em Meu jogo.') };
+    if (isInstalling()) return { ok: false, message: T('O {port} está sendo atualizado. Espere terminar para jogar.') };
     const info = await inspectLarp(s.larpDir, gpuVendor());
     if (!info.ok) return { ok: false, message: info.problems.join(' ') };
     const vendor = gpuVendor();
@@ -589,13 +599,19 @@ function registerIpc(): void {
       log('warn', 'Varredura de conquistas antes de jogar falhou:', error);
     }
     // VIceMenu na pasta de mods do port, com o atalho e o idioma do VIceStation. Se falhar, o jogo abre sem ele.
-    const menuNote = (await getStatus()).running ? '' : installViceMenu(info.dir);
-    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost() });
+    // Na abertura compatível o VIceMenu sai da pasta de mods (volta na próxima abertura normal).
+    let menuNote = '';
+    if (!(await getStatus()).running) {
+      if (compat) {
+        viceMenuLast = prepareViceMenu({ larpDir: info.dir, source: process.env.VICE_STATION_VICEMENU_DIR || resourceDir('vicemenu'), enabled: false, pad: s.viceMenuPad, locale: s.language });
+      } else menuNote = installViceMenu(info.dir);
+    }
+    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost(), gpu: (g => ({ vendor: g?.vendor ?? null, name: g?.name ?? null }))(primaryGpu(s.systemInfo?.gpuDetails)), compat });
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok) openMapForGame(mapDeps);
-    if (result.ok) startModMenuForGame(info.build?.port);
-    if (result.ok && s.achievementOverlay) achievementOverlay.prepare(gameDisplay);
-    if (result.ok && placement) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: [path.basename(larpPaths(info.dir).larpExe)] });
+    if (result.ok && !compat) startModMenuForGame(info.build?.port);
+    if (result.ok && s.achievementOverlay && !compat) achievementOverlay.prepare(gameDisplay);
+    if (result.ok && placement && !compat) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: [path.basename(larpPaths(info.dir).larpExe)] });
     const notes = backupNote + editionsNote + menuNote;
     return notes && result.ok ? { ...result, message: result.message + notes } : result;
   });
@@ -610,7 +626,7 @@ function registerIpc(): void {
   };
   const larpContext = async () => {
     const s = loadSettings();
-    if (!s.larpDir) throw new Error(T('Configure a pasta do LARP City em Meu jogo.'));
+    if (!s.larpDir) throw new Error(T('Configure a pasta do {port} em Meu jogo.'));
     const info = await inspectLarp(s.larpDir, gpuVendor());
     return { dir: info.dir, version: info.build?.version ?? null };
   };
@@ -784,7 +800,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const s = loadSettings();
-      if (!s.larpDir) throw new Error(T('A pasta do LARP City não está configurada.'));
+      if (!s.larpDir) throw new Error(T('A pasta do {port} não está configurada.'));
       const port = larpPaths(s.larpDir).port;
       if (port === 'clancy') {
         const notes = await installClancyRuntimes(s.larpDir, hasNvidia());
@@ -799,7 +815,7 @@ function registerIpc(): void {
   // ---------- Pacotes de edição do Xbox (Ultimate/Vintage comprados, habilitados no PC) ----------
   const editionsResult = async (fn: (dir: string) => Promise<EditionsState>): Promise<EditionsResult> => {
     const s = loadSettings();
-    if (!s.larpDir) throw new Error(T('A pasta do LARP City não está configurada.'));
+    if (!s.larpDir) throw new Error(T('A pasta do {port} não está configurada.'));
     const ctx = await larpContext();
     const state = await fn(ctx.dir);
     return { state, settings: loadSettings() };
@@ -923,7 +939,7 @@ function registerIpc(): void {
   handle('transfer:export-settings', event =>
     result(async () => {
       const ctx = await larpContext();
-      const dest = await pickSave(event, T('Exportar configurações do LARP City'), SETTINGS_EXPORT_NAME, { name: T('Configurações do LARP (.ini)'), extensions: ['ini'] });
+      const dest = await pickSave(event, T('Exportar configurações do {port}'), SETTINGS_EXPORT_NAME, { name: T('Configurações do {port} (.ini)'), extensions: ['ini'] });
       if (!dest) return null;
       await exportSettingsTo(ctx.dir, dest);
       return dest;
@@ -933,7 +949,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
-      const file = await pickOpen(event, T('Importar configurações do LARP City'), ['openFile'], [{ name: T('Configurações do LARP (.ini)'), extensions: ['ini', 'txt'] }]);
+      const file = await pickOpen(event, T('Importar configurações do {port}'), ['openFile'], [{ name: T('Configurações do {port} (.ini)'), extensions: ['ini', 'txt'] }]);
       if (!file) return null;
       return importSettingsFrom(ctx.dir, file);
     }),
@@ -942,7 +958,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
-      const dest = await pickSave(event, T('Exportar saves do LARP City'), `LARP-saves-${stamp()}.zip`, { name: 'Saves (.zip)', extensions: ['zip'] });
+      const dest = await pickSave(event, T('Exportar saves do {port}'), `LARP-saves-${stamp()}.zip`, { name: 'Saves (.zip)', extensions: ['zip'] });
       if (!dest) return null;
       await exportSaves(ctx.dir, dest);
       return dest;
@@ -1188,7 +1204,7 @@ function registerIpc(): void {
         case 'reinstall-larp': {
           if (!larpUpdateDeps) throw new Error(T('Ação desconhecida.'));
           const st = await runCleanReinstall(larpUpdateDeps);
-          return T('Reinstalação do LARP City {v0} iniciada. O andamento aparece no topo da página e em Atualizações.', { v0: st.version ?? '' });
+          return T('Reinstalação do {port} {v0} iniciada. O andamento aparece no topo da página e em Atualizações.', { v0: st.version ?? '' });
         }
         case 'disable-modmenu-autostart':
           updateSettings({ modMenuAutoStart: false, viceMenu: false });
@@ -1361,7 +1377,7 @@ if (!app.requestSingleInstanceLock()) {
       },
       onState: s => {
         mainWindow?.webContents.send('larp:auto-update', s);
-        if (s.status === 'available' && s.version) notifyUpdate(`larp:${s.version}`, T('Nova atualização do LARP City encontrada'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: s.version }));
+        if (s.status === 'available' && s.version) notifyUpdate(`larp:${s.version}`, T('Nova atualização do {port} encontrada'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: s.version }));
       },
       onProgress: p => mainWindow?.webContents.send('larp:install-progress', p),
     };
@@ -1469,7 +1485,7 @@ if (!app.requestSingleInstanceLock()) {
     if (loadSettings().autoCheckAppUpdates) setTimeout(() => void checkForUpdate(), 6000);
     startLarpAutoUpdate();
     // Cópias do LARP vencidas (mais de 30 dias) ou além das 2 mais novas.
-    void larpBackups.pruneBackups(loadSettings().larpDir).catch(error => log('warn', 'Limpeza das cópias do LARP falhou:', error));
+    void larpBackups.pruneBackups(loadSettings().larpDir).catch(error => log('warn', `Limpeza das cópias do ${installedBuild(loadSettings().larpDir).name} falhou:`, error));
     // O que o jogo reportou desde a última vez que o VIceStation esteve aberto.
     setTimeout(() => achievementWatch?.scanNow(), 3000);
     app.on('activate', () => {

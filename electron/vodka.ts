@@ -188,9 +188,84 @@ function gameExeIn(gameDir: string): string {
   return path.join(gameDir, GAME_EXE);
 }
 
+/** Arquitetura de uma placa NVIDIA pelo nome, como hardware::adapter_family do launcher do VODKA. */
+export function nvidiaArch(name: string | null | undefined): 'turing' | 'ampere' | 'ada' | 'blackwell' | 'unknown' {
+  const lower = (name ?? '').toLowerCase();
+  if (lower.includes('rtx')) {
+    for (const word of lower.split(/\s+/)) {
+      if (word === 'blackwell') return 'blackwell';
+      if (word === 'ada') return 'ada';
+      if (word === 'quadro') return 'turing';
+    }
+  }
+  const compact = lower.replace(/ /g, '');
+  for (const [model, arch] of [['titanrtx', 'turing'], ['rtxa', 'ampere'], ['rtx2050', 'ampere'], ['rtx20', 'turing'], ['gtx16', 'turing'], ['rtx30', 'ampere'], ['rtx40', 'ada'], ['rtx50', 'blackwell']] as const)
+    if (compact.includes(model)) return arch;
+  return 'unknown';
+}
+
+export type VodkaDlssRuntime = 'none' | 'int8' | 'unlocker';
+
+/**
+ * O que a geração de quadros DLSS precisa carregado antes do jogo criar o dispositivo: dlss_fg_runtime e
+ * FrameGenChoice do launcher 0.8.1 (process/runtimes.rs). `saved` é o settings.ini; `env`, o ambiente do jogador.
+ */
+export function vodkaDlssPlan(o: {
+  nvidia: boolean;
+  arch: string | null;
+  streamline: boolean;
+  dlssInt8: string;
+  useMfgUnlocker: boolean;
+  env: NodeJS.ProcessEnv;
+  saved: Record<string, string>;
+}): { runtime: VodkaDlssRuntime; xess: number | null } {
+  const envOf = (key: string) => {
+    const hit = Object.entries(o.env).find(([k]) => k.toUpperCase() === key);
+    const text = hit?.[1]?.trim().toLowerCase();
+    return text ? text : undefined;
+  };
+  const genEnv = envOf('LARP_FRAME_GENERATOR');
+  const generator = (genEnv === '1' || genEnv === 'dlss' ? 'dlss' : genEnv === '2' || genEnv === 'fsr' ? 'fsr' : genEnv === 'xess' ? 'xess' : undefined) ?? o.saved.frame_generator ?? 'default';
+  const mulEnv = envOf('LARP_FRAME_GENERATION');
+  const multiplier =
+    (mulEnv === '0' || mulEnv === 'off' ? 'off' : mulEnv === '1' || mulEnv === '2' || mulEnv === '2x' ? '2x' : mulEnv === '3' || mulEnv === '3x' ? '3x' : mulEnv === '4' || mulEnv === '4x' ? '4x' : undefined) ??
+    o.saved.frame_generation ??
+    'off';
+  const rate = (text: string) => {
+    const n = Number.parseInt(text.replace(/x$/, ''), 10);
+    return n >= 2 && n <= 4 ? n : null;
+  };
+  const xessEnv = envOf('LARP_XESS_FG');
+  const xess = xessEnv !== undefined ? rate(xessEnv) : generator === 'xess' ? rate(multiplier) : null;
+  const startsDlss = xess == null && ['2x', '3x', '4x'].includes(multiplier) && (generator === 'default' || generator === 'dlss');
+  const neural = o.saved.neural_rendering === 'on';
+  const int8 = o.dlssInt8 !== 'off';
+  if (!o.nvidia || !o.streamline || xess != null || !(int8 || o.useMfgUnlocker)) return { runtime: 'none', xess };
+  const old = o.arch === 'turing' || o.arch === 'ampere';
+  if (old && int8) return { runtime: 'int8', xess };
+  if (old && o.useMfgUnlocker && (startsDlss || !neural)) return { runtime: 'unlocker', xess };
+  if (o.arch === 'ada' && o.useMfgUnlocker && startsDlss && multiplier !== '2x') return { runtime: 'unlocker', xess };
+  return { runtime: 'none', xess };
+}
+
+/** O TrueKeys está instalado de verdade: o truekeys.ini e o loader do FidelityFX trocado (diferente do original guardado). */
+function truekeysInstalled(gameDir: string): boolean {
+  try {
+    if (!fs.statSync(path.join(gameDir, 'truekeys.ini')).isFile()) return false;
+    const a = path.join(gameDir, 'amd_fidelityfx_loader_xbox_original.dll');
+    const b = path.join(gameDir, 'amd_fidelityfx_loader_xbox.dll');
+    const sa = fs.statSync(a);
+    const sb = fs.statSync(b);
+    if (!sa.size || !sb.size) return false;
+    return sa.size !== sb.size || !fs.readFileSync(a).equals(fs.readFileSync(b));
+  } catch {
+    return false;
+  }
+}
+
 /** Variáveis LARP_* que o launcher do VODKA controla (MANAGED_LARP_ENV_KEYS dele + as do catálogo): as do sistema são tiradas, como ele faz. */
 const MANAGED = new Set([
-  'LARP_LOG', 'LARP_GAME_DIR', 'LARP_CACHE_DIR', 'LARP_SHADER_REPLACE', 'LARP_DATA_DIR', 'LARP_DLSS_PATH', 'LARP_FSR_PATH', 'LARP_XESS_PATH', 'LARP_STREAMLINE_DIR', 'LARP_MNK_BINDINGS', 'LARP_PROMPTS', 'LARP_OVERLAY_THEME', 'LARP_XESS_FG', 'LARP_MFG_UNLOCKER', 'LARP_DLSS_PRESET', 'LARP_DLSS_INT8', 'LARP_DLSS_INT8_DIR', 'LARP_OWNED', 'LARP_RT', 'LARP_SUBRENDER_WORKERS', 'LARP_LAZY_PIPELINES', 'LARP_PERF_OVERLAY', 'LARP_HIDE_PIPELINE_BANNER', 'LARP_GAME_LANGUAGE', 'LARP_ULTRAWIDE', 'LARP_MODS_DIR', 'LARP_NO_TEARING', 'LARP_VSYNC', 'LARP_ASYNC_COMPUTE', 'LARP_WEATHER_FIX', 'LARP_DS_TRIGGERS', 'LARP_DS_HAPTICS', 'LARP_DS_TRIGGER_STRENGTH', 'LARP_DS_LIGHTBAR', 'LARP_MIP_BIAS', 'LARP_KEPT_MIPS_MB', 'LARP_DSTORAGE_CACHE_GB',
+  'LARP_LOG', 'LARP_GAME_DIR', 'LARP_CACHE_DIR', 'LARP_SHADER_REPLACE', 'LARP_DATA_DIR', 'LARP_DLSS_PATH', 'LARP_FSR_PATH', 'LARP_XESS_PATH', 'LARP_STREAMLINE_DIR', 'LARP_MNK_BINDINGS', 'LARP_PROMPTS', 'LARP_OVERLAY_THEME', 'LARP_XESS_FG', 'LARP_MFG_UNLOCKER', 'LARP_DLSS_PRESET', 'LARP_DLSS_INT8', 'LARP_DLSS_INT8_DIR', 'LARP_OWNED', 'LARP_RT', 'LARP_SUBRENDER_WORKERS', 'LARP_LAZY_PIPELINES', 'LARP_PERF_OVERLAY', 'LARP_HIDE_PIPELINE_BANNER', 'LARP_GAME_LANGUAGE', 'LARP_ULTRAWIDE', 'LARP_MODS_DIR', 'LARP_NO_TEARING', 'LARP_VSYNC', 'LARP_ASYNC_COMPUTE', 'LARP_WEATHER_FIX', 'LARP_RAIN_FIX', 'LARP_DLSS_INT8_FG', 'LARP_DS_TRIGGERS', 'LARP_DS_HAPTICS', 'LARP_DS_TRIGGER_STRENGTH', 'LARP_DS_LIGHTBAR', 'LARP_MIP_BIAS', 'LARP_KEPT_MIPS_MB', 'LARP_DSTORAGE_CACHE_GB',
   ...[...settingsFor('larpcity'), ...settingsFor('vodka'), ...settingsFor('vodka-rdna')].flatMap(d => (d.env ? [d.env.toUpperCase()] : [])),
 ]);
 
@@ -202,6 +277,9 @@ export function vodkaCommand(
   env: NodeJS.ProcessEnv = process.env,
   skipIntro = true,
   ownedIds: string[] = [],
+  gpu: { vendor?: string | null; name?: string | null } = {},
+  /** Abertura compatível: só o que o vodka-launcher.exe passaria, sem as variáveis dos Ajustes nem o options.ini do VIceStation. */
+  compat = false,
 ): { exe: string; args: string[]; env: NodeJS.ProcessEnv } {
   const p = larpPaths(dir);
   const out: NodeJS.ProcessEnv = {};
@@ -221,12 +299,8 @@ export function vodkaCommand(
     LARP_FSR_PATH: path.join(dir, 'fsr'),
     LARP_XESS_PATH: path.join(dir, 'xess'),
   });
-  if (fs.existsSync(path.join(dir, 'streamline', 'sl.interposer.dll'))) {
-    out.LARP_STREAMLINE_DIR = path.join(dir, 'streamline');
-    // Geração de quadros DLSS nas RTX 20/30/40 (o launcher do VODKA liga por padrão quando há Streamline).
-    const mfg = path.join(dir, 'mfg', 'MFGUnlocker.dll');
-    if (fs.existsSync(mfg)) out.LARP_MFG_UNLOCKER = mfg;
-  }
+  const streamline = fs.existsSync(path.join(dir, 'streamline', 'sl.interposer.dll'));
+  if (streamline) out.LARP_STREAMLINE_DIR = path.join(dir, 'streamline');
   // Teclado e mouse: o bindings.ini da pasta do jogo, como o launcher do VODKA (se existir).
   // Os ícones dos botões (Prompts) moram na linha Prompts desse arquivo; a variável garante o
   // mesmo valor mesmo se o ambiente do sistema trouxer um LARP_PROMPTS velho (ela é removida acima).
@@ -246,17 +320,42 @@ export function vodkaCommand(
   } catch {
     /* sem settings.ini: valem os padrões do jogo */
   }
-  for (const def of settingsFor(p.port)) {
-    const v = def.env ? gameValues[def.key] : undefined;
-    if (def.env && v && v !== 'default') out[def.env] = v;
+  // Na abertura compatível o jogo lê o settings.ini sozinho, como pelo launcher do VODKA (as linhas do F10 não
+  // ficam presas pela variável).
+  if (!compat) {
+    for (const def of settingsFor(p.port)) {
+      const v = def.env ? gameValues[def.key] : undefined;
+      if (def.env && v && v !== 'default') out[def.env] = v;
+    }
+    if (gameValues.sync_interval === '1') out.LARP_VSYNC = '1';
   }
-  if (gameValues.sync_interval === '1') out.LARP_VSYNC = '1';
   // Opções de abertura do launcher (launcher-config.json › launch): o VIceStation as assume e
   // aplica as mesmas variáveis/argumentos que o vodka-launcher.exe passaria (prepare_command dele).
   const launch = readLaunchOptions(dir);
   if (launch.shaderReplace && fs.existsSync(launch.shaderReplace)) out.LARP_SHADER_REPLACE = launch.shaderReplace;
-  if (launch.dlssPreset && launch.dlssPreset !== 'default') out.LARP_DLSS_PRESET = launch.dlssPreset;
-  if (launch.dlssInt8 && launch.dlssInt8 !== 'off') {
+  // DLSS, como o launcher 0.8.1 (process/runtimes.rs e plan.rs): fora da NVIDIA nada de DLSS; o MFG Unlocker só
+  // na arquitetura e na geração de quadros em que o launcher o carrega (nunca numa RTX 50); o INT8 e o Unlocker
+  // nunca juntos (os dois interceptam o NGX). Até a 3.4.0 o VIceStation carregava o Unlocker em qualquer RTX
+  // sempre que o arquivo existia, e foi a diferença mais provável dos fechamentos relatados só pelo VIceStation.
+  const nvidia = gpu.vendor ? /nvidia/i.test(gpu.vendor) : p.port === 'vodka';
+  const dlss = vodkaDlssPlan({
+    nvidia,
+    arch: nvidia ? nvidiaArch(gpu.name) : null,
+    streamline,
+    dlssInt8: nvidia ? launch.dlssInt8 : 'off',
+    useMfgUnlocker: nvidia && launch.useMfgUnlocker,
+    env,
+    saved: gameValues,
+  });
+  if (nvidia && launch.dlssPreset && launch.dlssPreset !== 'default') out.LARP_DLSS_PRESET = launch.dlssPreset;
+  if (dlss.xess != null) out.LARP_XESS_FG = String(dlss.xess);
+  const mfgFile =
+    dlss.runtime === 'unlocker'
+      ? [launch.mfgUnlocker, path.join(dir, 'mfg', 'MFGUnlocker.dll'), path.join(gameDir, 'bin', 'mfg', 'MFGUnlocker.dll')].find(f => !!f && fs.existsSync(f))
+      : undefined;
+  if (mfgFile) out.LARP_MFG_UNLOCKER = mfgFile;
+  else if (dlss.runtime === 'int8') out.LARP_DLSS_INT8_FG = '1';
+  if (nvidia && launch.dlssInt8 && launch.dlssInt8 !== 'off' && !mfgFile) {
     out.LARP_DLSS_INT8 = launch.dlssInt8;
     out.LARP_DLSS_INT8_DIR = fs.existsSync(path.join(gameDir, 'dlss-int8', 'dlssg_sm86.dll')) ? path.join(gameDir, 'dlss-int8') : path.join(dir, 'dlss-int8');
   }
@@ -273,7 +372,8 @@ export function vodkaCommand(
     out.LARP_DUALSENSE = 'auto';
     out.LARP_DS_SDL = '1';
   }
-  out.LARP_SUBRENDER_WORKERS = String(launch.subrenderWorkers);
+  // 0 = o jogo decide (sem a variável); outro valor vai para 5 a 8, como o launcher corrige ao carregar a config.
+  if (launch.subrenderWorkers > 0) out.LARP_SUBRENDER_WORKERS = String(Math.min(8, Math.max(5, Math.round(launch.subrenderWorkers))));
   out.LARP_LAZY_PIPELINES = launch.lazyPipelines ? '1' : '0';
   out.LARP_PERF_OVERLAY = launch.perfOverlay ? '1' : '0';
   if (launch.hidePipelineBanner) out.LARP_HIDE_PIPELINE_BANNER = '1';
@@ -283,14 +383,16 @@ export function vodkaCommand(
   else if (launchOptionPresent(dir, 'vsync')) delete out.LARP_VSYNC;
   if (!launch.asyncCompute) out.LARP_ASYNC_COMPUTE = '0';
   if (launch.weatherFix) out.LARP_WEATHER_FIX = '1';
+  if (launch.rainFix) out.LARP_RAIN_FIX = '1';
+  // TrueKeys (mod de teclado) precisa do WM_INPUT na janela do jogo: o launcher desliga a thread de mouse bruto
+  // quando acha o truekeys.ini e o loader do FidelityFX trocado. Um valor posto à mão pelo jogador vale.
+  if (!Object.keys(env).some(k => k.toUpperCase() === 'LARP_MOUSE_RAW_THREAD') && truekeysInstalled(gameDir)) out.LARP_MOUSE_RAW_THREAD = '0';
   if (!launch.dsTriggers) out.LARP_DS_TRIGGERS = '0';
   if (!launch.dsHaptics) out.LARP_DS_HAPTICS = '0';
   if (['strong', 'medium', 'weak', 'off'].includes(launch.dsTriggerStrength)) out.LARP_DS_TRIGGER_STRENGTH = launch.dsTriggerStrength;
   if (launch.dsLightbar && launch.dsLightbar !== 'dynamic') out.LARP_DS_LIGHTBAR = launch.dsLightbar;
   if (launch.keptMipsMb != null) out.LARP_KEPT_MIPS_MB = String(launch.keptMipsMb);
   if (launch.dstorageCacheGb != null) out.LARP_DSTORAGE_CACHE_GB = String(launch.dstorageCacheGb);
-  if (launch.useMfgUnlocker === false) delete out.LARP_MFG_UNLOCKER;
-  else if (launch.mfgUnlocker && fs.existsSync(launch.mfgUnlocker)) out.LARP_MFG_UNLOCKER = launch.mfgUnlocker;
   // Edições: as do VIceStation (parâmetro) unidas às do launcher-config (ultimateEdition/viceCityPack).
   const owned = [...new Set([...ownedIds, ...(launch.ultimateEdition ? ['9PN4LLBR8RCH'] : []), ...(launch.viceCityPack ? ['9PLVSSH8849X'] : [])])];
   if (owned.length) out.LARP_OWNED = owned.join(',');
@@ -299,7 +401,7 @@ export function vodkaCommand(
   // options.ini do VIceStation: frame_rate vira LARP_FRAME_RATE; stream_budget, --stream-budget.
   let options: ReturnType<typeof parseOptions> = {};
   try {
-    options = parseOptions(fs.readFileSync(p.options, 'utf8'));
+    if (!compat) options = parseOptions(fs.readFileSync(p.options, 'utf8'));
   } catch {
     /* sem options.ini: valem os ajustes do jogo */
   }

@@ -31,14 +31,14 @@ function port(name) {
   fs.writeFileSync(path.join(dir, exe), 'x');
   return { dir, mods: path.join(dir, mods) };
 }
-const prepare = (larpDir, source, extra = {}) => vm.prepareViceMenu({ larpDir, source, enabled: true, pad: 'RB+Left', locale: 'pt-BR', ...extra });
+const prepare = (larpDir, source, extra = {}) => vm.prepareViceMenu({ larpDir, source, enabled: true, pad: 'RB+Down', locale: 'pt-BR', ...extra });
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 
 describe('atalho do controle', () => {
   test('2 ou 3 botões, sempre na ordem do menu; avisa do que abre os ajustes do port', () => {
     const n = shared.normalizeViceMenuPad;
     assert.equal(n('left + rb'), 'RB+Left');
-    assert.equal(n('auto'), 'RB+Left');
+    assert.equal(n('auto'), 'RB+Down');
     assert.equal(n('Y+LB+RT'), 'LB+RT+Y');
     for (const bad of ['RB', 'RB+RB', 'LB+RB+A+B', 'RB+Xbox', '', null, 3]) assert.equal(n(bad), null);
     assert.ok(shared.viceMenuPadConflict('Menu+View'));
@@ -113,7 +113,7 @@ describe('instalação por port', () => {
     prepare(dir, bundle());
     const ini = path.join(mods, 'VIceMenu', 'settings.ini');
     assert.equal(vm.padFromGame(dir, 'LS+RS'), null, 'o ini antigo não desfaz a escolha do VIceStation');
-    fs.writeFileSync(ini, read(ini).replace('menu_pad=RB+Left', 'menu_pad=LB+Y'));
+    fs.writeFileSync(ini, read(ini).replace('menu_pad=RB+Down', 'menu_pad=LB+Y'));
     assert.equal(vm.padFromGame(dir, 'LS+RS'), 'LB+Y');
     assert.equal(vm.padFromGame(dir, 'LB+Y'), null);
   });
@@ -153,7 +153,7 @@ describe('instalação por port', () => {
     const { dir, mods } = port('vodka');
     prepare(dir, bundle());
     const startedAt = new Date(Date.now() - 60_000).toISOString();
-    const state = (extra = {}) => vm.viceMenuState({ larpDir: dir, enabled: true, pad: 'RB+Left', game: { running: true, startedAt }, last: null, ...extra });
+    const state = (extra = {}) => vm.viceMenuState({ larpDir: dir, enabled: true, pad: 'RB+Down', game: { running: true, startedAt }, last: null, ...extra });
     assert.equal(state().inGame, 'loading');
     assert.equal(state({ now: Date.now() + 10 * 60_000 }).inGame, 'failed');
     const logFile = path.join(mods, 'ViceHook.log');
@@ -210,7 +210,7 @@ describe('interface', () => {
 
       await navigate(page, 'modmenu', 'VIceMenu');
       assert.ok(await page.isChecked('[data-testid="vicemenu-enabled"]'));
-      await page.waitForSelector('[data-testid="vicemenu-pad-RB+Left"][aria-checked="true"]');
+      await page.waitForSelector('[data-testid="vicemenu-pad-RB+Down"][aria-checked="true"]');
       await page.click('[data-testid="vicemenu-pad-LS+RS"]');
       await page.waitForSelector('[data-testid="vicemenu-pad-LS+RS"][aria-checked="true"]');
       assert.equal(readSettings(userData).viceMenuPad, 'LS+RS');
