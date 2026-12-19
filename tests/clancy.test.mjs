@@ -441,6 +441,8 @@ describe('Clancy na interface', { timeout: 300000 }, () => {
       await page.waitForSelector('#port-prompt-title:has-text("Clancy")');
       await page.waitForSelector('[data-testid="port-prompt"] [data-testid="port-version-clancy"]:has-text("v1.9.0")');
       assert.equal(await page.locator('[data-testid="port-clancy"] [data-testid="port-newest"]').count(), 1);
+      // Tela do CI (1024x768): o aviso, agora com todos os ports, cabe na janela e rola; "Agora não" fica alcançável.
+      await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => x.isVisible()) ?? BrowserWindow.getAllWindows()[0]; w.unmaximize(); w.setMinimumSize(400, 300); w.setContentSize(1000, 640); });
       await page.click('[data-testid="port-prompt-later"]');
       await page.waitForSelector('[data-testid="port-prompt"]', { state: 'detached' });
       assert.equal(readSettings(dir).clancyPromptSeen, true);
