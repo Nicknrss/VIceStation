@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import { BOGDY_EXE, larpPaths } from './larp';
 import { configureVodkaGameDir, installRuntimes, installXess, missingRuntimes, usesXess, vodkaCommand, vodkaNvProfile } from './vodka';
 import { clancyCommand, clancyComponents, configureClancyGameDir, installClancyRuntimes } from './clancy';
-import { bogdyCommand, configureBogdyGameDir, NO_HOST, noteBogdyExit, prepareBogdyLaunch, type BogdyHost } from './bogdy';
+import { bogdyCommand, configureBogdyGameDir, NO_HOST, noteBogdyExit, prepareBogdyLaunch, type BogdyHost, type SlabState } from './bogdy';
 import { log } from './logger';
 
 import { T } from './i18n';
@@ -217,11 +217,13 @@ export async function launch(
   let scriptNote: string | null = null;
   let playLog: fs.WriteStream | null = null;
   let outLog: fs.WriteStream | null = null;
+  let slab: SlabState | null = null;
   if (bogdy) {
     const prepared = await prepareBogdyLaunch(larpDir, host);
     if (!prepared.ok) return prepared;
     scriptNote = prepared.note;
-    const { exe, args, env } = bogdyCommand(larpDir, prepared.gameDir, profile, process.env, { skipIntro, ownedIds, host, dred: prepared.dred, compat });
+    const { exe, args, env } = bogdyCommand(larpDir, prepared.gameDir, profile, process.env, { skipIntro, ownedIds, host, dred: prepared.dred, compat, slabOff: prepared.slabOff });
+    slab = { forcedOff: prepared.slabOff, asked: env.BOGDY_COPY_SLAB_REUSE };
     log('info', `Iniciando o jogo pelo VIctory Bogdy: ${BOGDY_EXE} ${args.join(' ')} em ${larpDir}`);
     fs.mkdirSync(larpPaths(larpDir).logsDir, { recursive: true });
     playLog = fs.createWriteStream(larpPaths(larpDir).playLog, { flags: 'w' });
@@ -301,7 +303,7 @@ export async function launch(
     stopRequested = false;
     const tail = `${output.join('\n')}\n${logTailText(larpDir)}`;
     const exitKind = classifyExit(code, stoppedByUser, tail);
-    if (bogdy) noteBogdyExit(larpDir, code, tail, stoppedByUser);
+    if (bogdy) noteBogdyExit(larpDir, code, tail, stoppedByUser, { vendor: host.vendor, slab });
     log(exitKind === 'crash' ? 'warn' : 'info', `Jogo encerrado (${exitKind}): código ${code} após ${durationSec} s`);
     setStatus({ running: false, source: null, pid: null, startedAt: null, lastExit: { code, at: new Date().toISOString(), durationSec, stoppedByUser, exitKind, compat } });
   });

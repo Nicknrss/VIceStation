@@ -512,4 +512,6 @@ export const nl: Record<string, string> = {
   "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu zat in het spel. Zet het uit en speel een sessie zonder om te zien of dat de oorzaak was.",
   "Desligar o VIceMenu": "VIceMenu uitzetten",
   "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "Het spel opent dan zonder het menu. Je zet het weer aan op het tabblad VIceMenu.",
+  "{port}: a placa travou com o reuso de cópias ligado; as 3 próximas aberturas vão sem ele, como no launcher oficial.": "{port}: de videokaart liep vast met hergebruik van kopieën aan; de volgende 3 starts gaan zonder, zoals in de officiële launcher.",
+  "A placa travou numa sessão recente: esta abertura vai sem o reuso de cópias do motor (faltam {v0} depois desta), como no launcher oficial do VIctory Bogdy.": "De videokaart liep vast in een recente sessie: deze start gaat zonder het hergebruik van kopieën van de engine (nog {v0} na deze), zoals in de officiële VIctory Bogdy-launcher.",
 };

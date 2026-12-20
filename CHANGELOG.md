@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.5.1 (2026-12-19)
+
+### Fixed
+- **VIctory Bogdy crashing after a while on Radeon.** The game closed with a graphics card hang (DXGI_ERROR_DEVICE_HUNG, a page fault in a recently freed heap). VIctory Bogdy's own launcher has a safety net for this hang since 2.6: after a hang with the engine's copy reuse on, the next 3 starts run without it (`BOGDY_COPY_SLAB_REUSE=0`), then it comes back by itself. VIceStation now does the same and shares the official counter file (`logs\gpu-hang-slab-reuse-off.txt`), so the two launchers agree.
+- **VIctory Bogdy gets the Radeon tuning of its 2.7 launcher**, not the one copied from 2.4: the nine 2.7 engine switches, AMD's frame generation swap chain with the HUD kept out of it on an RX 9000, and deferred pipeline compilation without extra kept pipelines on cards of 8.5 GB or less.
+
+- **VIceMenu: Music no longer floods the game with errors.** With the Music page open, VIceMenu read the station name the game returns as text, but the game returns a code instead: every frame raised a caught memory error, thousands per session in the game's log. The page now shows the station number and reads nothing it shouldn't.
+- **App updates no longer log an error.** The release has no differential update file on purpose; VIceStation now downloads the full installer straight away.
+
+### Changed
+- **VIceMenu: Music works with headphones too.** On foot, Skip Song and Station Playing use the station in your headphones; you no longer need to be in a car. Where the next song starts is still up to the game: no known function restarts a song from the beginning.
+
 ## 3.5.0 (2026-12-19)
 
 ### Fixed

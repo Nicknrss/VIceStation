@@ -15,7 +15,7 @@ VIceMenu is the in-game menu VIceStation installs in every port. It is a modifie
 - `src/vicestation_extras.cpp` (VIceStation 3.5.0): a **Music** page (the station playing, Skip Song; picking a song is
   not offered, as no native for it is known) and **Spawner > Special Vehicles** (Gauntlet Hellfire, Zorrusso and
   Tempesta, armoured, cycling through each model's factory presets; Armor Vehicle You're In for any car), with their
-  texts in the eight menu languages.
+  texts in the eight menu languages. Since VIceStation 3.5.1 Music also works on foot, with the headphones station.
 
 ## Build (Visual Studio 2022 Build Tools, C++ workload)
 

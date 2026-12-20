@@ -256,18 +256,89 @@ export function ensureFirstSettings(dir: string, host: BogdyHost): void {
 // ---------------- diagnóstico de travamento da placa ----------------
 
 const hangMarker = (dir: string) => path.join(dir, 'logs', 'gpu-hang-dred-next.txt');
+/** O mesmo arquivo do PLAY_AMD.ps1 (V2.6+): aberturas que ainda vão sem o reuso de cópias. */
+const slabMarker = (dir: string) => path.join(dir, 'logs', 'gpu-hang-slab-reuse-off.txt');
+const SLAB_STARTS = 3;
+const SLAB_OFF = /^\s*(0|off|false|no)\s*$/i;
 const HANG = /host GPU device removed|DXGI_ERROR_DEVICE_HUNG|stall: no frame begun/;
 /** Fechar a janela do console (Ctrl+C) também dá código diferente de zero. */
 const CTRL_C = 0xc000013a;
 
 /** Depois de um travamento da placa, a próxima abertura liga uma vez o registro detalhado do Direct3D (DRED). */
-export function noteBogdyExit(dir: string, code: number | null, text: string, stoppedByUser: boolean): void {
+export function noteBogdyExit(
+  dir: string,
+  code: number | null,
+  text: string,
+  stoppedByUser: boolean,
+  { vendor = null, slab = null }: { vendor?: GpuVendor | null; slab?: SlabState | null } = {},
+): void {
   if (stoppedByUser || !code || code >>> 0 === CTRL_C || !HANG.test(text)) return;
   try {
     fs.writeFileSync(hangMarker(dir), `${new Date().toISOString()}\r\n`, 'utf8');
   } catch (error) {
     log('warn', 'VIctory Bogdy: marcador de travamento não gravado:', error);
   }
+  noteSlabHang(dir, text, vendor, slab);
+}
+
+/** Como a abertura tratou o reuso de cópias: desligado pela rede de segurança, ou o valor pedido. */
+export interface SlabState {
+  forcedOff: boolean;
+  asked: string | undefined;
+}
+
+/** O motor diz no play.log se o reuso estava ligado ("BOGDY_COPY_SLAB_REUSE ... on=true"), perto do começo. */
+function slabWasOn(dir: string, asked: string | undefined, vendor: GpuVendor | null): boolean {
+  try {
+    const fd = fs.openSync(path.join(dir, 'logs', 'play.log'), 'r');
+    try {
+      const buf = Buffer.alloc(2 * 1024 * 1024);
+      const n = fs.readSync(fd, buf, 0, buf.length, 0);
+      const m = /BOGDY_COPY_SLAB_REUSE.*?\son=(true|false)\b/.exec(buf.toString('utf8', 0, n));
+      if (m) return m[1] === 'true';
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    /* sem play.log: vale o padrão do motor */
+  }
+  return vendor === 'AMD' && !SLAB_OFF.test(asked ?? '');
+}
+
+/**
+ * Rede de segurança do pacote (V2.6+, só AMD): um travamento da placa com o reuso de cópias ligado faz as 3 próximas
+ * aberturas irem com BOGDY_COPY_SLAB_REUSE=0; depois volta sozinho. Um travamento com ele já desligado não muda nada.
+ */
+function noteSlabHang(dir: string, text: string, vendor: GpuVendor | null, slab: SlabState | null): void {
+  if (vendor !== 'AMD' || slab?.forcedOff || !slabWasOn(dir, slab?.asked, vendor)) return;
+  const line = text.split(/\r?\n/).filter(l => HANG.test(l)).pop()?.trim() ?? '';
+  try {
+    fs.writeFileSync(slabMarker(dir), `${SLAB_STARTS}\r\nplay.log: ${line.slice(0, 380)}\r\n`, 'utf8');
+    log('warn', T('{port}: a placa travou com o reuso de cópias ligado; as 3 próximas aberturas vão sem ele, como no launcher oficial.'));
+  } catch (error) {
+    log('warn', 'VIctory Bogdy: marcador da rede de segurança não gravado:', error);
+  }
+}
+
+/** Consome uma das aberturas sem o reuso de cópias (contada já, como no PLAY_AMD.ps1). */
+export function takeSlabFallback(dir: string, vendor: GpuVendor | null): { left: number } | null {
+  const file = slabMarker(dir);
+  if (vendor !== 'AMD' || !fs.existsSync(file)) return null;
+  let lines: string[] = [];
+  try {
+    lines = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
+  } catch {
+    /* ilegível: conta como um travamento anotado */
+  }
+  const first = (lines[0] ?? '').trim();
+  const left = /^\d{1,6}$/.test(first) ? Math.min(Number(first), SLAB_STARTS) : 1;
+  try {
+    if (left > 1) fs.writeFileSync(file, `${left - 1}\r\n${(lines[1] ?? '').trim()}\r\n`, 'utf8');
+    else fs.rmSync(file, { force: true });
+  } catch (error) {
+    log('warn', 'VIctory Bogdy: contador da rede de segurança não atualizado:', error);
+  }
+  return left > 0 ? { left: left - 1 } : null;
 }
 
 function takeHangMarker(dir: string): boolean {
@@ -300,9 +371,15 @@ function resolutionSource(values: Record<string, string>, host: BogdyHost): 'pic
   return 'picked';
 }
 
-/** Ajustes do motor que o pacote liga em Radeon (PLAY/ENV da v2.4.0). */
-function amdEnv(host: BogdyHost): Record<string, string> {
+/** RX 9000 (RDNA 4): o pacote 2.7 usa a cadeia de troca da AMD para a geração de quadros, sem a interface nela. */
+const isRx9000 = (host: BogdyHost) => /RX\s*9\d{3}|PRO\s+R9\d{3}/i.test(host.gpuName ?? '');
+
+/** Ajustes do motor que o pacote liga em Radeon (scripts/ENV_AMD.ps1 da v2.7.0). */
+export function amdEnv(host: BogdyHost): Record<string, string> {
   const ram = host.ramGB ?? 0;
+  const vram = host.vramGB ?? 0;
+  // Placa de até 8,5 GB: o pacote deixa o limite de mips com o motor, compila sob demanda e não guarda pipelines extras.
+  const small = vram > 0 && vram <= 8.5;
   const env: Record<string, string> = {
     BOGDY_HOST_MAX_WAVE: '32',
     BOGDY_DSTORAGE_STAGING_MB: '256',
@@ -317,14 +394,27 @@ function amdEnv(host: BogdyHost): Record<string, string> {
     BOGDY_FEED_QUEUES: '1',
     BOGDY_CORE_THREADS: 'main',
     BOGDY_COLD_SKIP: '1',
-    BOGDY_KEPT_MIPS_MB: (host.vramGB ?? 0) >= 15 ? '2048' : '1024',
+    // V2.7 (testados pelo autor numa RX 9060 XT: mais FPS e menos engasgos, sem mudar a imagem).
+    BOGDY_EMPTY_LIST_FAST: '1',
+    BOGDY_HIRES_SLEEP: '1',
+    BOGDY_CONST_BARRIER_MERGE: '1',
+    BOGDY_IDLE_SCRATCH_FREE: '1',
+    BOGDY_EMPTY_HEAP_RELEASE_S: '10',
+    BOGDY_AMD_KEPT_GHOSTS: '1',
+    BOGDY_CARD_HEAP_AHEAD: '1',
+    BOGDY_ASYNC_SAVES: '1',
+    BOGDY_RETIRE_HOLD: '1',
     BOGDY_VRAM_TARGET_PCT: '88',
     BOGDY_FSR_FG_PACING_TUNING: '1',
   };
+  if (isRx9000(host)) Object.assign(env, { BOGDY_FSR_FG_PROXY: '1', BOGDY_FSR_HUDLESS: '1', BOGDY_FSR_FG_PROXY_HUDLESS: '1' });
+  if (!small) env.BOGDY_KEPT_MIPS_MB = vram >= 15 ? '2048' : '1024';
+  else Object.assign(env, { BOGDY_PIPELINE_FAMILY: '1', BOGDY_PIPELINE_HOLD: 'drawn' });
   if (host.logicalCores && host.logicalCores <= 12) env.BOGDY_SUBRENDER_WORKERS = '6';
   // O Windows informa um pouco menos que o instalado (16 GB aparecem como 15,x).
-  if (ram >= 15) Object.assign(env, { BOGDY_KEEP_DRAWN_PIPELINES: '1', BOGDY_PRELOAD_NO_DEPTH: 'all' });
-  if (ram >= 31) Object.assign(env, { BOGDY_KEEP_QUAD: 'all', BOGDY_DSTORAGE_PREFETCH_MB: '6144' });
+  if (!small && ram >= 15) Object.assign(env, { BOGDY_KEEP_DRAWN_PIPELINES: '1', BOGDY_PRELOAD_NO_DEPTH: 'all' });
+  if (!small && ram >= 31) env.BOGDY_KEEP_QUAD = 'all';
+  if (ram >= 31) env.BOGDY_DSTORAGE_PREFETCH_MB = '6144';
   return env;
 }
 
@@ -339,7 +429,8 @@ export function bogdyCommand(
     host = NO_HOST,
     dred = false,
     compat = false,
-  }: { skipIntro?: boolean; ownedIds?: string[]; host?: BogdyHost; dred?: boolean; compat?: boolean } = {},
+    slabOff = false,
+  }: { skipIntro?: boolean; ownedIds?: string[]; host?: BogdyHost; dred?: boolean; compat?: boolean; slabOff?: boolean } = {},
 ): { exe: string; args: string[]; env: NodeJS.ProcessEnv } {
   const out: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(env)) if (!/^(BOGDY|VICTORY)_/i.test(k)) out[k] = v;
@@ -381,7 +472,7 @@ export function bogdyCommand(
   }
   let budget = launch.streamBudget;
   if (host.vendor === 'AMD') {
-    // Os ajustes Radeon copiados do ENV_AMD da v2.4.0: na abertura compatível o motor fica com os padrões dele
+    // Os ajustes Radeon do ENV_AMD da v2.7.0: na abertura compatível o motor fica com os padrões dele
     // (motores mais novos mudaram o significado de algumas dessas variáveis).
     if (launch.amdTuning && !compat) Object.assign(out, amdEnv(host));
     if (budget === null && host.vramGB !== null) budget = host.vramGB <= 6.5 ? 2000 : host.vramGB <= 8.5 ? 2500 : null;
@@ -395,6 +486,8 @@ export function bogdyCommand(
     const m = EXTRA_VAR.exec(part.trim());
     if (m) out[m[1]] = m[2].trim();
   }
+  // A rede de segurança vale sobre qualquer valor, como no PLAY_AMD.ps1.
+  if (slabOff && host.vendor === 'AMD') out.BOGDY_COPY_SLAB_REUSE = '0';
   const args = ['run', gameExeIn(gameDir), '--execute', '--console', consoleFor(values.picture_mode, profile)];
   if (budget !== null) args.push('--stream-budget', String(budget));
   args.push('--', ...(skipIntro ? ['-skipToIIS'] : []));
@@ -402,7 +495,7 @@ export function bogdyCommand(
 }
 
 /** Antes de abrir: pasta do jogo, componentes e settings.ini da primeira vez. */
-export async function prepareBogdyLaunch(dir: string, host: BogdyHost): Promise<{ ok: true; gameDir: string; note: string | null; dred: boolean } | { ok: false; message: string }> {
+export async function prepareBogdyLaunch(dir: string, host: BogdyHost): Promise<{ ok: true; gameDir: string; note: string | null; dred: boolean; slabOff: boolean } | { ok: false; message: string }> {
   const p = larpPaths(dir);
   let gameDir: string | null = null;
   try {
@@ -414,7 +507,9 @@ export async function prepareBogdyLaunch(dir: string, host: BogdyHost): Promise<
   if (!fs.existsSync(p.d3d12Core)) return { ok: false, message: T('A pasta D3D12\\ do VIctory Bogdy não está na pasta: extraia o pacote inteiro ou reinstale o VIctory Bogdy pela página Atualizações.') };
   const notes = await installBogdyRuntimes(dir, host.vendor === 'NVIDIA');
   ensureFirstSettings(dir, host);
-  return { ok: true, gameDir, note: notes.length ? notes.join(' ') : null, dred: takeHangMarker(dir) };
+  const slab = takeSlabFallback(dir, host.vendor);
+  if (slab) notes.push(T('A placa travou numa sessão recente: esta abertura vai sem o reuso de cópias do motor (faltam {v0} depois desta), como no launcher oficial do VIctory Bogdy.', { v0: slab.left }));
+  return { ok: true, gameDir, note: notes.length ? notes.join(' ') : null, dred: takeHangMarker(dir), slabOff: slab !== null };
 }
 
 /**

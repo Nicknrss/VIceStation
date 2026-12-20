@@ -512,4 +512,6 @@ export const zhCN: Record<string, string> = {
   "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "当时游戏中加载了 VIceMenu。要确认是否由它引起，请将其关闭后再玩一次。",
   "Desligar o VIceMenu": "关闭 VIceMenu",
   "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "游戏将不带菜单启动。可在 VIceMenu 标签页重新开启。",
+  "{port}: a placa travou com o reuso de cópias ligado; as 3 próximas aberturas vão sem ele, como no launcher oficial.": "{port}：显卡在开启复制重用时卡死；与官方启动器一样，接下来 3 次启动将不使用它。",
+  "A placa travou numa sessão recente: esta abertura vai sem o reuso de cópias do motor (faltam {v0} depois desta), como no launcher oficial do VIctory Bogdy.": "显卡在最近一次游戏中卡死：与官方 VIctory Bogdy 启动器一样，本次启动不使用引擎的复制重用（此后还剩 {v0} 次）。",
 };

@@ -6375,10 +6375,10 @@ zn40y&kg~|xIz^Pj#y{fNflNShnF#{3SSAwvDZu<CQEY6m0F{}!G~EAx!L2<}OjWcc
 P00000NkvXXu0mjfz#VL9
 
 diff --git a/data/locales/de-DE.ini b/data/locales/de-DE.ini
-index 4d8b66d..c22fe59 100644
+index 4d8b66d..9629d04 100644
 --- a/data/locales/de-DE.ini
 +++ b/data/locales/de-DE.ini
-@@ -12072,3 +12072,35 @@ text.8240D8E1BA5931DF=Alles fallen lassen
+@@ -12072,3 +12072,41 @@ text.8240D8E1BA5931DF=Alles fallen lassen
  text.2FE65AB6D8635072=Alles Schwebende fällt, sofort.
  text.83DA5C0FB42E770D=Tornado, Schwarzes Loch, Fahrzeugkanone, Superschlag, Bodenstampfer, Telekinese, Auto- und Passantenregen, Meteoritenschauer, Erdbeben und mehr: 24 Spielzeuge für die Welt um dich herum.
  text.C2E58910227A5AB4=Hotkeys zurückgesetzt: %s / %s / %s / %s / %s / %s
@@ -6414,11 +6414,17 @@ index 4d8b66d..c22fe59 100644
 +text.A129DA6FEB07DB2D=Fahrzeug gepanzert
 +text.5DDAD79400116277=Die Autos aus Gang-Verstecken, die nach dem Verkauf weg sind (Gauntlet Hellfire, Zorrusso, Tempesta), gepanzert; oder panzere das Auto, in dem du sitzt.
 +text.686DEF95A5B23AF1=Der Sender in deinem Fahrzeug und Song überspringen.
++# VIceMenu (VIceStation 3.5.1): Music with headphones
++text.2C32275A4B6E21A2=Keine Musik an (Autoradio oder Kopfhörer)
++text.99D1114266C2EA04=Der Sender, der gerade läuft: das Autoradio oder zu Fuß die Kopfhörer.
++text.E9ED1E6433A9345E=Der Sender, den du hörst, im Auto oder in den Kopfhörern, spielt den nächsten Song.
++text.33947B249116C33A=Schalte zuerst das Autoradio oder die Kopfhörer ein
++text.113CDB62826ABACF=Der laufende Sender, im Auto oder in den Kopfhörern, und Song überspringen.
 diff --git a/data/locales/en-US.ini b/data/locales/en-US.ini
-index a4e6779..599cf13 100644
+index a4e6779..bd77e7b 100644
 --- a/data/locales/en-US.ini
 +++ b/data/locales/en-US.ini
-@@ -18375,3 +18375,35 @@ text.20B788C958983A7E=Type part of a row's name: every page is searched.
+@@ -18375,3 +18375,41 @@ text.20B788C958983A7E=Type part of a row's name: every page is searched.
  text.B2C11C304EAF90B3=By ByBogdy: engine, favourites, search and licences.
  text.4CEFDB2696C704D6=By ByBogdy. Story mode only.
  text.AF91B9948B2A38FC=Neon Rosa Dark
@@ -6454,11 +6460,17 @@ index a4e6779..599cf13 100644
 +text.A129DA6FEB07DB2D=Vehicle armored
 +text.5DDAD79400116277=The gang hideout cars that are gone once sold (Gauntlet Hellfire, Zorrusso, Tempesta), armoured; or armour the car you're in.
 +text.686DEF95A5B23AF1=The station playing in your vehicle and Skip Song.
++# VIceMenu (VIceStation 3.5.1): Music with headphones
++text.2C32275A4B6E21A2=No music on (car radio or headphones)
++text.99D1114266C2EA04=The station playing now: the car radio, or your headphones on foot.
++text.E9ED1E6433A9345E=The station you're listening to, in the car or in your headphones, plays its next song.
++text.33947B249116C33A=Turn on the car radio or your headphones first
++text.113CDB62826ABACF=The station playing, in the car or in your headphones, and Skip Song.
 diff --git a/data/locales/es-MX.ini b/data/locales/es-MX.ini
-index 3cfaf6b..78fa2fc 100644
+index 3cfaf6b..449e50e 100644
 --- a/data/locales/es-MX.ini
 +++ b/data/locales/es-MX.ini
-@@ -12878,3 +12878,35 @@ text.DFC7FFEDA2507D90=Nadie a quien vestir
+@@ -12878,3 +12878,41 @@ text.DFC7FFEDA2507D90=Nadie a quien vestir
  text.35007363FA5C20EC=Este ViceHook.dll no puede recargar con una combinación del mando: reinstala Bogdy Menu
  text.23DA5A8C0DD52F1A=Este ViceHook.dll usa Insert para recargar los plugins: reinstala Bogdy Menu
  text.EDF355BEB3F25644=Los gatillos adaptativos y la barra de luz de tu mando de PlayStation están apagados: un SDL3.dll en la carpeta de la capa hace que lea los mandos por SDL. Borra ese SDL3.dll (ViceHook.log dice dónde está)
@@ -6494,11 +6506,17 @@ index 3cfaf6b..78fa2fc 100644
 +text.A129DA6FEB07DB2D=Vehículo blindado
 +text.5DDAD79400116277=Los coches de los escondites de bandas que desaparecen al venderlos (Gauntlet Hellfire, Zorrusso, Tempesta), blindados; o blinda el coche en el que estás.
 +text.686DEF95A5B23AF1=La emisora que suena en tu vehículo y Saltar canción.
++# VIceMenu (VIceStation 3.5.1): Music with headphones
++text.2C32275A4B6E21A2=No suena música (radio del coche o auriculares)
++text.99D1114266C2EA04=La emisora que suena ahora: la del coche o, a pie, la de los auriculares.
++text.E9ED1E6433A9345E=La emisora que escuchas, en el coche o en los auriculares, pone la siguiente canción.
++text.33947B249116C33A=Primero enciende la radio del coche o los auriculares
++text.113CDB62826ABACF=La emisora que suena, en el coche o en los auriculares, y Saltar canción.
 diff --git a/data/locales/fr-FR.ini b/data/locales/fr-FR.ini
-index 72f65a5..197f00f 100644
+index 72f65a5..a8babde 100644
 --- a/data/locales/fr-FR.ini
 +++ b/data/locales/fr-FR.ini
-@@ -12317,3 +12317,35 @@ text.8240D8E1BA5931DF=Tout faire tomber
+@@ -12317,3 +12317,41 @@ text.8240D8E1BA5931DF=Tout faire tomber
  text.2FE65AB6D8635072=Tout ce qui flotte tombe, tout de suite.
  text.83DA5C0FB42E770D=Tornade, trou noir, Pistolet à véhicules, super coup de poing, frappe au sol, télékinésie, pluie de voitures et de piétons, pluie de météores, tremblement de terre et plus : 24 jouets pour le monde autour de vous.
  text.C2E58910227A5AB4=Raccourcis réinitialisés : %s / %s / %s / %s / %s / %s
@@ -6534,11 +6552,17 @@ index 72f65a5..197f00f 100644
 +text.A129DA6FEB07DB2D=Véhicule blindé
 +text.5DDAD79400116277=Les voitures des planques de gangs qui disparaissent une fois vendues (Gauntlet Hellfire, Zorrusso, Tempesta), blindées ; ou blindez la voiture où vous êtes.
 +text.686DEF95A5B23AF1=La station écoutée dans votre véhicule et Passer la chanson.
++# VIceMenu (VIceStation 3.5.1): Music with headphones
++text.2C32275A4B6E21A2=Aucune musique (radio de la voiture ou écouteurs)
++text.99D1114266C2EA04=La station en cours : la radio de la voiture ou, à pied, celle des écouteurs.
++text.E9ED1E6433A9345E=La station que vous écoutez, en voiture ou dans les écouteurs, passe à la chanson suivante.
++text.33947B249116C33A=Allumez d'abord la radio de la voiture ou les écouteurs
++text.113CDB62826ABACF=La station en cours, en voiture ou dans les écouteurs, et Passer la chanson.
 diff --git a/data/locales/pt-BR.ini b/data/locales/pt-BR.ini
-index 1a10889..57e8d1c 100644
+index 1a10889..6a79789 100644
 --- a/data/locales/pt-BR.ini
 +++ b/data/locales/pt-BR.ini
-@@ -12895,3 +12895,35 @@ text.8240D8E1BA5931DF=Derrubar tudo
+@@ -12895,3 +12895,41 @@ text.8240D8E1BA5931DF=Derrubar tudo
  text.2FE65AB6D8635072=Tudo o que flutua cai, agora.
  text.83DA5C0FB42E770D=Tornado, buraco negro, Canhão de veículos, super soco, pancada no chão, telecinese, chuva de carros e pedestres, chuva de meteoros, terremoto e mais: 24 brinquedos para o mundo ao seu redor.
  text.C2E58910227A5AB4=Teclas de atalho redefinidas: %s / %s / %s / %s / %s / %s
@@ -6574,11 +6598,17 @@ index 1a10889..57e8d1c 100644
 +text.A129DA6FEB07DB2D=Veículo blindado
 +text.5DDAD79400116277=Os carros dos esconderijos de gangue que somem quando vendidos (Gauntlet Hellfire, Zorrusso, Tempesta), blindados; ou blinde o carro em que você está.
 +text.686DEF95A5B23AF1=A rádio tocando no seu veículo e Pular música.
++# VIceMenu (VIceStation 3.5.1): Music with headphones
++text.2C32275A4B6E21A2=Nenhuma música tocando (rádio do carro ou fone)
++text.99D1114266C2EA04=A rádio tocando agora: a do carro ou, a pé, a do fone de ouvido.
++text.E9ED1E6433A9345E=A rádio que você está ouvindo, no carro ou no fone, toca a próxima música.
++text.33947B249116C33A=Ligue o rádio do carro ou o fone de ouvido primeiro
++text.113CDB62826ABACF=A rádio tocando, no carro ou no fone, e Pular música.
 diff --git a/data/locales/ru-RU.ini b/data/locales/ru-RU.ini
-index 9b129e8..ab8838c 100644
+index 9b129e8..b270e41 100644
 --- a/data/locales/ru-RU.ini
 +++ b/data/locales/ru-RU.ini
-@@ -13094,3 +13094,35 @@ text.8240D8E1BA5931DF=Сбросить всё
+@@ -13094,3 +13094,41 @@ text.8240D8E1BA5931DF=Сбросить всё
  text.2FE65AB6D8635072=Всё парящее падает, сейчас.
  text.83DA5C0FB42E770D=Торнадо, чёрная дыра, пушка-автомёт, суперудар, удар о землю, телекинез, дождь из машин и прохожих, метеоритный дождь, землетрясение и многое другое: 24 игрушки для мира вокруг вас.
  text.C2E58910227A5AB4=Горячие клавиши сброшены: %s / %s / %s / %s / %s / %s
@@ -6614,11 +6644,17 @@ index 9b129e8..ab8838c 100644
 +text.A129DA6FEB07DB2D=Машина бронирована
 +text.5DDAD79400116277=Машины из убежищ банд, которые пропадают после продажи (Gauntlet Hellfire, Zorrusso, Tempesta), бронированные; или бронируйте машину, в которой сидите.
 +text.686DEF95A5B23AF1=Станция в вашей машине и «Следующая песня».
++# VIceMenu (VIceStation 3.5.1): Music with headphones
++text.2C32275A4B6E21A2=Музыка не играет (радио в машине или наушники)
++text.99D1114266C2EA04=Станция, которая играет сейчас: радио в машине или, пешком, в наушниках.
++text.E9ED1E6433A9345E=Станция, которую вы слушаете в машине или в наушниках, включает следующую песню.
++text.33947B249116C33A=Сначала включите радио в машине или наушники
++text.113CDB62826ABACF=Текущая станция, в машине или в наушниках, и «Следующая песня».
 diff --git a/data/locales/tr-TR.ini b/data/locales/tr-TR.ini
-index 1584a30..e1a47d0 100644
+index 1584a30..efd39a7 100644
 --- a/data/locales/tr-TR.ini
 +++ b/data/locales/tr-TR.ini
-@@ -12368,3 +12368,35 @@ text.8240D8E1BA5931DF=Hepsini Düşür
+@@ -12368,3 +12368,41 @@ text.8240D8E1BA5931DF=Hepsini Düşür
  text.2FE65AB6D8635072=Süzülen her şey hemen düşer.
  text.83DA5C0FB42E770D=Hortum, Kara Delik, Araç Silahı, Süper Yumruk, Yer Darbesi, Telekinezi, Araba ve Yaya Yağmuru, Meteor Yağmuru, Deprem ve daha fazlası: etrafındaki dünya için 24 oyuncak.
  text.C2E58910227A5AB4=Kısayol tuşları sıfırlandı: %s / %s / %s / %s / %s / %s
@@ -6654,11 +6690,17 @@ index 1584a30..e1a47d0 100644
 +text.A129DA6FEB07DB2D=Araç zırhlandı
 +text.5DDAD79400116277=Satılınca kaybolan çete saklanma yeri arabaları (Gauntlet Hellfire, Zorrusso, Tempesta), zırhlı; ya da bindiğin arabayı zırhla.
 +text.686DEF95A5B23AF1=Aracında çalan istasyon ve Şarkıyı geç.
++# VIceMenu (VIceStation 3.5.1): Music with headphones
++text.2C32275A4B6E21A2=Müzik çalmıyor (araç radyosu ya da kulaklık)
++text.99D1114266C2EA04=Şu an çalan istasyon: araç radyosu ya da yayayken kulaklık.
++text.E9ED1E6433A9345E=Arabada ya da kulaklıkta dinlediğin istasyon sonraki şarkıya geçer.
++text.33947B249116C33A=Önce araç radyosunu ya da kulaklığı aç
++text.113CDB62826ABACF=Arabada ya da kulaklıkta çalan istasyon ve Şarkıyı geç.
 diff --git a/data/locales/zh-CN.ini b/data/locales/zh-CN.ini
-index 6917bea..4fde88e 100644
+index 6917bea..2beeea8 100644
 --- a/data/locales/zh-CN.ini
 +++ b/data/locales/zh-CN.ini
-@@ -14928,3 +14928,35 @@ text.8240D8E1BA5931DF=全部落下
+@@ -14928,3 +14928,41 @@ text.8240D8E1BA5931DF=全部落下
  text.2FE65AB6D8635072=所有漂浮的东西立即落下。
  text.83DA5C0FB42E770D=龙卷风、黑洞、载具枪、超级拳、地面重击、念力、汽车雨和行人雨、流星雨、地震等：为你周围的世界准备的 24 个玩具。
  text.C2E58910227A5AB4=快捷键已重置：%s / %s / %s / %s / %s / %s
@@ -6694,6 +6736,12 @@ index 6917bea..4fde88e 100644
 +text.A129DA6FEB07DB2D=载具已装甲
 +text.5DDAD79400116277=帮派藏身处那些卖掉就没了的车（Gauntlet Hellfire、Zorrusso、Tempesta），已装甲；或为你所在的车装甲。
 +text.686DEF95A5B23AF1=你载具中正在播放的电台和跳过歌曲。
++# VIceMenu (VIceStation 3.5.1): Music with headphones
++text.2C32275A4B6E21A2=没有播放音乐（车载电台或耳机）
++text.99D1114266C2EA04=正在播放的电台：车载电台，或步行时耳机里的电台。
++text.E9ED1E6433A9345E=你正在收听的电台（车里或耳机里）播放下一首歌。
++text.33947B249116C33A=请先打开车载电台或耳机
++text.113CDB62826ABACF=车里或耳机里正在播放的电台，以及跳过歌曲。
 diff --git a/data/locations.txt b/data/locations.txt
 index e057531..6be2258 100644
 --- a/data/locations.txt
@@ -6913,7 +6961,7 @@ index 58c1779..3a7be0f 100644
              marker = marker || contains(lo, n, kKeroseneInstanceMarker);
          }
 diff --git a/src/main.cpp b/src/main.cpp
-index 5b83f02..410be9c 100644
+index 5b83f02..5f2b184 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
 @@ -107,9 +107,13 @@ void buildMenus() {
@@ -6934,7 +6982,7 @@ index 5b83f02..410be9c 100644
              .link("Weapons", weaponsM, "Every weapon by name, loadouts, infinite ammo, explosive rounds and gun modes.")
              .link("Vehicle", vehicleM, "Repair and flip, Auto Drive, Vehicle Modifications (paint, presets, a police siren, nitrous), performance, "
                    "Grip, Vehicle Jump, fuel and keys, the speedometer.")
-+            .link("Music", musicM, "The station playing in your vehicle and Skip Song.")
++            .link("Music", musicM, "The station playing, in the car or in your headphones, and Skip Song.")
              .link("Teleport", teleportM, "The waypoint, Undo Last Teleport, 1,400+ named places, your saved locations, coordinates.")
              .link("Spawner", spawnerM, "Vehicles, peds and bodyguards, and anything by its hash.")
              .link("World", worldM, "Time and weather, clear the area, freeze traffic, riot mode, traffic and peds, gravity, "
@@ -7974,13 +8022,13 @@ index c990f9f..1c84258 100644
      return dir;
 diff --git a/src/vicestation_extras.cpp b/src/vicestation_extras.cpp
 new file mode 100644
-index 0000000..7bbf8c8
+index 0000000..67c59a3
 --- /dev/null
 +++ b/src/vicestation_extras.cpp
-@@ -0,0 +1,152 @@
+@@ -0,0 +1,133 @@
 +// VIceMenu (VIceStation 3.5.0): two pages asked for by VIceStation's players.
 +//
-+// Music: the radio of the vehicle you're in. What the game lets a plugin do with its radio today (the ViceHook native
++// Music: the station playing, from the vehicle's radio or the player's headphones on foot. What the game lets a plugin do with its radio today (the ViceHook native
 +// list for the game 1.0.2.1): read the station that is playing (GET_PLAYER_RADIO_STATION_INDEX, GET_RADIO_STATION_NAME),
 +// count the stations (GET_NUM_UNLOCKED_RADIO_STATIONS) and skip to the next song (SKIP_RADIO_FORWARD). No native that
 +// picks a station or a song is known in this build, so choosing the exact song is not offered: the page says so.
@@ -8000,7 +8048,6 @@ index 0000000..7bbf8c8
 +namespace vsx {
 +namespace {
 +constexpr uint64_t kStationIndex = 0x3F95236C1750883Bull;  // GET_PLAYER_RADIO_STATION_INDEX
-+constexpr uint64_t kStationName = 0xFB9357464D7135EAull;   // GET_RADIO_STATION_NAME (a const char* in this build's scripts)
 +constexpr uint64_t kStations = 0xAF1FE2180E9DF134ull;      // GET_NUM_UNLOCKED_RADIO_STATIONS
 +constexpr uint64_t kSkip = 0x71D163DA92244226ull;          // SKIP_RADIO_FORWARD
 +constexpr uint64_t kHasRadio = 0x0045375EEF69681Dull;      // DOES_PLAYER_VEH_HAVE_RADIO
@@ -8018,38 +8065,20 @@ index 0000000..7bbf8c8
 +std::vector<Vehicle> g_armored;  // what the menu armoured: held every second while it exists
 +double g_next = 0;
 +
-+// The station's name as the game gives it: a pointer read inside SEH, so a build where the native returns something
-+// else (a hash) shows a number instead of crashing the game.
-+bool copyName(const char* p, char* out, size_t n) {
-+    __try {
-+        size_t i = 0;
-+        for (; i + 1 < n && p[i]; ++i) out[i] = p[i];
-+        out[i] = 0;
-+        return true;
-+    } __except (1) {
-+        return false;
-+    }
-+}
-+
++// In a vehicle, its radio; on foot, the headphones (the game reports their station through the same native).
 +int stationIndex() {
-+    if (!game::vehicle().valid() || !game::nativeOk(kStationIndex)) return -1;
-+    if (game::nativeOk(kHasRadio) && !vh::invoke<BOOL>(kHasRadio)) return -1;
++    if (!game::nativeOk(kStationIndex)) return -1;
++    if (game::vehicle().valid() && game::nativeOk(kHasRadio) && !vh::invoke<BOOL>(kHasRadio)) return -1;
 +    const int i = vh::invoke<int>(kStationIndex);
 +    return i >= 0 && i < 254 ? i : -1;  // 255: the radio is off
 +}
 +
 +std::string stationText() {
 +    const int i = stationIndex();
-+    if (i < 0) return game::vehicle().valid() ? i18n::tr("Radio off") : i18n::tr("Not in a vehicle");
-+    if (game::nativeOk(kStationName)) {
-+        const char* p = vh::invoke<const char*>(kStationName, i);
-+        char buf[96] = {};
-+        if (reinterpret_cast<uintptr_t>(p) > 0x10000 && copyName(p, buf, sizeof(buf))) {
-+            bool ok = buf[0] != 0;
-+            for (const char* c = buf; *c && ok; ++c) ok = static_cast<unsigned char>(*c) >= 0x20;
-+            if (ok) return buf;
-+        }
-+    }
++    if (i < 0) return i18n::tr("No music on (car radio or headphones)");
++    // GET_RADIO_STATION_NAME (kStationName) gives a text-label hash in the game 1.0.2.1, not a string, and no native
++    // turns a label hash into text: reading it as a pointer faulted on every frame the page was open (VIceStation 3.5.0,
++    // thousands of exceptions in the game's log). The station's number is shown instead.
 +    return util::fmt(i18n::tr("Station %d").c_str(), i + 1);
 +}
 +
@@ -8076,9 +8105,9 @@ index 0000000..7bbf8c8
 +int buildMusic() {
 +    const int id = ui::create("Music", "vicestation_music");
 +    ui::get(id)
-+        .info("Station Playing", "The radio station of the vehicle you're in.", [] { return stationText(); })
-+        .action("Skip Song", "The station you're on plays its next song.", [] {
-+            if (stationIndex() < 0) return util::notify("Get in a vehicle with the radio on first");
++        .info("Station Playing", "The station playing now: the car radio, or your headphones on foot.", [] { return stationText(); })
++        .action("Skip Song", "The station you're listening to, in the car or in your headphones, plays its next song.", [] {
++            if (stationIndex() < 0) return util::notify("Turn on the car radio or your headphones first");
 +            if (!game::nativeOk(kSkip)) return util::notify("This game build doesn't have the native to skip songs");
 +            vh::invoke<void>(kSkip);
 +            util::notify("Next song");

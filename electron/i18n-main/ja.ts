@@ -512,4 +512,6 @@ export const ja: Record<string, string> = {
   "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu がゲームに入っていました。原因かどうか確かめるには、オフにして一度プレイしてください。",
   "Desligar o VIceMenu": "VIceMenu をオフにする",
   "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "メニューなしでゲームが起動します。VIceMenu タブで再びオンにできます。",
+  "{port}: a placa travou com o reuso de cópias ligado; as 3 próximas aberturas vão sem ele, como no launcher oficial.": "{port}：コピー再利用が有効な状態でグラフィックカードがハングしました。公式ランチャーと同様に、次の3回の起動では無効にします。",
+  "A placa travou numa sessão recente: esta abertura vai sem o reuso de cópias do motor (faltam {v0} depois desta), como no launcher oficial do VIctory Bogdy.": "最近のセッションでグラフィックカードがハングしました：公式の VIctory Bogdy ランチャーと同様に、今回の起動はエンジンのコピー再利用なしで行います（この後あと {v0} 回）。",
 };

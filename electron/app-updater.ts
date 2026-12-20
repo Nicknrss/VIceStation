@@ -50,6 +50,9 @@ function wire(): void {
   wired = true;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
+  // A release publica só o Setup.exe e o latest.yml (sem .blockmap): baixar inteiro, sem tentar o diferencial e logar erro.
+  autoUpdater.disableDifferentialDownload = true;
+  autoUpdater.disableWebInstaller = true;
   autoUpdater.allowPrerelease = false;
   autoUpdater.logger = {
     info: (m: unknown) => log('info', '[updater]', m),

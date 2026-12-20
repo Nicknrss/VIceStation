@@ -512,4 +512,6 @@ export const tr: Record<string, string> = {
   "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu oyundaydı. Nedenin o olup olmadığını görmek için kapatıp bir oturum onsuz oynayın.",
   "Desligar o VIceMenu": "VIceMenu’yü kapat",
   "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "Oyun menüsüz açılır. VIceMenu sekmesinden yeniden açabilirsiniz.",
+  "{port}: a placa travou com o reuso de cópias ligado; as 3 próximas aberturas vão sem ele, como no launcher oficial.": "{port}: kopya yeniden kullanımı açıkken ekran kartı dondu; sonraki 3 açılış onsuz yapılacak, resmi başlatıcıdaki gibi.",
+  "A placa travou numa sessão recente: esta abertura vai sem o reuso de cópias do motor (faltam {v0} depois desta), como no launcher oficial do VIctory Bogdy.": "Ekran kartı yakın bir oturumda dondu: bu açılış motorun kopya yeniden kullanımı olmadan yapılıyor (bundan sonra {v0} kaldı), resmi VIctory Bogdy başlatıcısındaki gibi.",
 };

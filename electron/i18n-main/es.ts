@@ -512,4 +512,6 @@ export const es: Record<string, string> = {
   "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu estaba en el juego. Para saber si fue la causa, desactívalo y juega una sesión sin el menú.",
   "Desligar o VIceMenu": "Desactivar VIceMenu",
   "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "El juego se abrirá sin el menú. Puedes volver a activarlo en la pestaña VIceMenu.",
+  "{port}: a placa travou com o reuso de cópias ligado; as 3 próximas aberturas vão sem ele, como no launcher oficial.": "{port}: la tarjeta gráfica se colgó con la reutilización de copias activada; los 3 próximos inicios van sin ella, como en el launcher oficial.",
+  "A placa travou numa sessão recente: esta abertura vai sem o reuso de cópias do motor (faltam {v0} depois desta), como no launcher oficial do VIctory Bogdy.": "La tarjeta gráfica se colgó en una sesión reciente: este inicio va sin la reutilización de copias del motor (quedan {v0} después de este), como en el launcher oficial de VIctory Bogdy.",
 };

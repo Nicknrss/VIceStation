@@ -205,6 +205,49 @@ describe('VIctory Bogdy: pasta e abertura', () => {
     assert.equal(await dred(), false);
   });
 
+  test('Radeon: ajustes do ENV_AMD da v2.7 (RX 9000 com a cadeia da AMD; placa de 8 GB compila sob demanda)', () => {
+    const env = bogdyMod.amdEnv(HOST);
+    for (const k of ['BOGDY_EMPTY_LIST_FAST', 'BOGDY_RETIRE_HOLD', 'BOGDY_ASYNC_SAVES', 'BOGDY_CARD_HEAP_AHEAD']) assert.equal(env[k], '1', k);
+    assert.deepEqual([env.BOGDY_FSR_FG_PROXY, env.BOGDY_FSR_HUDLESS, env.BOGDY_FSR_FG_PROXY_HUDLESS], ['1', '1', '1']);
+    assert.deepEqual([env.BOGDY_KEPT_MIPS_MB, env.BOGDY_KEEP_QUAD, env.BOGDY_PIPELINE_FAMILY], ['2048', 'all', undefined]);
+    const older = bogdyMod.amdEnv({ ...HOST, gpuName: 'AMD Radeon RX 7800 XT' });
+    assert.deepEqual([older.BOGDY_FSR_FG_PROXY, older.BOGDY_FSR_HUDLESS], ['0', undefined]);
+    const small = bogdyMod.amdEnv({ ...HOST, gpuName: 'AMD Radeon RX 9060 XT', vramGB: 8 });
+    assert.deepEqual([small.BOGDY_KEPT_MIPS_MB, small.BOGDY_KEEP_DRAWN_PIPELINES, small.BOGDY_KEEP_QUAD], [undefined, undefined, undefined]);
+    assert.deepEqual([small.BOGDY_PIPELINE_FAMILY, small.BOGDY_PIPELINE_HOLD], ['1', 'drawn']);
+  });
+
+  test('rede de segurança: travamento com o reuso de cópias ligado → 3 aberturas sem ele, depois volta', async () => {
+    const dir = makeFakeBogdy(tempDir('bogdy-slab'));
+    fs.mkdirSync(path.join(dir, 'logs'));
+    bogdyMod.configureBogdyGameDir(dir, gameFolder());
+    const play = path.join(dir, 'logs', 'play.log');
+    const marker = path.join(dir, 'logs', 'gpu-hang-slab-reuse-off.txt');
+    const slabOff = async (host = HOST) => (await bogdyMod.prepareBogdyLaunch(dir, host)).slabOff;
+    const hang = 'ERROR bogdy_gpu::host: host GPU device removed after 11 submissions\n  removal summary: reason 0x887A0006 DXGI_ERROR_DEVICE_HUNG';
+    // O motor diz que o reuso estava ligado: anota 3 aberturas.
+    fs.writeFileSync(play, 'host copies: ... (BOGDY_COPY_SLAB_REUSE; AMD only, on by default, 0 = V2.5) on=true amd=true asked=false\n' + hang);
+    bogdyMod.noteBogdyExit(dir, 1, hang, false, { vendor: 'AMD', slab: { forcedOff: false, asked: undefined } });
+    assert.match(fs.readFileSync(marker, 'utf8'), /^3\r\nplay\.log: .*DEVICE_HUNG/);
+    assert.equal(await slabOff({ ...HOST, vendor: 'NVIDIA' }), false, 'só AMD');
+    assert.equal(await slabOff(), true);
+    const c = bogdyMod.bogdyCommand(dir, gameFolder(), 'series-x', {}, { host: HOST, slabOff: true });
+    assert.equal(c.env.BOGDY_COPY_SLAB_REUSE, '0');
+    // Um travamento numa abertura da própria rede não reinicia a contagem.
+    bogdyMod.noteBogdyExit(dir, 1, hang, false, { vendor: 'AMD', slab: { forcedOff: true, asked: '0' } });
+    assert.equal(await slabOff(), true);
+    assert.equal(await slabOff(), true);
+    assert.equal(await slabOff(), false, 'depois de 3, volta ao normal');
+    assert.equal(fs.existsSync(marker), false);
+    // Reuso desligado pelo motor: o travamento não é culpa dele.
+    fs.writeFileSync(play, '(BOGDY_COPY_SLAB_REUSE; AMD only) on=false\n' + hang);
+    bogdyMod.noteBogdyExit(dir, 1, hang, false, { vendor: 'AMD', slab: { forcedOff: false, asked: undefined } });
+    assert.equal(fs.existsSync(marker), false);
+    // Placa NVIDIA: nada muda.
+    bogdyMod.noteBogdyExit(dir, 1, hang, false, { vendor: 'NVIDIA', slab: null });
+    assert.equal(fs.existsSync(marker), false);
+  });
+
   test('controles no bindings.ini da pasta do port; edições sem desbloqueio', async () => {
     const dir = makeFakeBogdy(tempDir('bogdy-ctl'));
     const info = controls.readControls(dir);

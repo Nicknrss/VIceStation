@@ -512,4 +512,6 @@ export const ko: Record<string, string> = {
   "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.": "VIceMenu가 게임에 있었습니다. 원인인지 확인하려면 끄고 한 번 플레이해 보세요.",
   "Desligar o VIceMenu": "VIceMenu 끄기",
   "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.": "메뉴 없이 게임이 열립니다. VIceMenu 탭에서 다시 켤 수 있습니다.",
+  "{port}: a placa travou com o reuso de cópias ligado; as 3 próximas aberturas vão sem ele, como no launcher oficial.": "{port}: 복사 재사용이 켜진 상태에서 그래픽 카드가 멈췄습니다. 공식 런처처럼 다음 3번의 실행은 이 기능 없이 진행됩니다.",
+  "A placa travou numa sessão recente: esta abertura vai sem o reuso de cópias do motor (faltam {v0} depois desta), como no launcher oficial do VIctory Bogdy.": "최근 세션에서 그래픽 카드가 멈췄습니다: 공식 VIctory Bogdy 런처처럼 이번 실행은 엔진의 복사 재사용 없이 진행됩니다(이후 {v0}회 남음).",
 };

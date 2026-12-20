@@ -504,5 +504,7 @@
 "O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.",
 "Desligar o VIceMenu",
 "O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.",
-"Conquista Mítica desbloqueada"
+"Conquista Mítica desbloqueada",
+"{port}: a placa travou com o reuso de cópias ligado; as 3 próximas aberturas vão sem ele, como no launcher oficial.",
+"A placa travou numa sessão recente: esta abertura vai sem o reuso de cópias do motor (faltam {v0} depois desta), como no launcher oficial do VIctory Bogdy."
 ]
