@@ -149,8 +149,10 @@ function ControlsEditor() {
   const disabled = busy || running || !info;
   // VIctory Bogdy: o mesmo bindings.ini do VODKA; o DualSense dele fica em Ajustes do jogo (settings.ini).
   const bogdy = info?.port === 'bogdy';
+  // LARP More Better: tudo no lmb.toml; ícones dos botões e DualSense ficam em Ajustes do jogo.
+  const lmb = info?.port === 'lmb';
   const isVodka = !!info && (info.port === 'vodka' || info.port === 'vodka-rdna' || bogdy);
-  const tabs = TABS.filter(tb => !bogdy || tb.id !== 'dualsense');
+  const tabs = TABS.filter(tb => !(bogdy || lmb) || tb.id !== 'dualsense');
   const groups = isVodka ? VODKA_ACTION_GROUPS : ACTION_GROUPS;
   const labelOf = (key: string) => (isVodka ? vodkaActionLabel(key) : actionLabel(key, locale));
   const sensitivityChoices = isVodka
@@ -187,7 +189,7 @@ function ControlsEditor() {
   return (
     <div data-testid="controls-page">
       <article className="settings-card">
-        <p className="path-line">{info ? (bogdy ? info.controlsFile : `${info.controlsFile} · ${info.menuFile}`) : '…'}</p>
+        <p className="path-line">{info ? (bogdy || lmb ? info.controlsFile : `${info.controlsFile} · ${info.menuFile}`) : '…'}</p>
         {isVodka && (
           <p className="muted-note">
             <kbd>F10</kbd> {t('vodkaKeyF10')}
@@ -216,7 +218,7 @@ function ControlsEditor() {
 
       {tab === 'general' && (
         <div className="ctl-general">
-          <article className="settings-card">
+          {!lmb && <article className="settings-card">
             <h2>{t('ctlModeTitle')}</h2>
             <div className="gs-list">
               {!bogdy && row(t('ctlMode'), t('ctlModeHint'), select('menu', 'controls', MODE, 'ctl-mode'))}
@@ -224,7 +226,7 @@ function ControlsEditor() {
             </div>
             {info?.launchOverride && <div className="muted-note" data-testid="ctl-launch-note">{t('ctlLaunchOverride')}</div>}
             <div className="muted-note">{t('ctlNextStart')}</div>
-          </article>
+          </article>}
 
           <article className="settings-card">
             <h2>{t('ctlMouseTitle')}</h2>

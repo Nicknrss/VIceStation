@@ -278,7 +278,7 @@ export function Onboarding() {
                   <strong>
                     {vendor
                       ? releases.port !== 'larpcity'
-                        ? `${PORT_NAMES[releases.port]} · ${releases.port === 'vodka' ? 'NVIDIA RTX' : releases.port === 'clancy' || releases.port === 'bogdy' ? t('universalBuild') : 'AMD Radeon'}`
+                        ? `${PORT_NAMES[releases.port]} · ${releases.port === 'vodka' ? 'NVIDIA RTX' : releases.port === 'clancy' || releases.port === 'bogdy' || releases.port === 'lmb' ? t('universalBuild') : 'AMD Radeon'}`
                         : t('buildForVendor', { vendor })
                       : t('vendorUnknown')}
                     {releases.recommended ? ` · ${releases.recommended.release.tag}` : ''}
@@ -340,12 +340,16 @@ export function Onboarding() {
                             ? t('clancyReleasesError', { error: releases.data.clancyError })
                           : releases.port === 'bogdy' && releases.data.bogdyError
                             ? t('bogdyReleasesError', { error: releases.data.bogdyError })
+                          : releases.port === 'lmb' && releases.data.lmbError
+                            ? t('lmbReleasesError', { error: releases.data.lmbError })
                           : releases.data.error
                             ? t('releasesError', { error: releases.data.error })
                             : releases.port === 'clancy'
                               ? t('noClancyRelease')
                             : releases.port === 'bogdy'
                               ? t('noBogdyRelease')
+                            : releases.port === 'lmb'
+                              ? t('noLmbRelease')
                             : releases.port !== 'larpcity'
                               ? t('noVodkaRelease')
                               : t('noBuildForGpu', { vendor })}

@@ -1,13 +1,11 @@
 /**
- * A combinação de botões do controle que abre o menu no jogo: a do VIceMenu (a mesma em todos os ports) e a do
- * menu clássico (pad.menu do Z-ROX). Opções prontas (RB + ← é o padrão dos dois) ou "Criar a minha": aperta 2 ou 3 botões juntos no controle, solta,
- * e a combinação aparece para confirmar. Enquanto grava, a navegação pelo controle fica parada
+ * A combinação de botões do controle que abre o VIceMenu no jogo, a mesma em todos os ports. Opções prontas
+ * (RB + ↓ é o padrão) ou "Criar a minha": aperta 2 ou 3 botões juntos no controle, solta, e a combinação aparece para confirmar. Enquanto grava, a navegação pelo controle fica parada
  * ([data-gamepad-capture="on"], como no teste de controle da página Controles).
  */
 import { useEffect, useRef, useState } from "react";
-import type { ZroxSettings } from "../../../shared/modmenu";
 import { viceMenuPadConflict } from "../../../shared/vicemenu";
-import { api, errorMessage } from "../../api";
+import { errorMessage } from "../../api";
 import { padKind, type PadKind } from "../../gamepad/GamepadNav";
 import { useApp } from "../../state/AppContext";
 
@@ -31,24 +29,6 @@ const VICE_NAME: Record<number, string> = {
   15: "Right",
 };
 
-/** Botões do controle padrão (Gamepad API) que o Z-ROX aceita, com o nome que ele usa. Gatilhos e o botão Xbox não. */
-const ZROX_NAME: Record<number, string> = {
-  0: "A",
-  1: "B",
-  2: "X",
-  3: "Y",
-  4: "LB",
-  5: "RB",
-  8: "View",
-  9: "Menu",
-  10: "L3",
-  11: "R3",
-  12: "D-pad up",
-  13: "D-pad down",
-  14: "D-pad left",
-  15: "D-pad right",
-};
-
 const SHOW: Record<PadKind, Record<string, string>> = {
   xbox: {
     LS: "L3",
@@ -57,10 +37,6 @@ const SHOW: Record<PadKind, Record<string, string>> = {
     Down: "↓",
     Left: "←",
     Right: "→",
-    "D-pad up": "↑",
-    "D-pad down": "↓",
-    "D-pad left": "←",
-    "D-pad right": "→",
   },
   playstation: {
     LT: "L2",
@@ -79,22 +55,11 @@ const SHOW: Record<PadKind, Record<string, string>> = {
     RB: "R1",
     View: "Create",
     Menu: "Options",
-    "D-pad up": "↑",
-    "D-pad down": "↓",
-    "D-pad left": "←",
-    "D-pad right": "→",
   },
 };
 
-/** Opções prontas: valor de pad.menu ("none" = o padrão do menu, RB + ←) e os botões mostrados. */
+/** Opções prontas: o valor gravado e os botões mostrados. */
 type Preset = { value: string; buttons: string[]; isDefault?: boolean };
-const PRESETS: Preset[] = [
-  { value: "none", buttons: ["RB", "D-pad left"], isDefault: true },
-  { value: "LB+RB", buttons: ["LB", "RB"] },
-  { value: "L3+R3", buttons: ["L3", "R3"] },
-  { value: "View+Menu", buttons: ["View", "Menu"] },
-];
-
 /** No VIceMenu, sem View + Menu: esses botões já abrem os ajustes do próprio port (viceMenuPadConflict). */
 const VICE_PRESETS: Preset[] = [
   { value: "RB+Down", buttons: ["RB", "Down"], isDefault: true },
@@ -135,39 +100,6 @@ export function ViceMenuPadPicker({
       note={t("vmPadAllPorts")}
       warning={viceMenuPadConflict(pad) ? t("vmPadConflict") : null}
       save={save}
-    />
-  );
-}
-
-/** O atalho do menu clássico. */
-export function PadComboPicker({
-  zrox,
-  onSaved,
-}: {
-  zrox: ZroxSettings;
-  onSaved(s: ZroxSettings): void;
-}) {
-  const { t } = useApp();
-  const entry = zrox.entries.find((e) => e.name === "pad.menu");
-  if (!entry) return null;
-  return (
-    <Picker
-      id="modmenu-pad"
-      current={entry.value && entry.value !== "none" ? entry.value : "none"}
-      presets={PRESETS}
-      names={ZROX_NAME}
-      note={t("modPadIntro")}
-      warning={null}
-      save={async (value) => {
-        const patch: Record<string, string> = { "pad.menu": value };
-        // Com o controle abrindo o menu, ele também navega no menu.
-        if (zrox.entries.some((e) => e.name === "start.sw.pad_menu"))
-          patch["start.sw.pad_menu"] = "1";
-        const r = await api.setModMenuSettings(patch);
-        if (!r.ok || !r.data) return r.error ?? "";
-        onSaved(r.data);
-        return null;
-      }}
     />
   );
 }

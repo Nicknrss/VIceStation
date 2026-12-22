@@ -8,7 +8,7 @@ import { viceMenuKey, type ViceMenuState } from "../../../shared/vicemenu";
 import { api, errorMessage } from "../../api";
 import type { StringKey } from "../../i18n";
 import { useApp } from "../../state/AppContext";
-import { ViceMenuPadPicker } from "./ModMenuPadCombo";
+import { ViceMenuPadPicker } from "./ViceMenuPadCombo";
 
 const PROBLEM: Record<NonNullable<ViceMenuState["problem"]>, StringKey> = {
   "mods-off": "vmProblemMods",
@@ -74,11 +74,7 @@ export function ViceMenuCard() {
           type="checkbox"
           checked={settings.viceMenu}
           onChange={(e) =>
-            void update(
-              e.target.checked
-                ? { viceMenu: true, modMenuAutoStart: false }
-                : { viceMenu: false },
-            )
+            void update({ viceMenu: e.target.checked })
           }
           data-testid="vicemenu-enabled"
         />

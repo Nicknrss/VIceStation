@@ -976,14 +976,6 @@ body[data-theme='light'] .log-view {
   justify-content: space-between;
   gap: 12px;
 }
-.mod-classic {
-  margin-top: 16px;
-}
-.mod-classic > summary {
-  cursor: pointer;
-  color: var(--text-2);
-  font-size: 13px;
-}
 .play-icon.running {
   width: 9px;
   height: 9px;
@@ -2253,7 +2245,7 @@ body:not([data-input="pad"]) .bp-rail-item:hover { background: var(--hover); col
 .monitor-choice .select-control { height: 36px; font-size: 12.5px; }
 .monitor-choice small { flex-basis: 100%; font-size: 11px; color: var(--text-2); }
 
-/* ---------- Mod menu ---------- */
+/* ---------- VIceMenu ---------- */
 .mod-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
 .mod-head h2 { margin-top: 0; }
 .mod-brand { display: flex; gap: 14px; align-items: center; }
@@ -2281,44 +2273,7 @@ body:not([data-input="pad"]) .bp-rail-item:hover { background: var(--hover); col
 @keyframes pad-rec { 50% { opacity: 0.25; } }
 .pad-record.done { justify-content: space-between; }
 .pad-record-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.mod-pad-open { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 10px; }
-.mod-pad-open > span { flex: 1; min-width: 220px; }
-.mod-pad-open small { display: block; color: var(--text-2); font-size: 12px; }
-.mod-pad-open strong { font-size: 13.5px; }
-.mod-pad-open select.select-control { width: auto; min-width: 240px; flex: none; }
-.mod-list.mod-switches { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; padding: 10px; border: 0; }
-.mod-switch-wrap { display: contents; }
-.mod-section { grid-column: 1 / -1; margin: 8px 2px 0; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-2); }
-.mod-section:first-child { margin-top: 0; }
-.mod-switch { border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
-.mod-switches .mod-switch, .mod-switches .mod-switch:last-child { border-bottom: 1px solid var(--border); }
-.mod-switch.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.mod-switch input[role="switch"] { appearance: none; flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--border-strong); position: relative; cursor: pointer; transition: background 0.15s; margin: 0; }
-.mod-switch input[role="switch"]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
-.mod-switch input[role="switch"]:checked { background: var(--accent); }
-.mod-switch input[role="switch"]:checked::after { transform: translateX(14px); }
-.mod-switch input[role="switch"]:disabled { opacity: 0.6; }
 .mod-note { font-size: 12px; color: var(--text-2); margin: 10px 0 0; }
-.mod-log { margin-top: 12px; font-size: 12px; }
-.mod-log pre { max-height: 260px; overflow: auto; padding: 10px; border-radius: 7px; background: var(--surface-strong); font-size: 11px; white-space: pre-wrap; }
-.mod-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.mod-tabs button { padding: 7px 12px; border-radius: 7px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
-.mod-tabs button.active { background: var(--active); color: var(--text); border-color: var(--border-strong); }
-.mod-filter { margin-inline-start: auto; height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--border-strong); background: var(--surface-strong); color: var(--text); font: inherit; font-size: 12.5px; min-width: 180px; }
-.mod-list { display: flex; flex-direction: column; margin-top: 10px; max-height: 520px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
-.mod-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
-.mod-row:last-child { border-bottom: 0; }
-.mod-row.check { cursor: pointer; }
-.mod-row.check input { accent-color: var(--accent); }
-.mod-row.dirty { background: var(--hover); box-shadow: inset 3px 0 0 var(--warn); }
-.mod-label { flex: 1; min-width: 0; text-transform: none; }
-.mod-label small, .mod-row.check small { display: block; color: var(--text-3); font-size: 11px; }
-.mod-row.check small { display: inline; margin-inline-start: auto; }
-.mod-row .mod-label::first-letter { text-transform: uppercase; }
-.mod-input { width: 130px; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface-strong); color: var(--text); font: inherit; font-size: 12.5px; }
-select.mod-input { width: 160px; }
-.mod-range { width: 120px; color: var(--text-3); font-size: 11px; }
-.mod-save { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12.5px; }
 
 /* ---------- Barra de abas (2.2.0): uma linha, ícones, grupos; compacta quando não cabe ---------- */
 .top-nav { flex-wrap: nowrap; gap: 2px; justify-content: center; overflow: hidden; }
@@ -2373,3 +2328,24 @@ select.mod-input { width: 160px; }
   font-size: 11px;
   color: var(--text-3);
 }
+
+/* ---------- 3.6.0: Ajustes rápidos, guia de ports e Diagnóstico por sintoma ---------- */
+.quick-levels { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gs-row.quick-rt { grid-template-columns: minmax(0, 1fr) auto; }
+.port-why { margin: 8px 0 12px; }
+.port-guide ul { margin: 6px 0; padding-left: 18px; line-height: 1.55; }
+.port-option .badge.port-best { color: var(--ok); border-color: var(--ok); }
+.ts-first { margin: 14px 0; padding: 14px; border: 1px solid var(--accent); border-radius: 12px; }
+.ts-first p { margin: 6px 0 10px; line-height: 1.5; }
+.ts-option { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--border); }
+.ts-option > div { min-width: 0; }
+.ts-option small { display: block; margin-top: 3px; color: var(--text-3); line-height: 1.45; }
+.ts-option .button { flex: none; }
+.ts-others { margin-top: 18px; }
+.ts-others > strong { display: block; margin-bottom: 10px; }
+.ts-symptoms { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+@media (max-width: 760px) {
+  .gs-row.quick-rt { grid-template-columns: minmax(0, 1fr); }
+  .ts-option { flex-direction: column; align-items: flex-start; }
+}
+.port-guide { margin: 14px 0 4px; }

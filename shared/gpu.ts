@@ -151,6 +151,27 @@ export function canUseBogdy(gpus: GpuDetails[] | null | undefined, chosen?: Larp
   return !!g && gpuSupport(g).status !== 'unsupported';
 }
 
+/** O LARP More Better: um pacote só para qualquer placa com DirectX 12 Ultimate completo, como o VIctory Bogdy. */
+export const canUseLmb = canUseBogdy;
+
+/**
+ * O port indicado para a placa, pelo hardware para o qual cada um é feito (não é medição de desempenho):
+ * Radeon → VIctory Bogdy (feito e testado nelas; o LARP City, com build AMD, é a alternativa: o repositório do Vodka
+ * AMD foi tirado do GitHub por DMCA em dezembro de 2026); RTX → Vodka Nvidia (só para elas; o LARP
+ * More Better é a alternativa); GTX 16 → Clancy (o único que aceita); Intel Arc → LARP City (o único com build própria).
+ */
+export type BestPort = { port: LarpPort; family: 'amd' | 'rtx' | 'gtx16' | 'intel' };
+export function bestPort(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): BestPort | null {
+  const variant = chosenVariant(gpus, chosen);
+  const g = buildChoices(gpus).find(c => c.variant === variant)?.gpu;
+  if (!g) return null;
+  if (g.vendor === 'NVIDIA' && /\bGTX\s*16\d{2}\b/i.test(g.name)) return { port: 'clancy', family: 'gtx16' };
+  if (gpuSupport(g).status === 'unsupported') return null;
+  if (isRtx(g)) return { port: 'vodka', family: 'rtx' };
+  if (g.vendor === 'AMD') return { port: 'bogdy', family: 'amd' };
+  return g.vendor === 'Intel' ? { port: 'larpcity', family: 'intel' } : null;
+}
+
 /** Ports que rodam na placa da build escolhida, na ordem em que a tela mostra. O LARP City vale sempre. */
 export function availablePorts(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): LarpPort[] {
   const out: LarpPort[] = ['larpcity'];
@@ -158,6 +179,7 @@ export function availablePorts(gpus: GpuDetails[] | null | undefined, chosen?: L
   if (canUseVodkaRdna(gpus, chosen)) out.push('vodka-rdna');
   if (canUseClancy(gpus, chosen)) out.push('clancy');
   if (canUseBogdy(gpus, chosen)) out.push('bogdy');
+  if (canUseLmb(gpus, chosen)) out.push('lmb');
   return out;
 }
 
@@ -176,5 +198,6 @@ export function effectivePort(
   if (wanted === 'vodka-rdna' && canUseVodkaRdna(gpus, chosenVendor)) return 'vodka-rdna';
   if (wanted === 'clancy' && canUseClancy(gpus, chosenVendor)) return 'clancy';
   if (wanted === 'bogdy' && canUseBogdy(gpus, chosenVendor)) return 'bogdy';
+  if (wanted === 'lmb' && canUseLmb(gpus, chosenVendor)) return 'lmb';
   return 'larpcity';
 }

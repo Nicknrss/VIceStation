@@ -24,7 +24,12 @@ export function tempDir(name) {
 /** Fecha o app; se não fechar em 10 s, mata o processo para o teste nunca ficar pendurado. */
 export async function safeClose(app) {
   running.delete(app);
-  const proc = app.process();
+  let proc;
+  try {
+    proc = app.process();
+  } catch {
+    return; // o app já terminou sozinho
+  }
   const closed = await Promise.race([app.close().then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 10000))]);
   if (!closed && proc.exitCode === null) proc.kill('SIGKILL');
 }

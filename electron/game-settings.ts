@@ -16,6 +16,7 @@ import { catalogVersionFor, renamedFor, settingsByKeyFor } from '../shared/larp/
 import type { GameSettingsInfo, LarpPort } from '../shared/types';
 import { decodeText } from './controls';
 import { larpPaths } from './larp';
+import { applyLmb, lmbValues } from './lmb-toml';
 import { isVodkaPort, syncLaunchOptions } from './vodka-bindings';
 import { log } from './logger';
 import { titleDir } from './saves';
@@ -33,7 +34,9 @@ const ENV_FROM_LAUNCHER: Record<string, string> = { frame_rate: 'options.ini (fr
  */
 export const BOGDY_PICKED_KEY = 'resolution_picked';
 
+/** settings.ini do save; no LARP More Better, o lmb.toml da pasta dele. */
 export function settingsFile(larpDir: string): string {
+  if (larpPaths(larpDir).port === 'lmb') return path.join(larpDir, 'lmb.toml');
   return path.join(titleDir(larpDir), 'settings.ini');
 }
 
@@ -62,6 +65,7 @@ const BOGDY_ALIASES: Record<string, Record<string, string>> = {
 };
 
 export function parseSettings(text: string, port: LarpPort = 'larpcity'): Record<string, string> {
+  if (port === 'lmb') return lmbValues(text);
   const values: Record<string, string> = {};
   for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
     const e = entry(line, port);
@@ -72,6 +76,7 @@ export function parseSettings(text: string, port: LarpPort = 'larpcity'): Record
 
 /** Aplica as mudanças como o menu F10 faria, preservando todo o resto do arquivo. */
 export function applySettings(text: string, patch: Record<string, string>, port: LarpPort = 'larpcity'): string {
+  if (port === 'lmb') return applyLmb(text, patch);
   const defs = settingsByKeyFor(port);
   const eol = /\r\n/.test(text) ? '\r\n' : '\n';
   const lines = text.replace(/^﻿/, '').split(/\r?\n/);
@@ -179,21 +184,21 @@ export function readGameSettings(larpDir: string, larpVersion: string | null): G
 
 export async function writeGameSettings(larpDir: string, patch: Record<string, string>): Promise<void> {
   const file = settingsFile(larpDir);
+  const port = larpPaths(larpDir).port;
   await fsp.mkdir(path.dirname(file), { recursive: true });
   let text = '';
   try {
     text = decodeText(await fsp.readFile(file));
     await fsp.copyFile(file, `${file}.bak`);
   } catch {
-    text = '; Ajustes do LARP City para este jogo (os mesmos do menu F10). Criado pelo VIceStation.\n; "default" mantém o valor do próprio jogo.\n';
+    text = port === 'lmb' ? '' : '; Ajustes do LARP City para este jogo (os mesmos do menu F10). Criado pelo VIceStation.\n; "default" mantém o valor do próprio jogo.\n';
   }
-  const port = larpPaths(larpDir).port;
   const full = port === 'bogdy' && 'resolution' in patch ? { ...patch, [BOGDY_PICKED_KEY]: patch.resolution === 'default' ? 'none' : 'f10' } : patch;
   const next = applySettings(text, full, port);
   const tmp = `${file}.vicestation-tmp`;
   await fsp.writeFile(tmp, next, 'utf8');
   await fsp.rename(tmp, file);
-  log('info', `settings.ini atualizado (${Object.entries(patch).map(([k, v]) => `${k}=${v}`).join(', ')}).`);
+  log('info', `${path.basename(file)} atualizado (${Object.entries(patch).map(([k, v]) => `${k}=${v}`).join(', ')}).`);
   // VODKA: espelha resolução/VSync no launcher-config.json, que é de onde o launcher dele os lê.
   if (isVodkaPort(port)) {
     const final = parseSettings(next, port);

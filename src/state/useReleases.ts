@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LarpPort, LarpRelease, LarpReleaseAsset, LarpReleasesResult } from '../../shared/types';
-import { canUseBogdy, canUseClancy, canUseVodka, canUseVodkaRdna, effectivePort } from '../../shared/gpu';
+import { canUseBogdy, canUseClancy, canUseLmb, canUseVodka, canUseVodkaRdna, effectivePort } from '../../shared/gpu';
 import { newestPort, pickFull } from '../../shared/versions';
 import { api, errorMessage } from '../api';
 import { useApp } from './AppContext';
@@ -54,6 +54,7 @@ export function useReleases(installedPort?: LarpPort | null) {
   const rdna = canUseVodkaRdna(gpus, settings.larpBuildVendor);
   const clancy = canUseClancy(gpus, settings.larpBuildVendor);
   const bogdy = canUseBogdy(gpus, settings.larpBuildVendor);
+  const lmb = canUseLmb(gpus, settings.larpBuildVendor);
   const port = effectivePort(gpus, settings.larpBuildVendor, settings.larpPort, installedPort);
   const picks: Record<LarpPort, PortPick> = {
     larpcity: data && vendor ? pickFull(data.releases, vendor, settings.includePrereleases, 'larpcity') : null,
@@ -61,25 +62,27 @@ export function useReleases(installedPort?: LarpPort | null) {
     'vodka-rdna': data && rdna ? pickFull(data.releases, 'AMD', settings.includePrereleases, 'vodka-rdna') : null,
     clancy: data && clancy ? pickFull(data.releases, vendor ?? 'NVIDIA', settings.includePrereleases, 'clancy') : null,
     bogdy: data && bogdy ? pickFull(data.releases, vendor ?? 'AMD', settings.includePrereleases, 'bogdy') : null,
+    lmb: data && lmb ? pickFull(data.releases, vendor ?? 'NVIDIA', settings.includePrereleases, 'lmb') : null,
   };
   const recommended = picks[port];
-  // O Clancy e o VIctory Bogdy entram na escolha só com uma versão deles em mãos (ou já escolhido/instalado): a placa quase sempre
+  // O Vodka AMD, o Clancy, o VIctory Bogdy e o LARP More Better entram na escolha só com uma versão deles em mãos (ou já escolhido/instalado): a placa quase sempre
   // pode, e sem release não há o que oferecer.
   // Enquanto a primeira consulta não volta, eles já aparecem (com "Consultando..."), em vez de surgirem depois.
   const pending = loading && !data;
-  const has = (p: 'clancy' | 'bogdy') => !!picks[p] || port === p || installedPort === p || pending;
-  const multi = rtx || rdna || (clancy && has('clancy')) || (bogdy && has('bogdy'));
+  const has = (p: Exclude<LarpPort, 'larpcity' | 'vodka'>) => !!picks[p] || port === p || installedPort === p || (pending && p !== 'vodka-rdna');
+  const multi = rtx || (rdna && has('vodka-rdna')) || (clancy && has('clancy')) || (bogdy && has('bogdy')) || (lmb && has('lmb'));
   const newest = multi ? newestPort(picks) : null;
   /** Os ports que a tela mostra, todos de uma vez: os que rodam na placa, mais o escolhido e o instalado. */
-  const offered = (['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy'] as LarpPort[]).filter(
+  const offered = (['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy', 'lmb'] as LarpPort[]).filter(
     p =>
       p === 'larpcity' ||
       p === port ||
       p === installedPort ||
       (p === 'vodka' && rtx) ||
-      (p === 'vodka-rdna' && rdna) ||
+      (p === 'vodka-rdna' && rdna && has('vodka-rdna')) ||
       (p === 'clancy' && clancy && has('clancy')) ||
-      (p === 'bogdy' && bogdy && has('bogdy')),
+      (p === 'bogdy' && bogdy && has('bogdy')) ||
+      (p === 'lmb' && lmb && has('lmb')),
   );
   return { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, clancy, bogdy, multi, newest, offered };
 }

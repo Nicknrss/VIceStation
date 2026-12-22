@@ -1,12 +1,10 @@
-// Interface do mapa interativo, da segunda tela e do mod menu, no app de verdade (Electron).
+// Interface do mapa interativo, da segunda tela e do VIceMenu, no app de verdade (Electron).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { createRequire } from 'node:module';
 import { cleanup, focusEmulation, launch, makeMapPack, navigate, readSettings, ROOT, safeClose, tempDir } from './_helpers.mjs';
-const { readZroxTheme } = createRequire(import.meta.url)(path.join(ROOT, 'build/shared/zroxTheme.js'));
 
 after(cleanup);
 
@@ -284,71 +282,19 @@ describe('Mapa de Leonida que vem com o app', { timeout: 120000 }, () => {
   });
 });
 
-describe('Mod menu', { timeout: 600000 }, () => {
-  test('situação, abrir com o jogo e editor de teclas e valores', { timeout: 480000 }, async () => {
-    const dir = seed('modmenu-ui');
-    const mod = tempDir('modmenu-dir');
-    const settingsFile = path.join(mod, 'Z-ROX settings.txt');
-    fs.writeFileSync(
-      settingsFile,
-      [
-        '# Language of the menu and the settings window: en, pt-BR, ja.',
-        'language = pt-BR',
-        '',
-        '# The menu\'s own keys.',
-        'key.menu = F4',
-        '',
-        '# Controller buttons for them.',
-        'pad.menu = none',
-        '',
-        '# Values.',
-        '# Fast run speed (x), default 1.5, tried 1 to 2',
-        'num.fast_run =',
-        '',
-        '# Switches kept on at the start: 1 on, 0 off.',
-        '# Invincible (Player)',
-        'start.player.1 = 1',
-        '',
-        '# check 0123',
-        '',
-      ].join('\r\n'),
-    );
-    const { page, app, errors } = await launch(dir, { ...OFFLINE, VICE_STATION_MODMENU_DIR: mod });
+describe('VIceMenu', { timeout: 600000 }, () => {
+  test('atalho do controle gravado pelo usuário; os arquivos do menu antigo (Z-ROX) são apagados', { timeout: 480000 }, async () => {
+    const dir = seed('vicemenu-pad', { viceMenu: false, modMenuAutoStart: true });
+    const old = path.join(dir, 'modmenu');
+    fs.mkdirSync(path.join(old, 'Data'), { recursive: true });
+    for (const f of ['Z-ROX.exe', 'Z-ROX settings.txt', 'Data/zrox.log']) fs.writeFileSync(path.join(old, f), 'x');
+    const { page, app, errors } = await launch(dir, OFFLINE);
     try {
       await navigate(page, 'modmenu', 'VIceMenu');
-      // O menu clássico fica recolhido, como reserva.
-      await page.click('[data-testid="modmenu-classic"] > summary');
-      await page.waitForSelector('[data-testid="modmenu-status"][data-state="off"]');
-      assert.match(await page.textContent('[data-testid="modmenu-page"]'), /F4/);
-      // O executável que vem com o app é copiado para a pasta do menu.
-      // Sem botão de injetar: o menu só entra no jogo junto com ele (Iniciar com o jogo).
-      assert.equal(await page.locator('[data-testid="modmenu-inject"]').count(), 0);
-      for (let i = 0; i < 150 && !fs.existsSync(path.join(mod, 'Z-ROX.exe')); i++) await new Promise(r => setTimeout(r, 100));
-      assert.ok(fs.existsSync(path.join(mod, 'Z-ROX.exe')));
-      // Instalado com o visual do VIceMenu no overlay; desligar volta ao original.
-      const bundled = fs.readFileSync(path.join(ROOT, 'assets/modmenu/Z-ROX.exe'));
-      await page.waitForSelector('[data-testid="modmenu-theme-state"][data-state="on"]');
-      assert.ok(readZroxTheme(fs.readFileSync(path.join(mod, 'Z-ROX.exe'))).strings.includes('VIceMenu'));
-      await page.click('[data-testid="modmenu-theme"]');
-      await page.waitForSelector('[data-testid="modmenu-theme-state"][data-state="off"]');
-      assert.ok(fs.readFileSync(path.join(mod, 'Z-ROX.exe')).equals(bundled));
-      await page.click('[data-testid="modmenu-theme"]');
-      await page.waitForSelector('[data-testid="modmenu-theme-state"][data-state="on"]');
-      assert.ok(!fs.readFileSync(path.join(mod, 'Z-ROX.exe')).equals(bundled));
-      // Aba Controle: combinação para abrir o menu no jogo.
-      const padMenu = async re => {
-        for (let i = 0; i < 50 && !re.test(fs.readFileSync(settingsFile, 'utf8')); i++) await new Promise(r => setTimeout(r, 100));
-        assert.match(fs.readFileSync(settingsFile, 'utf8'), re);
-      };
-      await page.click('[data-testid="modmenu-tab-pad"]');
-      await page.waitForSelector('[data-testid="modmenu-pad-none"][aria-checked="true"]');
-      await page.click('[data-testid="modmenu-pad-LB+RB"]');
-      await padMenu(/\r\npad\.menu = LB\+RB\r\n/);
-      await page.waitForSelector('[data-testid="modmenu-pad-LB+RB"][aria-checked="true"]');
-      // Criar a minha: aperta os botões num controle (falso) e solta.
-      // Janela fora de vista na CI: Chromium freia timers de página oculta e a gravação não anda
-      // (o seen() estourava o timeout do teste inteiro). Trazer para frente + foco antes de gravar,
-      // e emular foco via CDP (rAF/timers de página oculta param mesmo com a janela mostrada).
+      for (let n = 0; n < 50 && fs.existsSync(old); n++) await new Promise(r => setTimeout(r, 100));
+      assert.ok(!fs.existsSync(old), 'pasta do menu antigo apagada');
+      assert.ok(await page.isChecked('[data-testid="vicemenu-enabled"]'), 'quem usava o menu antigo passa para o VIceMenu');
+      assert.equal(await page.locator('[data-testid^="modmenu"]').count(), 0);
       await app.evaluate(({ BrowserWindow }) => {
         for (const w of BrowserWindow.getAllWindows()) { w.show(); w.focus(); }
       });
@@ -362,7 +308,7 @@ describe('Mod menu', { timeout: 600000 }, () => {
         const seen = n => new Promise((res, rej) => {
           const deadline = Date.now() + 30000;
           const f = () => {
-            if (document.querySelector('[data-testid="modmenu-pad-recording"]')?.dataset.held === String(n)) res();
+            if (document.querySelector('[data-testid="vicemenu-pad-recording"]')?.dataset.held === String(n)) res();
             else if (Date.now() > deadline) rej(new Error(`gravação não viu o botão ${n} em 30s (janela oculta?)`));
             else setTimeout(f, 20);
           };
@@ -373,66 +319,27 @@ describe('Mod menu', { timeout: 600000 }, () => {
           for (const i of list) buttons[i] = { pressed: false, touched: false, value: 0 };
         };
       });
-      await page.click('[data-testid="modmenu-pad-create"]');
-      await page.waitForSelector('[data-testid="modmenu-pad-recording"][data-gamepad-capture="on"]');
+      await page.click('[data-testid="vicemenu-pad-create"]');
+      await page.waitForSelector('[data-testid="vicemenu-pad-recording"][data-gamepad-capture="on"]');
       // A gravação em si roda localmente e na maioria dos runners; em runner com a janela oculta
-      // os timers da página não andam e o seen() estoura — nesse caso o restante do teste segue
-      // (o L3+R3 por chip cobre o pad.menu que as abas seguintes esperam).
-      let recorded = true;
+      // os timers da página não andam e o seen() estoura: nesse caso o teste segue com um atalho pronto.
       try {
         await page.evaluate(() => window.__combo([0])); // só um botão: pede 2 ou 3
-        await page.waitForSelector('[data-testid="modmenu-pad-recording"] .error-text');
+        await page.waitForSelector('[data-testid="vicemenu-pad-recording"] .error-text');
         await page.evaluate(() => window.__combo([5, 3])); // RB + Y
-        await page.waitForSelector('[data-testid="modmenu-pad-recorded"]');
-        assert.equal(await page.textContent('[data-testid="modmenu-pad-recorded"] .pad-chips'), 'Y+RB');
-        await page.click('[data-testid="modmenu-pad-use"]');
-        await padMenu(/\r\npad\.menu = Y\+RB\r\n/);
-        await page.waitForSelector('[data-testid="modmenu-pad-custom"][aria-checked="true"]');
+        await page.waitForSelector('[data-testid="vicemenu-pad-recorded"]');
+        assert.equal(await page.textContent('[data-testid="vicemenu-pad-recorded"] .pad-chips'), 'Y+RB');
+        await page.click('[data-testid="vicemenu-pad-use"]');
+        await page.waitForSelector('[data-testid="vicemenu-pad-custom"][aria-checked="true"]');
+        assert.equal(readSettings(dir).viceMenuPad, 'RB+Y');
+        await page.waitForSelector('[data-testid="vicemenu-pad-custom"][aria-checked="true"]');
       } catch (error) {
-        recorded = false;
         console.log('gravação de combinação pulada neste runner (janela oculta?):', error instanceof Error ? error.message : String(error));
-        await page.locator('[data-testid="modmenu-pad-recording"] button').click().catch(() => {});
+        await page.locator('[data-testid="vicemenu-pad-recording"] button').click().catch(() => {});
       }
-      await page.click('[data-testid="modmenu-pad-L3+R3"]');
-      await padMenu(/\r\npad\.menu = L3\+R3\r\n/);
-      await page.click('[data-testid="modmenu-tab-start"]');
-      assert.ok(await page.isDisabled('[data-testid="modmenu-unload"]'), 'descarregar só com o jogo aberto');
-
-      await page.click('[data-testid="modmenu-autostart"]');
-      await page.waitForFunction(() => document.querySelector('[data-testid="modmenu-autostart"]')?.checked);
-      assert.equal(readSettings(dir).modMenuAutoStart, true);
-      assert.equal(readSettings(dir).viceMenu, false, 'nunca os dois menus juntos');
-
-      // Nome do motor, para não confundir com o VIceMenu; a janela do Z-ROX não existe mais.
-      assert.equal(await page.textContent('[data-testid="modmenu-name"]'), 'Z-ROX');
-      assert.match(await page.textContent('[data-testid="modmenu-credit"]'), /Z-ROX/);
-      assert.equal(await page.locator('[data-testid="modmenu-window"]').count(), 0);
-      // Funções (primeira aba): ligar/desligar grava na hora, sem botão Salvar.
-      await page.click('[data-testid="zrox-start.player.1"]');
-      for (let i = 0; i < 50 && !/\r\nstart\.player\.1 = 0\r\n/.test(fs.readFileSync(settingsFile, 'utf8')); i++) await new Promise(r => setTimeout(r, 100));
-      assert.match(fs.readFileSync(settingsFile, 'utf8'), /\r\nstart\.player\.1 = 0\r\n/);
-      assert.ok(await page.isDisabled('[data-testid="modmenu-save"]'), 'funções não ficam pendentes');
-      // Teclas
-      await page.click('[data-testid="modmenu-tab-keys"]');
-      await page.fill('[data-testid="zrox-key.menu"]', 'F3');
-      assert.equal(await page.inputValue('[data-testid="zrox-pad.menu"]'), 'L3+R3');
-      await page.fill('[data-testid="zrox-pad.menu"]', 'RB+D-pad left');
-      // Valores: inválido mostra o erro e não grava
-      await page.click('[data-testid="modmenu-tab-values"]');
-      await page.fill('[data-testid="zrox-num.fast_run"]', 'rápido');
-      await page.click('[data-testid="modmenu-save"]');
-      await page.waitForSelector('[data-testid="modmenu-save-result"].error-text');
-      assert.match(fs.readFileSync(settingsFile, 'utf8'), /key\.menu = F4/);
-      await page.fill('[data-testid="zrox-num.fast_run"]', '1.8');
-      await page.click('[data-testid="modmenu-save"]');
-      await page.waitForSelector('[data-testid="modmenu-save-result"].ok-text');
-      const text = fs.readFileSync(settingsFile, 'utf8');
-      assert.match(text, /\r\nkey\.menu = F3\r\n/);
-      assert.match(text, /\r\npad\.menu = RB\+D-pad left\r\n/);
-      assert.match(text, /\r\nnum\.fast_run = 1\.8\r\n/);
-      assert.match(text, /\r\nstart\.player\.1 = 0\r\n/);
-      assert.match(text, /# check 0123/);
-      assert.match(await page.textContent('[data-testid="modmenu-classic"] .mod-head'), /F3/);
+      await page.click('[data-testid="vicemenu-pad-LS+RS"]');
+      await page.waitForSelector('[data-testid="vicemenu-pad-LS+RS"][aria-checked="true"]');
+      assert.equal(readSettings(dir).viceMenuPad, 'LS+RS');
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);

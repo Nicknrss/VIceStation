@@ -214,13 +214,13 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
         </article>
         <article className="stat-card">
           <div className="stat-top">
-            <span>{t('portVersion')}</span>
+            <span data-testid="dash-port-name">{t('portVersion')}</span>
             <span className="stat-icon">↻</span>
           </div>
           <strong className="stat-value" data-testid="dash-larp-version">
             {larp?.build?.version ? `v${larp.build.version}` : '—'}
           </strong>
-          <small>{larp?.build ? `${larp.build.vendor ?? '?'} · ${larp.build.kind ?? '?'} · ${larp.integrity === 'ok' ? t('integrityOkShort') : larp.integrity === 'mismatch' ? t('integrityMismatchShort') : t('integrityUnknownShort')}` : t('waitingInstall')}</small>
+          <small>{larp?.build ? `${larp.build.vendor ?? t('universalBuild')} · ${larp.build.kind ?? '?'} · ${larp.integrity === 'ok' ? t('integrityOkShort') : larp.integrity === 'mismatch' ? t('integrityMismatchShort') : t('integrityUnknownShort')}` : t('waitingInstall')}</small>
         </article>
         <article className="stat-card">
           <div className="stat-top">

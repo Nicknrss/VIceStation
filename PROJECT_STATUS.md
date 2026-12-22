@@ -1,4 +1,17 @@
-# VIceStation — status 3.5.1
+# VIceStation — status 3.6.0
+
+## 3.6.0 (2026-12-22)
+- **LARP More Better (LMB)** (pedido do usuário), port `lmb`: `electron/lmb.ts` (abertura por `larp-launcher.exe --play`), `electron/lmb-toml.ts` (leitura/gravação linha a linha do `lmb.toml`), `shared/larp/lmb-catalog.ts` (123 opções, conferidas com o registry da v0.8.1). O log do motor é `logs\play.log.err`. Com `lmb.toml` o motor **ignora** o `controls.ini`: a página Controles grava em `[controls]` e `[controls.bindings]` (`bindings_rev = 2`). O cache de shaders fica em `%LOCALAPPDATA%\larp-more-better\cache-*`.
+- **Port indicado por placa** (pedido do usuário): `bestPort` em `shared/gpu.ts`; selo e guia no `PortChoice`.
+- **Ajustes rápidos em Meu jogo** (pedido do usuário: num PC em que o jogo fechava, o ray tracing só dava para desligar no launcher do Bogdy): `src/components/QuickSettings.tsx` + `shared/raytracing.ts`. Só o VIctory Bogdy desliga de verdade; em Radeon RDNA 2+ a abertura usa o preset mais baixo, como o `ENV_AMD.ps1` (conferido na 3.1.0).
+- **Diagnóstico mais simples** (pedido do usuário): `electron/symptoms.ts`, ações `rt-off` e `safe-graphics`, primeira correção em destaque, detalhes técnicos recolhidos.
+- **VIceStation não reabria** (relato do usuário): `ownGameRunning()` e `quitWithoutWindow()`; `tests/reopen.test.mjs`.
+- **Z-ROX removido** (pedido do usuário); VIceMenu em todos os ports.
+- **Nome do port** (relato do usuário): Visão geral, Big Picture e outros textos usam `{port}`.
+- **Vodka AMD**: o GitHub responde 451 (DMCA). Só aparece se já estiver instalado ou se voltar a ter release.
+- **Conquistas**: revisadas em todos os ports; a fonte principal é o save, igual em todos, e o LMB usa o mesmo `achievements.txt`.
+- **Não testado com o jogo real**: LMB (abertura, VIceMenu e conquistas) e o efeito do ray tracing em cada port.
+- **Pendente**: os catálogos vêm de versões anteriores às atuais (Bogdy 2.4.0 × 3.1.0, Clancy 1.9.2 × 1.11.0, Vodka 0.7.5 × 0.9.0). No Bogdy 3.1.0 há opções novas (gerador de quadros `bogdy`, `image_preset`, `mip_bias`, `vram_target`…) que ainda não aparecem.
 
 ## 3.5.1 (2026-12-19)
 - **Crash do VIctory Bogdy depois de um tempo** (relato do usuário, RX 9070 XT, Bogdy 2.7.0): `play.log` com `DXGI_ERROR_DEVICE_HUNG` e, numa das sessões, page fault num heap liberado havia pouco, com `BOGDY_COPY_SLAB_REUSE ... on=true`. É o travamento que o `ENV_AMD.ps1` da 2.6+ trata com uma rede de segurança: depois dele, 3 aberturas com `BOGDY_COPY_SLAB_REUSE=0`. Agora `noteBogdyExit` grava `logs\gpu-hang-slab-reuse-off.txt` (mesmo formato do oficial) e `prepareBogdyLaunch` → `takeSlabFallback` consome uma abertura; `bogdyCommand({ slabOff })` vale sobre qualquer valor, como no oficial. Só AMD.

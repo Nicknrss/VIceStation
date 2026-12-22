@@ -4,10 +4,9 @@
  */
 
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
-import type { ModMenuState, ZroxSettings } from './modmenu';
 import type { ViceMenuState } from './vicemenu';
 
-export const APP_VERSION = '3.5.1';
+export const APP_VERSION = '3.6.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -36,11 +35,18 @@ export const BOGDY_REPO = { owner: 'victory-bogdy', repo: 'victory-bogdy' } as c
 export const BOGDY_MIRROR_FORGE = 'https://git.gtahub.st';
 export const BOGDY_MIRROR_REPO = { owner: 'ByBogdy', repo: 'victory-bogdy' } as const;
 
-export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy';
-export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy'];
-export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy' };
+/**
+ * larp-more-better (LMB): derivado do LARP, um pacote só para AMD, NVIDIA e Intel Arc. Publica no Forgejo
+ * git.gtahub.st e no espelho do github.com, com os mesmos arquivos.
+ */
+export const LMB_REPO = { owner: 'larp-more-better', repo: 'larp-more-better' } as const;
+export const LMB_FORGE = 'https://git.gtahub.st';
+
+export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy' | 'lmb';
+export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy', 'lmb'];
+export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy', lmb: 'LARP More Better' };
 /** Pasta, ao lado da do jogo, onde ficam as cópias das versões anteriores de cada port. */
-export const PORT_BACKUP_DIRS: Record<LarpPort, string> = { larpcity: 'Larp backups', vodka: 'VODKA backups', 'vodka-rdna': 'Vodka AMD backups', clancy: 'Clancy backups', bogdy: 'VIctory Bogdy backups' };
+export const PORT_BACKUP_DIRS: Record<LarpPort, string> = { larpcity: 'Larp backups', vodka: 'VODKA backups', 'vodka-rdna': 'Vodka AMD backups', clancy: 'Clancy backups', bogdy: 'VIctory Bogdy backups', lmb: 'LARP More Better backups' };
 /**
  * Nome da build exata para mostrar ao usuário e gravar nos logs: o LARP City leva o fabricante da build
  * ("LARP City AMD"); os outros ports têm um pacote por fabricante ou um só, e o nome já diz qual é.
@@ -57,6 +63,7 @@ export const PORT_RELEASES: Record<LarpPort, string> = {
   'vodka-rdna': `https://github.com/${VODKA_RDNA_REPO.owner}/${VODKA_RDNA_REPO.repo}/releases`,
   clancy: `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}/releases`,
   bogdy: `${BOGDY_FORGE}/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}/releases`,
+  lmb: `https://github.com/${LMB_REPO.owner}/${LMB_REPO.repo}/releases`,
 };
 export const GAME_EXE = 'Game_Scarlett_Master.exe';
 
@@ -136,6 +143,8 @@ export interface Settings {
   clancyPromptSeen: boolean;
   /** O aviso de que o VIctory Bogdy também roda no PC já foi mostrado. */
   bogdyPromptSeen: boolean;
+  /** O aviso de que o LARP More Better também roda no PC já foi mostrado. */
+  lmbPromptSeen: boolean;
   /**
    * Pular a intro (vídeos de abertura da Rockstar) ao jogar: -skipToIIS para o jogo. É o padrão dos dois ports
    * (launch.ps1 sem -Intro; launcher do VODKA). Desligado, o LARP City recebe -Intro e o VODKA não passa -skipToIIS.
@@ -182,9 +191,7 @@ export interface Settings {
   mapMonitor: number | null;
   /** Segunda tela: o mapa pela rede local (celular). Liga sozinha quando há um pacote do mapa. */
   secondScreen: boolean;
-  /** Abrir o mod menu (Z-ROX) junto com o jogo. */
-  modMenuAutoStart: boolean;
-  /** VIceMenu (plugin em todos os ports): entra sozinho no jogo. Com ele ligado, o menu clássico (Z-ROX) não abre. */
+  /** VIceMenu (plugin em todos os ports): entra sozinho no jogo. */
   viceMenu: boolean;
   /** Botões do controle que abrem o VIceMenu, os mesmos em todos os ports (ex.: RB+Down). */
   viceMenuPad: string;
@@ -192,12 +199,10 @@ export interface Settings {
   viceMenuPadV2: boolean;
   /**
    * Abertura compatível: o jogo abre como o launcher do próprio port abriria, sem os extras do VIceStation
-   * (VIceMenu, mod menu, variáveis dos Ajustes do jogo, ajustes Radeon do VIctory Bogdy, aviso de conquistas e
+   * (VIceMenu, variáveis dos Ajustes do jogo, ajustes Radeon do VIctory Bogdy, aviso de conquistas e
    * janela movida para outro monitor). Para quem o jogo fecha só quando aberto pelo VIceStation.
    */
   compatLaunch: boolean;
-  /** Visual do VIceMenu (nome e cores do VIceStation) no menu dentro do jogo; desligado, o visual original do Z-ROX. */
-  modMenuTheme: boolean;
   /** Mostrar no Discord que está jogando (Rich Presence), com tempo de jogo e conquistas. */
   discordPresence: boolean;
   /** Navegar pelo VIceStation com o controle. */
@@ -425,6 +430,8 @@ export interface LarpReleasesResult {
   clancyError?: string;
   /** Falha ao consultar as releases do VIctory Bogdy. */
   bogdyError?: string;
+  /** Falha ao consultar as releases do LARP More Better. */
+  lmbError?: string;
 }
 
 export interface InstallDirChoice {
@@ -624,9 +631,10 @@ export type DiagnosisActionId =
   | 'open-logs'
   | 'open-game-folder'
   | 'rt-local-low'
+  | 'rt-off'
+  | 'safe-graphics'
   | 'reinstall-larp'
-  | 'disable-modmenu-autostart'
-  | 'unload-modmenu'
+  | 'disable-vicemenu'
   | 'pagefile-system-managed'
   | 'hags-on'
   | 'open-driver-page'
@@ -641,6 +649,13 @@ export interface DiagnosisAction {
   confirm?: string;
   /** Já está aplicado (o botão aparece como concluído). */
   done?: boolean;
+}
+
+/** "O que está acontecendo?": um sintoma e as correções para ele, da mais leve à mais pesada. */
+export interface SymptomHelp {
+  id: 'closes' | 'wont-open' | 'slow' | 'picture';
+  title: string;
+  actions: DiagnosisAction[];
 }
 
 export type ControlsProfile = 'classic' | 'modern' | 'custom';
@@ -953,7 +968,7 @@ export interface ViceStationApi {
   /** Abre (ou leva) a janela do mapa para um monitor; null = o monitor do VIceStation. */
   openMapWindow(displayId: number | null): Promise<void>;
   onDisplaysChanged(cb: () => void): () => void;
-  // ---------- Mod menu (Z-ROX) ----------
+  // ---------- VIceMenu ----------
   /** Console que o port usa ao jogar com este perfil. */
   getConsole(profile: Profile): Promise<Profile>;
   getViceMenu(): Promise<ViceMenuState>;
@@ -961,13 +976,6 @@ export interface ViceStationApi {
   /** Troca o atalho do controle em todos os ports (com o jogo aberto, vale na hora). */
   setViceMenuPad(pad: string): Promise<IpcResult<ViceMenuState>>;
   viceMenuOpenFolder(): Promise<void>;
-  getModMenu(): Promise<ModMenuState>;
-  onModMenu(cb: (s: ModMenuState) => void): () => void;
-  modMenuInject(): Promise<IpcResult<null>>;
-  modMenuUnload(): Promise<IpcResult<null>>;
-  modMenuOpenFolder(): Promise<void>;
-  getModMenuSettings(): Promise<ZroxSettings | null>;
-  setModMenuSettings(patch: Record<string, string>): Promise<IpcResult<ZroxSettings>>;
   setControls(patch: ControlsPatch): Promise<IpcResult<ControlsInfo>>;
   getGameSettings(): Promise<GameSettingsInfo | null>;
   setGameSettings(patch: Record<string, string>): Promise<IpcResult<GameSettingsInfo>>;
@@ -987,6 +995,8 @@ export interface ViceStationApi {
   removeEditionUnlocker(): Promise<IpcResult<EditionsResult>>;
   diagnoseLastExit(): Promise<Diagnosis | null>;
   troubleshootChecks(): Promise<TroubleshootCheck[]>;
+  /** Sintomas que o usuário escolhe no Diagnóstico, com as correções para o port instalado. */
+  symptomHelp(): Promise<SymptomHelp[]>;
   scanGameLog(): Promise<LogReport | null>;
   runDiagnosisAction(id: DiagnosisActionId): Promise<IpcResult<string>>;
   readLogTail(lines: number): Promise<string>;

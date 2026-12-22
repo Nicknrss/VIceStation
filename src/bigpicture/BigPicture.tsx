@@ -14,6 +14,7 @@ import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID, ACHIEVEMENTS_TOTAL_G } from '../../sh
 import { AchievementIcon } from '../components/AchievementIcon';
 import { padKind, type PadKind } from '../gamepad/GamepadNav';
 import type { AchievementsState, PlayStats } from '../../shared/types';
+import { PORT_NAMES } from '../../shared/types';
 import { api } from '../api';
 import { LaunchButton } from '../components/LaunchButton';
 import { LogoMark } from '../components/Logo';
@@ -171,7 +172,7 @@ function Home({ tiles, onOpen, onExit }: { tiles: Tile[]; onOpen(id: PageId): vo
       <section className={`bp-hero${art?.square ? ' with-cover' : ''}${running ? ' playing' : ''}`}>
         {art?.square && <img className="bp-cover" src={art.square} alt={t('ovCoverAlt')} data-testid="bp-cover" draggable={false} />}
         <div className="bp-hero-text">
-          <span className="bp-kicker">LARP City {info?.build?.version ? `v${info.build.version}` : ''}</span>
+          <span className="bp-kicker">{PORT_NAMES[info?.build?.port ?? settings.larpPort ?? 'larpcity']} {info?.build?.version ? `v${info.build.version}` : ''}</span>
           <h2>{running ? t('bpInGame') : t('bpHeroTitle')}</h2>
           <p data-testid="bp-hero-line">
             {running && elapsed !== null

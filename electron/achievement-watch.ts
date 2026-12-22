@@ -126,7 +126,7 @@ export function syncAchievementsFile(larpDir: string, seen: Map<string, number>)
 export function rotatePlayLog(larpDir: string): void {
   try {
     const logFile = larpPaths(larpDir).playLog;
-    if (fs.existsSync(logFile)) fs.renameSync(logFile, path.join(larpPaths(larpDir).logsDir, 'play.log.prev'));
+    if (fs.existsSync(logFile)) fs.renameSync(logFile, `${logFile}.prev`);
   } catch {
     /* sem log anterior */
   }
@@ -229,7 +229,7 @@ export function scanPlayLog(larpDir: string, userData: string, now = new Date())
   // Todos os ports gravam logs\play.log (o VIceStation junta a saída do vodka.exe ali também);
   // o log de erros do motor (play.log.err) e o anterior rotacionado (play.log.prev) entram junto
   // para o VODKA não ficar de fora nem perder o que o log novo ainda não tem.
-  for (const name of ['play.log', 'play.log.err', 'play.log.prev']) {
+  for (const name of ['play.log', 'play.log.err', 'play.log.prev', 'play.log.err.prev']) {
     const text = readText(path.join(larpPaths(larpDir).logsDir, name));
     if (text && LINE.test(text)) {
       for (const e of parseAchievementLines(text)) {

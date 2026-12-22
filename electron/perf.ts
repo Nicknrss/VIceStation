@@ -5,7 +5,7 @@
  * primeiras (carregamento) e ficamos com a mediana. Só leitura.
  */
 import fs from 'node:fs';
-import path from 'node:path';
+import { larpPaths } from './larp';
 import type { PerfSample } from '../shared/types';
 
 const LINE = /(?:larp|clancy|bogdy)_gpu::host: ([\d.]+) fps, ([\d.]+) ms\/frame.*?the card about (\d+)% busy/;
@@ -42,7 +42,7 @@ export function parsePerf(text: string): PerfSample | null {
 
 export function readPerf(larpDir: string): PerfSample | null {
   try {
-    return parsePerf(fs.readFileSync(path.join(larpDir, 'logs', 'play.log'), 'utf8'));
+    return parsePerf(fs.readFileSync(larpPaths(larpDir).playLog, 'utf8'));
   } catch {
     return null;
   }

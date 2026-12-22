@@ -1,6 +1,6 @@
 # VIceStation: instruções para o Claude Code
 
-VIceStation é um launcher Electron + React + TypeScript + Vite que assume por completo os ports do jogo (LARP City, VODKA/Vodka AMD, Clancy e VIctory Bogdy). Licença GPL-3.0. Autor: Nicknrss.
+VIceStation é um launcher Electron + React + TypeScript + Vite que assume por completo os ports do jogo (LARP City, VODKA/Vodka AMD, Clancy, VIctory Bogdy e LARP More Better). Licença GPL-3.0. Autor: Nicknrss.
 
 ## Projeto
 

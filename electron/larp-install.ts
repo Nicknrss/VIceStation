@@ -27,7 +27,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { portBuildName, type InstallProgress, type InstallResult, type LarpPort, type LarpReleaseAsset, type LarpVariant } from '../shared/types';
-import { applyOptions, clancyVersionOf, BOGDY_EXE, inspectLarp, larpPaths, parseOptions, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
+import { applyOptions, clancyVersionOf, BOGDY_EXE, inspectLarp, larpPaths, LMB_LAUNCHER, writeLmbBuild, parseOptions, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
 import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
 import { carryViceMenu } from './vicemenu';
 import { installBogdyRuntimes } from './bogdy';
@@ -123,8 +123,8 @@ async function migrate(from: string, to: string): Promise<string[]> {
   const fromPort = larpPaths(from).port;
   if (fromPort !== 'larpcity' && fromPort === larpPaths(to).port) {
     // Clancy e VIctory Bogdy: entra na pasta que o pacote novo já traz, sem sobrescrever o que é dele.
-    const merge = fromPort === 'clancy' || fromPort === 'bogdy';
-    for (const name of fromPort === 'clancy' ? CLANCY_KEEP : fromPort === 'bogdy' ? BOGDY_KEEP : VODKA_KEEP) {
+    const merge = fromPort === 'clancy' || fromPort === 'bogdy' || fromPort === 'lmb';
+    for (const name of fromPort === 'clancy' ? CLANCY_KEEP : fromPort === 'bogdy' ? BOGDY_KEEP : fromPort === 'lmb' ? LMB_KEEP : VODKA_KEEP) {
       const src = path.join(from, name);
       // Clancy: as pastas bin\D3D12, bin\fsr... já vêm no pacote (só com o WHAT-GOES-HERE.txt); o que já foi
       // baixado entra nelas sem sobrescrever nada. No VODKA, o que o pacote novo já traz fica como veio.
@@ -177,9 +177,13 @@ export const CLANCY_KEEP = ['bin\\D3D12', 'bin\\fsr', 'bin\\dlss', 'bin\\xess', 
 /** O que passa de uma versão do VIctory Bogdy para a seguinte, além de data\\ e game-dir.txt. */
 export const BOGDY_KEEP = ['dlss', 'streamline', 'mods', 'bindings.ini', 'game-folder.txt', 'vicestation-bogdy.json'];
 
+/** O que passa de uma versão do LARP More Better para a seguinte, além de data\\, controls.ini e game-dir.txt. */
+export const LMB_KEEP = ['lmb.toml', 'mods', 'bin\\mods', 'presets'];
+
 export function larpFolderName(variant: LarpVariant, port: LarpPort = 'larpcity'): string {
   if (port === 'clancy') return 'Clancy';
   if (port === 'bogdy') return 'VIctory Bogdy';
+  if (port === 'lmb') return 'LARP More Better';
   if (port === 'vodka') return 'VODKA';
   if (port === 'vodka-rdna') return 'Vodka AMD';
   return `Larp ${variant === 'Intel' ? 'Intel Arc' : variant}`;
@@ -219,6 +223,15 @@ async function prepareBogdy(root: string, version: string): Promise<{ dir: strin
   const dir = await findBuildDir(root, 3, BOGDY_EXE);
   if (!dir) return { problem: T('O pacote do VIctory Bogdy não contém o victory-amd.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.') };
   await writeBogdyBuild(dir, version, version);
+  return { dir };
+}
+
+/** Validação de um LarpMoreBetter-<versão>.zip extraído; grava o BUILD.txt do VIceStation na raiz. */
+async function prepareLmb(root: string, version: string): Promise<{ dir: string } | { problem: string }> {
+  const dir = await findBuildDir(root, 3, LMB_LAUNCHER);
+  if (!dir || !fs.existsSync(path.join(dir, 'bin', 'larp.exe')) || !fs.existsSync(path.join(dir, 'bin', 'version.json')))
+    return { problem: T('O pacote do {port} está incompleto (larp-launcher.exe ou bin\\larp.exe). O mais provável é que o antivírus tenha removido um arquivo. Nada foi instalado.', { port: 'LARP More Better' }) };
+  await writeLmbBuild(dir, version, version);
   return { dir };
 }
 
@@ -284,7 +297,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (!path.isAbsolute(parentDir) || !fs.existsSync(parentDir)) return fail(T('A pasta de instalação não existe.'));
     if (fs.existsSync(finalDir) && (await fsp.readdir(finalDir)).length > 0) {
       // Uma instalação anterior do LARP é guardada com a versão no nome; qualquer outra pasta não é tocada.
-      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !fs.existsSync(path.join(finalDir, 'vodka.exe')) && !fs.existsSync(path.join(finalDir, 'bin', 'clancy.exe')) && !fs.existsSync(path.join(finalDir, BOGDY_EXE))) {
+      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !fs.existsSync(path.join(finalDir, 'vodka.exe')) && !fs.existsSync(path.join(finalDir, 'bin', 'clancy.exe')) && !fs.existsSync(path.join(finalDir, BOGDY_EXE)) && !fs.existsSync(path.join(finalDir, LMB_LAUNCHER))) {
         return fail(T('Já existe uma pasta "{v0}" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.', { v0: path.basename(finalDir), v1: parentDir }));
       }
       previousDir = finalDir;
@@ -359,6 +372,9 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     } else if (port === 'bogdy') {
       const prepared = await prepareBogdy(extractDir, job.version);
       if ('problem' in prepared) return fail(prepared.problem);
+    } else if (port === 'lmb') {
+      const prepared = await prepareLmb(extractDir, job.version);
+      if ('problem' in prepared) return fail(prepared.problem);
     } else if (port !== 'larpcity') {
       const prepared = await prepareVodka(extractDir, job.version, port);
       if ('problem' in prepared) return fail(prepared.problem);
@@ -397,7 +413,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
         if (controller.signal.aborted) throw error;
         runtimesNote = ' ' + (error instanceof Error ? error.message : String(error)) + ' ' + T('O VIceStation tenta de novo ao abrir o jogo.');
       }
-    } else if (port !== 'larpcity') {
+    } else if (port === 'vodka' || port === 'vodka-rdna') {
       onProgress({ phase: 'runtimes' });
       try {
         await installRuntimes(buildDir, controller.signal);

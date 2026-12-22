@@ -5,9 +5,10 @@ import { api, errorMessage } from "../../api";
 import { LarpPicker, ConsoleBadge, ProfilePicker } from "../../components/LarpPicker";
 import { useApp } from "../../state/AppContext";
 import { useGameStatus, useLarpInfo } from "../../state/useGame";
+import { QuickSettings } from "../../components/QuickSettings";
 import { askConfirm } from "../../components/ConfirmDialog";
 
-export function GamePage() {
+export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
   const { t, settings, update } = useApp();
   const larp = useLarpInfo();
   const status = useGameStatus();
@@ -83,6 +84,8 @@ export function GamePage() {
         <ProfilePicker />
       </article>
 
+      {info?.ok && <QuickSettings key={port} port={port} onOpenAll={onOpenSettings} />}
+
       <article className="settings-card">
         <div className="eyebrow">{t("originalGame")}</div>
         <h2>{t("selectedExe")}</h2>
@@ -122,7 +125,7 @@ export function GamePage() {
             <div className="hardware-item">
               <small>{t("larpVendor")}</small>
               <strong data-testid="larp-vendor">
-                {port === "clancy" || port === "bogdy" ? t("universalBuild") : info.build.vendor ?? "?"} · {info.build.kind ?? "?"}
+                {port === "clancy" || port === "bogdy" || port === "lmb" ? t("universalBuild") : info.build.vendor ?? "?"} · {info.build.kind ?? "?"}
               </strong>
             </div>
             <div className="hardware-item">
@@ -381,8 +384,8 @@ function EditionsCard() {
   }
 
   const installed = state?.unlockerInstalled ?? false;
-  // O VIctory Bogdy aceita os pacotes na própria abertura: não há desbloqueio a instalar.
-  const builtIn = settings.larpPort === "bogdy";
+  // O VIctory Bogdy e o LARP More Better aceitam os pacotes na própria abertura: não há desbloqueio a instalar.
+  const builtIn = settings.larpPort === "bogdy" || settings.larpPort === "lmb";
   return (
     <article className="settings-card" data-testid="editions-card">
       <h2>{t("edTitle")}</h2>

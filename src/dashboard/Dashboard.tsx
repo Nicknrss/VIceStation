@@ -21,7 +21,7 @@ import { SavesPage } from './pages/SavesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { UpdatesPage } from './pages/UpdatesPage';
 import { MapPage } from './pages/MapPage';
-import { ModMenuPage } from './pages/ModMenuPage';
+import { ViceMenuCard } from './pages/ViceMenuCard';
 import { BigPictureLayout, TileIcon } from '../bigpicture/BigPicture';
 
 export type PageId = 'overview' | 'map' | 'modmenu' | 'game' | 'gameSettings' | 'controls' | 'troubleshoot' | 'updates' | 'achievements' | 'backups' | 'saves' | 'settings';
@@ -187,8 +187,8 @@ export function Dashboard() {
     <div className="page-body" key={page}>
       {page === 'overview' && <OverviewPage onNavigate={go} />}
       {page === 'map' && <MapPage />}
-      {page === 'modmenu' && <ModMenuPage />}
-      {page === 'game' && <GamePage />}
+      {page === 'modmenu' && <ViceMenuCard />}
+      {page === 'game' && <GamePage onOpenSettings={() => go('gameSettings')} />}
       {page === 'gameSettings' && <GameSettingsPage />}
       {page === 'controls' && <ControlsPage />}
       {page === 'troubleshoot' && <TroubleshootPage onNavigate={setPage} />}

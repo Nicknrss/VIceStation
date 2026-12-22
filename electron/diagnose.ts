@@ -21,12 +21,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Diagnosis, DiagnosisAction, GpuDetails, LarpPort, LarpVariant, Profile, TroubleshootCheck } from '../shared/types';
+import { applied, rtLevel, rtTurnsOff, safePatch } from '../shared/raytracing';
 import { readBogdyLaunch } from './bogdy';
+import { readLmbLaunch } from './lmb';
 import { readClancyLaunch } from './clancy';
 import { parseSettings, settingsFile } from './game-settings';
 import { readLaunchOptions } from './vodka-bindings';
 import { BOGDY_EXE, larpPaths, parseOptions } from './larp';
-import { zroxLogStatus } from '../shared/modmenu';
 import { titleDir } from './saves';
 
 import { mainLocale, T } from './i18n';
@@ -120,10 +121,6 @@ export interface DiagnoseContext {
   nvHeapMb: number | null;
   /** Port da instalação (define perfil NVIDIA, pacote de logs e regras próprias). */
   port?: LarpPort;
-  /** zrox.log do VIceMenu (Data\zrox.log da pasta do menu): prova de que ele estava no jogo. */
-  modMenuLogFile?: string | null;
-  /** O autostart do VIceMenu está ligado (para a ação de desligar mostrar o estado). */
-  modMenuAutoStart?: boolean;
   /** O VIceMenu (plugin) entrou no jogo nessa sessão, e se ele segue ligado. */
   viceMenuInGame?: boolean;
   viceMenu?: boolean;
@@ -142,8 +139,11 @@ function budgetOf(larpDir: string, options: Record<string, string>): string | un
   const port = larpPaths(larpDir).port;
   if (port === 'clancy') return String(readClancyLaunch(larpDir).streamBudget ?? 'default');
   if (port === 'bogdy') return String(readBogdyLaunch(larpDir).streamBudget ?? 'default');
+  if (port === 'lmb') return String(readLmbLaunch(larpDir).streamBudget ?? 'default');
   return options.stream_budget;
 }
+/** Ports que pedem sempre 2 GB de shader heap, em qualquer placa NVIDIA. */
+const wantsBigHeap = (port: LarpPort | undefined) => port === 'vodka' || port === 'bogdy' || port === 'lmb';
 
 /** Ação de corrigir o shader heap, com o comando certo para cada port. */
 function nvProfileAction(port: LarpPort | undefined, mb: number, done: boolean): DiagnosisAction {
@@ -195,18 +195,45 @@ export function ttdbStatus(gameExePath: string | null): { file: string | null; o
 }
 
 /** Diagnóstico da última sessão. */
-/** O VIceMenu estava dentro do jogo durante a sessão? (zrox.log escrito na janela da sessão) */
-function modMenuWasInGame(ctx: DiagnoseContext): boolean {
-  const file = ctx.modMenuLogFile;
-  if (!file) return false;
-  try {
-    const started = Date.parse(ctx.session.at) - ctx.session.durationSec * 1000 - 60_000;
-    if (fs.statSync(file).mtimeMs < started) return false;
-  } catch {
-    return false;
-  }
-  return zroxLogStatus(tail(file), true, true).inGame === 'loaded';
-}
+// ---------- Correções que aparecem em mais de um lugar ----------
+export const seriesSAction = (profile: Profile | null): DiagnosisAction => ({
+    id: 'series-s',
+    label: T('Usar o perfil Series S'),
+    description: T('Mais leve: o {port} recomenda para placas de 6 a 12 GB de VRAM.'),
+    done: profile === 'series-s',
+  });
+export const zipLogsAction = (): DiagnosisAction => ({
+    id: 'zip-logs',
+    label: T('Gerar pacote de logs (larp zip-logs)'),
+    description: T('Ferramenta do próprio {port}: junta os logs num .zip para relatar o problema. Confira o conteúdo antes de compartilhar.'),
+  });
+/** 0x80000003: a correção mais segura é reinstalar o LARP do zero, ficando só com os saves (decisão do projeto). */
+export const reinstallAction = (): DiagnosisAction => ({
+    id: 'reinstall-larp',
+    label: T('Reinstalar o {port} do zero (ficam só os saves)'),
+    description: T('Baixa a build FULL de novo na mesma pasta e traz só os saves. Opções, controles, ajustes do F10 e o cache de shaders voltam ao padrão; a versão atual vira uma cópia em "Larp backups".'),
+    confirm: T('O VIceStation vai reinstalar o {port} do zero, na mesma pasta:\n\n• ficam só os saves (data\\7952987A\\saves e storage);\n• options.ini, controles, ajustes do F10 e o cache de shaders voltam ao padrão (o primeiro início monta o cache de novo e pode demorar);\n• a versão atual vira uma cópia em "Larp backups", e o resto da pasta data\\ antiga fica em "(vX anterior)".\n\nFeche o jogo antes. Continuar?'),
+  });
+export const clearCacheAction = (): DiagnosisAction => ({
+    id: 'clear-cache',
+    label: T('Limpar o cache de shaders'),
+    description: T('Apaga a pasta cache\\ do {port} (não toca em saves nem configurações).'),
+    confirm: T('Apagar a pasta cache\\ desta instalação do {port}?\n\nSaves e configurações não são afetados. Na próxima abertura o jogo monta o cache de shaders de novo, o que pode levar de 30 a 60 minutos.'),
+  });
+export const viceMenuOffAction = (on: boolean): DiagnosisAction => ({ id: 'disable-vicemenu', label: T('Desligar o VIceMenu'), description: T('O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.'), done: !on });
+/** Ray tracing no nível mais leve do port (só o VIctory Bogdy o desliga de verdade). */
+export const rtOffAction = (port: LarpPort = 'larpcity', values: Record<string, string>): DiagnosisAction => ({
+  id: 'rt-off',
+  label: rtTurnsOff(port) ? T('Desligar o ray tracing') : T('Pôr o ray tracing no mínimo'),
+  description: T('O ray tracing pesa muito na placa e pode causar fechamentos. O VIceStation muda isso no {port} sem abrir o launcher dele. Para voltar, use Ajustes rápidos em Meu jogo.'),
+  done: rtLevel(port, values) === 'off',
+});
+export const safeAction = (port: LarpPort = 'larpcity', values: Record<string, string>): DiagnosisAction => ({
+  id: 'safe-graphics',
+  label: T('Modo estável'),
+  description: T('Deixa o ray tracing no nível mais leve e desliga a geração de quadros. Serve para saber se o problema está nos gráficos.'),
+  done: applied(values, safePatch(port)),
+});
 
 export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
   const found = diagnoseRules(ctx);
@@ -216,7 +243,7 @@ export function diagnose(ctx: DiagnoseContext): Diagnosis | null {
     ...found,
     steps: [T('O VIceMenu estava no jogo. Para saber se foi ele, desligue-o e jogue uma sessão sem o menu.'), ...found.steps],
     actions: [
-      { id: 'disable-modmenu-autostart', label: T('Desligar o VIceMenu'), description: T('O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.'), done: ctx.viceMenu === false },
+      viceMenuOffAction(ctx.viceMenu !== false),
       ...found.actions,
     ],
   };
@@ -250,31 +277,18 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   const base = { code, codeHex: hex(code), at: session.at, durationSec: session.durationSec };
   const evidence: string[] = [T('Código de saída {v0} ({v1}) após {v2} s.', { v0: code, v1: hex(code), v2: session.durationSec })];
   const midVram = ctx.vramGB === null || ctx.vramGB <= 12;
-  const seriesS: DiagnosisAction = {
-    id: 'series-s',
-    label: T('Usar o perfil Series S'),
-    description: T('Mais leve: o {port} recomenda para placas de 6 a 12 GB de VRAM.'),
-    done: ctx.profile === 'series-s',
-  };
+  const seriesS = seriesSAction(ctx.profile);
+  const zipLogs = zipLogsAction();
+  const reinstall = reinstallAction();
+  const rtOff = rtOffAction(ctx.port, gameSettings);
+  const safe = safeAction(ctx.port, gameSettings);
   const budget = (mb: '2500' | '2000'): DiagnosisAction => ({
     id: mb === '2500' ? 'stream-budget-2500' : 'stream-budget-2000',
-    label: `stream_budget = ${mb}`,
+    label: T('Limitar a memória de texturas a {v0} MB', { v0: mb }),
     description: T('Limita a memória de texturas e geometria em streaming a {v0} MB (options.ini).', { v0: mb }),
     done: streamBudget === mb,
   });
-  const zipLogs: DiagnosisAction = {
-    id: 'zip-logs',
-    label: T('Gerar pacote de logs (larp zip-logs)'),
-    description: T('Ferramenta do próprio {port}: junta os logs num .zip para relatar o problema. Confira o conteúdo antes de compartilhar.'),
-  };
 
-  // 0x80000003: a correção mais segura é reinstalar o LARP do zero, ficando só com os saves (decisão do projeto).
-  const reinstall: DiagnosisAction = {
-    id: 'reinstall-larp',
-    label: T('Reinstalar o {port} do zero (ficam só os saves)'),
-    description: T('Baixa a build FULL de novo na mesma pasta e traz só os saves. Opções, controles, ajustes do F10 e o cache de shaders voltam ao padrão; a versão atual vira uma cópia em "Larp backups".'),
-    confirm: T('O VIceStation vai reinstalar o {port} do zero, na mesma pasta:\n\n• ficam só os saves (data\\7952987A\\saves e storage);\n• options.ini, controles, ajustes do F10 e o cache de shaders voltam ao padrão (o primeiro início monta o cache de novo e pode demorar);\n• a versão atual vira uma cópia em "Larp backups", e o resto da pasta data\\ antiga fica em "(vX anterior)".\n\nFeche o jogo antes. Continuar?'),
-  };
   const reinstallStep = T('Para este código, a correção mais segura é reinstalar o {port} do zero mantendo só os saves: isso desfaz qualquer arquivo ou ajuste que tenha ficado em mau estado.');
 
   const find = (re: RegExp, label: string) => {
@@ -357,7 +371,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     const actions: DiagnosisAction[] = [];
     const steps: string[] = [];
     if (ctx.gpuVendor === 'NVIDIA' || ctx.buildVendor === 'NVIDIA') {
-      const mb = ctx.port === 'vodka' || ctx.port === 'bogdy' ? VODKA_HEAP_MB : recommendedHeapMb(ctx.vramGB);
+      const mb = wantsBigHeap(ctx.port) ? VODKA_HEAP_MB : recommendedHeapMb(ctx.vramGB);
       if (ctx.port === 'vodka') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "vodka.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
       else if (ctx.port === 'bogdy') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "victory-amd.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
       else steps.push(T('NVIDIA: aumente o shader heap do driver para {v0} MiB com "larp.exe nv-profile --mb {v1}" ({v2}). O VIceStation faz isso num PowerShell de administrador.', { v0: mb, v1: mb, v2: mb === 1024 ? T('placas de até 10 GB') : T('placas acima de 10 GB') }));
@@ -367,6 +381,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
       steps.push(T('Em placas de 8 a 12 GB: use o perfil Series S e stream_budget = 2500 no options.ini.'));
       actions.push(seriesS, budget('2500'));
     }
+    actions.push(rtOff, safe);
     steps.push(T('Mantenha o driver de vídeo atualizado.'));
     return {
       ...base,
@@ -395,6 +410,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
         },
         seriesS,
         budget('2000'),
+        rtOff,
         zipLogs,
       ],
       evidence,
@@ -417,12 +433,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
         ],
         actions: [
           { id: 'enable-test-builds', label: T('Ver builds AMD de teste'), description: T('Ativa as builds de teste e abre Atualizações.') },
-          {
-            id: 'clear-cache',
-            label: T('Limpar o cache de shaders'),
-            description: T('Apaga a pasta cache\\ do {port} (não toca em saves nem configurações).'),
-            confirm: T('Apagar a pasta cache\\ desta instalação do {port}?\n\nSaves e configurações não são afetados. Na próxima abertura o jogo monta o cache de shaders de novo, o que pode levar de 30 a 60 minutos.'),
-          },
+          clearCacheAction(),
           zipLogs,
         ],
         evidence,
@@ -457,7 +468,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
         steps: [reinstallStep, T('Volte o stream_budget para default no options.ini.'), T('Para economizar VRAM, baixe a qualidade das texturas no menu F10, em vez de baixar o stream_budget.')],
         actions: [
           reinstall,
-          { id: 'stream-budget-default', label: 'stream_budget = default', description: T('Grava stream_budget = default no options.ini.'), done: !streamBudget || streamBudget === 'default' },
+          { id: 'stream-budget-default', label: T('Memória de texturas no automático'), description: T('Volta o stream_budget ao valor que o {port} escolhe para a sua placa.'), done: !streamBudget || streamBudget === 'default' },
           zipLogs,
         ],
         evidence,
@@ -495,38 +506,6 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
         evidence,
       };
     }
-  }
-
-  // O VIceMenu estava dentro do jogo quando ele fechou: o injetor pode fechar o jogo em algumas
-  // combinações (port, versão, antivírus). Antes de mexer no resto, o teste barato é jogar sem ele.
-  if (modMenuWasInGame(ctx)) {
-    evidence.push(T('zrox.log: o menu estava dentro do jogo durante a sessão.'));
-    return {
-      ...base,
-      id: 'modmenu-crash',
-      title: T('O jogo fechou com o VIceMenu ativo'),
-      cause: T('O log do VIceMenu mostra o menu dentro do jogo quando ele fechou. O injetor pode fechar o jogo em algumas combinações de port, versão e antivírus — vale testar uma sessão sem ele antes de trocar outra coisa.'),
-      steps: [
-        T('Desligue "Abrir o mod menu com o jogo" e jogue uma sessão sem o menu.'),
-        T('Se o menu já estava aberto, descarregue-o pela aba Mod menu antes de testar.'),
-        T('Se fechar só com o menu, deixe o autostart desligado. Se fechar sem ele também, o problema é outro: volte a este diagnóstico com o menu desligado.'),
-      ],
-      actions: [
-        {
-          id: 'disable-modmenu-autostart',
-          label: T('Desligar o autostart do VIceMenu'),
-          description: T('Grava modMenuAutoStart = false; o menu não entra mais sozinho ao jogar.'),
-          done: ctx.modMenuAutoStart === false,
-        },
-        {
-          id: 'unload-modmenu',
-          label: T('Descarregar o VIceMenu do jogo'),
-          description: T('Roda o Z-ROX.exe --unload (tira o menu do jogo aberto, se houver).'),
-        },
-        { id: 'open-logs', label: T('Abrir a pasta de logs do {port}'), description: T('play.log e pacotes gerados.') },
-      ],
-      evidence,
-    };
   }
 
   // Memória virtual/commit esgotados (VODKA): o erro 1455 do Windows e o 0x8007000E de alocação.
@@ -601,8 +580,10 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     ],
     actions: [
       ...(isBreakpoint ? [reinstall] : []),
-      ...(manualBudget ? [{ id: 'stream-budget-default' as const, label: 'stream_budget = default', description: T('Grava stream_budget = default no options.ini.') }] : []),
+      ...(manualBudget ? [{ id: 'stream-budget-default' as const, label: T('Memória de texturas no automático'), description: T('Volta o stream_budget ao valor que o {port} escolhe para a sua placa.') }] : []),
+      ...(isBreakpoint ? [] : [rtOff, safe]),
       zipLogs,
+      ...(isBreakpoint ? [rtOff, safe] : []),
       { id: 'open-logs', label: T('Abrir a pasta de logs do {port}'), description: T('play.log e pacotes gerados.') },
     ],
     evidence,
@@ -926,8 +907,8 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
   }
 
   if (nvidia) {
-    const port: LarpPort = isVodkaExe(exe) ? 'vodka' : isClancyExe(exe) ? 'clancy' : isBogdyExe(exe) ? 'bogdy' : 'larpcity';
-    const want = port === 'vodka' || port === 'bogdy' ? VODKA_HEAP_MB : recommendedHeapMb(nvidia.vramGB);
+    const port: LarpPort = isVodkaExe(exe) ? 'vodka' : isClancyExe(exe) ? 'clancy' : isBogdyExe(exe) ? 'bogdy' : larpPaths(ctx.larpDir).port;
+    const want = wantsBigHeap(port) ? VODKA_HEAP_MB : recommendedHeapMb(nvidia.vramGB);
     const st = await nvHeapStatus(exe);
     const action = nvProfileAction(port, want, st.mb === want);
     checks.push({
@@ -962,7 +943,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
           : T('Em placas de 8 a 12 GB o guia recomenda o perfil Series S e stream_budget = 2500 no options.ini, para evitar falta de VRAM e o Device Removed.'),
       actions: [
         { id: 'series-s', label: T('Usar o perfil Series S'), description: T('Perfil mais leve.'), done: seriesS },
-        { id: 'stream-budget-2500', label: 'stream_budget = 2500', description: T('Limita o streaming de texturas a 2500 MB.'), done: budgetOk },
+        { id: 'stream-budget-2500', label: T('Limitar a memória de texturas a {v0} MB', { v0: 2500 }), description: T('Limita o streaming de texturas a 2500 MB.'), done: budgetOk },
       ],
     });
   }

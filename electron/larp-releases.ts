@@ -18,6 +18,9 @@
  *    o repositório do github.com saiu do ar em dez/2026. O zip vem em partes (.zip.001, .002…), unidas aqui
  *    num arquivo só (joinZipParts) com o sha256 do zip inteiro, do SHA256SUMS.txt.
  *
+ *  - LARP More Better (qualquer placa DX12 Ultimate): github.com e git.gtahub.st, com os mesmos arquivos, unidos
+ *    por tag. Pacote: LarpMoreBetter-<versão>.zip; o -dropin-from-… só serve por cima de outra versão e fica de fora.
+ *
  * A API do GitHub (api.github.com) não é usada: sem login ela limita a 60 consultas por hora.
  *
  * Nomes dos pacotes observados nas releases (dez/2026):
@@ -32,7 +35,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, VODKA_RDNA_REPO, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, VODKA_RDNA_REPO, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_REPO, BOGDY_MIRROR_FORGE, LMB_FORGE, LMB_REPO, BOGDY_MIRROR_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
 import { T } from './i18n';
 export { compareVersions, coreVersion, pickFull } from '../shared/versions';
 
@@ -67,6 +70,9 @@ export const CLANCY_ASSET_RE = /^Clancy-v?\d+(?:\.\d+)*(?:-(?!linux)[0-9A-Za-z.]
 /** O pacote do VIctory Bogdy: victory-bogdy-v<versão>-windows-x64….zip, um só para qualquer placa. */
 export const BOGDY_ASSET_RE = /^victory-bogdy-v?\d+(?:\.\d+)*[0-9A-Za-z._-]*-windows-x64[0-9A-Za-z._-]*\.zip$/i;
 
+/** O pacote completo do LARP More Better: LarpMoreBetter-<versão>.zip, um só para qualquer placa. */
+export const LMB_ASSET_RE = /^LarpMoreBetter-\d+(?:\.\d+)*(?:-(?!dropin)[0-9A-Za-z.]+)?\.zip$/i;
+
 export function parseAsset(a: GhAsset, port: LarpPort = 'larpcity'): LarpReleaseAsset | null {
   const digest = typeof a.digest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(a.digest) ? a.digest.slice(7).toLowerCase() : null;
   if (port === 'clancy') {
@@ -76,6 +82,10 @@ export function parseAsset(a: GhAsset, port: LarpPort = 'larpcity'): LarpRelease
   if (port === 'bogdy') {
     if (!BOGDY_ASSET_RE.test(a.name)) return null;
     return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'AMD', kind: 'FULL', port, universal: true, ...(a.parts ? { parts: a.parts } : {}) };
+  }
+  if (port === 'lmb') {
+    if (!LMB_ASSET_RE.test(a.name)) return null;
+    return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'NVIDIA', kind: 'FULL', port, universal: true };
   }
   if (port === 'vodka') {
     if (a.name.toLowerCase() !== VODKA_ASSET) return null;
@@ -159,6 +169,10 @@ export function mergeReleases(primary: LarpRelease[], secondary: LarpRelease[]):
  *                            sem esta, o VIctory Bogdy não é consultado
  *   VICE_STATION_BOGDY_MIRROR API do Forgejo da reserva do VIctory Bogdy (git.gtahub.st); com
  *                            VICE_STATION_BOGDY_API ou VICE_STATION_LARP_API e sem esta, a reserva não é consultada
+ *   VICE_STATION_LMB_API     páginas no formato do github.com/larp-more-better; com VICE_STATION_LARP_API e sem esta,
+ *                            não é consultado
+ *   VICE_STATION_LMB_FORGE   API do Forgejo do LARP More Better (git.gtahub.st); com VICE_STATION_LMB_API ou
+ *                            VICE_STATION_LARP_API e sem esta, não é consultado
  */
 const trim = (u: string) => u.replace(/\/+$/, '');
 export function repoBase(): string {
@@ -195,7 +209,17 @@ export function bogdyMirrorBase(): string | null {
   return process.env.VICE_STATION_BOGDY_API || process.env.VICE_STATION_LARP_API ? null : BOGDY_MIRROR_FORGE;
 }
 
+export function lmbBase(): string | null {
+  if (process.env.VICE_STATION_LMB_API) return trim(process.env.VICE_STATION_LMB_API);
+  return process.env.VICE_STATION_LARP_API ? null : `https://github.com/${LMB_REPO.owner}/${LMB_REPO.repo}`;
+}
+export function lmbForgeBase(): string | null {
+  if (process.env.VICE_STATION_LMB_FORGE) return trim(process.env.VICE_STATION_LMB_FORGE);
+  return process.env.VICE_STATION_LMB_API || process.env.VICE_STATION_LARP_API ? null : LMB_FORGE;
+}
+
 export const PORT_PAGES: Record<LarpPort, string> = {
+  lmb: `https://github.com/${LMB_REPO.owner}/${LMB_REPO.repo}`,
   bogdy: `${BOGDY_FORGE}/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}`,
   clancy: `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}`,
   larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}`,
@@ -521,6 +545,12 @@ function forgeErrors(port: LarpPort): { busy: () => string; status: (v0: number)
       status: v0 => T('O site do VIctory Bogdy respondeu {v0}.', { v0 }),
       unexpected: () => T('Resposta inesperada do site do VIctory Bogdy.'),
     };
+  if (port === 'lmb')
+    return {
+      busy: () => T('O site do LARP More Better pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'),
+      status: v0 => T('O site do LARP More Better respondeu {v0}.', { v0 }),
+      unexpected: () => T('Resposta inesperada do site do LARP More Better.'),
+    };
   if (port === 'vodka')
     return {
       busy: () => T('O site do VODKA pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'),
@@ -536,7 +566,7 @@ function forgeErrors(port: LarpPort): { busy: () => string; status: (v0: number)
 
 /** O pacote que interessa numa release do Forgejo, por port. */
 const forgeWanted = (port: LarpPort, name: string) =>
-  port === 'bogdy' ? BOGDY_ASSET_RE.test(name) : port === 'vodka' ? name.toLowerCase() === VODKA_ASSET : ASSET_RE.test(name) && /-FULL\.zip$/i.test(name);
+  port === 'bogdy' ? BOGDY_ASSET_RE.test(name) : port === 'lmb' ? LMB_ASSET_RE.test(name) : port === 'vodka' ? name.toLowerCase() === VODKA_ASSET : ASSET_RE.test(name) && /-FULL\.zip$/i.test(name);
 
 /** Quantas releases a API do Forgejo devolve de uma vez (o máximo padrão do Forgejo é 50). */
 export const FORGE_LIMIT = 50;
@@ -576,7 +606,7 @@ async function fetchForge(
       for (const [name, hash] of Object.entries(sums[r.tag_name] ?? {})) if (!hashes.has(name)) hashes.set(name, hash);
     };
     if (port !== 'bogdy') addKnown();
-    const sumsFile = assets.find(a => /^(SHA256SUMS\.txt|sha256\.txt)$/i.test(a.name));
+    const sumsFile = assets.find(a => /^(LarpMoreBetter-.+\.)?(SHA256SUMS\.txt|sha256\.txt)$/i.test(a.name));
     if (sumsFile && wanted.some(a => !hashes.has(a.name.toLowerCase()))) {
       try {
         const sumsRes = await fetch(sumsFile.browser_download_url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(20000) });
@@ -622,6 +652,9 @@ interface ReleaseCaches {
   /** Hashes do SHA256SUMS.txt das releases do VIctory Bogdy, por tag. */
   bogdySums?: Record<string, Record<string, string>>;
   bogdyMirrorSums?: Record<string, Record<string, string>>;
+  /** LARP More Better: páginas do github.com e hashes do Forgejo, por tag. */
+  lmbWeb?: WebCache;
+  lmbSums?: Record<string, Record<string, string>>;
   /** Até a 3.2.0: páginas do github.com do VIctory Bogdy (o repositório saiu de lá). Descartado. */
   bogdyWeb?: WebCache;
 }
@@ -647,7 +680,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     const parsed = JSON.parse(fs.readFileSync(webFile, 'utf8')) as ReleaseCaches & WebCache;
     // Até a 2.0.1 o arquivo era só o cache das páginas do github.com/larpcity/larp, por tag.
     caches =
-      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed || 'vodkaRdnaWeb' in parsed || 'clancyWeb' in parsed || 'bogdyWeb' in parsed || 'bogdySums' in parsed
+      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed || 'vodkaRdnaWeb' in parsed || 'clancyWeb' in parsed || 'bogdyWeb' in parsed || 'bogdySums' in parsed || 'lmbWeb' in parsed || 'lmbSums' in parsed
         ? parsed
         : { larpWeb: parsed as WebCache };
   } catch {
@@ -756,12 +789,32 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
         }, T('Tempo esgotado ao consultar o site do VIctory Bogdy.'))
       : none,
   ]);
-  const [[fromForge, fromGithub], [vodkaGithub, vodkaMirror], vodkaRdnaResult, clancyResult, [bogdyMain, bogdyMirror]] = await Promise.all([
+  // LARP More Better: github.com (o sha256 de cada arquivo) e git.gtahub.st, com os mesmos pacotes.
+  const lb = lmbBase();
+  const lfb = lmbForgeBase();
+  const lmbGroup = Promise.all([
+    lb
+      ? fetchSource(async () => {
+          const r = await fetchGithubWeb(lb, `https://github.com/${LMB_REPO.owner}/${LMB_REPO.repo}`, caches.lmbWeb ?? {});
+          next.lmbWeb = r.next;
+          return parseReleases(r.raw, 'lmb');
+        }, T('Tempo esgotado ao consultar o GitHub.'))
+      : none,
+    lfb
+      ? fetchSource(async () => {
+          const r = await fetchForge(lfb, caches.lmbSums ?? {}, LMB_REPO, 'lmb');
+          next.lmbSums = r.sums;
+          return parseReleases(r.raw, 'lmb');
+        }, T('Tempo esgotado ao consultar o site do LARP More Better.'))
+      : none,
+  ]);
+  const [[fromForge, fromGithub], [vodkaGithub, vodkaMirror], vodkaRdnaResult, clancyResult, [bogdyMain, bogdyMirror], [lmbGithub, lmbForge]] = await Promise.all([
     larpGroup,
     vodkaGroup,
     rdnaGroup,
     clancyGroup,
     bogdyGroup,
+    lmbGroup,
   ]);
   const larp =
     fromForge.list && fromGithub.list ? mergeReleases(fromGithub.list, fromForge.list) : (fromGithub.list ?? fromForge.list);
@@ -776,6 +829,8 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   const bogdy =
     bogdyMain.list && bogdyMirror.list ? mergeReleases(bogdyMain.list, bogdyMirror.list) : (bogdyMain.list ?? bogdyMirror.list);
   const bogdyError = bogdy ? undefined : (bogdyMain.error ?? bogdyMirror.error);
+  const lmb = lmbGithub.list && lmbForge.list ? mergeReleases(lmbGithub.list, lmbForge.list) : (lmbGithub.list ?? lmbForge.list);
+  const lmbError = lmb ? undefined : (lmbGithub.error ?? lmbForge.error);
 
   const releases = [
     ...(larp ?? fromPrevious('larpcity')),
@@ -783,6 +838,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     ...(vodkaRdna ?? (rb ? fromPrevious('vodka-rdna') : [])),
     ...(clancy ?? (cb ? fromPrevious('clancy') : [])),
     ...(bogdy ?? (bb || bmb ? fromPrevious('bogdy').filter(r => !r.htmlUrl.startsWith('https://github.com/')) : [])),
+    ...(lmb ?? (lb || lfb ? fromPrevious('lmb') : [])),
   ].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const fresh = !!larp;
   const result: LarpReleasesResult = {
@@ -794,12 +850,13 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     ...(vodkaRdnaError ? { vodkaRdnaError } : {}),
     ...(clancyError ? { clancyError } : {}),
     ...(bogdyError ? { bogdyError } : {}),
+    ...(lmbError ? { lmbError } : {}),
   };
-  if (fresh || vodka || vodkaRdna || clancy || bogdy) {
+  if (fresh || vodka || vodkaRdna || clancy || bogdy || lmb) {
     try {
       fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
       // O cache guarda o que veio de novo; o que falhou fica como estava.
-      fs.writeFileSync(cacheFile, JSON.stringify({ ...result, fromCache: false, error: undefined, vodkaError: undefined, vodkaRdnaError: undefined, clancyError: undefined, bogdyError: undefined }), 'utf8');
+      fs.writeFileSync(cacheFile, JSON.stringify({ ...result, fromCache: false, error: undefined, vodkaError: undefined, vodkaRdnaError: undefined, clancyError: undefined, bogdyError: undefined, lmbError: undefined }), 'utf8');
       fs.writeFileSync(webFile, JSON.stringify(next), 'utf8');
     } catch {
       /* cache é opcional */

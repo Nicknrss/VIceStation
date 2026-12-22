@@ -80,7 +80,7 @@ export function groupLogLines(lines: ParsedLine[]): LogFinding[] {
 
 export function scanLarpLogs(larpDir: string): LogReport {
   const p = larpPaths(larpDir);
-  const files = [p.playLog, `${p.playLog}.err`, path.join(titleDir(larpDir), 'crashes.log')];
+  const files = [path.join(p.logsDir, 'play.log'), path.join(p.logsDir, 'play.log.err'), path.join(titleDir(larpDir), 'crashes.log')];
   const read: string[] = [];
   let at: number | null = null;
   const lines: ParsedLine[] = [];

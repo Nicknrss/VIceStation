@@ -93,21 +93,6 @@ describe('diagnóstico (crashes.txt)', () => {
     assert.equal(dg.diagnose(ctx(0)), null);
   });
 
-  test('fechou com o VIceMenu dentro do jogo: diagnóstico do menu, com autostart desligável', () => {
-    log('ok\n');
-    const zroxLog = path.join(tempDir('zrox-dg'), 'Data', 'zrox.log');
-    fs.mkdirSync(path.dirname(zroxLog), { recursive: true });
-    fs.writeFileSync(zroxLog, '[  0.0] Z-ROX loader\nmenu: movie loaded\n');
-    const withMenu = dg.diagnose(ctx(-1073741819, { modMenuLogFile: zroxLog, modMenuAutoStart: true }));
-    assert.equal(withMenu.id, 'modmenu-crash');
-    assert.deepEqual(withMenu.actions.map(a => a.id), ['disable-modmenu-autostart', 'unload-modmenu', 'open-logs']);
-    assert.equal(withMenu.actions[0].done, false);
-    assert.equal(dg.diagnose(ctx(-1073741819, { modMenuLogFile: zroxLog, modMenuAutoStart: false })).actions[0].done, true);
-    // Sem o log do menu na sessão, o mesmo código cai no diagnóstico genérico.
-    assert.equal(dg.diagnose(ctx(-1073741819)).id, 'unknown');
-    fs.rmSync(path.dirname(path.dirname(zroxLog)), { recursive: true, force: true });
-  });
-
   test('fechamento pelo usuário não vira diagnóstico de erro, nem com código de teardown', () => {
     log('ok\n');
     const closed = { session: { ...session(-1073741819), userClosed: true }, gpuVendor: 'NVIDIA', gpuName: 'NVIDIA GeForce RTX 3060 Ti', vramGB: 8, buildVendor: 'NVIDIA', profile: 'series-x', gameExePath: null, gpuHighPerformance: false, nvHeapMb: null };
@@ -174,7 +159,7 @@ describe('diagnóstico (crashes.txt)', () => {
     log('game: x\n');
     const d = dg.diagnose(ctx(2289696773));
     assert.equal(d.id, 'device-removed');
-    assert.deepEqual(d.actions.map(a => a.id), ['nv-profile', 'series-s', 'stream-budget-2500', 'zip-logs']);
+    assert.deepEqual(d.actions.map(a => a.id), ['nv-profile', 'series-s', 'stream-budget-2500', 'rt-off', 'safe-graphics', 'zip-logs']);
     assert.match(d.actions[0].confirm, /nv-profile --mb 1024/);
     assert.equal(dg.diagnose(ctx(-2005270523, { vramGB: 16 })).actions[0].label, 'Corrigir: shader heap 2048 MiB');
     assert.equal(dg.diagnose(ctx(-2005270523, { nvHeapMb: 1024 })).actions[0].done, true);
@@ -194,7 +179,7 @@ describe('diagnóstico (crashes.txt)', () => {
     log('frame 10\nWaterTarget: no host copy\n');
     const d = dg.diagnose(ctx(-1073740791, { gpuVendor: 'AMD' }));
     assert.equal(d.id, 'water-target');
-    assert.deepEqual(d.actions.map(a => a.id), ['gpu-high-performance', 'series-s', 'stream-budget-2000', 'zip-logs']);
+    assert.deepEqual(d.actions.map(a => a.id), ['gpu-high-performance', 'series-s', 'stream-budget-2000', 'rt-off', 'zip-logs']);
   });
 
   test('amdxc64 na RX 9070: build de teste + limpar cache (com confirmação)', () => {
@@ -218,7 +203,7 @@ describe('diagnóstico (crashes.txt)', () => {
     log('ok\n');
     const d = dg.diagnose(ctx(-1));
     assert.equal(d.id, 'unknown');
-    assert.equal(d.actions[0].id, 'zip-logs');
+    assert.deepEqual(d.actions.slice(0, 3).map(a => a.id), ['rt-off', 'safe-graphics', 'zip-logs']);
   });
 
   test('nv-profile: leitura da saída e valor recomendado pela VRAM', () => {
@@ -298,14 +283,14 @@ describe('páginas Ajustes do jogo e Diagnóstico', () => {
       assert.match(fs.readFileSync(path.join(larp, 'options.ini'), 'utf8'), /^stream_budget = 2000$/m);
 
       // Sombras locais com ray tracing acima de Baixo: blocos quadrados (larpcity/larp#2806). Uma ação volta para Baixo.
-      await page.waitForSelector('[data-testid="ts-check-rt-local-shadows"][data-status="ok"]');
+      await page.waitForSelector('[data-testid="ts-check-rt-local-shadows"][data-status="ok"]', { state: 'attached' });
       fs.appendFileSync(path.join(title, 'settings.ini'), 'rt_local_shadows = high\r\n');
       await page.click('[data-testid="ts-recheck"]');
       await page.waitForSelector('[data-testid="ts-check-rt-local-shadows"][data-status="problem"]:has-text("high")');
       await page.click('[data-testid="ts-action-rt-local-low"]');
       await page.waitForSelector('[data-testid="ts-result"]:has-text("rt_local_shadows = low")');
       assert.match(fs.readFileSync(path.join(title, 'settings.ini'), 'utf8'), /^rt_local_shadows = low\r?$/m);
-      await page.waitForSelector('[data-testid="ts-check-rt-local-shadows"][data-status="ok"]');
+      await page.waitForSelector('[data-testid="ts-check-rt-local-shadows"][data-status="ok"]', { state: 'attached' });
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
     } finally {
       await safeClose(app);

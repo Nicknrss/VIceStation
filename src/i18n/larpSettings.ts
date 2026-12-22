@@ -36,7 +36,7 @@ const LANGUAGE_NAMES: Record<string, string> = {
 };
 
 /** Nomes próprios: iguais em todos os idiomas. */
-const BRAND_CHOICES: Record<string, string> = { dlss: 'DLSS (NVIDIA)', fsr: 'FSR (AMD)', xess: 'XeSS (Intel)', rcas: 'RCAS', cas: 'CAS', 'series-s-fsr': 'Series S + FSR', 'series-s': 'Series S', 'series-x': 'Series X', '1080p-to-1440p': '1080p → 1440p', '1080p-fsr': '1080p + FSR', 'native-1440p': '1440p', dittosr: 'DittoSR', ditto: 'DittoSR', boost: 'Boost', ultra: 'Ultra' };
+const BRAND_CHOICES: Record<string, string> = { dlss: 'DLSS (NVIDIA)', fsr: 'FSR (AMD)', xess: 'XeSS (Intel)', rcas: 'RCAS', cas: 'CAS', 'series-s-fsr': 'Series S + FSR', 'series-s': 'Series S', 'series-x': 'Series X', '1080p-to-1440p': '1080p → 1440p', '1080p-fsr': '1080p + FSR', 'native-1440p': '1440p', dittosr: 'DittoSR', ditto: 'DittoSR', boost: 'Boost', frame_warp: 'Reflex + Frame Warp', xbox: 'Xbox', playstation: 'PlayStation', steam: 'Steam', mvfg: 'MVFG', '16x': '16x', ultra: 'Ultra' };
 
 /** A mesma opção com chave diferente em cada port. */
 const SAME_AS: Record<string, PortSettingKey> = { dlss_rr: 'ray_reconstruction', reflex_warp: 'frame_warp', antilag2: 'anti_lag' };

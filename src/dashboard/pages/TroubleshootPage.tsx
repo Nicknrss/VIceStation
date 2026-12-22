@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Diagnosis, DiagnosisAction, LogReport, TroubleshootCheck } from '../../../shared/types';
+import type { Diagnosis, DiagnosisAction, LogReport, SymptomHelp, TroubleshootCheck } from '../../../shared/types';
 import { api, errorMessage } from '../../api';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
@@ -16,6 +16,8 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
   const [diag, setDiag] = useState<Diagnosis | null>(null);
   const [checks, setChecks] = useState<TroubleshootCheck[] | null>(null);
   const [logReport, setLogReport] = useState<LogReport | null>(null);
+  const [symptoms, setSymptoms] = useState<SymptomHelp[]>([]);
+  const [symptom, setSymptom] = useState<SymptomHelp['id'] | null>(null);
   const [showMinor, setShowMinor] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -25,7 +27,8 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [d, c, l] = await Promise.all([api.diagnoseLastExit(), api.troubleshootChecks(), api.scanGameLog()]);
+      const [d, c, l, s] = await Promise.all([api.diagnoseLastExit(), api.troubleshootChecks(), api.scanGameLog(), api.symptomHelp()]);
+      setSymptoms(s);
       setDiag(d);
       setChecks(c);
       setLogReport(l);
@@ -57,23 +60,51 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
     }
   }
 
-  const actions = (list: DiagnosisAction[]) =>
-    list.length > 0 && (
-      <div className="button-row ts-actions">
-        {list.map(a => (
-          <button
-            key={a.id}
-            className={`button ${a.done ? 'text' : a.id === 'nv-profile' ? 'primary' : 'secondary'}`}
-            disabled={!!busy || (running && a.id !== 'open-logs' && a.id !== 'open-game-folder') || a.done}
-            title={a.description}
-            onClick={() => void act(a)}
-            data-testid={`ts-action-${a.id}`}
-          >
-            {busy === a.id ? t('tsRunning') : a.done ? `✓ ${a.label} · ${t('tsDone')}` : a.label}
-          </button>
-        ))}
-      </div>
+  const button = (a: DiagnosisAction, primary = false) => (
+    <button
+      key={a.id}
+      className={`button ${a.done ? 'text' : primary || a.id === 'nv-profile' ? 'primary' : 'secondary'}`}
+      disabled={!!busy || (running && a.id !== 'open-logs' && a.id !== 'open-game-folder') || a.done}
+      title={a.description}
+      onClick={() => void act(a)}
+      data-testid={`ts-action-${a.id}`}
+    >
+      {busy === a.id ? t('tsRunning') : a.done ? `✓ ${a.label} · ${t('tsDone')}` : a.label}
+    </button>
+  );
+  const actions = (list: DiagnosisAction[]) => list.length > 0 && <div className="button-row ts-actions">{list.map(a => button(a))}</div>;
+  /** A primeira correção ainda não aplicada em destaque, com o que ela faz; as outras embaixo, na ordem. */
+  const guided = (list: DiagnosisAction[]) => {
+    const first = list.find(a => !a.done);
+    const rest = list.filter(a => a !== first);
+    return (
+      <>
+        {first && (
+          <div className="ts-first" data-testid="ts-first">
+            <strong>{t('tsDoFirst')}</strong>
+            <p>{first.description}</p>
+            {button(first, true)}
+          </div>
+        )}
+        {rest.length > 0 && (
+          <div className="ts-others">
+            <strong>{t('tsOther')}</strong>
+            {rest.map(a => (
+              <div className="ts-option" key={a.id}>
+                <div>
+                  <small>{a.description}</small>
+                </div>
+                {button(a)}
+              </div>
+            ))}
+          </div>
+        )}
+      </>
     );
+  };
+  const picked = symptoms.find(s => s.id === symptom);
+  const okChecks = checks?.filter(c => c.status === 'ok') ?? [];
+  const openChecks = checks?.filter(c => c.status !== 'ok') ?? [];
 
   const badge = (s: TroubleshootCheck['status']) => {
     const label = s === 'ok' ? t('tsOk') : s === 'warn' ? t('tsWarn') : s === 'problem' ? t('tsProblem') : t('tsInfo');
@@ -95,23 +126,21 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
         {diag && (
           <div className="ts-diag" data-diagnosis={diag.id}>
             <h3>{diag.title}</h3>
-            <div className="muted-note">
-              {diag.at ? new Date(diag.at).toLocaleString(locale) : ''} · {diag.code} ({diag.codeHex})
-            </div>
-            <p>
-              <strong>{t('tsCause')}: </strong>
-              {diag.cause}
-            </p>
-            <strong>{t('tsSteps')}</strong>
-            <ol className="ts-steps">
-              {diag.steps.map(s => (
-                <li key={s}>{s}</li>
-              ))}
-            </ol>
-            {actions(diag.actions)}
-            {diag.evidence.length > 0 && (
-              <details className="ts-evidence">
-                <summary>{t('tsEvidence')}</summary>
+            <div className="muted-note">{diag.at ? new Date(diag.at).toLocaleString(locale) : ''}</div>
+            <p>{diag.cause}</p>
+            {guided(diag.actions)}
+              <details className="ts-evidence" data-testid="ts-tech">
+                <summary>{t('tsTech')}</summary>
+                <p>
+                  {diag.code} ({diag.codeHex})
+                </p>
+                <strong>{t('tsSteps')}</strong>
+                <ol className="ts-steps">
+                  {diag.steps.map(s => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ol>
+                {diag.evidence.length > 0 && <strong>{t('tsEvidence')}</strong>}
                 <ul>
                   {diag.evidence.map(e => (
                     <li key={e}>
@@ -120,10 +149,24 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
                   ))}
                 </ul>
               </details>
-            )}
           </div>
         )}
       </article>
+
+      {symptoms.length > 0 && (
+        <article className="settings-card" data-testid="ts-symptoms">
+          <h2>{t('tsSymptoms')}</h2>
+          <div className="muted-note">{t('tsSymptomsHint')}</div>
+          <div className="ts-symptoms" role="radiogroup" aria-label={t('tsSymptoms')}>
+            {symptoms.map(s => (
+              <button key={s.id} type="button" role="radio" aria-checked={symptom === s.id} className={`button ${symptom === s.id ? 'primary' : 'secondary'}`} onClick={() => setSymptom(symptom === s.id ? null : s.id)} data-testid={`ts-symptom-${s.id}`}>
+                {s.title}
+              </button>
+            ))}
+          </div>
+          {picked && <div data-testid="ts-symptom-help">{guided(picked.actions)}</div>}
+        </article>
+      )}
 
       <article className="settings-card" data-testid="ts-checks">
         <div className="ts-head">
@@ -137,17 +180,33 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
         </div>
         {checks && checks.length > 0 && checks.every(c => c.status === 'ok') && <div className="inline-result ok">{t('tsAllOk')}</div>}
         <ul className="ts-checks">
-          {checks?.map(c => (
+          {openChecks.map(c => (
             <li key={c.id} data-testid={`ts-check-${c.id}`} data-status={c.status}>
               <div className="ts-check-title">
                 {badge(c.status)}
                 <strong>{c.title}</strong>
               </div>
               <p>{c.detail}</p>
-              {c.status !== 'ok' && actions(c.actions)}
+              {actions(c.actions)}
             </li>
           ))}
         </ul>
+        {okChecks.length > 0 && (
+          <details data-testid="ts-checks-ok">
+            <summary>{t('tsOkCount', { n: okChecks.length })}</summary>
+            <ul className="ts-checks">
+              {okChecks.map(c => (
+                <li key={c.id} data-testid={`ts-check-${c.id}`} data-status={c.status}>
+                  <div className="ts-check-title">
+                    {badge(c.status)}
+                    <strong>{c.title}</strong>
+                  </div>
+                  <p>{c.detail}</p>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </article>
 
       {logReport && (

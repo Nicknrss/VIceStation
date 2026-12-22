@@ -9,6 +9,9 @@
  *    dos botões, DualSense). O LARP regrava esse arquivo inteiro, em ordem alfabética, e tira a chave
  *    quando o valor volta ao padrão; fazemos igual.
  *
+ * LARP More Better: as mesmas ações e opções, mas dentro do lmb.toml ([controls] e [controls.bindings]); com esse
+ * arquivo, ele não lê o controls.ini.
+ *
  * O launch.ps1 oficial fixa LARP_PROMPTS=auto e LARP_DS_TRIGGERS=1 no ambiente, e o ambiente vence o
  * menu_style.ini: por isso a escolha de ícones do F10 não vale quando o jogo abre pelo launch.ps1.
  * Quando o usuário escolhe outro estilo, o VIceStation inicia por uma cópia do launch.ps1 sem só
@@ -21,6 +24,7 @@ import { LARP_CLASSIC_PRESET, LARP_CONTROLS, LARP_EXTRA_BINDINGS, LARP_KEY_NAMES
 import type { ControlsInfo, ControlsPatch, ControlsProfile, LarpPort } from '../shared/types';
 import { VODKA_CONTROLS, VODKA_SINGLE_KEY_ACTIONS } from '../shared/vodka/controls';
 import { larpPaths } from './larp';
+import { parseToml, setToml } from './lmb-toml';
 import { log } from './logger';
 import { titleDir } from './saves';
 import { isVodkaPort, readVodkaBindings, syncLaunchOptions, usesBindingsIni, validVodkaToken, vodkaBindingFile, writeVodkaBindings, type VodkaBindingsState } from './vodka-bindings';
@@ -53,7 +57,10 @@ const CLASSIC = new Map(LARP_CLASSIC_PRESET);
 const KEY_NAMES = new Set(LARP_KEY_NAMES);
 const DEFAULTS = new Map(LARP_CONTROLS.map(c => [c.key, c.default]));
 
+const isLmb = (larpDir: string) => larpPaths(larpDir).port === 'lmb';
+
 export function controlsFile(larpDir: string): string {
+  if (isLmb(larpDir)) return path.join(larpDir, 'lmb.toml');
   return path.join(larpDir, 'controls.ini');
 }
 
@@ -237,11 +244,56 @@ function readVodkaControls(larpDir: string, port: LarpPort): ControlsInfo {
   };
 }
 
+const TOML_BINDING = 'controls.bindings.';
+const TOML_OPTIONS = new Set(['sensitivity', 'invert_y', 'wheel_invert', 'vehicle_auto_center', 'keyboard_driving']);
+
+/** [controls] e [controls.bindings] do lmb.toml no mesmo formato das entradas do controls.ini. */
+function lmbEntries(text: string): Map<string, string> {
+  const raw = parseToml(text);
+  const onOff = (v: string) => (/^(true|on|1)$/i.test(v) ? '1' : /^(false|off|0)$/i.test(v) ? '0' : v);
+  const out = new Map<string, string>([['profile', (raw['controls.preset'] || 'default').toLowerCase()]]);
+  for (const [k, v] of Object.entries(raw)) {
+    if (k.startsWith(TOML_BINDING)) out.set(k.slice(TOML_BINDING.length).toLowerCase(), v);
+    else if (k.startsWith('controls.') && TOML_OPTIONS.has(k.slice(9))) out.set(k.slice(9), k === 'controls.sensitivity' ? String(Number(v)) : onOff(v));
+  }
+  return out;
+}
+
+/** Grava no lmb.toml como o F10 dele: um preset troca todas as teclas; editar uma tecla deixa o preset "custom". */
+function applyLmbControls(source: string, patch: ControlsPatch): string {
+  let text = source;
+  const names = () => Object.keys(parseToml(text)).filter(k => k.startsWith(TOML_BINDING)).map(k => k.slice(TOML_BINDING.length));
+  const drop = (keys: string[]) => {
+    for (const n of names()) if (keys.includes(n.toLowerCase())) text = setToml(text, 'controls.bindings', n, null);
+  };
+  const preset = (p: ControlsProfile) => {
+    text = setToml(text, 'controls', 'preset', p === 'modern' ? 'default' : p);
+    text = setToml(text, 'controls', 'bindings_rev', 2);
+  };
+  if (patch.profile) {
+    drop(ALL_BINDING_NAMES);
+    if (patch.profile === 'classic') for (const [k, v] of LARP_CLASSIC_PRESET) text = setToml(text, 'controls.bindings', k, v);
+    preset(patch.profile);
+  }
+  for (const [k, v] of Object.entries(patch.options ?? {}))
+    text = setToml(text, 'controls', k, k === 'sensitivity' ? Number(v) : k === 'vehicle_auto_center' ? (v === '1' ? 'on' : v === '0' ? 'off' : v) : v === '1');
+  if (patch.bindings && Object.keys(patch.bindings).length) {
+    const entries = lmbEntries(text);
+    if (inferProfile(entries) === 'classic') for (const [k, v] of LARP_CLASSIC_PRESET) if (fileBinding(entries, k) === undefined) text = setToml(text, 'controls.bindings', k, v);
+    for (const [k, v] of Object.entries(patch.bindings)) {
+      drop([k, ...[...ALIASES.entries()].filter(([, t]) => t === k).map(([a]) => a)]);
+      text = setToml(text, 'controls.bindings', k, v.trim());
+    }
+    preset('custom');
+  }
+  return text;
+}
+
 export function readControls(larpDir: string): ControlsInfo {
   const port = larpPaths(larpDir).port;
   if (usesBindingsIni(port)) return readVodkaControls(larpDir, port);
   const text = readText(controlsFile(larpDir));
-  const entries = parseIni(text ?? '');
+  const entries = port === 'lmb' ? lmbEntries(text ?? '') : parseIni(text ?? '');
   const profile = inferProfile(entries);
   const menu = readMenu(larpDir);
   const menuValues: Record<string, string> = {};
@@ -253,7 +305,7 @@ export function readControls(larpDir: string): ControlsInfo {
   }
   // Clancy: mesmo controls.ini (raiz) e menu_style.ini do LARP City; sem launch.ps1 que anule escolhas.
   return {
-    port: port === 'clancy' ? 'clancy' : 'larpcity',
+    port: port === 'clancy' || port === 'lmb' ? port : 'larpcity',
     controlsFile: controlsFile(larpDir),
     controlsExists: text !== null,
     menuFile: menuFile(larpDir),
@@ -261,7 +313,7 @@ export function readControls(larpDir: string): ControlsInfo {
     bindings: effectiveBindings(entries, profile),
     options,
     menu: menuValues,
-    launchOverride: port !== 'clancy' && launchOverrides(menuValues).length > 0,
+    launchOverride: port === 'larpcity' && launchOverrides(menuValues).length > 0,
   };
 }
 
@@ -387,6 +439,12 @@ async function writeVodkaControls(larpDir: string, patch: ControlsPatch): Promis
 
 export async function writeControls(larpDir: string, patch: ControlsPatch): Promise<void> {
   if (usesBindingsIni(larpPaths(larpDir).port)) return writeVodkaControls(larpDir, patch);
+  if (isLmb(larpDir)) {
+    const file = controlsFile(larpDir);
+    await writeAtomic(file, applyLmbControls(readText(file) ?? '', patch));
+    log('info', 'lmb.toml atualizado: controles.');
+    return;
+  }
   if (patch.menu && Object.keys(patch.menu).length) {
     const menu = readMenu(larpDir);
     for (const [k, v] of Object.entries(patch.menu)) {

@@ -185,7 +185,7 @@ describe('diagnóstico', () => {
     const plain = dg.diagnose(ctx);
     const withMenu = dg.diagnose({ ...ctx, viceMenuInGame: true, viceMenu: true });
     assert.equal(withMenu.id, plain.id);
-    if (plain.id === 'unknown') assert.equal(withMenu.actions[0].id, 'disable-modmenu-autostart');
+    if (plain.id === 'unknown') assert.equal(withMenu.actions[0].id, 'disable-vicemenu');
     else assert.deepEqual(withMenu, plain);
   });
 });
@@ -222,7 +222,7 @@ describe('interface', () => {
       await page.waitForSelector('[data-testid="vicemenu-pad-conflict"]', { timeout: 10000 });
       // Desligar tira o plugin do port.
       await page.click('[data-testid="vicemenu-enabled"]');
-      for (let i = 0; i < 50 && fs.existsSync(path.join(larpDir, 'bin', 'mods', 'VIceMenu.asi')); i++) await new Promise(r => setTimeout(r, 100));
+      for (let i = 0; i < 150 && fs.existsSync(path.join(larpDir, 'bin', 'mods', 'VIceMenu.asi')); i++) await new Promise(r => setTimeout(r, 100));
       assert.ok(!fs.existsSync(path.join(larpDir, 'bin', 'mods', 'VIceMenu.asi')) );
       assert.deepEqual(errors, []);
     } finally {

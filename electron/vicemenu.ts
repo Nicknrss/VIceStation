@@ -16,6 +16,7 @@ import { readBogdyLaunch } from './bogdy';
 import { readClancyLaunch } from './clancy';
 import { editionsExeDir } from './editions';
 import { larpPaths } from './larp';
+import { readLmbLaunch } from './lmb';
 import { isVodkaPort, readLaunchOptions } from './vodka-bindings';
 
 const ASI = 'VIceMenu.asi';
@@ -41,6 +42,7 @@ export function modsDisabled(larpDir: string): boolean {
   const port = larpPaths(larpDir).port;
   try {
     if (port === 'bogdy') return !readBogdyLaunch(larpDir).mods;
+    if (port === 'lmb') return !readLmbLaunch(larpDir).mods;
     if (port === 'clancy') return !readClancyLaunch(larpDir).mods;
     if (isVodkaPort(port)) return readLaunchOptions(larpDir).disableNativeMods;
   } catch {

@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.6.0 (2026-12-22)
+
+### Added
+- **LARP More Better**, a sixth port. VIceStation installs, checks, updates and starts [larp-more-better](https://github.com/larp-more-better/larp-more-better), brings your saves along and takes over its settings, launch options and controls (`lmb.toml`), keeping everything in the file it doesn't know. On cards that can't run DLSS it starts with FSR.
+- **The best port for your card.** Updates and the setup assistant mark it, say why and show a short guide: VIctory Bogdy for Radeon, Vodka Nvidia for RTX, Clancy for GTX 16, LARP City for Intel Arc. It follows the card each port was made for; it is not an FPS measurement.
+- **Quick settings in My game.** Ray tracing (Off or Minimum, Light, Full), upscaler, frame generation, resolution, window mode and more, for the installed port, saved at once without opening the port's launcher. Only VIctory Bogdy has a real Off; the others go to the lowest level they allow.
+- **Fixes by symptom in the Troubleshooter.** Choose *closes by itself*, *doesn't start*, *slow or stuttering* or *picture looks wrong*. New one-click fixes: ray tracing to the lightest level, and **Stable mode** (that plus frame generation off).
+
+### Changed
+- **A simpler Troubleshooter.** The first thing to do is in front, with what it does; the rest comes in order. Codes, steps and log lines are under *Technical details*, and checks without a problem are folded away.
+- **VIceMenu is the only menu, in every port.** The older Z-ROX menu and its injector are gone, along with the files VIceStation had installed for it.
+- **Vodka AMD is no longer offered.** GitHub disabled its repository after a DMCA notice. An existing installation keeps working.
+
+### Fixed
+- **VIceStation opens again after you close it.** Closing the window could leave the app running without a window, and opening it again did nothing.
+- **The real port name.** Overview and Big Picture said "LARP City" whatever port was in use. They, and several other texts, now name the installed port.
+
 ## 3.5.1 (2026-12-19)
 
 ### Fixed

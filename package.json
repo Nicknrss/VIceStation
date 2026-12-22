@@ -1,6 +1,6 @@
 {
   "name": "vice-station",
-  "version": "3.5.1",
+  "version": "3.6.0",
   "description": "VIceStation: launcher e gerenciador do LARP City para Windows",
   "license": "GPL-3.0-only",
   "author": "Nicknrss",
@@ -76,13 +76,6 @@
       }
     ],
     "extraResources": [
-      {
-        "from": "assets/modmenu",
-        "to": "modmenu",
-        "filter": [
-          "Z-ROX.exe"
-        ]
-      },
       {
         "from": "assets/vicemenu",
         "to": "vicemenu",

@@ -56,6 +56,8 @@ const TAB_KEYS: Partial<Record<TabId, string[]>> = {
     "borderless",
     "ultrawide",
     "frame_rate",
+    "background_fps",
+    "frame_pacing",
     "vsync",
     "sync_interval",
     "scaling_mode",
@@ -90,6 +92,10 @@ const TAB_KEYS: Partial<Record<TabId, string[]>> = {
     "fps_mode",
     "ray_tracing",
     "host_ray_tracing",
+    "rt_ultra",
+    "vram_limit",
+    "low_memory",
+    "prewarm_tier",
     "anisotropy",
     "texture_detail",
     "taa",
@@ -112,6 +118,8 @@ const TAB_KEYS: Partial<Record<TabId, string[]>> = {
     "hud_placement",
     "hud_scale",
     "panel_scale",
+    "perf_overlay",
+    "prompts",
     "first_person",
     "first_person_fov",
     "fov_third_on_foot",
@@ -796,7 +804,8 @@ function LarpOptionsTab() {
   const vodka = port === "vodka" || port === "vodka-rdna";
   // Clancy: as opções ficam no launcher.ini (as do Clancy Launcher), não num options.ini.
   if (port === "clancy") return info.ok ? <ClancyLaunchCard /> : null;
-  if (port === "bogdy") return info.ok ? <BogdyLaunchCard /> : null;
+  // VIctory Bogdy (vicestation-bogdy.json) e LARP More Better (lmb.toml): as mesmas opções; as de Radeon só no primeiro.
+  if (port === "bogdy" || port === "lmb") return info.ok ? <BogdyLaunchCard bogdy={port === "bogdy"} /> : null;
   return (
     <>
       {!info.ok || Object.keys(info.options).length === 0 ? (
@@ -953,7 +962,7 @@ function ClancyLaunchCard() {
  * O que o launcher e os scripts do VIctory Bogdy decidem na abertura e não é ajuste do jogo. O resto (imagem,
  * upscaler, controle...) fica no settings.ini dele, nas outras abas.
  */
-function BogdyLaunchCard() {
+function BogdyLaunchCard({ bogdy }: { bogdy: boolean }) {
   const { t, settings } = useApp();
   const [opts, setOpts] = useState<BogdyLaunchOptions | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1028,9 +1037,9 @@ function BogdyLaunchCard() {
           </select>
         </div>
       </div>
-      {flag("amdTuning", "bgAmdTuning", "bgAmdTuningHint")}
+      {bogdy && flag("amdTuning", "bgAmdTuning", "bgAmdTuningHint")}
       {flag("mods", "clMods", "bgModsHint")}
-      <div className="gs-list">
+      {bogdy && <div className="gs-list">
         <div className="gs-row">
           <div className="gs-text">
             <strong>{t("clExtra")}</strong>
@@ -1050,7 +1059,7 @@ function BogdyLaunchCard() {
             data-testid="bg-extra"
           />
         </div>
-      </div>
+      </div>}
     </article>
   );
 }

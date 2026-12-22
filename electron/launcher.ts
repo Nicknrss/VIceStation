@@ -11,6 +11,8 @@
  *
  * Clancy: o bin\clancy.exe é aberto direto, como o Clancy Launcher faz (clancy.ts monta comando e ambiente):
  * stderr → logs\play.log, stdout → logs\play-out.log.
+ *
+ * LARP More Better: "larp-launcher.exe --play", que abre o jogo sem janela própria e grava os logs dele (lmb.ts).
  */
 import { spawn, execFile } from 'node:child_process';
 import path from 'node:path';
@@ -18,17 +20,18 @@ import { promisify } from 'node:util';
 import { PORT_NAMES, type ExitKind, type GameStatus, type LaunchResult, type Profile } from '../shared/types';
 import { launchScriptFor, PS_WILDCARD } from './controls';
 import fs from 'node:fs';
-import { BOGDY_EXE, larpPaths } from './larp';
+import { BOGDY_EXE, larpPaths, LMB_LAUNCHER } from './larp';
 import { configureVodkaGameDir, installRuntimes, installXess, missingRuntimes, usesXess, vodkaCommand, vodkaNvProfile } from './vodka';
 import { clancyCommand, clancyComponents, configureClancyGameDir, installClancyRuntimes } from './clancy';
 import { bogdyCommand, configureBogdyGameDir, NO_HOST, noteBogdyExit, prepareBogdyLaunch, type BogdyHost, type SlabState } from './bogdy';
+import { configureLmbGameDir, prepareLmbLaunch } from './lmb';
 import { log } from './logger';
 
 import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File'];
 /** VICE_STATION_TEST_GAME_PROCESSES (só nos testes) limita a lista: rodar a suíte não pode fechar um jogo aberto de verdade. */
-const GAME_PROCESSES = process.env.VICE_STATION_TEST_GAME_PROCESSES?.split(',') ?? ['larp.exe', 'vodka.exe', 'clancy.exe', BOGDY_EXE, 'game_scarlett_master.exe'];
+const GAME_PROCESSES = process.env.VICE_STATION_TEST_GAME_PROCESSES?.split(',') ?? ['larp.exe', 'vodka.exe', 'clancy.exe', BOGDY_EXE, 'larp-znver5.exe', LMB_LAUNCHER, 'game_scarlett_master.exe'];
 /** Tempo em que uma falha imediata do launch.ps1 (options.ini inválido, game-dir.txt ausente…) é reportada. */
 const EARLY_FAILURE_MS = 5000;
 
@@ -59,6 +62,9 @@ async function findRunningGame(): Promise<number | null> {
   }
   return null;
 }
+
+/** O jogo aberto por este VIceStation ainda está rodando? (o log dele passa por este processo) */
+export const ownGameRunning = (): boolean => status.running && status.source === 'vice-station';
 
 export async function getStatus(): Promise<GameStatus> {
   if (status.source === 'vice-station' && status.running) return status;
@@ -143,6 +149,7 @@ export async function configureGameDir(larpDir: string, gameDir: string): Promis
     }
     try {
       if (port === 'bogdy') configureBogdyGameDir(larpDir, gameDir);
+      else if (port === 'lmb') configureLmbGameDir(larpDir, gameDir);
       else if (port === 'clancy') await configureClancyGameDir(larpDir, gameDir);
       else await configureVodkaGameDir(larpDir, gameDir);
     } catch (error) {
@@ -212,13 +219,19 @@ export async function launch(
   const port = larpPaths(larpDir).port;
   const clancy = port === 'clancy';
   const bogdy = port === 'bogdy';
+  const lmb = port === 'lmb';
   const vodka = port === 'vodka' || port === 'vodka-rdna';
   let child: ReturnType<typeof spawn>;
   let scriptNote: string | null = null;
   let playLog: fs.WriteStream | null = null;
   let outLog: fs.WriteStream | null = null;
   let slab: SlabState | null = null;
-  if (bogdy) {
+  if (lmb) {
+    const prepared = prepareLmbLaunch(larpDir, { profile, skipIntro, ownedIds, gpu });
+    if (!prepared.ok) return prepared;
+    log('info', `Iniciando o jogo pelo LARP More Better: ${LMB_LAUNCHER} --play em ${larpDir}`);
+    child = spawn(prepared.exe, prepared.args, { cwd: larpDir, env: prepared.env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  } else if (bogdy) {
     const prepared = await prepareBogdyLaunch(larpDir, host);
     if (!prepared.ok) return prepared;
     scriptNote = prepared.note;
@@ -263,11 +276,11 @@ export async function launch(
     log('info', `Iniciando o jogo: ${path.basename(launchScript.script)} ${extra.join(' ')} em ${larpDir}`);
     child = spawn('powershell.exe', args, { cwd: larpDir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   }
-  if (compat) log('info', 'Abertura compatível: sem VIceMenu, mod menu, aviso de conquistas, janela movida nem variáveis extras do VIceStation.');
+  if (compat) log('info', 'Abertura compatível: sem VIceMenu, aviso de conquistas, janela movida nem variáveis extras do VIceStation.');
   const started = Date.now();
   const output: string[] = [];
-  const tag = bogdy ? `[${BOGDY_EXE}]` : clancy ? '[clancy.exe]' : vodka ? '[vodka.exe]' : '[launch.ps1]';
-  const direct = vodka || clancy || bogdy;
+  const tag = lmb ? `[${LMB_LAUNCHER}]` : bogdy ? `[${BOGDY_EXE}]` : clancy ? '[clancy.exe]' : vodka ? '[vodka.exe]' : '[launch.ps1]';
+  const direct = vodka || clancy || bogdy || lmb;
   const collect = (prefix: string) => (chunk: Buffer) => {
     // Clancy e VIctory Bogdy: só o stderr vai para o play.log (o stdout fica no play-out.log), como nos launchers deles.
     if ((clancy || bogdy) && prefix === 'out') outLog?.write(chunk);
@@ -310,7 +323,7 @@ export async function launch(
 
   const early = await Promise.race([exited, new Promise<'running'>(r => setTimeout(() => r('running'), EARLY_FAILURE_MS))]);
   if (early === 'running') return { ok: true, message: T('Jogo iniciado. A primeira execução de uma versão nova monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.') + (scriptNote ? ` ${scriptNote}` : '') };
-  if (early === 0) return { ok: true, message: bogdy ? T('O VIctory Bogdy terminou sem erro.') : clancy ? T('O Clancy terminou sem erro.') : vodka ? T('O VODKA terminou sem erro.') : T('O launch.ps1 terminou sem erro.') };
+  if (early === 0) return { ok: true, message: lmb ? T('O {port} terminou sem erro.') : bogdy ? T('O VIctory Bogdy terminou sem erro.') : clancy ? T('O Clancy terminou sem erro.') : vodka ? T('O VODKA terminou sem erro.') : T('O launch.ps1 terminou sem erro.') };
   const reason = output.filter(l => !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)).slice(-3).join(' ') || T('código {v0}', { v0: early });
   return { ok: false, message: bogdy ? T('O VIctory Bogdy não iniciou: {v0}', { v0: reason }) : clancy ? T('O Clancy não iniciou: {v0}', { v0: reason }) : vodka ? T('O VODKA não iniciou: {v0}', { v0: reason }) : T('O {port} não iniciou: {v0}', { v0: reason }) };
 }

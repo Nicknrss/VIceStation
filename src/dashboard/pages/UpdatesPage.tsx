@@ -148,9 +148,10 @@ export function UpdatesPage() {
         {rdna && port === 'vodka-rdna' && data?.vodkaRdnaError && <div className="inline-result error">{t('vodkaReleasesError', { error: data.vodkaRdnaError })}</div>}
         {port === 'clancy' && data?.clancyError && <div className="inline-result error">{t('clancyReleasesError', { error: data.clancyError })}</div>}
         {port === 'bogdy' && data?.bogdyError && <div className="inline-result error">{t('bogdyReleasesError', { error: data.bogdyError })}</div>}
+        {port === 'lmb' && data?.lmbError && <div className="inline-result error">{t('lmbReleasesError', { error: data.lmbError })}</div>}
         {!vendor && <div className="inline-result error">{t('vendorNoGpu')}</div>}
-        {vendor && data && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && !(port === 'vodka-rdna' && data.vodkaRdnaError) && !(port === 'clancy' && data.clancyError) && !(port === 'bogdy' && data.bogdyError) && (
-          <div className="inline-result error">{port === 'clancy' ? t('noClancyRelease') : port === 'bogdy' ? t('noBogdyRelease') : port !== 'larpcity' ? t('noVodkaRelease') : t('noBuildForGpu', { vendor })}</div>
+        {vendor && data && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && !(port === 'vodka-rdna' && data.vodkaRdnaError) && !(port === 'clancy' && data.clancyError) && !(port === 'bogdy' && data.bogdyError) && !(port === 'lmb' && data.lmbError) && (
+          <div className="inline-result error">{port === 'clancy' ? t('noClancyRelease') : port === 'bogdy' ? t('noBogdyRelease') : port === 'lmb' ? t('noLmbRelease') : port !== 'larpcity' ? t('noVodkaRelease') : t('noBuildForGpu', { vendor })}</div>
         )}
         {multi && (
           <PortChoice

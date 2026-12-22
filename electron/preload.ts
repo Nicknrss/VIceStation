@@ -138,17 +138,6 @@ const api: ViceStationApi = {
   },
   setViceMenuPad: pad => ipcRenderer.invoke('vicemenu:set-pad', pad),
   viceMenuOpenFolder: () => ipcRenderer.invoke('vicemenu:open-folder'),
-  getModMenu: () => ipcRenderer.invoke('modmenu:get'),
-  onModMenu: cb => {
-    const fn = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
-    ipcRenderer.on('modmenu:state', fn);
-    return () => ipcRenderer.removeListener('modmenu:state', fn);
-  },
-  modMenuInject: () => ipcRenderer.invoke('modmenu:inject'),
-  modMenuUnload: () => ipcRenderer.invoke('modmenu:unload'),
-  modMenuOpenFolder: () => ipcRenderer.invoke('modmenu:open-folder'),
-  getModMenuSettings: () => ipcRenderer.invoke('modmenu:get-settings'),
-  setModMenuSettings: patch => ipcRenderer.invoke('modmenu:set-settings', patch),
   onLarpFilesChanged: cb => {
     const listener = (_e: unknown, files: string[]) => cb(files);
     ipcRenderer.on('larp:files-changed', listener);
@@ -170,6 +159,7 @@ const api: ViceStationApi = {
   installEditionUnlocker: () => ipcRenderer.invoke('editions:install-unlocker'),
   removeEditionUnlocker: () => ipcRenderer.invoke('editions:remove-unlocker'),
   diagnoseLastExit: () => ipcRenderer.invoke('diagnosis:last'),
+  symptomHelp: () => ipcRenderer.invoke('diagnosis:symptoms'),
   troubleshootChecks: () => ipcRenderer.invoke('diagnosis:checks'),
   scanGameLog: () => ipcRenderer.invoke('diagnosis:log'),
   runDiagnosisAction: id => ipcRenderer.invoke('diagnosis:action', id),

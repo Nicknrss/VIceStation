@@ -33,7 +33,7 @@ export const MAX_AGE_DAYS = 30;
 /** O que não entra na cópia: shaders, saves e logs. */
 export const EXCLUDED = new Set(['cache', 'data', 'logs']);
 /** Arquivos do usuário que seguem com a instalação ao restaurar (launcher.ini: escolhas do Clancy). */
-const USER_FILES = ['controls.ini', 'game-dir.txt', 'launcher.ini'];
+const USER_FILES = ['controls.ini', 'game-dir.txt', 'launcher.ini', 'lmb.toml'];
 const DAY = 24 * 60 * 60 * 1000;
 
 interface Marker {
@@ -60,6 +60,7 @@ async function portOf(dir: string): Promise<LarpPort> {
   const base = path.basename(dir);
   if (fs.existsSync(path.join(dir, 'bin', 'clancy.exe')) || /clancy/i.test(base)) return 'clancy';
   if (fs.existsSync(path.join(dir, BOGDY_EXE)) || /bogdy/i.test(base)) return 'bogdy';
+  if (/more[\s-]*better/i.test(base)) return 'lmb';
   return /vodka[\s-]*rdna/i.test(base) ? 'vodka-rdna' : /vodka/i.test(base) ? 'vodka' : 'larpcity';
 }
 

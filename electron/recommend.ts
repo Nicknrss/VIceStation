@@ -82,7 +82,7 @@ function build(input: RecommendationInput, tier: GpuTier | null): Recommendation
   const defs = settingsByKeyFor(port);
   // Clancy e VIctory Bogdy não têm options.ini: a taxa de quadros fica no settings.ini, e o orçamento de
   // streaming eles escolhem sozinhos pela placa.
-  const hasOptions = port !== 'clancy' && port !== 'bogdy';
+  const hasOptions = port !== 'clancy' && port !== 'bogdy' && port !== 'lmb';
   const frameRate = hasOptions ? input.options.frame_rate : cur.frame_rate === 'default' ? undefined : cur.frame_rate;
   const add = (r: Omit<Recommendation, 'current' | 'done'> & { current: string }) =>
     out.push({ ...r, done: r.current === r.value || (r.current === 'default' && DEFAULTS[r.key] === r.value) });
@@ -198,7 +198,7 @@ export function recommendFull(input: RecommendationInput): Pick<RecommendationsI
   if (!hwTier || !perf || appliedShare(items) < 0.7) return { items, tier: hwTier, tierShift: null };
   // Os ajustes recomendados já estão aplicados: a medição diz se dá para subir ou se precisa descer.
   const i = TIERS.indexOf(hwTier);
-  const cap = Number(input.options.frame_rate ?? (input.port === 'clancy' || input.port === 'bogdy' ? input.settings.frame_rate : undefined) ?? 30) || 30;
+  const cap = Number(input.options.frame_rate ?? (input.port === 'clancy' || input.port === 'bogdy' || input.port === 'lmb' ? input.settings.frame_rate : undefined) ?? 30) || 30;
   let shift: 'down' | 'up' | null = null;
   if (perf.busy >= 90 && perf.fps < 0.9 * Math.min(cap, 30) && i > 0) shift = 'down';
   else if (perf.busy < 65 && perf.fps >= 0.95 * cap && i < TIERS.length - 1) shift = 'up';

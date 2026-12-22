@@ -125,7 +125,8 @@ function parse(file) {
 }
 
 const { LARP_SETTINGS, LARP_SETTINGS_BY_KEY } = await import('../shared/larp/catalog.ts');
-const out = {};
+// Os ports que não foram passados continuam como estão no arquivo.
+const out = { ...(await import('../shared/larp/port-catalogs.ts')).PORT_CATALOGS };
 for (const arg of process.argv.slice(2)) {
   const [port, version, file] = arg.split('=');
   const { defs, renamed } = parse(file);
