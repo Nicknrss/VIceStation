@@ -22,7 +22,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { portBuildName, type LarpBuild, type LarpInfo, type LarpOptionKey, type LarpPort } from '../shared/types';
+import { portBuildName, VODKA_FORGE, VODKA_REPO, type LarpBuild, type LarpInfo, type LarpOptionKey, type LarpPort } from '../shared/types';
 
 import { T } from './i18n';
 export const OPTION_RULES: Record<LarpOptionKey, { test: RegExp; hint: string }> = {
@@ -56,7 +56,7 @@ export function portOf(dir: string): LarpPort {
   } catch {
     /* sem BUILD.txt legível: valem os marcadores abaixo */
   }
-  if (fs.existsSync(path.join(dir, 'scripts', 'shader-pack.sha256')) || /rdna/i.test(path.basename(dir))) return 'vodka-rdna';
+  if (fs.existsSync(path.join(dir, 'scripts', 'shader-pack.sha256')) || /rdna|vodka[\s-]*amd/i.test(path.basename(dir))) return 'vodka-rdna';
   return 'vodka';
 }
 
@@ -193,7 +193,7 @@ export function vodkaBuildTxt(version: string, vodkaExeSha256: string, tag?: str
   return [
     rdna ? `Vodka AMD v${v} - Windows AMD (FULL)` : `VODKA v${v} - Windows NVIDIA (FULL)`,
     `Port: ${port}`,
-    `Source: https://github.com/${rdna ? 'VGLALALA/vodka-rdna' : 'skuza-oss/vodka'}/releases/tag/${tag ?? `v${v}`}`,
+    `Source: ${VODKA_FORGE}/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases/tag/${tag ?? `v${v}`}`,
     `vodka.exe SHA-256: ${vodkaExeSha256.toUpperCase()}`,
     'Written by VIceStation: the VODKA package has no BUILD.txt of its own.',
     '',

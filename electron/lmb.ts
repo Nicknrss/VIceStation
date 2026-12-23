@@ -96,6 +96,38 @@ export interface LmbLaunch {
   skipIntro: boolean;
   ownedIds: string[];
   gpu: { vendor?: string | null; name?: string | null };
+  /**
+   * O aviso de conquista do VIceStation vai aparecer por cima do jogo: o do próprio LMB fica desligado para não
+   * aparecerem dois. Só o aviso (e o som, que o LMB toca junto com ele): o registro das conquistas segue ligado.
+   */
+  ownToast?: boolean;
+}
+
+/** O que o VIceStation grava em [achievements] para esconder o aviso do LMB. */
+export const LMB_TOASTS_OFF = 'off';
+
+/** Marca, na pasta do LMB, de que o "off" do aviso foi gravado pelo VIceStation (e não escolhido no launcher do LMB). */
+export const LMB_TOASTS_MARK = 'vicestation-lmb-toasts-off.txt';
+
+/**
+ * [achievements] toasts: "off" quando o aviso do VIceStation aparece. Sem ele (desligado ou abertura compatível),
+ * o "off" que o próprio VIceStation gravou sai e vale o padrão do LMB; uma escolha feita no launcher do LMB fica.
+ */
+export function lmbToastEntries(text: string, ownToast: boolean, markedByUs: boolean): [string, string, TomlValue | null][] {
+  const current = parseToml(text)['achievements.toasts'];
+  if (ownToast) return current === LMB_TOASTS_OFF ? [] : [['achievements', 'toasts', LMB_TOASTS_OFF]];
+  return current === LMB_TOASTS_OFF && markedByUs ? [['achievements', 'toasts', null]] : [];
+}
+
+/** Aplica lmbToastEntries no lmb.toml e mantém a marca em dia. */
+function syncLmbToasts(dir: string, ownToast: boolean): void {
+  const mark = path.join(dir, LMB_TOASTS_MARK);
+  const text = readToml(dir);
+  const current = parseToml(text)['achievements.toasts'];
+  const entries = lmbToastEntries(text, ownToast, fs.existsSync(mark));
+  if (entries.length) writeToml(dir, entries);
+  if (ownToast && current !== LMB_TOASTS_OFF) fs.writeFileSync(mark, 'VIceStation turned off the LARP More Better achievement toast in lmb.toml ([achievements] toasts = "off"), because it shows its own.\r\n', 'utf8');
+  else if (!ownToast) fs.rmSync(mark, { force: true });
 }
 
 /** Antes de abrir: pasta do jogo e as escolhas do VIceStation gravadas no lmb.toml. */
@@ -118,6 +150,7 @@ export function prepareLmbLaunch(dir: string, o: LmbLaunch): { ok: true; exe: st
       ['addons', 'ultimate_edition', o.ownedIds.includes(STORE_ULTIMATE)],
       ['addons', 'vice_city_pack', o.ownedIds.includes(STORE_VICE_CITY)],
     ]);
+    syncLmbToasts(dir, !!o.ownToast);
   } catch (error) {
     log('warn', 'LARP More Better: lmb.toml não gravado:', error);
     return { ok: false, message: T('Não foi possível gravar o lmb.toml do {port}: {v0}', { v0: error instanceof Error ? error.message : String(error) }) };

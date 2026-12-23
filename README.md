@@ -25,8 +25,8 @@ VIceStation detects your graphics card and marks the port that suits it. You can
 
 | Your card | Start with | Alternative |
 |---|---|---|
-| **AMD Radeon** (RX 6000 or newer) | [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy): built for and tested on Radeon | [LARP City](https://git.larpcity.xyz/larpcity/larp), which has its own AMD build |
-| **NVIDIA RTX** (20 series or newer) | [Vodka Nvidia](https://github.com/skuza-oss/vodka): made only for RTX | [LARP More Better](https://github.com/larp-more-better/larp-more-better): many RTX options |
+| **AMD Radeon** (RX 6000 or newer) | [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy): built for and tested on Radeon | [LARP City](https://git.larpcity.xyz/larpcity/larp), which has its own AMD build, or [Vodka AMD](https://git.vodka.build/skuza/vodka) (experimental) |
+| **NVIDIA RTX** (20 series or newer) | [Vodka Nvidia](https://git.vodka.build/skuza/vodka): made for RTX | [LARP More Better](https://github.com/larp-more-better/larp-more-better): many RTX options |
 | **NVIDIA GTX 16** | [Clancy](https://github.com/ka1qux/clancy-larp): the only one that accepts this series | none |
 | **Intel Arc** | [LARP City](https://git.larpcity.xyz/larpcity/larp): the only one with its own Arc build | LARP More Better, Clancy |
 
@@ -36,7 +36,7 @@ This follows the card each port was made for. It is not an FPS measurement: if o
 
 | | |
 |---|---|
-| **Six ports, one app** | LARP City, Vodka Nvidia, Clancy, VIctory Bogdy and LARP More Better, plus Vodka AMD if you already have it. VIceStation installs, checks, updates and starts them, and names the one you are using. |
+| **Six ports, one app** | LARP City, Vodka Nvidia, Vodka AMD, Clancy, VIctory Bogdy and LARP More Better. VIceStation installs, checks, updates and starts them, and names the one you are using. |
 | **Quick settings** | Ray tracing, upscaler, frame generation, resolution and window mode in **My game**, written straight to the port. No need to open the port's own launcher. |
 | **Every setting of each port** | **Game settings** lists what the installed port really has, in tabs, with search, presets and a translated description for each option. |
 | **Aims for 60 FPS** | A suggested setup for your card, which learns from the frame rate of your sessions. It can also adjust itself after each one, with **Undo**. |
@@ -101,7 +101,7 @@ Open the address shown in the **Map** tab, or scan its QR code, in the browser o
 
 **Can I turn ray tracing off in every port?** Every port has the control in **My game → Quick settings**. VIctory Bogdy has a real *Off* (on recent Radeon cards it uses the lowest preset instead, as its author does, because a full off can hang the card). The other ports have no full off, so VIceStation uses their lowest level and calls it *Minimum*.
 
-**What happened to Vodka AMD?** GitHub disabled its repository after a DMCA notice in December 2026, so VIceStation can't download it any more. An existing installation still works.
+**Is Vodka AMD back?** Yes. Since 3.6.1 both Vodka Nvidia and Vodka AMD come from VODKA's own server, [git.vodka.build](https://git.vodka.build/skuza/vodka), which publishes one package for NVIDIA RTX and AMD Radeon. Radeon support is experimental (RX 6000 or newer): start with FSR and frame generation off.
 
 **Does it include the game?** No. You need your own copy.
 
@@ -147,7 +147,7 @@ GitHub Actions runs the tests on Windows. How to publish a version: [docs/RELEAS
 
 Made by **[NickNrss](https://github.com/Nicknrss)**. [GPL-3.0](LICENSE).
 
-- **Ports:** [LARP City](https://git.larpcity.xyz/larpcity/larp) by the LarpCity team, [VODKA](https://github.com/skuza-oss/vodka) by skuza-oss, [Clancy](https://github.com/ka1qux/clancy-larp) by ka1qux, [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy) by ByBogdy and [LARP More Better](https://github.com/larp-more-better/larp-more-better) by its team. VIceStation downloads their official packages without changing them.
+- **Ports:** [LARP City](https://git.larpcity.xyz/larpcity/larp) by the LarpCity team, [VODKA](https://git.vodka.build/skuza/vodka) by skuza, [Clancy](https://github.com/ka1qux/clancy-larp) by ka1qux, [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy) by ByBogdy and [LARP More Better](https://github.com/larp-more-better/larp-more-better) by its team. VIceStation downloads their official packages without changing them.
 - **Map:** tiles and landmarks © [GTADB.ORG](https://map.gtadb.org) and contributors; collectibles, activities, services and regions from the [Open GTA 6 Map](https://github.com/fbritoferreira/gta6), © fbritoferreira and contributors, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), stitched and converted by VIceStation ([details](assets/map/LICENSE.txt)). Icons by [Lucide](https://lucide.dev) (ISC).
 - **VIceMenu:** a modified build of [bogdy-menu](https://github.com/ByBogdy/bogdy-menu) by ByBogdy, based on Kerosene, on [ViceHook](https://github.com/0x000NULL/vicehook) by 0x000NULL (MIT). Licenses ship in `assets/vicemenu/VIceMenu/licenses`.
 - **Achievements from the save:** code ported from Makita Launcher and Save Garage (GPL-3.0), with research by SumoNoir.

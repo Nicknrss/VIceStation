@@ -76,14 +76,29 @@ function parse(file) {
     const open = m.index + m[0].length - 1;
     return s.slice(open + 1, close(s, open));
   };
+  /** O lado direito de `const NAME: … = …;` (lista &[…] ou macro numbers![…]/degrees![…]). */
+  const constExpr = name => {
+    const m = new RegExp(`const ${name}: [^=]*= (&?\\[|(?:numbers|degrees)!\\s*\\[)`).exec(s);
+    if (!m) throw new Error(`const ${name} não encontrada`);
+    const open = m.index + m[0].length - 1;
+    return `${m[1].startsWith('&') || m[1] === '[' ? '&' : m[1].replace(/\s*\[$/, '')}[${s.slice(open + 1, close(s, open))}]`;
+  };
   const choices = v => {
     v = v.trim();
-    if (/^[A-Z_]+$/.test(v)) return choices(`&[${constBody(v)}]`);
-    const d = /^&?degrees!\s*[([{]([\s\S]*)[)\]}]$/.exec(v);
+    if (/^[A-Z_]+$/.test(v)) return choices(constExpr(v));
+    // degrees![…] e numbers![…]: números soltos, o texto de cada opção é o próprio número.
+    const d = /^&?(?:degrees|numbers)!\s*[([{]([\s\S]*)[)\]}]$/.exec(v);
     if (d) return split(d[1]);
     const m = /^&\[([\s\S]*)\]$/.exec(v);
     if (!m) throw new Error(`escolhas: ${v.slice(0, 80)}`);
-    return split(m[1]).map(c => str(split(/^c\(([\s\S]*)\)$/.exec(c)[1])[0]));
+    return split(m[1]).map(c => {
+      // NOME[i]: uma opção de outra lista (ex.: PANEL_KEYS[0]).
+      const ref = /^([A-Z_]+)\[(\d+)\]$/.exec(c);
+      if (ref) return choices(ref[1])[Number(ref[2])];
+      const cm = /^c\(([\s\S]*)\)$/.exec(c);
+      if (!cm) throw new Error(`escolha: ${c.slice(0, 120)}`);
+      return str(split(cm[1])[0]);
+    });
   };
   const when = v => {
     const k = /When::(Now|Reset|Start)/.exec(v)[1].toLowerCase();

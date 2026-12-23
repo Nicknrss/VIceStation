@@ -195,10 +195,10 @@ describe('releases do LARP', () => {
       new Promise(r => forgeServer.listen(0, '127.0.0.1', r)),
       new Promise(r => ghServer.listen(0, '127.0.0.1', r)),
     ]);
-    const saved = { api: process.env.VICE_STATION_LARP_API, forge: process.env.VICE_STATION_LARP_FORGE, vodka: process.env.VICE_STATION_VODKA_API };
+    const saved = { api: process.env.VICE_STATION_LARP_API, forge: process.env.VICE_STATION_LARP_FORGE, vodka: process.env.VICE_STATION_VODKA_FORGE };
     process.env.VICE_STATION_LARP_API = `http://127.0.0.1:${ghServer.address().port}`;
     process.env.VICE_STATION_LARP_FORGE = `http://127.0.0.1:${forgeServer.address().port}`;
-    delete process.env.VICE_STATION_VODKA_API;
+    delete process.env.VICE_STATION_VODKA_FORGE;
     try {
       const cache = path.join(tempDir('rel131'), 'c.json');
       const r = await fetchReleases(cache);
@@ -217,74 +217,76 @@ describe('releases do LARP', () => {
     } finally {
       forgeServer.close();
       ghServer.close();
-      for (const [key, val] of [['VICE_STATION_LARP_API', saved.api], ['VICE_STATION_LARP_FORGE', saved.forge], ['VICE_STATION_VODKA_API', saved.vodka]]) {
+      for (const [key, val] of [['VICE_STATION_LARP_API', saved.api], ['VICE_STATION_LARP_FORGE', saved.forge], ['VICE_STATION_VODKA_FORGE', saved.vodka]]) {
         if (val === undefined) delete process.env[key];
         else process.env[key] = val;
       }
     }
   });
 
-  test('VODKA: release só no espelho git.gtahub.st é identificada mesmo com o github.com no ar', async () => {
-    const githubVodka = [
+  test('VODKA: só o git.vodka.build, para o Vodka Nvidia e o Vodka AMD; a lista salva das fontes antigas some', async () => {
+    const forgeVodka = [
       {
-        tag_name: 'v0.5.9', name: 'VODKA v0.5.9', draft: false, prerelease: false, published_at: '2026-12-10T00:00:00Z', body: '',
-        assets: [{ name: 'vodka-win64.zip', size: 10, browser_download_url: 'https://github.com/skuza-oss/vodka/releases/download/v0.5.9/vodka-win64.zip', digest: null }],
-      },
-    ];
-    const mirrorVodka = [
-      {
-        tag_name: 'v0.6.0', name: 'VODKA v0.6.0', draft: false, prerelease: false, published_at: '2026-12-11T23:18:19Z',
-        html_url: 'https://git.gtahub.st/skuza/vodka/releases/tag/v0.6.0', body: '',
+        tag_name: 'v0.9.1', name: 'VODKA v0.9.1', draft: false, prerelease: false, published_at: '2026-12-23T03:38:38Z',
+        html_url: 'https://git.vodka.build/skuza/vodka/releases/tag/v0.9.1', body: '',
         assets: [
-          { name: 'vodka-win64.zip', size: 10, browser_download_url: 'https://git.gtahub.st/skuza/vodka/releases/download/v0.6.0/vodka-win64.zip' },
-          { name: 'SHA256SUMS.txt', size: 99, browser_download_url: 'https://git.gtahub.st/skuza/vodka/releases/download/v0.6.0/SHA256SUMS.txt' },
+          { name: 'VODKA-Setup.exe', size: 10, browser_download_url: 'https://git.vodka.build/skuza/vodka/releases/download/v0.9.1/VODKA-Setup.exe' },
+          { name: 'vodka-linux-x86_64.tar.gz', size: 10, browser_download_url: 'https://git.vodka.build/skuza/vodka/releases/download/v0.9.1/vodka-linux-x86_64.tar.gz' },
+          { name: 'vodka-win64.zip', size: 10, browser_download_url: 'https://git.vodka.build/skuza/vodka/releases/download/v0.9.1/vodka-win64.zip' },
+          { name: 'SHA256SUMS.txt', size: 99, browser_download_url: 'x' },
         ],
       },
-      {
-        tag_name: 'v0.5.9', name: 'VODKA v0.5.9', draft: false, prerelease: false, published_at: '2026-12-10T00:00:00Z',
-        html_url: 'https://git.gtahub.st/skuza/vodka/releases/tag/v0.5.9', body: `vodka-win64.zip  ${'a'.repeat(64)}`,
-        assets: [{ name: 'vodka-win64.zip', size: 10, browser_download_url: 'https://git.gtahub.st/skuza/vodka/releases/download/v0.5.9/vodka-win64.zip' }],
-      },
     ];
-    const mirrorServer = http.createServer((req, res) => {
+    let down = false;
+    const server = http.createServer((req, res) => {
+      if (down) return res.writeHead(502).end();
       const url = req.url.split('?')[0];
-      if (url === '/api/v1/repos/skuza/vodka/releases') return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(mirrorVodka));
-      if (url.endsWith('/SHA256SUMS.txt')) return res.writeHead(200, { 'Content-Type': 'text/plain' }).end(`${'b'.repeat(64)}  vodka-win64.zip\n`);
+      if (url === '/api/v1/repos/skuza/vodka/releases') return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(forgeVodka));
+      if (url.endsWith('/SHA256SUMS.txt')) return res.writeHead(200, { 'Content-Type': 'text/plain' }).end(`${'b'.repeat(64)} *vodka-win64.zip\n${'c'.repeat(64)} *VODKA-Setup.exe\n`);
       return res.writeHead(404).end();
     });
-    const ghServer = http.createServer((req, res) => { if (!serveGithubWeb(req, res, githubVodka)) res.writeHead(404).end(); });
-    await Promise.all([
-      new Promise(r => mirrorServer.listen(0, '127.0.0.1', r)),
-      new Promise(r => ghServer.listen(0, '127.0.0.1', r)),
-    ]);
-    // O SHA256SUMS.txt é baixado da URL do asset: aponta para o servidor local do espelho.
-    mirrorVodka[0].assets[1].browser_download_url = `http://127.0.0.1:${mirrorServer.address().port}/skuza/vodka/releases/download/v0.6.0/SHA256SUMS.txt`;
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    forgeVodka[0].assets[3].browser_download_url = `http://127.0.0.1:${server.address().port}/skuza/vodka/releases/download/v0.9.1/SHA256SUMS.txt`;
     const saved = { ...process.env };
     Object.assign(process.env, {
       VICE_STATION_LARP_API: 'http://127.0.0.1:9',
       VICE_STATION_LARP_FORGE: 'http://127.0.0.1:9',
-      VICE_STATION_VODKA_API: `http://127.0.0.1:${ghServer.address().port}`,
-      VICE_STATION_VODKA_FORGE: `http://127.0.0.1:${mirrorServer.address().port}`,
+      VICE_STATION_VODKA_FORGE: `http://127.0.0.1:${server.address().port}`,
     });
     try {
       const cache = path.join(tempDir('relvodka'), 'c.json');
+      // Lista salva pela 3.6.0: releases do github.com/skuza-oss/vodka e do fork VGLALALA/vodka-rdna (fora do ar).
+      fs.writeFileSync(cache, JSON.stringify({
+        releases: [
+          { tag: 'v0.8.1', name: 'old', prerelease: false, publishedAt: '2026-12-19T00:00:00Z', body: '', htmlUrl: 'https://github.com/skuza-oss/vodka/releases/tag/v0.8.1', port: 'vodka', assets: [] },
+          { tag: 'v1.4.1', name: 'old rdna', prerelease: false, publishedAt: '2026-12-18T00:00:00Z', body: '', htmlUrl: 'https://github.com/VGLALALA/vodka-rdna/releases/tag/v1.4.1', port: 'vodka-rdna', assets: [] },
+        ],
+        fetchedAt: null,
+      }));
       const r = await fetchReleases(cache);
       assert.equal(r.vodkaError, undefined, JSON.stringify(r).slice(0, 400));
-      const vodka = r.releases.filter(x => x.port === 'vodka');
-      assert.deepEqual(vodka.map(x => x.tag), ['v0.6.0', 'v0.5.9']);
-      const pick = pickFull(r.releases, 'NVIDIA', false, 'vodka');
-      assert.equal(pick?.release.tag, 'v0.6.0', 'a mais nova saiu só no espelho');
-      assert.ok(pick.asset.url.includes('git.gtahub.st/skuza/vodka/'), 'download pela fonte que tem a release');
-      assert.equal(pick.asset.sha256, 'b'.repeat(64), 'sha256 do SHA256SUMS.txt do espelho');
-      const dup = vodka.filter(x => x.tag === 'v0.5.9');
-      assert.equal(dup.length, 1, 'tag igual nas duas fontes conta uma vez');
-      assert.ok(dup[0].assets[0].url.includes('github.com/skuza-oss/vodka/'), 'o github.com vence na URL da tag repetida');
-      assert.equal(dup[0].assets[0].sha256, 'a'.repeat(64), 'sha256 completado pelo espelho');
+      assert.equal(r.vodkaRdnaError, undefined);
+      const nv = pickFull(r.releases, 'NVIDIA', false, 'vodka');
+      const amd = pickFull(r.releases, 'AMD', false, 'vodka-rdna');
+      assert.equal(nv?.release.tag, 'v0.9.1');
+      assert.equal(amd?.release.tag, 'v0.9.1', 'o Vodka AMD usa a mesma release');
+      for (const pick of [nv, amd]) {
+        assert.equal(pick.asset.name, 'vodka-win64.zip', 'só o zip do Windows (nem Setup.exe, nem Linux)');
+        assert.ok(pick.asset.url.startsWith('https://git.vodka.build/skuza/vodka/'));
+        assert.equal(pick.asset.sha256, 'b'.repeat(64), 'sha256 do SHA256SUMS.txt');
+      }
+      assert.equal(amd.asset.variant, 'AMD');
+      assert.ok(!r.releases.some(x => /github\.com/.test(x.htmlUrl) && x.port.startsWith('vodka')), 'nada das fontes antigas');
+
+      // Fora do ar: vale a lista salva do git.vodka.build, mas nunca a das fontes antigas.
+      down = true;
+      const off = await fetchReleases(cache);
+      assert.ok(off.vodkaError);
+      assert.deepEqual(off.releases.filter(x => x.port === 'vodka' || x.port === 'vodka-rdna').map(x => `${x.port}@${x.tag}`).sort(), ['vodka-rdna@v0.9.1', 'vodka@v0.9.1']);
       fs.rmSync(path.dirname(cache), { recursive: true, force: true });
     } finally {
-      mirrorServer.close();
-      ghServer.close();
-      for (const k of ['VICE_STATION_LARP_API', 'VICE_STATION_LARP_FORGE', 'VICE_STATION_VODKA_API', 'VICE_STATION_VODKA_FORGE']) {
+      server.close();
+      for (const k of ['VICE_STATION_LARP_API', 'VICE_STATION_LARP_FORGE', 'VICE_STATION_VODKA_FORGE']) {
         if (saved[k] === undefined) delete process.env[k];
         else process.env[k] = saved[k];
       }

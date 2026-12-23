@@ -222,7 +222,7 @@ export function makeFakeVodka(dir, { version = '0.9.9', exeBytes = 3 } = {}) {
   fs.writeFileSync(
     path.join(dir, 'scripts', 'get-runtimes.ps1'),
     [
-      "param([string]$Destination = (Join-Path $PSScriptRoot '..'), [ValidateSet('Shaders','D3D12','DLSS','DLSSRR','DLSSINT8','Streamline','MFG','FSR','SDL3','XeSS')][string[]]$Components)",
+      "param([string]$Destination = (Join-Path $PSScriptRoot '..'), [ValidateSet('D3D12','DLSS','DLSSRR','DLSSINT8','Streamline','MFG','FSR','SDL3','XeSS')][string[]]$Components)",
       "foreach ($f in $(if (($Components -join '+') -eq 'XeSS') { 'xess\\libxess.dll' } else { 'D3D12\\D3D12Core.dll','dlss\\nvngx_dlss.dll','streamline\\sl.interposer.dll','mfg\\MFGUnlocker.dll','fsr\\amd_fidelityfx_loader_dx12.dll','SDL3.dll' })) {",
       '  $p = Join-Path $Destination $f; New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; Set-Content -LiteralPath $p $Components.Count',
       '}',
@@ -245,9 +245,9 @@ export function makeFakeVodkaZip(zipFile, opts) {
  * Imita a API do Forgejo do LARP City (git.larpcity.xyz): /api/v1/repos/larpcity/larp/releases.
  * As releases vêm no formato da API; o sha256 vai nas notas (body), como o LARP City publica.
  */
-export function serveForge(req, res, releases) {
+export function serveForge(req, res, releases, repo = 'larpcity/larp') {
   const url = req.url.split('?')[0];
-  if (url !== '/api/v1/repos/larpcity/larp/releases') return false;
+  if (url !== `/api/v1/repos/${repo}/releases`) return false;
   const list = releases.filter(r => !r.draft).sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''));
   res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(list));
   return true;

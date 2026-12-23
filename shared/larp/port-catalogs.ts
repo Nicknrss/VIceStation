@@ -14,7 +14,7 @@ export interface PortCatalog {
 
 export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', PortCatalog> = {
  "vodka": {
-  "version": "0.7.5",
+  "version": "0.9.1",
   "currentNames": false,
   "items": [
    {
@@ -22,15 +22,28 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "label": "Resolution",
     "about": "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).",
     "choices": [
+     "5120x2160",
+     "5120x1440",
      "3840x2400",
      "3840x2160",
+     "3840x1600",
+     "3840x1080",
      "3440x1440",
+     "2880x1920",
+     "2880x1800",
      "2560x1600",
      "2560x1440",
+     "2560x1080",
+     "2160x1440",
      "1920x1200",
      "1920x1080",
      "1680x1050",
      "1664x936",
+     "1600x1200",
+     "1600x900",
+     "1440x1080",
+     "1440x900",
+     "1280x960",
      "1280x800",
      "1280x720"
     ],
@@ -71,6 +84,126 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "section": "picture"
    },
    {
+    "key": "hdr_peak_brightness",
+    "label": "HDR peak brightness",
+    "about": "Brightest highlights in HDR, in nits. Set it to your display's peak brightness. The game's default is 1000.",
+    "choices": [
+     "400",
+     "500",
+     "600",
+     "700",
+     "800",
+     "900",
+     "1000",
+     "1100",
+     "1200",
+     "1300",
+     "1400",
+     "1500",
+     "1600",
+     "1700",
+     "1800",
+     "1900",
+     "2000",
+     "2500",
+     "3000",
+     "4000"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "hdr_black_level",
+    "label": "HDR black level",
+    "about": "How dark the shadows get in HDR. Lower gives deeper blacks. The game's default is 50.",
+    "choices": [
+     "0",
+     "5",
+     "10",
+     "15",
+     "20",
+     "25",
+     "30",
+     "35",
+     "40",
+     "45",
+     "50",
+     "55",
+     "60",
+     "65",
+     "70",
+     "75",
+     "80",
+     "85",
+     "90",
+     "95",
+     "100"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "hdr_brightness",
+    "label": "HDR brightness",
+    "about": "Overall brightness of the picture in HDR. Highlights stay under the peak brightness. The game's default is 50.",
+    "choices": [
+     "0",
+     "5",
+     "10",
+     "15",
+     "20",
+     "25",
+     "30",
+     "35",
+     "40",
+     "45",
+     "50",
+     "55",
+     "60",
+     "65",
+     "70",
+     "75",
+     "80",
+     "85",
+     "90",
+     "95",
+     "100"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "hdr_paper_white",
+    "label": "HDR HUD brightness",
+    "about": "Brightness of the HUD, the game's menus and the performance and settings overlays in HDR, in nits. The default is 150.",
+    "choices": [
+     "80",
+     "100",
+     "120",
+     "150",
+     "180",
+     "203",
+     "250",
+     "300",
+     "400",
+     "500"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_HDR_PAPER_WHITE",
+    "section": "picture"
+   },
+   {
     "key": "frame_rate",
     "label": "Frame-rate cap",
     "about": "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock.",
@@ -78,12 +211,27 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
      "20",
      "30",
      "40",
-     "60"
+     "60",
+     "120"
     ],
     "when": {
      "kind": "now"
     },
     "env": "LARP_FRAME_RATE",
+    "section": "picture"
+   },
+   {
+    "key": "frame_pacing",
+    "label": "Smooth frame pacing",
+    "about": "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_FRAME_PACING",
     "section": "picture"
    },
    {
@@ -106,11 +254,12 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
    "upscaler_sharpening",
    {
     "key": "upscaler_sharpener",
-    "label": "DLSS sharpener",
-    "about": "Sharpening filter used with DLSS: AMD RCAS (anti-ringing + denoise, default) or AMD CAS (contrast-adaptive micro-contrast). Switches live.",
+    "label": "Sharpening filter",
+    "about": "RCAS (default) or NIS with DLSS and FSR. CAS requires DLSS. Switches live.",
     "choices": [
      "rcas",
-     "cas"
+     "cas",
+     "nis"
     ],
     "when": {
      "kind": "now"
@@ -130,6 +279,21 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
      "kind": "now"
     },
     "env": "LARP_RR",
+    "section": "picture"
+   },
+   {
+    "key": "raw_reflections",
+    "label": "Raw reflections",
+    "about": "Sharper, fuller reflections: the title hands them on unfiltered and Ray Reconstruction cleans them. Costs GPU time. Needs DLSS with ray_reconstruction on at the start; both stay on while they run.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the title is patched for it at the start"
+    },
+    "env": "LARP_RR_RAW",
     "section": "picture"
    },
    {
@@ -155,6 +319,134 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
      "75%",
      "50%",
      "25%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_passes",
+    "label": "Neural Rendering passes",
+    "about": "Extra passes cost GPU time and VRAM. Cards with 8 GB or low available memory run at 1x even when you choose 2x or 3x.",
+    "choices": [
+     "1x",
+     "2x",
+     "3x"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_style",
+    "label": "Neural Rendering style",
+    "about": "Natural keeps the game's exposure and colours. Standard and cinematic add stronger contrast and shadow darkening.",
+    "choices": [
+     "natural",
+     "standard",
+     "cinematic"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_strength",
+    "label": "Neural Rendering strength",
+    "about": "Blends the neural picture with the game's own picture in linear light. Lower values keep more of the original lighting.",
+    "choices": [
+     "100%",
+     "80%",
+     "60%",
+     "40%",
+     "20%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_detail",
+    "label": "Neural Rendering detail",
+    "about": "Fine surface detail and micro-contrast added by DLSS 5. Lower values reduce sharpening without lowering resolution.",
+    "choices": [
+     "100%",
+     "75%",
+     "50%",
+     "25%",
+     "0%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_local_tone",
+    "label": "Neural Rendering local tone",
+    "about": "Local contrast and tone mapping strength applied by DLSS 5 (default 0%). Updates live without recreating the model.",
+    "choices": [
+     "0%",
+     "25%",
+     "50%",
+     "75%",
+     "100%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_skin_detail",
+    "label": "Neural Rendering skin detail",
+    "about": "Detail strength on character skin: Auto follows the model default, or set 0% to 100% live without recreating the model.",
+    "choices": [
+     "auto",
+     "0%",
+     "25%",
+     "50%",
+     "75%",
+     "100%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_auto_mask",
+    "label": "Neural Rendering auto mask",
+    "about": "Lets DLSS 5 automatically mask characters and foreground elements (default on). Updates live.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_preset",
+    "label": "Neural Rendering preset",
+    "about": "Model variant: Auto lets the driver choose, A is the main model, and B is the lighter, faster model.",
+    "choices": [
+     "auto",
+     "A",
+     "B"
     ],
     "when": {
      "kind": "now"
@@ -227,6 +519,52 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "section": "picture"
    },
    "texture_detail",
+   {
+    "key": "texture_sharpness",
+    "label": "Texture sharpness",
+    "about": "Sharp keeps fine texture detail when upscaling, as the title asks. Soft is one level softer, for grating or fabric that shimmers. Off looks blurry.",
+    "choices": [
+     "sharp",
+     "soft",
+     "off"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the title's samplers are made with it once, at start"
+    },
+    "env": "LARP_SECONDARY_MIP_BIAS",
+    "section": "picture"
+   },
+   {
+    "key": "anisotropic_filtering",
+    "label": "16x anisotropic filtering",
+    "about": "Keeps roads, floors and walls sharp when seen at a low angle. Off uses the title's own, lower levels. A change prepares some pipelines again.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the title's samplers and pipelines are made with it"
+    },
+    "env": "LARP_ANISO_16",
+    "section": "picture"
+   },
+   {
+    "key": "full_reflections",
+    "label": "Full-detail reflections",
+    "about": "Traces ray-traced reflections at full detail at every quality level, as the title's Ultra does. Costs GPU time.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the title's quality table is changed at the start"
+    },
+    "env": "LARP_FULL_REFLECTIONS",
+    "section": "picture"
+   },
    {
     "key": "depth_of_field",
     "label": "Depth of field",
@@ -304,6 +642,23 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
      "kind": "now"
     },
     "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "color_filter",
+    "label": "Colour filter",
+    "about": "Reduces the yellow cast in the picture. 0% leaves it unchanged; 100% gives the strongest correction.",
+    "choices": [
+     "0%",
+     "25%",
+     "50%",
+     "75%",
+     "100%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_COLOR_FILTER",
     "section": "picture"
    },
    {
@@ -457,9 +812,55 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "section": "picture"
    },
    {
+    "key": "menu_key",
+    "label": "Settings menu key",
+    "about": "Open or close settings. Reset to restore F10.",
+    "choices": [
+     "f1",
+     "f2",
+     "f3",
+     "f4",
+     "f10"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "first_person_key",
+    "label": "First-person key",
+    "about": "Choose Off to free F7 for another action.",
+    "choices": [
+     "f7",
+     "off"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "perf_overlay",
+    "label": "Performance overlay",
+    "about": "Show a compact frame rate display or detailed performance statistics.",
+    "choices": [
+     "off",
+     "simple",
+     "full"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_PERF_OVERLAY",
+    "section": "picture"
+   },
+   {
     "key": "panel_scale",
     "label": "Performance overlay size",
-    "about": "Resize the F9 performance overlay and its text. Large sizes shrink to fit the screen.",
+    "about": "Resize the performance overlay and its text. Large sizes shrink to fit the screen.",
     "choices": [
      "75%",
      "100%",
@@ -471,6 +872,133 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
      "kind": "now"
     },
     "env": "LARP_PANEL_SCALE",
+    "section": "picture"
+   },
+   {
+    "key": "panel_key",
+    "label": "Performance overlay key",
+    "about": "Cycle the performance overlay between Off, Simple and Full. Choose Off to disable the shortcut.",
+    "choices": [
+     "f1",
+     "f2",
+     "f3",
+     "f4",
+     "f5",
+     "f6",
+     "f7",
+     "f8",
+     "f9",
+     "f11",
+     "f12",
+     "insert",
+     "home",
+     "end",
+     "pageup",
+     "pagedown",
+     "pause",
+     "scrolllock",
+     "printscreen",
+     "off"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_PANEL_KEY",
+    "section": "picture"
+   },
+   {
+    "key": "perf_alerts",
+    "label": "Perf Alerts",
+    "about": "Auto warns only when VRAM, memory or shader compiling hurts FPS (F11 hides it). Always shows what limits FPS at the top. Off: none.",
+    "choices": [
+     "auto",
+     "always",
+     "off"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "left_stick_sensitivity",
+    "label": "Left stick sensitivity",
+    "about": "Controller only. Below 100%, a full push reduces movement and steering.",
+    "choices": [
+     "25%",
+     "50%",
+     "60%",
+     "70%",
+     "80%",
+     "90%",
+     "100%",
+     "110%",
+     "120%",
+     "130%",
+     "140%",
+     "150%",
+     "175%",
+     "200%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "left_stick_curve",
+    "label": "Left stick curve",
+    "about": "Controller only. Quadratic softens small moves and keeps the full push.",
+    "choices": [
+     "linear",
+     "quadratic"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "right_stick_sensitivity",
+    "label": "Right stick sensitivity",
+    "about": "Controller only. Below 100%, a full push turns the camera more slowly.",
+    "choices": [
+     "25%",
+     "50%",
+     "60%",
+     "70%",
+     "80%",
+     "90%",
+     "100%",
+     "110%",
+     "120%",
+     "130%",
+     "140%",
+     "150%",
+     "175%",
+     "200%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "right_stick_curve",
+    "label": "Right stick curve",
+    "about": "Controller only. Quadratic softens small moves and keeps the full push.",
+    "choices": [
+     "linear",
+     "quadratic"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
     "section": "picture"
    },
    "desired_fps",
@@ -851,7 +1379,23 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
    },
    "pom_quality",
    "rt_directional_shadows",
-   "rt_local_shadows",
+   {
+    "key": "rt_local_shadows",
+    "label": "Ray-traced local shadows",
+    "about": "Ray-traced shadows of local lights.",
+    "choices": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the title makes the scene they are traced in once, at start"
+    },
+    "env": null,
+    "section": "untested"
+   },
    "rt_lod_light_shadows",
    "rt_dynamic_shadows",
    "shadow_alpha_shadow_quality",
@@ -934,7 +1478,7 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
   ]
  },
  "vodka-rdna": {
-  "version": "1.4.1-pre.4",
+  "version": "0.9.1",
   "currentNames": false,
   "items": [
    {
@@ -942,18 +1486,28 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "label": "Resolution",
     "about": "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).",
     "choices": [
+     "5120x2160",
      "5120x1440",
-     "3840x1600",
-     "3440x1440",
-     "2560x1080",
      "3840x2400",
      "3840x2160",
+     "3840x1600",
+     "3840x1080",
+     "3440x1440",
+     "2880x1920",
+     "2880x1800",
      "2560x1600",
      "2560x1440",
+     "2560x1080",
+     "2160x1440",
      "1920x1200",
      "1920x1080",
      "1680x1050",
      "1664x936",
+     "1600x1200",
+     "1600x900",
+     "1440x1080",
+     "1440x900",
+     "1280x960",
      "1280x800",
      "1280x720"
     ],
@@ -994,6 +1548,126 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "section": "picture"
    },
    {
+    "key": "hdr_peak_brightness",
+    "label": "HDR peak brightness",
+    "about": "Brightest highlights in HDR, in nits. Set it to your display's peak brightness. The game's default is 1000.",
+    "choices": [
+     "400",
+     "500",
+     "600",
+     "700",
+     "800",
+     "900",
+     "1000",
+     "1100",
+     "1200",
+     "1300",
+     "1400",
+     "1500",
+     "1600",
+     "1700",
+     "1800",
+     "1900",
+     "2000",
+     "2500",
+     "3000",
+     "4000"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "hdr_black_level",
+    "label": "HDR black level",
+    "about": "How dark the shadows get in HDR. Lower gives deeper blacks. The game's default is 50.",
+    "choices": [
+     "0",
+     "5",
+     "10",
+     "15",
+     "20",
+     "25",
+     "30",
+     "35",
+     "40",
+     "45",
+     "50",
+     "55",
+     "60",
+     "65",
+     "70",
+     "75",
+     "80",
+     "85",
+     "90",
+     "95",
+     "100"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "hdr_brightness",
+    "label": "HDR brightness",
+    "about": "Overall brightness of the picture in HDR. Highlights stay under the peak brightness. The game's default is 50.",
+    "choices": [
+     "0",
+     "5",
+     "10",
+     "15",
+     "20",
+     "25",
+     "30",
+     "35",
+     "40",
+     "45",
+     "50",
+     "55",
+     "60",
+     "65",
+     "70",
+     "75",
+     "80",
+     "85",
+     "90",
+     "95",
+     "100"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "hdr_paper_white",
+    "label": "HDR HUD brightness",
+    "about": "Brightness of the HUD, the game's menus and the performance and settings overlays in HDR, in nits. The default is 150.",
+    "choices": [
+     "80",
+     "100",
+     "120",
+     "150",
+     "180",
+     "203",
+     "250",
+     "300",
+     "400",
+     "500"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_HDR_PAPER_WHITE",
+    "section": "picture"
+   },
+   {
     "key": "frame_rate",
     "label": "Frame-rate cap",
     "about": "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock.",
@@ -1001,7 +1675,8 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
      "20",
      "30",
      "40",
-     "60"
+     "60",
+     "120"
     ],
     "when": {
      "kind": "now"
@@ -1010,9 +1685,23 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "section": "picture"
    },
    {
+    "key": "frame_pacing",
+    "label": "Smooth frame pacing",
+    "about": "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_FRAME_PACING",
+    "section": "picture"
+   },
+   {
     "key": "upscaler",
     "label": "Upscaler",
-    "about": "What upscales the picture: NVIDIA DLSS, or AMD FSR (FSR 4 on the AMD cards that have it, else FSR 3.1), in place of the title's own, which renders at two thirds of the output size (off).",
+    "about": "Game Default (TAAU) uses the game's upscaler. At 1920x1080 it renders at 1280x720. Select DLSS, FSR or XeSS to change the render scale.",
     "choices": [
      "off",
      "dlss",
@@ -1029,11 +1718,12 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
    "upscaler_sharpening",
    {
     "key": "upscaler_sharpener",
-    "label": "DLSS sharpener",
-    "about": "Sharpening filter used with DLSS: AMD RCAS (anti-ringing + denoise, default) or AMD CAS (contrast-adaptive micro-contrast). Switches live.",
+    "label": "Sharpening filter",
+    "about": "RCAS (default) or NIS with DLSS and FSR. CAS requires DLSS. Switches live.",
     "choices": [
      "rcas",
-     "cas"
+     "cas",
+     "nis"
     ],
     "when": {
      "kind": "now"
@@ -1053,6 +1743,179 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
      "kind": "now"
     },
     "env": "LARP_RR",
+    "section": "picture"
+   },
+   {
+    "key": "raw_reflections",
+    "label": "Raw reflections",
+    "about": "Sharper, fuller reflections: the title hands them on unfiltered and Ray Reconstruction cleans them. Costs GPU time. Needs DLSS with ray_reconstruction on at the start; both stay on while they run.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the title is patched for it at the start"
+    },
+    "env": "LARP_RR_RAW",
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering",
+    "label": "Neural Rendering (DLSS 5)",
+    "about": "Off by default. Native Windows + upscaler. Get Runtimes in System. RTX 50 uses NVIDIA-signed NGX. RTX 20/30/40 uses hash-pinned openNR.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_scale",
+    "label": "Neural Rendering resolution",
+    "about": "Sets the model resolution. Lower settings reduce GPU work and fine detail. The display resolution stays the same.",
+    "choices": [
+     "100%",
+     "75%",
+     "50%",
+     "25%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_passes",
+    "label": "Neural Rendering passes",
+    "about": "Extra passes cost GPU time and VRAM. Cards with 8 GB or low available memory run at 1x even when you choose 2x or 3x.",
+    "choices": [
+     "1x",
+     "2x",
+     "3x"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_style",
+    "label": "Neural Rendering style",
+    "about": "Natural keeps the game's exposure and colours. Standard and cinematic add stronger contrast and shadow darkening.",
+    "choices": [
+     "natural",
+     "standard",
+     "cinematic"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_strength",
+    "label": "Neural Rendering strength",
+    "about": "Blends the neural picture with the game's own picture in linear light. Lower values keep more of the original lighting.",
+    "choices": [
+     "100%",
+     "80%",
+     "60%",
+     "40%",
+     "20%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_detail",
+    "label": "Neural Rendering detail",
+    "about": "Fine surface detail and micro-contrast added by DLSS 5. Lower values reduce sharpening without lowering resolution.",
+    "choices": [
+     "100%",
+     "75%",
+     "50%",
+     "25%",
+     "0%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_local_tone",
+    "label": "Neural Rendering local tone",
+    "about": "Local contrast and tone mapping strength applied by DLSS 5 (default 0%). Updates live without recreating the model.",
+    "choices": [
+     "0%",
+     "25%",
+     "50%",
+     "75%",
+     "100%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_skin_detail",
+    "label": "Neural Rendering skin detail",
+    "about": "Detail strength on character skin: Auto follows the model default, or set 0% to 100% live without recreating the model.",
+    "choices": [
+     "auto",
+     "0%",
+     "25%",
+     "50%",
+     "75%",
+     "100%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_auto_mask",
+    "label": "Neural Rendering auto mask",
+    "about": "Lets DLSS 5 automatically mask characters and foreground elements (default on). Updates live.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "neural_rendering_preset",
+    "label": "Neural Rendering preset",
+    "about": "Model variant: Auto lets the driver choose, A is the main model, and B is the lighter, faster model.",
+    "choices": [
+     "auto",
+     "A",
+     "B"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
     "section": "picture"
    },
    {
@@ -1088,23 +1951,9 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
    },
    "reflex",
    {
-    "key": "anti_lag",
-    "label": "AMD Anti-Lag 2",
-    "about": "The Radeon driver starts each game tick as late as the card can take its frame, so input shows sooner. Radeon, Adrenalin 24 or newer.",
-    "choices": [
-     "off",
-     "on"
-    ],
-    "when": {
-     "kind": "now"
-    },
-    "env": "LARP_ANTI_LAG",
-    "section": "picture"
-   },
-   {
     "key": "frame_warp",
-    "label": "Reflex 2 Frame Warp (Experimental)",
-    "about": "Experimental NVIDIA Reflex 2 Frame Warp (requires nvngx_latewarp.dll in dlss/ or streamline/). Warps each HUDless 3D frame to your latest camera aim right before display while keeping the HUD unwarped. Best in 1st-person at high FPS without Frame Gen. Off by default.",
+    "label": "Reflex 2 Frame Warp",
+    "about": "Experimental. Warps the 3D view to your aim. RTX, nvngx_latewarp.dll and an upscaler. Alone or with DLSS FG, not FSR/XeSS FG. Off by default.",
     "choices": [
      "off",
      "on"
@@ -1113,9 +1962,73 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
      "kind": "now"
     },
     "env": null,
-    "section": "untested"
+    "section": "picture"
+   },
+   {
+    "key": "frame_warp_reach",
+    "label": "Frame Warp reach",
+    "about": "Degrees Frame Warp may turn a frame (less in 3rd person, vehicles, low FPS). Above 1.9 leaves NGX's cleanest kernel: more edge smear.",
+    "choices": [
+     "1.0",
+     "1.5",
+     "1.9",
+     "2.5",
+     "3.0",
+     "4.0"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_FRAME_WARP_MAX_DEG",
+    "section": "picture"
    },
    "texture_detail",
+   {
+    "key": "texture_sharpness",
+    "label": "Texture sharpness",
+    "about": "Sharp keeps fine texture detail when upscaling, as the title asks. Soft is one level softer, for grating or fabric that shimmers. Off looks blurry.",
+    "choices": [
+     "sharp",
+     "soft",
+     "off"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the title's samplers are made with it once, at start"
+    },
+    "env": "LARP_SECONDARY_MIP_BIAS",
+    "section": "picture"
+   },
+   {
+    "key": "anisotropic_filtering",
+    "label": "16x anisotropic filtering",
+    "about": "Keeps roads, floors and walls sharp when seen at a low angle. Off uses the title's own, lower levels. A change prepares some pipelines again.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the title's samplers and pipelines are made with it"
+    },
+    "env": "LARP_ANISO_16",
+    "section": "picture"
+   },
+   {
+    "key": "full_reflections",
+    "label": "Full-detail reflections",
+    "about": "Traces ray-traced reflections at full detail at every quality level, as the title's Ultra does. Costs GPU time.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the title's quality table is changed at the start"
+    },
+    "env": "LARP_FULL_REFLECTIONS",
+    "section": "picture"
+   },
    {
     "key": "depth_of_field",
     "label": "Depth of field",
@@ -1132,6 +2045,86 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "section": "picture"
    },
    "first_person",
+   {
+    "key": "first_person_fov",
+    "label": "First-person FOV",
+    "about": "Base horizontal field of view at 16:9. Zoom still works.",
+    "choices": [
+     "70",
+     "71",
+     "72",
+     "73",
+     "74",
+     "75",
+     "76",
+     "77",
+     "78",
+     "79",
+     "80",
+     "81",
+     "82",
+     "83",
+     "84",
+     "85",
+     "86",
+     "87",
+     "88",
+     "89",
+     "90",
+     "91",
+     "92",
+     "93",
+     "94",
+     "95",
+     "96",
+     "97",
+     "98",
+     "99",
+     "100",
+     "101",
+     "102",
+     "103",
+     "104",
+     "105",
+     "106",
+     "107",
+     "108",
+     "109",
+     "110",
+     "111",
+     "112",
+     "113",
+     "114",
+     "115",
+     "116",
+     "117",
+     "118",
+     "119",
+     "120"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "color_filter",
+    "label": "Colour filter",
+    "about": "Reduces the yellow cast in the picture. 0% leaves it unchanged; 100% gives the strongest correction.",
+    "choices": [
+     "0%",
+     "25%",
+     "50%",
+     "75%",
+     "100%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_COLOR_FILTER",
+    "section": "picture"
+   },
    {
     "key": "vignette",
     "label": "Vignette",
@@ -1268,6 +2261,210 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
    "motion_blur_scale",
    "gamma",
    "sync_interval",
+   {
+    "key": "rain_fix",
+    "label": "Rain Fix override (F10)",
+    "about": "Default follows the launcher. On or Off overrides it immediately. Missions and cutscenes keep their own rain.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "menu_key",
+    "label": "Settings menu key",
+    "about": "Open or close settings. Reset to restore F10.",
+    "choices": [
+     "f1",
+     "f2",
+     "f3",
+     "f4",
+     "f10"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "first_person_key",
+    "label": "First-person key",
+    "about": "Choose Off to free F7 for another action.",
+    "choices": [
+     "f7",
+     "off"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "perf_overlay",
+    "label": "Performance overlay",
+    "about": "Show a compact frame rate display or detailed performance statistics.",
+    "choices": [
+     "off",
+     "simple",
+     "full"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_PERF_OVERLAY",
+    "section": "picture"
+   },
+   {
+    "key": "panel_scale",
+    "label": "Performance overlay size",
+    "about": "Resize the performance overlay and its text. Large sizes shrink to fit the screen.",
+    "choices": [
+     "75%",
+     "100%",
+     "125%",
+     "150%",
+     "200%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_PANEL_SCALE",
+    "section": "picture"
+   },
+   {
+    "key": "panel_key",
+    "label": "Performance overlay key",
+    "about": "Cycle the performance overlay between Off, Simple and Full. Choose Off to disable the shortcut.",
+    "choices": [
+     "f1",
+     "f2",
+     "f3",
+     "f4",
+     "f5",
+     "f6",
+     "f7",
+     "f8",
+     "f9",
+     "f11",
+     "f12",
+     "insert",
+     "home",
+     "end",
+     "pageup",
+     "pagedown",
+     "pause",
+     "scrolllock",
+     "printscreen",
+     "off"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_PANEL_KEY",
+    "section": "picture"
+   },
+   {
+    "key": "perf_alerts",
+    "label": "Perf Alerts",
+    "about": "Auto warns only when VRAM, memory or shader compiling hurts FPS (F11 hides it). Always shows what limits FPS at the top. Off: none.",
+    "choices": [
+     "auto",
+     "always",
+     "off"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "left_stick_sensitivity",
+    "label": "Left stick sensitivity",
+    "about": "Controller only. Below 100%, a full push reduces movement and steering.",
+    "choices": [
+     "25%",
+     "50%",
+     "60%",
+     "70%",
+     "80%",
+     "90%",
+     "100%",
+     "110%",
+     "120%",
+     "130%",
+     "140%",
+     "150%",
+     "175%",
+     "200%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "left_stick_curve",
+    "label": "Left stick curve",
+    "about": "Controller only. Quadratic softens small moves and keeps the full push.",
+    "choices": [
+     "linear",
+     "quadratic"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "right_stick_sensitivity",
+    "label": "Right stick sensitivity",
+    "about": "Controller only. Below 100%, a full push turns the camera more slowly.",
+    "choices": [
+     "25%",
+     "50%",
+     "60%",
+     "70%",
+     "80%",
+     "90%",
+     "100%",
+     "110%",
+     "120%",
+     "130%",
+     "140%",
+     "150%",
+     "175%",
+     "200%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "right_stick_curve",
+    "label": "Right stick curve",
+    "about": "Controller only. Quadratic softens small moves and keeps the full push.",
+    "choices": [
+     "linear",
+     "quadratic"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture"
+   },
    "desired_fps",
    "directional_shadow_quality",
    "global_illumination_quality",
@@ -1276,7 +2473,23 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
    "local_shadow_quality",
    "mirror_quality",
    "particle_quality",
-   "reflection_quality",
+   {
+    "key": "reflection_quality",
+    "label": "Reflection quality",
+    "about": "Quality of reflections.",
+    "choices": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "a crash was reported after changing reflections during play"
+    },
+    "env": null,
+    "section": "untested"
+   },
    "subsurface_scatter_quality",
    "tessellation",
    "texture_quality",
@@ -1630,7 +2843,23 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
    },
    "pom_quality",
    "rt_directional_shadows",
-   "rt_local_shadows",
+   {
+    "key": "rt_local_shadows",
+    "label": "Ray-traced local shadows",
+    "about": "Ray-traced shadows of local lights.",
+    "choices": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the title makes the scene they are traced in once, at start"
+    },
+    "env": null,
+    "section": "untested"
+   },
    "rt_lod_light_shadows",
    "rt_dynamic_shadows",
    "shadow_alpha_shadow_quality",

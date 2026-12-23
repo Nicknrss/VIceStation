@@ -61,7 +61,7 @@ async function portOf(dir: string): Promise<LarpPort> {
   if (fs.existsSync(path.join(dir, 'bin', 'clancy.exe')) || /clancy/i.test(base)) return 'clancy';
   if (fs.existsSync(path.join(dir, BOGDY_EXE)) || /bogdy/i.test(base)) return 'bogdy';
   if (/more[\s-]*better/i.test(base)) return 'lmb';
-  return /vodka[\s-]*rdna/i.test(base) ? 'vodka-rdna' : /vodka/i.test(base) ? 'vodka' : 'larpcity';
+  return /vodka[\s-]*(rdna|amd)/i.test(base) ? 'vodka-rdna' : /vodka/i.test(base) ? 'vodka' : 'larpcity';
 }
 
 async function readVersion(dir: string): Promise<string | null> {

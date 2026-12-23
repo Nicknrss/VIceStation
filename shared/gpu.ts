@@ -97,9 +97,8 @@ export function gpuSupport(g: Pick<GpuDetails, 'name'> | null | undefined): GpuS
 }
 
 /**
- * NVIDIA RTX (GeForce RTX 20 a 50, e as RTX profissionais, como "NVIDIA RTX A4000"): as únicas placas em que
- * o VODKA roda. O próprio VODKA recusa AMD e Intel ("AMD cards often crash in the driver's shader compiler")
- * e exige DirectX 12 Ultimate, que as GTX não têm.
+ * NVIDIA RTX (GeForce RTX 20 a 50, e as RTX profissionais, como "NVIDIA RTX A4000"): as placas do Vodka Nvidia.
+ * O VODKA exige DirectX 12 Ultimate, que as GTX não têm; Radeon RDNA 2+ usa o Vodka AMD (isRdna), e Intel fica fora.
  */
 export function isRtx(g: Pick<GpuDetails, 'vendor' | 'name'> | null | undefined): boolean {
   return !!g && g.vendor === 'NVIDIA' && /\bRTX\b/i.test(g.name);
@@ -113,11 +112,12 @@ export function canUseVodka(gpus: GpuDetails[] | null | undefined, chosen?: Larp
 }
 
 /**
- * Placa AMD dedicada (Radeon RX/PRO de verdade, não a integrada dos Ryzen): o VODKA RDNA roda nela.
- * Integrada AMD ("Radeon Graphics") fica fora: memória compartilhada não sustenta a compilação de shaders.
+ * Placa AMD dedicada com DirectX 12 Ultimate (RDNA 2 ou mais nova: RX 6000, 7000, 9000…): o Vodka AMD roda nela.
+ * O VODKA oficial pede "AMD Radeon RX 6000+ (RDNA 2+)"; RX 400/500/5000 e Vega ficam fora, como no LARP City.
+ * Integrada AMD ("Radeon Graphics") também: memória compartilhada não sustenta a compilação de shaders.
  */
 export function isRdna(g: GpuDetails | null | undefined): boolean {
-  return !!g && g.vendor === 'AMD' && !isIntegrated(g);
+  return !!g && g.vendor === 'AMD' && !isIntegrated(g) && gpuSupport(g).status !== 'unsupported';
 }
 
 /** Este PC pode usar o VODKA RDNA? Só se a build escolhida for a AMD e essa placa for dedicada. */

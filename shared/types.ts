@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ViceMenuState } from './vicemenu';
 
-export const APP_VERSION = '3.6.0';
+export const APP_VERSION = '3.6.1';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -14,13 +14,13 @@ export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
 export const LARP_REPO = { owner: 'larpcity', repo: 'larp' } as const;
 /** Site oficial das releases do LARP City desde dez/2026 (Forgejo); o github.com fica como reserva. */
 export const LARP_FORGE = 'https://git.larpcity.xyz';
-/** VODKA: fork do LARP só para placas NVIDIA RTX (github.com/skuza-oss/vodka). */
-export const VODKA_REPO = { owner: 'skuza-oss', repo: 'vodka' } as const;
-/** Espelho oficial do VODKA (git.gtahub.st, Forgejo): código e releases, usado quando o github.com cai. */
-export const VODKA_FORGE = 'https://git.gtahub.st';
-export const VODKA_MIRROR_REPO = { owner: 'skuza', repo: 'vodka' } as const;
-/** VODKA RDNA: fork do VODKA para placas AMD Radeon (github.com/VGLALALA/vodka-rdna). */
-export const VODKA_RDNA_REPO = { owner: 'VGLALALA', repo: 'vodka-rdna' } as const;
+/**
+ * VODKA: fork do LARP para NVIDIA RTX e, de forma experimental, AMD Radeon RDNA 2+ (um só pacote, vodka-win64.zip).
+ * Desde dez/2026 o único repositório usado é git.vodka.build/skuza/vodka (Forgejo), para o Vodka Nvidia e o
+ * Vodka AMD. O github.com/skuza-oss/vodka, o espelho git.gtahub.st e o fork VGLALALA/vodka-rdna saíram de uso.
+ */
+export const VODKA_FORGE = 'https://git.vodka.build';
+export const VODKA_REPO = { owner: 'skuza', repo: 'vodka' } as const;
 /** Os ports do jogo que o VIceStation instala e abre: o LARP City (NVIDIA, AMD, Intel Arc), o VODKA (só RTX) e o VODKA RDNA (só AMD Radeon). */
 /** Clancy: compatibilidade derivada do LARP, um pacote só para AMD, NVIDIA e Intel Arc (github.com/ka1qux/clancy-larp). */
 export const CLANCY_REPO = { owner: 'ka1qux', repo: 'clancy-larp' } as const;
@@ -59,8 +59,8 @@ export function portBuildName(port: LarpPort | null | undefined, vendor?: string
 /** Página de releases de cada port (o que a tela abre no navegador). */
 export const PORT_RELEASES: Record<LarpPort, string> = {
   larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}/releases`,
-  vodka: `https://github.com/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases`,
-  'vodka-rdna': `https://github.com/${VODKA_RDNA_REPO.owner}/${VODKA_RDNA_REPO.repo}/releases`,
+  vodka: `${VODKA_FORGE}/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases`,
+  'vodka-rdna': `${VODKA_FORGE}/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases`,
   clancy: `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}/releases`,
   bogdy: `${BOGDY_FORGE}/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}/releases`,
   lmb: `https://github.com/${LMB_REPO.owner}/${LMB_REPO.repo}/releases`,
@@ -442,6 +442,11 @@ export interface InstallDirChoice {
 export interface InstallRequest {
   tag: string;
   assetName: string;
+  /**
+   * Port da release escolhida. Necessário quando dois ports publicam a mesma tag e o mesmo pacote: o Vodka Nvidia e
+   * o Vodka AMD instalam o mesmo vodka-win64.zip do git.vodka.build.
+   */
+  port?: LarpPort;
   parentDir: string;
   /** Instalação anterior de onde copiar saves (data\), controls.ini, game-dir.txt e as opções. */
   migrateFrom: string | null;

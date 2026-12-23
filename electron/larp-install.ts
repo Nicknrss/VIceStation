@@ -178,7 +178,7 @@ export const CLANCY_KEEP = ['bin\\D3D12', 'bin\\fsr', 'bin\\dlss', 'bin\\xess', 
 export const BOGDY_KEEP = ['dlss', 'streamline', 'mods', 'bindings.ini', 'game-folder.txt', 'vicestation-bogdy.json'];
 
 /** O que passa de uma versão do LARP More Better para a seguinte, além de data\\, controls.ini e game-dir.txt. */
-export const LMB_KEEP = ['lmb.toml', 'mods', 'bin\\mods', 'presets'];
+export const LMB_KEEP = ['lmb.toml', 'vicestation-lmb-toasts-off.txt', 'mods', 'bin\\mods', 'presets'];
 
 export function larpFolderName(variant: LarpVariant, port: LarpPort = 'larpcity'): string {
   if (port === 'clancy') return 'Clancy';

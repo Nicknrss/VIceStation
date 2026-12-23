@@ -65,7 +65,7 @@ export function InstallLarp({
     setResult(null);
     setProgress({ phase: 'preparing' });
     try {
-      const r = await api.installLarp({ tag: release.tag, assetName: asset.name, parentDir: dir.dir, migrateFrom: inPlace || migrate ? settings.larpDir : null, replaceCurrent: inPlace });
+      const r = await api.installLarp({ tag: release.tag, assetName: asset.name, port: release.port ?? 'larpcity', parentDir: dir.dir, migrateFrom: inPlace || migrate ? settings.larpDir : null, replaceCurrent: inPlace });
       setResult({ ok: r.ok, text: r.message });
       if (r.ok && r.larpDir) {
         setSettings(await api.getSettings());

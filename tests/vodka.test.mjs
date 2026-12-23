@@ -230,7 +230,6 @@ const files = new Map();
 let forgeReleases = [];
 let larpGithubReleases = [];
 let vodkaReleases = [];
-let rdnaReleases = [];
 const hits = [];
 
 function file(name, buf) {
@@ -251,12 +250,10 @@ before(async () => {
       if (forgeDown) return res.writeHead(502).end();
       req.url = req.url.slice('/forge'.length);
       if (serveForge(req, res, forgeReleases)) return;
-    } else if (req.url.startsWith('/vodka/')) {
-      req.url = req.url.slice('/vodka'.length);
-      if (serveGithubWeb(req, res, vodkaReleases)) return;
-    } else if (req.url.startsWith('/rdna/')) {
-      req.url = req.url.slice('/rdna'.length);
-      if (serveGithubWeb(req, res, rdnaReleases)) return;
+    } else if (req.url.startsWith('/vforge/')) {
+      // git.vodka.build: um repositório só para o Vodka Nvidia e o Vodka AMD.
+      req.url = req.url.slice('/vforge'.length);
+      if (serveForge(req, res, vodkaReleases, 'skuza/vodka')) return;
     } else if (req.url.startsWith('/larpgh/')) {
       req.url = req.url.slice('/larpgh'.length);
       if (serveGithubWeb(req, res, larpGithubReleases)) return;
@@ -269,7 +266,6 @@ before(async () => {
   const nv = makeFakeLarpZip(path.join(z, 'nv.zip'), { vendor: 'NVIDIA', version: '9.9.9' });
   const amd = makeFakeLarpZip(path.join(z, 'amd.zip'), { vendor: 'AMD', version: '9.9.9-amd' });
   const vodka = makeFakeVodkaZip(path.join(z, 'vodka-win64.zip'), { version: '0.9.9' });
-  const rdna = makeFakeVodkaZip(path.join(z, 'vodka-rdna-win64.zip'), { version: '1.2.3' });
   const nvName = 'larp-v9.9.9-windows-FULL.zip';
   const amdName = 'larp-v9.9.9-amd-windows-amd-FULL.zip';
   // Hash do pacote NVIDIA nas notas ("nome  HASH"); o do AMD só no SHA256SUMS.txt ("HASH  nome").
@@ -299,18 +295,11 @@ before(async () => {
   vodkaReleases = [
     {
       tag_name: 'v0.9.9', name: 'VODKA v0.9.9 — test', draft: false, prerelease: false, published_at: '2026-12-11T05:00:00Z', body: 'VODKA test notes',
+      html_url: 'https://git.vodka.build/skuza/vodka/releases/tag/v0.9.9',
+      // Formato do Forgejo: sem digest; o sha256 vem do SHA256SUMS.txt.
       assets: [
-        { name: 'vodka-win64.zip', size: vodka.length, browser_download_url: file('vodka-win64.zip', vodka), digest: `sha256:${sha256(vodka)}` },
-        { name: 'SHA256SUMS.txt', size: 10, browser_download_url: file('vs.txt', Buffer.from('x')), digest: null },
-      ],
-    },
-  ];
-  rdnaReleases = [
-    {
-      tag_name: 'v1.2.3', name: 'Vodka AMD v1.2.3 — test', draft: false, prerelease: false, published_at: '2026-12-12T00:00:00Z', body: 'Vodka AMD test notes',
-      assets: [
-        { name: 'vodka-rdna-win64.zip', size: rdna.length, browser_download_url: file('vodka-rdna-win64.zip', rdna), digest: `sha256:${sha256(rdna)}` },
-        { name: 'SHA256SUMS.txt', size: 10, browser_download_url: file('rs.txt', Buffer.from('x')), digest: null },
+        { name: 'vodka-win64.zip', size: vodka.length, browser_download_url: file('vodka-win64.zip', vodka) },
+        { name: 'SHA256SUMS.txt', size: 10, browser_download_url: file('vs.txt', Buffer.from(`${sha256(vodka)} *vodka-win64.zip\n`)) },
       ],
     },
   ];
@@ -324,7 +313,7 @@ after(async () => {
 describe('releases: LARP City no Forgejo, VODKA no GitHub', () => {
   test('Forgejo e github.com unidos por tag; sha256 das notas e do SHA256SUMS.txt; Linux de fora; VODKA com o port certo', async () => {
     const saved = { ...process.env };
-    Object.assign(process.env, { VICE_STATION_LARP_API: `${base}/larpgh`, VICE_STATION_LARP_FORGE: `${base}/forge`, VICE_STATION_VODKA_API: `${base}/vodka`, VICE_STATION_VODKA_RDNA_API: `${base}/rdna` });
+    Object.assign(process.env, { VICE_STATION_LARP_API: `${base}/larpgh`, VICE_STATION_LARP_FORGE: `${base}/forge`, VICE_STATION_VODKA_FORGE: `${base}/vforge` });
     try {
       const cache = path.join(tempDir('rel-cache'), 'larp-releases.json');
       hits.length = 0;
@@ -342,11 +331,13 @@ describe('releases: LARP City no Forgejo, VODKA no GitHub', () => {
       assert.equal(larp[0].htmlUrl, 'https://git.larpcity.xyz/larpcity/larp/releases/tag/v9.9.9');
       assert.equal(vodka.length, 1);
       assert.deepEqual(vodka[0].assets.map(a => [a.name, a.variant, a.kind, a.port]), [['vodka-win64.zip', 'NVIDIA', 'FULL', 'vodka']]);
-      assert.equal(vodka[0].htmlUrl, 'https://github.com/skuza-oss/vodka/releases/tag/v0.9.9');
+      assert.equal(vodka[0].htmlUrl, 'https://git.vodka.build/skuza/vodka/releases/tag/v0.9.9');
+      // O mesmo vodka-win64.zip do mesmo repositório vale para o Vodka AMD.
       const rdnaList = r.releases.filter(x => x.port === 'vodka-rdna');
       assert.equal(rdnaList.length, 1);
-      assert.deepEqual(rdnaList[0].assets.map(a => [a.name, a.variant, a.kind, a.port]), [['vodka-rdna-win64.zip', 'AMD', 'FULL', 'vodka-rdna']]);
-      assert.equal(rdnaList[0].htmlUrl, 'https://github.com/VGLALALA/vodka-rdna/releases/tag/v1.2.3');
+      assert.deepEqual(rdnaList[0].assets.map(a => [a.name, a.variant, a.kind, a.port]), [['vodka-win64.zip', 'AMD', 'FULL', 'vodka-rdna']]);
+      assert.equal(rdnaList[0].htmlUrl, 'https://git.vodka.build/skuza/vodka/releases/tag/v0.9.9');
+      assert.equal(hits.filter(h => h.startsWith('/vforge/api/')).length, 1, `uma só consulta ao git.vodka.build para os dois: ${hits.join(' ')}`);
       assert.equal(hits.filter(h => h.startsWith('/forge/')).length, 1, `uma só consulta ao Forgejo: ${hits.join(' ')}`);
       assert.ok(hits.some(h => h.startsWith('/larpgh/releases/latest')), 'o github.com também é consultado com o Forgejo no ar (as fontes são unidas)');
       // Na segunda consulta o SHA256SUMS.txt já está guardado.
@@ -362,7 +353,7 @@ describe('releases: LARP City no Forgejo, VODKA no GitHub', () => {
       assert.deepEqual(g.releases.filter(x => x.port === 'larpcity').map(x => x.tag), ['v9.9.8'], JSON.stringify(g).slice(0, 900) + ' HITS ' + hits.join(' '));
     } finally {
       forgeDown = false;
-      for (const k of ['VICE_STATION_LARP_API', 'VICE_STATION_LARP_FORGE', 'VICE_STATION_VODKA_API', 'VICE_STATION_VODKA_RDNA_API']) {
+      for (const k of ['VICE_STATION_LARP_API', 'VICE_STATION_LARP_FORGE', 'VICE_STATION_VODKA_FORGE']) {
         if (saved[k] === undefined) delete process.env[k];
         else process.env[k] = saved[k];
       }
@@ -402,7 +393,7 @@ function prepared(name, gpuDetails, { withLarp = false, extra = {} } = {}) {
 }
 
 describe('VODKA na interface', { timeout: 300000 }, () => {
-  const env = extra => ({ VICE_STATION_LARP_API: `${base}/larpgh`, VICE_STATION_LARP_FORGE: `${base}/forge`, VICE_STATION_VODKA_API: `${base}/vodka`, VICE_STATION_VODKA_RDNA_API: `${base}/rdna`, ...extra });
+  const env = extra => ({ VICE_STATION_LARP_API: `${base}/larpgh`, VICE_STATION_LARP_FORGE: `${base}/forge`, VICE_STATION_VODKA_FORGE: `${base}/vforge`, ...extra });
 
   test('RTX com LARP City: aviso na inicialização com as duas versões e a mais recente; "Agora não" não volta', { timeout: 90000 }, async () => {
     const { dir } = prepared('vodka-prompt', [NV('NVIDIA GeForce RTX 4070')], { withLarp: true });
@@ -494,24 +485,24 @@ describe('VODKA na interface', { timeout: 300000 }, () => {
       assert.equal(await page.locator('[data-testid="port-prompt"]').count(), 0);
       await page.click('[data-testid="port-vodka-rdna"]');
       await page.waitForSelector('[data-testid="port-eyebrow"]:has-text("Vodka AMD")');
-      await page.waitForSelector('[data-testid="latest-version"]:has-text("v1.2.3")');
+      await page.waitForSelector('[data-testid="latest-version"]:has-text("v0.9.9")');
       assert.match(await page.locator('[data-testid="update-status"]').innerText(), /Instalado: LARP City\. Escolhido: Vodka AMD\./);
-      assert.ok(!(await page.locator('[data-testid="release-item"]').evaluateAll(els => els.map(e => e.getAttribute('data-tag')))).includes('v0.9.9'), 'histórico é do Vodka AMD');
       await page.click('[data-testid="start-install"]');
       await page.waitForSelector('[data-testid="install-result"]', { timeout: 60000 });
       assert.match(await page.locator('[data-testid="install-result"]').innerText(), /instalado em/);
-      await page.waitForSelector('[data-testid="installed-version"]:has-text("v1.2.3")');
+      await page.waitForSelector('[data-testid="installed-version"]:has-text("v0.9.9")');
 
       const rdnaDir = path.join(parent, 'Vodka AMD');
       const s = readSettings(dir);
       assert.equal(s.larpDir, rdnaDir);
       assert.equal(s.larpPort, 'vodka-rdna');
       const build = fs.readFileSync(path.join(rdnaDir, 'BUILD.txt'), 'utf8');
-      assert.match(build, /^Vodka AMD v1\.2\.3 - Windows AMD \(FULL\)/);
+      assert.match(build, /^Vodka AMD v0\.9\.9 - Windows AMD \(FULL\)/);
+      assert.match(build, /Source: https:\/\/git\.vodka\.build\/skuza\/vodka\/releases\/tag\/v0\.9\.9/);
       assert.match(build, /Port: vodka-rdna/);
       assert.equal(fs.readFileSync(path.join(rdnaDir, 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'utf8'), 'meu save');
       assert.ok(fs.existsSync(path.join(larpDir, 'bin', 'larp.exe')), 'o LARP City ficou intacto');
-      assert.deepEqual(vodkaMod.missingRuntimes(rdnaDir), [], 'componentes do RDNA (Shaders, D3D12, FSR, SDL3)');
+      assert.deepEqual(vodkaMod.missingRuntimes(rdnaDir), [], 'componentes do Vodka AMD (D3D12, FSR, SDL3)');
       assert.deepEqual(fs.readdirSync(parent).sort(), ['Larp NVIDIA', 'Vodka AMD'], 'sem temporários');
       await navigate(page, 'controls', 'Controles');
       await page.waitForSelector('[data-testid="ctl-tabs"]');

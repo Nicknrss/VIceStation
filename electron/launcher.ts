@@ -210,7 +210,17 @@ export async function launch(
     host = NO_HOST,
     gpu = {},
     compat = false,
-  }: { skipIntro?: boolean; ownedIds?: string[]; nvidia?: boolean; host?: BogdyHost; gpu?: { vendor?: string | null; name?: string | null }; compat?: boolean } = {},
+    ownToast = false,
+  }: {
+    skipIntro?: boolean;
+    ownedIds?: string[];
+    nvidia?: boolean;
+    host?: BogdyHost;
+    gpu?: { vendor?: string | null; name?: string | null };
+    compat?: boolean;
+    /** O aviso de conquista do VIceStation vai aparecer (o do LMB, se houver, fica escondido). */
+    ownToast?: boolean;
+  } = {},
 ): Promise<LaunchResult> {
   const current = await getStatus();
   if (current.running) {
@@ -227,7 +237,7 @@ export async function launch(
   let outLog: fs.WriteStream | null = null;
   let slab: SlabState | null = null;
   if (lmb) {
-    const prepared = prepareLmbLaunch(larpDir, { profile, skipIntro, ownedIds, gpu });
+    const prepared = prepareLmbLaunch(larpDir, { profile, skipIntro, ownedIds, gpu, ownToast: ownToast && !compat });
     if (!prepared.ok) return prepared;
     log('info', `Iniciando o jogo pelo LARP More Better: ${LMB_LAUNCHER} --play em ${larpDir}`);
     child = spawn(prepared.exe, prepared.args, { cwd: larpDir, env: prepared.env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });

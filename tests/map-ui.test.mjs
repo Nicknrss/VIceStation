@@ -9,7 +9,7 @@ import { cleanup, focusEmulation, launch, makeMapPack, navigate, readSettings, R
 after(cleanup);
 
 // Sem rede de verdade: as buscas de versões vão para uma porta fechada.
-const OFFLINE = { VICE_STATION_LARP_API: 'http://127.0.0.1:9', VICE_STATION_LARP_FORGE: 'http://127.0.0.1:9', VICE_STATION_VODKA_API: 'http://127.0.0.1:9' };
+const OFFLINE = { VICE_STATION_LARP_API: 'http://127.0.0.1:9', VICE_STATION_LARP_FORGE: 'http://127.0.0.1:9', VICE_STATION_VODKA_FORGE: 'http://127.0.0.1:9' };
 
 function seed(name, extra = {}) {
   const dir = tempDir(name);

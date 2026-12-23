@@ -1,4 +1,12 @@
-# VIceStation — status 3.6.0
+# VIceStation — status 3.6.1
+
+## 3.6.1 (2026-12-23)
+- **VODKA num repositório só** (pedido do usuário: "a gente vai passar a usar, por enquanto, só um repositório"): `VODKA_FORGE = https://git.vodka.build`, `VODKA_REPO = skuza/vodka` (`shared/types.ts`). Uma consulta à API do Forgejo dá as releases dos dois ports (`vodka` e `vodka-rdna`), com o mesmo `vodka-win64.zip` (o Vodka AMD como variante AMD). Saíram github.com/skuza-oss/vodka, o espelho git.gtahub.st e o fork VGLALALA/vodka-rdna; a lista salva só aproveita releases do git.vodka.build. Teste: `VICE_STATION_VODKA_FORGE` (as antigas `VICE_STATION_VODKA_API`/`VICE_STATION_VODKA_RDNA_API` não existem mais).
+- **Vodka AMD voltou**: o VODKA oficial (v0.9.1) suporta Radeon RDNA 2+ em modo experimental. `isRdna` agora exige placa sem `unsupported` em `gpuSupport` (RX 5000/Vega fora). Componentes do Vodka AMD: `D3D12, FSR, SDL3` (o `Shaders` só se o `get-runtimes.ps1` da pasta o tiver, como no fork antigo; o oficial recusaria pelo ValidateSet).
+- **Catálogos do Vodka** regerados da v0.9.1 (`crates/larp-game/src/settings.rs` do git.vodka.build): 144 opções. O gerador passou a ler `numbers![…]` e escolhas `LISTA[i]`.
+- **Aviso de conquista do LMB escondido** (pedido do usuário): com o aviso do VIceStation ligado e fora da abertura compatível, `prepareLmbLaunch` grava `[achievements] toasts = "off"` (o som do LMB só toca junto com o aviso; `enabled` continua ligado). A marca `vicestation-lmb-toasts-off.txt` na pasta do LMB diz que o "off" foi do VIceStation: sem o aviso do VIceStation, só esse "off" sai.
+- **Bug corrigido**: `larp:install` achava a release só pela tag e pelo nome do pacote; com o Vodka AMD escolhido instalava o Vodka Nvidia (mesma tag e mesmo zip). `InstallRequest.port`.
+- **Não testado com o jogo real**: Vodka AMD 0.9.1 na RX 9070 XT e o aviso escondido no LMB.
 
 ## 3.6.0 (2026-12-22)
 - **LARP More Better (LMB)** (pedido do usuário), port `lmb`: `electron/lmb.ts` (abertura por `larp-launcher.exe --play`), `electron/lmb-toml.ts` (leitura/gravação linha a linha do `lmb.toml`), `shared/larp/lmb-catalog.ts` (123 opções, conferidas com o registry da v0.8.1). O log do motor é `logs\play.log.err`. Com `lmb.toml` o motor **ignora** o `controls.ini`: a página Controles grava em `[controls]` e `[controls.bindings]` (`bindings_rev = 2`). O cache de shaders fica em `%LOCALAPPDATA%\larp-more-better\cache-*`.

@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, LMB_FORGE, LMB_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, PORT_BACKUP_DIRS, portBuildName, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, LMB_FORGE, LMB_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, PORT_BACKUP_DIRS, portBuildName, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
@@ -393,7 +393,7 @@ function registerIpc(): void {
     if (!req || typeof req.parentDir !== 'string' || !path.isAbsolute(req.parentDir)) return { ok: false, message: T('Pasta de instalação inválida.') };
     // A release e o pacote são buscados de novo aqui: o renderer só informa qual escolheu.
     const releases = await fetchReleases(releasesCache());
-    const release = releases.releases.find(r => r.tag === req.tag);
+    const release = releases.releases.find(r => r.tag === req.tag && (!req.port || (r.port ?? 'larpcity') === req.port));
     const asset = release?.assets.find(a => a.name === req.assetName && a.kind === 'FULL');
     if (!release || !asset) return { ok: false, message: releases.error ? T('Não foi possível consultar o GitHub: {v0}', { v0: releases.error }) : T('Build FULL não encontrada na release escolhida.') };
     // Atualização na pasta atual: a versão nova entra no lugar da instalada, e os saves vêm sempre junto.
@@ -476,7 +476,6 @@ function registerIpc(): void {
       PORT_PAGES.bogdy,
       PORT_PAGES.lmb,
       `${LMB_FORGE}/${LMB_REPO.owner}/${LMB_REPO.repo}`,
-      `${VODKA_FORGE}/${VODKA_MIRROR_REPO.owner}/${VODKA_MIRROR_REPO.repo}`,
       `${BOGDY_MIRROR_FORGE}/${BOGDY_MIRROR_REPO.owner}/${BOGDY_MIRROR_REPO.repo}`,
     ];
     if (typeof url === 'string' && allowed.some(a => url === a || url.startsWith(a + '/'))) await shell.openExternal(url);
@@ -624,7 +623,7 @@ function registerIpc(): void {
         viceMenuLast = prepareViceMenu({ larpDir: info.dir, source: process.env.VICE_STATION_VICEMENU_DIR || resourceDir('vicemenu'), enabled: false, pad: s.viceMenuPad, locale: s.language });
       } else menuNote = installViceMenu(info.dir);
     }
-    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost(), gpu: mainGpu(), compat });
+    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost(), gpu: mainGpu(), compat, ownToast: s.achievementOverlay });
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok) openMapForGame(mapDeps);
     if (result.ok && s.achievementOverlay && !compat) achievementOverlay.prepare(gameDisplay);

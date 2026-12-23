@@ -1,5 +1,7 @@
 /**
- * VODKA (github.com/skuza-oss/vodka): fork do LARP só para placas NVIDIA RTX.
+ * VODKA (git.vodka.build/skuza/vodka): fork do LARP para NVIDIA RTX (Vodka Nvidia) e, experimental, AMD Radeon
+ * RDNA 2+ (Vodka AMD). Um só pacote para os dois; fora da NVIDIA não há DLSS, MFG Unlocker nem INT8 (como o
+ * configure_for_vendor do launcher 0.9.1).
  *
  * O pacote oficial (vodka-win64.zip) não tem launch.ps1, configure.ps1 nem BUILD.txt. O próprio launcher
  * do VODKA (vodka-launcher.exe) abre o jogo assim, e o VIceStation faz igual (launcher/src-tauri/src/process.rs, v0.5.5):
@@ -33,8 +35,13 @@ const execFileAsync = promisify(execFile);
 /** Componentes que o VIceStation pede ao get-runtimes.ps1 (os mesmos do exemplo do README do VODKA). */
 export const VODKA_RUNTIMES = ['D3D12', 'DLSS', 'Streamline', 'MFG', 'FSR', 'SDL3'] as const;
 
-/** Componentes do VODKA RDNA: os shaders de substituição (não vêm no zip), D3D12, FSR e SDL3. DLSS/Streamline/MFG são do lado NVIDIA. */
-export const VODKA_RDNA_RUNTIMES = ['Shaders', 'D3D12', 'FSR', 'SDL3'] as const;
+/**
+ * Componentes do Vodka AMD: D3D12, FSR e SDL3 (DLSS/Streamline/MFG são do lado NVIDIA). O fork antigo
+ * (VGLALALA/vodka-rdna) também baixava os shaders de substituição ("Shaders"); o pacote oficial do VODKA já
+ * traz a pasta shader-replace e o script dele não tem esse componente.
+ */
+export const VODKA_RDNA_RUNTIMES = ['D3D12', 'FSR', 'SDL3'] as const;
+const VODKA_RDNA_FORK_RUNTIMES = ['Shaders', ...VODKA_RDNA_RUNTIMES] as const;
 
 /** Arquivos que mostram que cada componente está na pasta (o script confere hash e assinatura de novo). */
 const RUNTIME_MARKERS: Record<string, string> = {
@@ -51,21 +58,28 @@ const RUNTIME_MARKERS: Record<string, string> = {
 /** Pastas e arquivos que pertencem à instalação e passam para a versão nova numa atualização do VODKA/RDNA. */
 export const VODKA_KEEP = ['shader-replace', 'D3D12', 'dlss', 'dlss-int8', 'streamline', 'mfg', 'fsr', 'xess', 'SDL3.dll', 'sdl3-license.txt', 'mods', 'ultrawide', 'launcher-config.json', 'RTX40MFG-UI.ini', 'bindings.ini'];
 
-export function vodkaRuntimeList(port: string): readonly string[] {
-  return port === 'vodka-rdna' ? VODKA_RDNA_RUNTIMES : VODKA_RUNTIMES;
+/** O get-runtimes.ps1 da pasta tem o componente? (O ValidateSet do script recusa um nome que não conhece.) */
+function scriptOffers(dir: string | undefined, component: string): boolean {
+  if (!dir) return false;
+  try {
+    return new RegExp(`'${component}'`).test(fs.readFileSync(larpPaths(dir).runtimesScript, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+export function vodkaRuntimeList(port: string, dir?: string): readonly string[] {
+  if (port !== 'vodka-rdna') return VODKA_RUNTIMES;
+  return scriptOffers(dir, 'Shaders') ? VODKA_RDNA_FORK_RUNTIMES : VODKA_RDNA_RUNTIMES;
 }
 
 export function missingRuntimes(dir: string, port = larpPaths(dir).port): string[] {
-  return vodkaRuntimeList(port).filter(c => !fs.existsSync(path.join(dir, RUNTIME_MARKERS[c])));
+  return vodkaRuntimeList(port, dir).filter(c => !fs.existsSync(path.join(dir, RUNTIME_MARKERS[c])));
 }
 
 /** O get-runtimes.ps1 deste pacote sabe baixar o XeSS? (Pacotes antigos não têm o componente e o recusariam.) */
 function offersXess(dir: string): boolean {
-  try {
-    return /'XeSS'/.test(fs.readFileSync(larpPaths(dir).runtimesScript, 'utf8'));
-  } catch {
-    return false;
-  }
+  return scriptOffers(dir, 'XeSS');
 }
 
 /** Falta a biblioteca do XeSS, e o pacote sabe baixá-la? Sem ela, escolher XeSS no jogo não tem efeito. */
@@ -76,7 +90,7 @@ export function missingXess(dir: string): boolean {
 /** Componentes do VODKA/RDNA para a tela Meu jogo: todos são pedidos pelo launcher do port. */
 export function vodkaComponents(dir: string): PortComponent[] {
   const missing = new Set(missingRuntimes(dir));
-  const out: PortComponent[] = vodkaRuntimeList(larpPaths(dir).port).map(id => ({ id, ok: !missing.has(id), optional: false }));
+  const out: PortComponent[] = vodkaRuntimeList(larpPaths(dir).port, dir).map(id => ({ id, ok: !missing.has(id), optional: false }));
   const xess = fs.existsSync(path.join(dir, RUNTIME_MARKERS.XeSS));
   if (xess || offersXess(dir)) out.push({ id: 'XeSS', ok: xess, optional: true });
   return out;
@@ -90,7 +104,7 @@ export async function installRuntimes(dir: string, signal?: AbortSignal): Promis
   const script = larpPaths(dir).runtimesScript;
   if (!fs.existsSync(script)) throw new Error(T('O scripts\\get-runtimes.ps1 do VODKA não está na pasta. Reinstale o VODKA pela página Atualizações.'));
   if (process.env.VICE_STATION_TEST_VODKA_RUNTIMES === 'skip') return;
-  await runRuntimesScript(dir, script, vodkaRuntimeList(larpPaths(dir).port), signal);
+  await runRuntimesScript(dir, script, vodkaRuntimeList(larpPaths(dir).port, dir), signal);
   const still = missingRuntimes(dir, larpPaths(dir).port);
   if (still.length) throw new Error(T('Os componentes do VODKA não ficaram completos (faltam: {v0}).', { v0: still.join(', ') }));
   await installXess(dir, signal);

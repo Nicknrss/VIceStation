@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.6.1 (2026-12-23)
+
+### Changed
+- **Vodka comes from one place: git.vodka.build.** Vodka Nvidia and Vodka AMD are now downloaded only from VODKA's own server ([git.vodka.build/skuza/vodka](https://git.vodka.build/skuza/vodka)), checked against its `SHA256SUMS.txt`. The old sources (github.com/skuza-oss/vodka, the git.gtahub.st mirror and the vodka-rdna fork) are no longer read, and their releases are dropped from the saved list.
+- **Vodka AMD is back.** VODKA now publishes one package for NVIDIA RTX and AMD Radeon, so Vodka AMD installs that same official package. Radeon support is experimental and needs an RX 6000 or newer (RDNA 2+); RX 5000, Vega and older cards are no longer offered it. VIceStation fetches the Radeon components with VODKA's own script (Direct3D 12, FSR, SDL3; XeSS optional).
+- **Vodka settings follow VODKA 0.9.1.** Game settings for Vodka Nvidia and Vodka AMD were read from VODKA 0.7.5 and the old fork; they now come from 0.9.1, with the new options (HDR levels, frame pacing, raw reflections, neural rendering, texture sharpness, anisotropic filtering, color filter, controller sticks and more).
+- **One achievement pop-up in LARP More Better.** LARP More Better has its own achievement pop-up, so with VIceStation's on top you got two. When VIceStation's pop-up is on, it turns LARP More Better's off (`[achievements] toasts = "off"` in `lmb.toml`); LARP More Better still records achievements. Turn VIceStation's pop-up off, or use Compatible launch, and LARP More Better's comes back. A choice you made in LARP More Better's own launcher is kept.
+
+### Fixed
+- **Installing the right port when two share a package.** The install request only named the release tag and file, so with Vodka AMD chosen VIceStation could install Vodka Nvidia instead (both use `vodka-win64.zip` with the same tag). It now sends the port too.
+
 ## 3.6.0 (2026-12-22)
 
 ### Added

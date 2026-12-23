@@ -166,6 +166,31 @@ describe('LARP More Better: lmb.toml', () => {
     assert.throws(() => lmbMod.writeLmbLaunch(dir, { streamBudget: 5 }));
   });
 
+  test('aviso de conquista: o do LMB fica escondido quando o do VIceStation aparece, e volta quando não', () => {
+    const dir = makeFakeLmb(tempDir('lmb-toast'));
+    lmbMod.configureLmbGameDir(dir, 'C:\\Jogos\\GTA');
+    const mark = path.join(dir, lmbMod.LMB_TOASTS_MARK);
+    const open = ownToast => assert.equal(lmbMod.prepareLmbLaunch(dir, { profile: 'series-x', skipIntro: true, ownedIds: [], gpu: RX, ownToast }).ok, true);
+    // Sem o aviso do VIceStation, nada muda no [achievements] do LMB.
+    open(false);
+    assert.equal(readToml(dir)['achievements.toasts'], undefined);
+    open(true);
+    assert.equal(readToml(dir)['achievements.toasts'], 'off');
+    assert.equal(readToml(dir)['achievements.enabled'], undefined, 'o registro das conquistas do LMB segue ligado');
+    assert.ok(fs.existsSync(mark));
+    // Desligado o aviso do VIceStation (ou abertura compatível): o "off" que ele gravou sai.
+    open(false);
+    assert.equal(readToml(dir)['achievements.toasts'], undefined);
+    assert.ok(!fs.existsSync(mark));
+    // Um "off" escolhido no launcher do LMB fica, mesmo sem o aviso do VIceStation.
+    fs.appendFileSync(path.join(dir, 'lmb.toml'), '\n[achievements]\ntoasts = "off"\nsound = false\n');
+    open(true);
+    assert.ok(!fs.existsSync(mark), 'já estava "off": nada a marcar');
+    open(false);
+    assert.deepEqual([readToml(dir)['achievements.toasts'], readToml(dir)['achievements.sound']], ['off', 'false']);
+    assert.equal(readToml(dir)['meta.game_dir'], 'C:\\Jogos\\GTA', 'o resto do lmb.toml fica');
+  });
+
   test('abre o larp-launcher.exe --play na pasta do port', { timeout: 60000 }, async () => {
     const dir = makeFakeLmb(tempDir('lmb-launch'));
     // O "larp-launcher.exe" é uma cópia do node, que recusa a opção "--play": serve para conferir o comando e que a
