@@ -11,7 +11,7 @@
  *    reserva codefloe.com (Forgejo), unidos por tag. Um pacote por release, vodka-continued-win64.zip, o mesmo para
  *    NVIDIA RTX e AMD Radeon; o sha256 vem do SHA256SUMS.txt. A mesma consulta dá as releases dos dois ports. A tag
  *    vodka-continued-1.1.2 vira v1.1.2 aqui, para a comparação de versões e as telas serem as mesmas dos outros.
- *  - VIctory Bogdy (qualquer placa DX12 Ultimate): git.victorybogdy.com (site oficial) e git.gtahub.st (reserva),
+ *  - VIctory Bogdy (qualquer placa DX12 Ultimate): victorybogdy.xyz/git (site oficial) e git.gtahub.st (reserva),
  *    ambos pela API do Forgejo e unidos por tag;
  *    o repositório do github.com saiu do ar em dez/2026. O zip vem em partes (.zip.001, .002…), unidas aqui
  *    num arquivo só (joinZipParts) com o sha256 do zip inteiro, do SHA256SUMS.txt.
@@ -33,7 +33,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_FORGE, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_REPO, BOGDY_MIRROR_FORGE, LMB_FORGE, LMB_REPO, BOGDY_MIRROR_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_FORGE, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_OLD_FORGE, BOGDY_REPO, BOGDY_MIRROR_FORGE, LMB_FORGE, LMB_REPO, BOGDY_MIRROR_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
 import { T } from './i18n';
 export { compareVersions, coreVersion, pickFull } from '../shared/versions';
 
@@ -69,7 +69,11 @@ const isContinuedRelease = (r: { htmlUrl: string }) => r.htmlUrl.includes(`/${VO
 /** O pacote do Clancy para Windows: Clancy-<versão>.zip, um só para AMD, NVIDIA e Intel Arc (o -linux.zip fica de fora). */
 export const CLANCY_ASSET_RE = /^Clancy-v?\d+(?:\.\d+)*(?:-(?!linux)[0-9A-Za-z.]+)?\.zip$/i;
 
-/** O pacote do VIctory Bogdy: victory-bogdy-v<versão>-windows-x64….zip, um só para qualquer placa. */
+/**
+ * O pacote do VIctory Bogdy: victory-bogdy-v<versão>-windows-x64….zip, um só para qualquer placa. A DELUXE
+ * (…-deluxe-windows-…) também casa e só é oferecida em Radeon RX 6000 ou mais nova (isDeluxe, deluxeGpu). A edição NVIDIA
+ * (victory-bogdy-nvidia-…) fica de fora.
+ */
 export const BOGDY_ASSET_RE = /^victory-bogdy-v?\d+(?:\.\d+)*[0-9A-Za-z._-]*-windows-x64[0-9A-Za-z._-]*\.zip$/i;
 
 /** O pacote completo do LARP More Better: LarpMoreBetter-<versão>.zip, um só para qualquer placa. */
@@ -165,7 +169,7 @@ export function mergeReleases(primary: LarpRelease[], secondary: LarpRelease[]):
  *                            VICE_STATION_LARP_API e sem esta, a reserva não é consultada
  *   VICE_STATION_CLANCY_API  páginas no formato do github.com/ka1qux/clancy-larp; com VICE_STATION_LARP_API
  *                            e sem esta, o Clancy não é consultado
- *   VICE_STATION_BOGDY_API   API do Forgejo do VIctory Bogdy (git.victorybogdy.com); com VICE_STATION_LARP_API e
+ *   VICE_STATION_BOGDY_API   API do Forgejo do VIctory Bogdy (victorybogdy.xyz/git); com VICE_STATION_LARP_API e
  *                            sem esta, o VIctory Bogdy não é consultado
  *   VICE_STATION_BOGDY_MIRROR API do Forgejo da reserva do VIctory Bogdy (git.gtahub.st); com
  *                            VICE_STATION_BOGDY_API ou VICE_STATION_LARP_API e sem esta, a reserva não é consultada
@@ -568,7 +572,7 @@ const forgeWanted = (port: LarpPort, name: string) =>
 export const FORGE_LIMIT = 50;
 
 /**
- * Releases de um port pela API do Forgejo (LARP City: git.larpcity.xyz; Vodka Continued: git.gtahub.st e codefloe.com; VIctory Bogdy: git.victorybogdy.com e git.gtahub.st).
+ * Releases de um port pela API do Forgejo (LARP City: git.larpcity.xyz; Vodka Continued: git.gtahub.st e codefloe.com; VIctory Bogdy: victorybogdy.xyz/git e git.gtahub.st).
  * O Forgejo não publica o sha256 de cada arquivo: ele vem das notas da release ou, se faltar lá, do
  * SHA256SUMS.txt da própria release (guardado por tag, porque não muda). Sem hash, o pacote ainda é
  * validado pelo BUILD.txt depois de extraído (e o merge com o github.com completa o hash que faltar).
@@ -767,7 +771,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
       }, T('Tempo esgotado ao consultar o GitHub.'))
     : Promise.resolve({ list: null } as { list: LarpRelease[] | null; error?: string });
 
-  // VIctory Bogdy: o site oficial (git.victorybogdy.com) e a reserva (git.gtahub.st), unidos por tag, com o oficial na
+  // VIctory Bogdy: o site oficial (victorybogdy.xyz/git) e a reserva (git.gtahub.st), unidos por tag, com o oficial na
   // frente: é ele que tem as versões novas e entrega os arquivos sem redirecionar para outro domínio. A reserva só
   // completa o que faltar ou vale sozinha quando o oficial não responde. As tags launcher-v* não têm o pacote e
   // saem no filtro.
@@ -837,7 +841,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     ...(vodka ?? (vfb || vmb ? fromPrevious('vodka').filter(isContinuedRelease) : [])),
     ...(vodkaRdna ?? (vfb || vmb ? fromPrevious('vodka-rdna').filter(isContinuedRelease) : [])),
     ...(clancy ?? (cb ? fromPrevious('clancy') : [])),
-    ...(bogdy ?? (bb || bmb ? fromPrevious('bogdy').filter(r => !r.htmlUrl.startsWith('https://github.com/')) : [])),
+    ...(bogdy ?? (bb || bmb ? fromPrevious('bogdy').filter(r => !r.htmlUrl.startsWith('https://github.com/') && !r.htmlUrl.startsWith(`${BOGDY_OLD_FORGE}/`)) : [])),
     ...(lmb ?? (lb || lfb ? fromPrevious('lmb') : [])),
   ].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const fresh = !!larp;

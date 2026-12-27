@@ -1,3 +1,4 @@
+import { isDeluxe } from "../../../shared/versions";
 import {
   useCallback,
   useEffect,
@@ -851,7 +852,7 @@ function LarpOptionsTab() {
   // Clancy: as opções ficam no launcher.ini (as do Clancy Launcher), não num options.ini.
   if (port === "clancy") return info.ok ? <ClancyLaunchCard /> : null;
   // VIctory Bogdy (vicestation-bogdy.json) e LARP More Better (lmb.toml): as mesmas opções; as de Radeon só no primeiro.
-  if (port === "bogdy" || port === "lmb") return info.ok ? <BogdyLaunchCard bogdy={port === "bogdy"} /> : null;
+  if (port === "bogdy" || port === "lmb") return info.ok ? <BogdyLaunchCard bogdy={port === "bogdy"} deluxe={isDeluxe(info.build?.version)} /> : null;
   return (
     <>
       {!info.ok || Object.keys(info.options).length === 0 ? (
@@ -1008,7 +1009,7 @@ function ClancyLaunchCard() {
  * O que o launcher e os scripts do VIctory Bogdy decidem na abertura e não é ajuste do jogo. O resto (imagem,
  * upscaler, controle...) fica no settings.ini dele, nas outras abas.
  */
-function BogdyLaunchCard({ bogdy }: { bogdy: boolean }) {
+function BogdyLaunchCard({ bogdy, deluxe }: { bogdy: boolean; deluxe: boolean }) {
   const { t, settings } = useApp();
   const [opts, setOpts] = useState<BogdyLaunchOptions | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1069,7 +1070,8 @@ function BogdyLaunchCard({ bogdy }: { bogdy: boolean }) {
           {msg.text}
         </div>
       )}
-      <div className="gs-list">
+      {/* A DELUXE não lê o orçamento, os ajustes do motor antigo nem as variáveis extras. */}
+      {!deluxe && <div className="gs-list">
         <div className="gs-row">
           <div className="gs-text">
             <strong>{t("clStreamBudget")}</strong>
@@ -1082,10 +1084,10 @@ function BogdyLaunchCard({ bogdy }: { bogdy: boolean }) {
             ))}
           </select>
         </div>
-      </div>
-      {bogdy && flag("amdTuning", "bgAmdTuning", "bgAmdTuningHint")}
+      </div>}
+      {bogdy && !deluxe && flag("amdTuning", "bgAmdTuning", "bgAmdTuningHint")}
       {flag("mods", "clMods", "bgModsHint")}
-      {bogdy && <div className="gs-list">
+      {bogdy && !deluxe && <div className="gs-list">
         <div className="gs-row">
           <div className="gs-text">
             <strong>{t("clExtra")}</strong>

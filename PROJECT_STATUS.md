@@ -1,4 +1,11 @@
-# VIceStation — status 3.7.0
+# VIceStation — status 3.7.1
+
+## 3.7.1 (2026-12-27)
+- **VIctory Bogdy em endereço novo** (pedido do usuário): `BOGDY_FORGE = https://victorybogdy.xyz/git` (Forgejo numa subpasta). O git.victorybogdy.com responde 503 ("Moved"); releases salvas de lá são descartadas (`BOGDY_OLD_FORGE`). A reserva git.gtahub.st/ByBogdy continua. Conferido: os SHA-256 da V2.5.0 são iguais nos dois sites.
+- **V3.2 DELUXE** (pedido do usuário: "eu quero essa 3.2 Deluxe… o VIceStation tem que identificar a placa do usuário e falar"): oferecida só em Radeon RX 6000+ (`deluxeGpu`), num aviso em Atualizações. É uma linha à parte (`isDeluxe`, `pickFull(..., deluxe)`): a comum e a DELUXE não se atualizam uma para a outra.
+- **Abertura da DELUXE** (`deluxeCommand`): `victory-amd.exe` sem argumentos, só variáveis, com `BOGDY_HOME` na pasta do port (logs em `logs\`, cache em `cache-deluxe\`). O victory-amd.exe termina e o jogo segue em `native\`: `waitDeluxeGame` o acompanha. A `native\` (mais de 1 GB) é gerada pelo motor e não entra nas cópias de versões.
+- **Ajustes da DELUXE**: catálogo próprio (`bogdy-deluxe`, `scripts/gen-deluxe-catalog.mjs`), 115 opções; 35 novas, sem tradução, ficam só no F10. O settings.ini troca junto com a versão (`swapDeluxeSettings`).
+- **Edição NVIDIA** (`victory-bogdy-nvidia-…`) ainda não é oferecida.
 
 ## 3.7.0 (2026-12-27)
 - **Vodka Continued no lugar do VODKA** (pedido do usuário: "o desenvolvedor dele desistiu do projeto… a gente tem que implementar ele no lugar do Vodka… assumir totalmente a questão de controle dele, configurações"). `VODKA_FORGE = git.gtahub.st`, `VODKA_MIRROR_FORGE = codefloe.com`, `VODKA_REPO = ClemEsBot1/vodka-continued`; as duas listas são unidas por tag (`vodka-continued-1.1.2` vira `v1.1.2`). `vodkacontinued[.]com` é um site falso com malware: nunca usar.

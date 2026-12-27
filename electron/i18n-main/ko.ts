@@ -530,4 +530,6 @@ export const ko: Record<string, string> = {
   "{v0} já é controlada por uma opção: mude a opção em vez da variável.": "{v0}은(는) 이미 옵션이 제어합니다. 변수 대신 옵션을 바꾸세요.",
   "Variável extra inválida: \"{v0}\". Use LARP_NOME=valor, uma vez cada, separadas por ponto e vírgula.": "추가 변수가 잘못되었습니다: \"{v0}\". LARP_NAME=값 형식으로 한 번씩, 세미콜론으로 구분하세요.",
   "Os drivers 621 ou mais novos fecham o jogo bem mais vezes no Vodka Continued com a geração de quadros DLSS ligada. Se acontecer com você, desligue a geração de quadros ou instale o driver 617.42.": "Vodka Continued에서 DLSS 프레임 생성을 켜면 621 이상 드라이버에서 게임이 훨씬 자주 종료됩니다. 그런 일이 생기면 프레임 생성을 끄거나 617.42 드라이버를 설치하세요.",
+  "A V3.2 DELUXE do VIctory Bogdy só roda em placas AMD Radeon RX 6000 ou mais novas. Use a versão comum.": "VIctory Bogdy V3.2 DELUXE는 AMD Radeon RX 6000 이상에서만 실행됩니다. 일반 버전을 사용하세요.",
+  "V3.2 DELUXE: a primeira abertura prepara os gráficos e leva uns 25 minutos, com 12 GB livres no disco. O Resizable BAR precisa estar ligado na BIOS.": "V3.2 DELUXE: 첫 실행은 그래픽을 준비하며 약 25분이 걸리고 디스크에 12 GB의 여유 공간이 필요합니다. BIOS에서 Resizable BAR이 켜져 있어야 합니다.",
 };

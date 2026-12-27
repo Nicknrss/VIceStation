@@ -1,5 +1,5 @@
 /**
- * VIctory Bogdy (git.victorybogdy.com, reserva git.gtahub.st) e os ajustes do jogo por port (XeSS e companhia):
+ * VIctory Bogdy (victorybogdy.xyz, reserva git.gtahub.st) e os ajustes do jogo por port (XeSS e companhia):
  *  - regras de placa, pacote universal e releases (as tags launcher-v* do repositório ficam de fora);
  *  - pasta reconhecida pelo victory-amd.exe, BUILD.txt próprio, integridade pelo build-info.json do pacote;
  *  - abertura direta do victory-amd.exe, com o ambiente que o launcher e os scripts PLAY do pacote montam;
@@ -78,7 +78,7 @@ describe('VIctory Bogdy: placa e pacote', () => {
     const asset = name => ({ name, size: 10, browser_download_url: `https://x/${name}`, digest: `sha256:${'a'.repeat(64)}` });
     const ok = releasesMod.parseAsset(asset(PACKAGE), 'bogdy');
     assert.deepEqual([ok.port, ok.kind, ok.universal, ok.sha256], ['bogdy', 'FULL', true, 'a'.repeat(64)]);
-    for (const n of ['VIctory-Bogdy-Launcher.exe', 'victory-bogdy-v2.4.0-linux-x64.zip', `${PACKAGE}.sha256`, 'Source code.zip']) assert.equal(releasesMod.parseAsset(asset(n), 'bogdy'), null, n);
+    for (const n of ['VIctory-Bogdy-Launcher.exe', 'victory-bogdy-v2.4.0-linux-x64.zip', `${PACKAGE}.sha256`, 'Source code.zip', 'victory-bogdy-nvidia-1.0.2-windows-x64.zip']) assert.equal(releasesMod.parseAsset(asset(n), 'bogdy'), null, n);
     const list = releasesMod.parseReleases([{ tag_name: 'v2.4.0', name: 'v2.4.0', draft: false, prerelease: false, published_at: '2026-12-10T00:00:00Z', body: '', html_url: 'u', assets: [asset(PACKAGE)] }], 'bogdy');
     for (const v of ['AMD', 'NVIDIA', 'Intel']) assert.equal(versions.pickFull(list, v, false, 'bogdy')?.asset.name, PACKAGE, v);
   });
@@ -91,6 +91,86 @@ describe('VIctory Bogdy: placa e pacote', () => {
     assert.deepEqual(releasesMod.joinZipParts([part(2), part(3)]), []);
     const whole = { name: PACKAGE, size: 5, browser_download_url: 'https://x/z' };
     assert.deepEqual(releasesMod.joinZipParts([part(1), whole]), [whole]);
+  });
+});
+
+const DELUXE_PACKAGE = 'victory-bogdy-v3.2.0-deluxe-windows-x64-x86-64-v3.zip';
+/** Pasta da DELUXE: deluxe.json na raiz, sem shader-replace. */
+function makeFakeDeluxe(dir) {
+  makeFakeBogdy(dir);
+  fs.rmSync(path.join(dir, 'shader-replace'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'deluxe.json'), '{}');
+  fs.writeFileSync(path.join(dir, 'scripts', 'default-settings.ini'), '[picture]\r\nresolution = 2560x1440\r\nray_tracing = hardware\r\n');
+  return dir;
+}
+
+describe('VIctory Bogdy V3.2 DELUXE', () => {
+  test('só em Radeon RX 6000 ou mais nova', () => {
+    for (const n of ['AMD Radeon RX 6600', 'AMD Radeon RX 7800 XT', 'AMD Radeon RX 9070 XT']) assert.equal(gpu.deluxeGpu([card('AMD', n, 12)])?.name, n);
+    for (const g of [RTX, card('AMD', 'AMD Radeon RX 5700 XT', 8), card('AMD', 'AMD Radeon RX 580', 8), card('AMD', 'AMD Radeon(TM) Graphics', 1), card('Intel', 'Intel(R) Arc(TM) A770 Graphics', 16)]) assert.equal(gpu.deluxeGpu([g]), null, g.name);
+  });
+
+  test('linha à parte: mais nova por data, não vira a recomendada nem se mistura com a comum', () => {
+    const rel = (tag, at, name) => ({ tag_name: tag, name: tag, draft: false, prerelease: false, published_at: at, body: '', html_url: 'u', assets: [{ name, size: 1, browser_download_url: 'https://x/z', digest: null }] });
+    const list = releasesMod.parseReleases([rel('v3.2.0-deluxe', '2026-12-27T14:00:00Z', DELUXE_PACKAGE), rel('v3.2.0', '2026-12-26T19:00:00Z', 'victory-bogdy-v3.2.0-windows-x64-x86-64-v3.zip')], 'bogdy');
+    assert.equal(list.length, 2);
+    for (const v of ['AMD', 'NVIDIA']) assert.equal(versions.pickFull(list, v, false, 'bogdy').release.tag, 'v3.2.0');
+    assert.equal(versions.pickFull(list, 'AMD', false, 'bogdy', true).release.tag, 'v3.2.0-deluxe');
+  });
+
+  test('pasta íntegra, abertura só por variáveis e ajustes que trocam com a versão', async () => {
+    const dir = makeFakeDeluxe(path.join(tempDir('dlx'), 'VIctory Bogdy'));
+    savesAt(dir);
+    await larpMod.writeBogdyBuild(dir, 'v3.2.0-deluxe', 'v3.2.0-deluxe');
+    const info = await larpMod.inspectLarp(dir, 'AMD');
+    assert.deepEqual([info.ok, info.build.version, info.integrity, info.warnings], [true, '3.2.0-deluxe', 'ok', []]);
+    const game = gameFolder();
+    const c = bogdyMod.bogdyCommand(dir, game, 'series-s', { PATH: 'x', BOGDY_EVIL: '1' }, { host: HOST, ownedIds: ['A'] });
+    assert.deepEqual(c.args, []);
+    assert.deepEqual([c.env.BOGDY_EVIL, c.env.BOGDY_HOME, c.env.BOGDY_DATA_DIR, c.env.BOGDY_CACHE_DIR, c.env.BOGDY_CONSOLE, c.env.BOGDY_ENGINE, c.env.BOGDY_SKIP_INTRO, c.env.BOGDY_OWNED], [undefined, dir, path.join(dir, 'data'), path.join(dir, 'cache-deluxe'), 'series-s', 'native', '1', 'A']);
+    assert.equal(c.env.BOGDY_VRAM_TARGET_PCT, undefined, 'nada dos ajustes do motor antigo');
+
+    // Veio da versão comum: o settings.ini dela fica guardado e volta com ela.
+    fs.writeFileSync(iniOf(dir), 'upscaler = dlss\n');
+    bogdyMod.ensureFirstSettings(dir, { ...HOST, display: { width: 3440, height: 1440 } });
+    assert.match(fs.readFileSync(iniOf(dir), 'utf8'), /resolution = 3440x1440/);
+    await gs.writeGameSettings(dir, gs.validatePatch({ ray_tracing: 'off' }, gs.settingsPortOf(dir)));
+    assert.deepEqual([gs.readGameSettings(dir, null).port, gs.readGameSettings(dir, null).values.ray_tracing], ['bogdy-deluxe', 'off']);
+    assert.throws(() => gs.validatePatch({ ray_tracing: 'lite' }, 'bogdy-deluxe'));
+    fs.rmSync(path.join(dir, 'deluxe.json'));
+    bogdyMod.ensureFirstSettings(dir, HOST);
+    assert.equal(fs.readFileSync(iniOf(dir), 'utf8'), 'upscaler = dlss\n');
+    fs.writeFileSync(path.join(dir, 'deluxe.json'), '{}');
+    bogdyMod.ensureFirstSettings(dir, HOST);
+    assert.match(fs.readFileSync(iniOf(dir), 'utf8'), /ray_tracing = off/);
+    assert.equal(fs.readFileSync(path.join(dir, 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'utf8'), 'meu save');
+    const nv = await bogdyMod.prepareBogdyLaunch((await launcherMod.configureGameDir(dir, game), dir), { ...HOST, vendor: 'NVIDIA' });
+    assert.equal(nv.ok, false);
+  });
+
+  test('o victory-amd.exe termina e o jogo segue na native: continua "em execução" até ele fechar', { timeout: 60000 }, async () => {
+    const dir = makeFakeDeluxe(tempDir('dlx-run'));
+    fs.copyFileSync(process.execPath, path.join(dir, 'victory-amd.exe'));
+    fs.mkdirSync(path.join(dir, 'native'));
+    fs.copyFileSync(process.execPath, path.join(dir, 'native', 'bogdy-native.exe'));
+    const boot = path.join(dir, 'boot.cjs');
+    fs.writeFileSync(path.join(dir, 'game.js'), "require('fs').writeFileSync(process.argv[2] + '/logs/bogdy-play-x-native.log', 'native: jogo aberto\\n'); setTimeout(() => process.exit(3), 9000);");
+    fs.writeFileSync(boot, "const p = require('path'); if (/victory-amd/i.test(process.execPath)) { require('child_process').spawn(p.join(__dirname, 'native', 'bogdy-native.exe'), [p.join(__dirname, 'game.js'), __dirname], { detached: true, stdio: 'ignore' }).unref(); }");
+    await launcherMod.configureGameDir(dir, gameFolder());
+    const saved = process.env.NODE_OPTIONS;
+    process.env.NODE_OPTIONS = `--require "${boot.replace(/\\/g, '/')}"`;
+    try {
+      const r = await launcherMod.launch(dir, 'series-x', { host: HOST });
+      assert.equal(r.ok, true, r.message);
+      assert.equal((await launcherMod.getStatus()).running, true, 'o victory-amd.exe já saiu; o jogo não');
+    } finally {
+      if (saved === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = saved;
+    }
+    for (let i = 0; i < 120 && (await launcherMod.getStatus()).running; i++) await new Promise(res => setTimeout(res, 250));
+    const st = await launcherMod.getStatus();
+    assert.deepEqual([st.running, st.lastExit.code], [false, 3], 'o código é o do jogo');
+    assert.match(fs.readFileSync(path.join(dir, 'logs', 'play.log'), 'utf8'), /native: jogo aberto/);
   });
 });
 
@@ -323,7 +403,7 @@ describe('ajustes do jogo por port', () => {
   });
 });
 
-// ---------- github.com, git.victorybogdy.com e git.gtahub.st locais ----------
+// ---------- github.com, victorybogdy.xyz e git.gtahub.st locais ----------
 let server;
 let base;
 const files = new Map();
@@ -367,7 +447,7 @@ before(async () => {
   larpReleases = [{ tag_name: 'v9.9.9', name: 'v9.9.9', draft: false, prerelease: false, published_at: '2026-12-09T00:00:00Z', body: '', assets: [asset('larp-v9.9.9-windows-FULL.zip')] }];
   // Como a API do Forgejo: sem digest; o hash do zip inteiro só está no SHA256SUMS.txt.
   const forge = name => ({ ...asset(name), digest: undefined });
-  const page = tag => `https://git.victorybogdy.com/victory-bogdy/victory-bogdy/releases/tag/${tag}`;
+  const page = tag => `https://victorybogdy.xyz/git/victory-bogdy/victory-bogdy/releases/tag/${tag}`;
   bogdyReleases = [
     { tag_name: 'launcher-v1.7.1', name: 'Launcher', draft: false, prerelease: false, published_at: '2026-12-16T00:56:42Z', body: '', html_url: page('launcher-v1.7.1'), assets: [forge('VIctory-Bogdy-Launcher.exe')] },
     { tag_name: 'v2.4.0', name: 'v2.4.0', draft: false, prerelease: false, published_at: '2026-12-16T00:20:04Z', body: `SHA-256 (ZIP): ${'d'.repeat(64)}`, html_url: page('v2.4.0'), assets: ['SHA256SUMS.txt', `${PACKAGE}.002`, `${PACKAGE}.001`, `${PACKAGE}.003`].map(forge) },
@@ -410,7 +490,7 @@ describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
       const tags = r => r.releases.filter(x => x.port === 'bogdy').map(x => [x.tag, x.htmlUrl.split('/')[2]]);
       const r = await releasesMod.fetchReleases(cache);
       assert.equal(r.bogdyError, undefined);
-      assert.deepEqual(tags(r), [['v2.4.0', 'git.victorybogdy.com'], ['v2.3.0', 'git.gtahub.st']]);
+      assert.deepEqual(tags(r), [['v2.4.0', 'victorybogdy.xyz'], ['v2.3.0', 'git.gtahub.st']]);
 
       bogdyReleases = null;
       const onlyMirror = await releasesMod.fetchReleases(cache);
@@ -451,9 +531,12 @@ describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
         assert.equal(off.releases.filter(x => x.port === 'bogdy').length, 1);
         // Leitura antiga do github.com (até a 3.2.0): os endereços não existem mais e não são oferecidos.
         const old = JSON.parse(fs.readFileSync(cache, 'utf8'));
-        for (const x of old.releases) if (x.port === 'bogdy') x.htmlUrl = 'https://github.com/ByBogdy/victory-bogdy/releases/tag/v2.4.0';
-        fs.writeFileSync(cache, JSON.stringify(old));
-        assert.equal((await releasesMod.fetchReleases(cache)).releases.filter(x => x.port === 'bogdy').length, 0);
+        // O mesmo com o git.victorybogdy.com (até a 3.7.0).
+        for (const gone of ['https://github.com/ByBogdy', 'https://git.victorybogdy.com/victory-bogdy']) {
+          for (const x of old.releases) if (x.port === 'bogdy') x.htmlUrl = `${gone}/victory-bogdy/releases/tag/v2.4.0`;
+          fs.writeFileSync(cache, JSON.stringify(old));
+          assert.equal((await releasesMod.fetchReleases(cache)).releases.filter(x => x.port === 'bogdy').length, 0, gone);
+        }
       } finally {
         bogdyReleases = online;
       }
@@ -528,6 +611,59 @@ describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
       assert.deepEqual(errors, [], errors.join('\n'));
     } finally {
       await safeClose(app);
+    }
+  });
+
+  test('DELUXE: o aviso diz a placa e instala por cima, com saves; numa RTX não aparece', { timeout: 150000 }, async () => {
+    const work = makeFakeDeluxe(tempDir('dz'));
+    const zip = path.join(tempDir('dzo'), DELUXE_PACKAGE);
+    execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-cf', zip, '-C', work, '.']);
+    files.set(DELUXE_PACKAGE, fs.readFileSync(zip));
+    const online = bogdyReleases;
+    const asset = { name: DELUXE_PACKAGE, size: files.get(DELUXE_PACKAGE).length, browser_download_url: `${base}/dl/releases/download/d/${DELUXE_PACKAGE}` };
+    bogdyReleases = [{ tag_name: 'v3.2.0-deluxe', name: 'V3.2 DELUXE', draft: false, prerelease: false, published_at: '2026-12-27T14:02:50Z', body: `${sha256(files.get(DELUXE_PACKAGE))}  ${DELUXE_PACKAGE}`, html_url: 'https://victorybogdy.xyz/git/victory-bogdy/victory-bogdy/releases/tag/v3.2.0-deluxe', assets: [asset] }, ...online];
+    try {
+      const install = async (name, g) => {
+        const larp = makeFakeBogdy(path.join(tempDir(name), 'VIctory Bogdy'));
+        await larpMod.writeBogdyBuild(larp, 'v2.4.0', 'v2.4.0');
+        savesAt(larp);
+        return { larp, dir: prepared(`${name}-cfg`, [g], larp, { larpPort: 'bogdy' }) };
+      };
+      const rtx = await install('dlx-rtx', RTX);
+      let s = await launch(rtx.dir, env());
+      try {
+        await navigate(s.page, 'updates', 'Atualizações');
+        await s.page.waitForSelector('[data-testid="release-item"][data-tag="v2.4.0"]');
+        assert.equal(await s.page.locator('[data-testid="deluxe-offer"]').count(), 0);
+        assert.equal(await s.page.locator('[data-tag="v3.2.0-deluxe"]').count(), 0);
+      } finally {
+        await safeClose(s.app);
+      }
+      const rx = await install('dlx-rx', RX);
+      s = await launch(rx.dir, env());
+      try {
+        await navigate(s.page, 'updates', 'Atualizações');
+        await s.page.waitForSelector('[data-testid="deluxe-offer"]:has-text("AMD Radeon RX 9070 XT")');
+        await s.page.waitForSelector('[data-testid="latest-version"]:has-text("v2.4.0")');
+        await s.page.click('[data-testid="deluxe-install"]');
+        await s.page.click('[data-testid="deluxe-offer"] [data-testid="start-install"]');
+        await s.page.waitForSelector('[data-testid="installed-version"]:has-text("v3.2.0-deluxe")', { timeout: 60000 });
+        await s.page.waitForSelector('[data-testid="deluxe-offer"]', { state: 'detached' });
+        await s.page.waitForSelector('[data-testid="latest-version"]:has-text("v3.2.0-deluxe")');
+        assert.equal(readSettings(rx.dir).larpHoldVersion, null);
+        assert.ok(fs.existsSync(path.join(rx.larp, 'deluxe.json')));
+        assert.equal(fs.readFileSync(path.join(rx.larp, 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'utf8'), 'meu save');
+        assert.match(fs.readFileSync(iniOf(rx.larp), 'utf8'), /ray_tracing = hardware/);
+        await navigate(s.page, 'gameSettings', 'Ajustes do jogo');
+        await gsTab(s.page, 'larp');
+        await s.page.waitForSelector('[data-testid="bg-mods"]');
+        assert.equal(await s.page.locator('[data-testid="bg-streamBudget"]').count(), 0);
+        assert.deepEqual(s.errors, [], s.errors.join('\n'));
+      } finally {
+        await safeClose(s.app);
+      }
+    } finally {
+      bogdyReleases = online;
     }
   });
 

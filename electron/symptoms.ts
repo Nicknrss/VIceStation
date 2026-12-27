@@ -1,11 +1,12 @@
 /** "O que está acontecendo?": para cada sintoma, as correções que o VIceStation aplica sozinho, da mais leve à mais pesada. */
 import type { DiagnosisAction, SymptomHelp } from '../shared/types';
 import { clearCacheAction, reinstallAction, rtOffAction, safeAction, seriesSAction, viceMenuOffAction, zipLogsAction } from './diagnose';
-import type { LarpPort, Profile } from '../shared/types';
+import type { Profile } from '../shared/types';
+import type { SettingsPort } from '../shared/larp/port-settings';
 import { T } from './i18n';
 
 export interface SymptomContext {
-  port: LarpPort;
+  port: SettingsPort;
   values: Record<string, string>;
   profile: Profile | null;
   viceMenu: boolean;

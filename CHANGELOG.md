@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.7.1 (2026-12-27)
+
+### Fixed
+- **VIctory Bogdy downloads work again.** The project moved to [victorybogdy.xyz](https://victorybogdy.xyz/git/victory-bogdy/victory-bogdy) and its previous address stopped answering, so VIceStation only found the backup, which ends at V2.5.0. Versions up to 3.2 are listed, installed and updated from the new address, checked against the published SHA-256. git.gtahub.st stays as the backup.
+
+### Added
+- **VIctory Bogdy V3.2 DELUXE, for the cards that can run it.** VIceStation recognises your card: on an AMD Radeon RX 6000 or newer, Updates says it can run DELUXE and installs it; other cards don't see it, and an install request on them is refused. DELUXE has its own native engine and needs Resizable BAR on in the BIOS, Windows 11 and about 12 GB free; the first start takes about 25 minutes.
+- **DELUXE runs from VIceStation alone.** No PowerShell 7 or other launcher. Saves, controls and VIceMenu are the ones of your installation, it keeps its own `settings.ini` and shader cache, and Game settings shows the options it has (the new ones stay in F10). The regular version and DELUXE never update into each other; to go back, install the regular version from the history.
+
+### Notes
+- VIctory Bogdy's NVIDIA edition is not offered yet.
+
 ## 3.7.0 (2026-12-27)
 
 ### Changed

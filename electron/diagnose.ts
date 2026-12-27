@@ -21,13 +21,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Diagnosis, DiagnosisAction, GpuDetails, LarpPort, LarpVariant, Profile, TroubleshootCheck } from '../shared/types';
+import type { SettingsPort } from '../shared/larp/port-settings';
 import { applied, rtLevel, rtTurnsOff, safePatch } from '../shared/raytracing';
 import { readBogdyLaunch } from './bogdy';
 import { readLmbLaunch } from './lmb';
 import { readClancyLaunch } from './clancy';
-import { parseSettings, readGameSettings, settingsFile } from './game-settings';
+import { parseSettings, readGameSettings, settingsFile, settingsPortOf } from './game-settings';
 import { continuedBindingFile, readLaunchOptions } from './vodka-bindings';
-import { BOGDY_EXE, larpPaths, OLD_VODKA_EXE, parseOptions, VODKA_EXE } from './larp';
+import { BOGDY_EXE, DELUXE_EXE, larpPaths, OLD_VODKA_EXE, parseOptions, VODKA_EXE } from './larp';
 import { titleDir } from './saves';
 
 import { mainLocale, T } from './i18n';
@@ -127,7 +128,7 @@ export interface DiagnoseContext {
 }
 
 export const isVodkaExe = (exe: string) => [VODKA_EXE, OLD_VODKA_EXE].includes(path.basename(exe).toLowerCase());
-const isBogdyExe = (exe: string) => path.basename(exe).toLowerCase() === BOGDY_EXE;
+const isBogdyExe = (exe: string) => [BOGDY_EXE, DELUXE_EXE].includes(path.basename(exe).toLowerCase());
 /** Ports cujo "nvprofile" grava sempre 2 GB e responde só pelo código de saída. */
 const fixedHeapExe = (exe: string) => isVodkaExe(exe) || isBogdyExe(exe);
 const isClancyExe = (exe: string) => path.basename(exe).toLowerCase() === 'clancy.exe';
@@ -223,13 +224,13 @@ export const clearCacheAction = (): DiagnosisAction => ({
   });
 export const viceMenuOffAction = (on: boolean): DiagnosisAction => ({ id: 'disable-vicemenu', label: T('Desligar o VIceMenu'), description: T('O jogo passa a abrir sem o menu. Dá para ligar de novo na aba VIceMenu.'), done: !on });
 /** Ray tracing no nível mais leve do port (só o VIctory Bogdy o desliga de verdade). */
-export const rtOffAction = (port: LarpPort = 'larpcity', values: Record<string, string>): DiagnosisAction => ({
+export const rtOffAction = (port: SettingsPort = 'larpcity', values: Record<string, string>): DiagnosisAction => ({
   id: 'rt-off',
   label: rtTurnsOff(port) ? T('Desligar o ray tracing') : T('Pôr o ray tracing no mínimo'),
   description: T('O ray tracing pesa muito na placa e pode causar fechamentos. O VIceStation muda isso no {port} sem abrir o launcher dele. Para voltar, use Ajustes rápidos em Meu jogo.'),
   done: rtLevel(port, values) === 'off',
 });
-export const safeAction = (port: LarpPort = 'larpcity', values: Record<string, string>): DiagnosisAction => ({
+export const safeAction = (port: SettingsPort = 'larpcity', values: Record<string, string>): DiagnosisAction => ({
   id: 'safe-graphics',
   label: T('Modo estável'),
   description: T('Deixa o ray tracing no nível mais leve e desliga a geração de quadros. Serve para saber se o problema está nos gráficos.'),
@@ -270,7 +271,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   }
   const streamBudget = budgetOf(larpDir, options);
   try {
-    gameSettings = parseSettings(fs.readFileSync(settingsFile(larpDir), 'utf8'), larpPaths(larpDir).port);
+    gameSettings = parseSettings(fs.readFileSync(settingsFile(larpDir), 'utf8'), settingsPortOf(larpDir));
   } catch {
     /* sem settings.ini */
   }
@@ -281,8 +282,9 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   const seriesS = seriesSAction(ctx.profile);
   const zipLogs = zipLogsAction();
   const reinstall = reinstallAction();
-  const rtOff = rtOffAction(ctx.port, gameSettings);
-  const safe = safeAction(ctx.port, gameSettings);
+  const rtPort = ctx.port === 'bogdy' && larpDir ? settingsPortOf(larpDir) : ctx.port;
+  const rtOff = rtOffAction(rtPort, gameSettings);
+  const safe = safeAction(rtPort, gameSettings);
   const budget = (mb: '2500' | '2000'): DiagnosisAction => ({
     id: mb === '2500' ? 'stream-budget-2500' : 'stream-budget-2000',
     label: T('Limitar a memória de texturas a {v0} MB', { v0: mb }),
@@ -966,7 +968,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
   // Sombras com ray tracing das luzes locais acima de Baixo: blocos quadrados (larpcity/larp#2806).
   let picture: Record<string, string> = {};
   try {
-    picture = parseSettings(fs.readFileSync(settingsFile(ctx.larpDir), 'utf8'), larpPaths(ctx.larpDir).port);
+    picture = parseSettings(fs.readFileSync(settingsFile(ctx.larpDir), 'utf8'), settingsPortOf(ctx.larpDir));
   } catch {
     /* sem settings.ini: o jogo usa o próprio valor, Baixo no Series X */
   }

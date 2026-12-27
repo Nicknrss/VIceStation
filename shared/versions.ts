@@ -3,16 +3,24 @@
  */
 import type { LarpPort, LarpRelease, LarpReleaseAsset, LarpVariant } from './types';
 
+/**
+ * A DELUXE do VIctory Bogdy ("v3.2.0-deluxe"): outro motor, só para Radeon RX 6000 ou mais nova. É uma linha à parte:
+ * a versão comum nunca se atualiza para ela, nem ela para a comum; só a escolha do usuário troca uma pela outra.
+ */
+export const isDeluxe = (version: string | null | undefined): boolean => /-deluxe\b/i.test(version ?? '');
+
 /** Release mais recente com build FULL para a variante pedida, do port pedido (LARP City por padrão). */
 export function pickFull(
   releases: LarpRelease[],
   variant: LarpVariant,
   includePrereleases: boolean,
   port: LarpPort = 'larpcity',
+  deluxe = false,
 ): { release: LarpRelease; asset: LarpReleaseAsset } | null {
   for (const release of releases) {
     if ((release.port ?? 'larpcity') !== port) continue;
     if (release.prerelease && !includePrereleases) continue;
+    if (port === 'bogdy' && isDeluxe(release.tag) !== deluxe) continue;
     // Clancy: um pacote só para qualquer placa (universal).
     const asset = release.assets.find(a => a.kind === 'FULL' && (a.variant === variant || a.universal));
     if (asset) return { release, asset };

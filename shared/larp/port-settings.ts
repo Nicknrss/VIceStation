@@ -5,10 +5,11 @@
  */
 import { LARP_RENAMED_KEYS, LARP_SETTINGS, LARP_SETTINGS_BY_KEY, LARP_SETTINGS_VERSION, type LarpSettingDef } from './catalog';
 import { buildLmb, LMB_SETTINGS_VERSION, type LmbField } from './lmb-catalog';
+import { DELUXE_SETTINGS, DELUXE_SETTINGS_VERSION } from './deluxe-catalog';
 import { PORT_CATALOGS } from './port-catalogs';
 
-/** Igual a LarpPort (shared/types.ts), repetido para este módulo não depender dele. */
-export type SettingsPort = 'larpcity' | 'lmb' | keyof typeof PORT_CATALOGS;
+/** Igual a LarpPort (shared/types.ts), repetido para este módulo não depender dele, mais a DELUXE do VIctory Bogdy. */
+export type SettingsPort = 'larpcity' | 'lmb' | 'bogdy-deluxe' | keyof typeof PORT_CATALOGS;
 
 /** A seção [layer] é lida pelo LARP City e pelo Clancy; os ports do VODKA e o VIctory Bogdy não a têm. */
 const LAYER = LARP_SETTINGS.filter(s => s.section === 'layer');
@@ -24,6 +25,7 @@ export const lmbFields = (): ReadonlyMap<string, LmbField> => lmb().fields;
 export function settingsFor(port: SettingsPort): LarpSettingDef[] {
   if (port === 'larpcity') return LARP_SETTINGS;
   if (port === 'lmb') return lmb().defs;
+  if (port === 'bogdy-deluxe') return DELUXE_SETTINGS;
   let list = byPort.get(port);
   if (!list) {
     list = PORT_CATALOGS[port].items.map(i => (typeof i === 'string' ? LARP_SETTINGS_BY_KEY[i] : i));
@@ -43,14 +45,14 @@ export function settingsByKeyFor(port: SettingsPort): Record<string, LarpSetting
 }
 
 export function catalogVersionFor(port: SettingsPort): string {
-  return port === 'larpcity' ? LARP_SETTINGS_VERSION : port === 'lmb' ? LMB_SETTINGS_VERSION : PORT_CATALOGS[port].version;
+  return port === 'larpcity' ? LARP_SETTINGS_VERSION : port === 'lmb' ? LMB_SETTINGS_VERSION : port === 'bogdy-deluxe' ? DELUXE_SETTINGS_VERSION : PORT_CATALOGS[port].version;
 }
 
 const NONE = new Map<string, string>();
 const OLD_TO_NEW = new Map(LARP_RENAMED_KEYS);
 const NEW_TO_OLD = new Map(LARP_RENAMED_KEYS.map(([old, now]) => [now, old] as [string, string]));
 
-const currentNames = (port: SettingsPort) => port === 'larpcity' || port === 'lmb' || PORT_CATALOGS[port].currentNames;
+const currentNames = (port: SettingsPort) => port === 'larpcity' || port === 'lmb' || port === 'bogdy-deluxe' || PORT_CATALOGS[port].currentNames;
 
 /** Chaves antigas que o próprio port ainda lê como as atuais no settings.ini dele. */
 export function renamedFor(port: SettingsPort): ReadonlyMap<string, string> {

@@ -370,7 +370,7 @@ export function validVodkaToken(token: string): boolean {
   return /^[A-Z][A-Z0-9]*$/i.test(t) && t.length <= 16;
 }
 
-export function isVodkaPort(port: LarpPort): boolean {
+export function isVodkaPort(port: LarpPort | 'bogdy-deluxe'): boolean {
   return port === 'vodka' || port === 'vodka-rdna';
 }
 

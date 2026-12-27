@@ -151,6 +151,16 @@ export function canUseBogdy(gpus: GpuDetails[] | null | undefined, chosen?: Larp
   return !!g && gpuSupport(g).status !== 'unsupported';
 }
 
+/**
+ * A placa da build escolhida roda a DELUXE do VIctory Bogdy? O autor pede "AMD Radeon RX 6000 o más nuevas" (e Resizable
+ * BAR, que o motor confere ao abrir). Só vale o que o nome confirma: RX 6000, 7000 e 9000. Devolve a placa, para a tela.
+ */
+export function deluxeGpu(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): GpuDetails | null {
+  if (chosenVariant(gpus, chosen) !== 'AMD') return null;
+  const g = buildChoices(gpus).find(c => c.variant === 'AMD')?.gpu;
+  return g && isRdna(g) && /\bRX\s*(6\d{3}|7\d{3}|9\d{3})/i.test(g.name) ? g : null;
+}
+
 /** O LARP More Better: um pacote só para qualquer placa com DirectX 12 Ultimate completo, como o VIctory Bogdy. */
 export const canUseLmb = canUseBogdy;
 

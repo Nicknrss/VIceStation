@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ViceMenuState } from './vicemenu';
 
-export const APP_VERSION = '3.7.0';
+export const APP_VERSION = '3.7.1';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -27,11 +27,13 @@ export const VODKA_REPO = { owner: 'ClemEsBot1', repo: 'vodka-continued' } as co
 export const CLANCY_REPO = { owner: 'ka1qux', repo: 'clancy-larp' } as const;
 
 /**
- * VIctory Bogdy: derivado do LARP, um pacote só, feito e testado em AMD. Site oficial desde 18/12/2026:
- * git.victorybogdy.com/victory-bogdy/victory-bogdy (Forgejo). Saiu do github.com em dez/2026; o git.gtahub.st/ByBogdy
- * (onde parou na v2.5.0) fica como reserva.
+ * VIctory Bogdy: derivado do LARP, um pacote só, feito e testado em AMD. Site oficial desde 27/12/2026:
+ * victorybogdy.xyz/git/victory-bogdy/victory-bogdy (Forgejo numa subpasta). O endereço anterior, git.victorybogdy.com,
+ * responde 503; o git.gtahub.st/ByBogdy (onde parou na v2.5.0) fica como reserva.
  */
-export const BOGDY_FORGE = 'https://git.victorybogdy.com';
+export const BOGDY_FORGE = 'https://victorybogdy.xyz/git';
+/** Endereço do site oficial até 27/12/2026, fora do ar: releases salvas de lá não são mais oferecidas. */
+export const BOGDY_OLD_FORGE = 'https://git.victorybogdy.com';
 export const BOGDY_REPO = { owner: 'victory-bogdy', repo: 'victory-bogdy' } as const;
 export const BOGDY_MIRROR_FORGE = 'https://git.gtahub.st';
 export const BOGDY_MIRROR_REPO = { owner: 'ByBogdy', repo: 'victory-bogdy' } as const;
@@ -326,7 +328,7 @@ export interface RecommendationInput {
   /** Desempenho da última sessão, se o play.log tiver as linhas de FPS. */
   perf?: PerfSample | null;
   /** Port instalado: no VODKA a geração de quadros DLSS vale em toda RTX (MFG-Unlocker). */
-  port?: LarpPort;
+  port?: LarpPort | 'bogdy-deluxe';
 }
 
 /** Desempenho medido na última sessão (mediana das linhas de FPS do play.log). */
@@ -574,7 +576,7 @@ export interface BackupsInfo {
 
 export interface GameSettingsInfo {
   /** Port da instalação: cada um oferece as suas opções (shared/larp/port-settings.ts). */
-  port: LarpPort;
+  port: LarpPort | 'bogdy-deluxe';
   /** data\7952987A\settings.ini */
   file: string;
   exists: boolean;

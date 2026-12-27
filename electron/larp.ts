@@ -42,6 +42,10 @@ export const hasVodkaExe = (dir: string) => fs.existsSync(path.join(dir, VODKA_E
 /** O executável do VODKA desta pasta; numa pasta sem nenhum, o nome atual. */
 const vodkaExeOf = (dir: string) => path.join(dir, !fs.existsSync(path.join(dir, VODKA_EXE)) && fs.existsSync(path.join(dir, OLD_VODKA_EXE)) ? OLD_VODKA_EXE : VODKA_EXE);
 
+/** O jogo da DELUXE do VIctory Bogdy: o victory-amd.exe o cria em native\\, abre e termina. */
+export const DELUXE_EXE = 'bogdy-native.exe';
+/** A pasta é da DELUXE (motor nativo)? O deluxe.json vem na raiz do pacote. */
+export const isDeluxeDir = (dir: string): boolean => fs.existsSync(path.join(dir, 'deluxe.json')) && fs.existsSync(path.join(dir, BOGDY_EXE));
 /** O launcher do LARP More Better, na raiz do pacote. */
 export const LMB_LAUNCHER = 'larp-launcher.exe';
 /** O bin\version.json só existe no LARP More Better (o LARP City não o tem). */
@@ -116,6 +120,7 @@ export const larpExes = (dir: string): string[] => {
   const p = larpPaths(dir);
   const zen5 = path.join(p.bin, 'larp-znver5.exe');
   if (p.port === 'lmb' && fs.existsSync(zen5)) return [p.larpExe, zen5];
+  if (isDeluxeDir(dir)) return [p.larpExe, path.join(dir, 'native', DELUXE_EXE)];
   // O renderer nativo do Vodka Continued desenha num processo próprio.
   if ((p.port === 'vodka' || p.port === 'vodka-rdna') && fs.existsSync(p.nativeExe)) return [p.larpExe, p.nativeExe, path.join(path.dirname(p.nativeExe), 'hustler.exe')];
   return [p.larpExe];
@@ -264,7 +269,7 @@ export function bogdyBuildTxt(version: string, exeSha256: string, tag?: string):
   return [
     `VIctory Bogdy v${v} - Windows (FULL)`,
     'Port: bogdy',
-    `Source: https://git.victorybogdy.com/victory-bogdy/victory-bogdy/releases/tag/${tag ?? `v${v}`}`,
+    `Source: https://victorybogdy.xyz/git/victory-bogdy/victory-bogdy/releases/tag/${tag ?? `v${v}`}`,
     `${BOGDY_EXE} SHA-256: ${exeSha256.toUpperCase()}`,
     'Written by VIceStation: the VIctory Bogdy package has no BUILD.txt of its own (one package for every card).',
     '',
@@ -570,7 +575,7 @@ async function inspectBogdy(dir: string): Promise<LarpInfo> {
   const version = replaced ? null : (own?.version ?? null);
   if (replaced) warnings.push(T('O victory-amd.exe foi trocado fora do VIceStation, e a versão dele é desconhecida. Reinstale pela página Atualizações.'));
   if (!exists(p.d3d12Core)) problems.push(T('A pasta D3D12\\ do VIctory Bogdy não está na pasta: extraia o pacote inteiro ou reinstale o VIctory Bogdy pela página Atualizações.'));
-  if (!exists(p.shaderReplace)) warnings.push(T('A pasta shader-replace\\ do VIctory Bogdy não está na pasta: extraia o pacote inteiro ou reinstale o VIctory Bogdy pela página Atualizações.'));
+  if (!isDeluxeDir(dir) && !exists(p.shaderReplace)) warnings.push(T('A pasta shader-replace\\ do VIctory Bogdy não está na pasta: extraia o pacote inteiro ou reinstale o VIctory Bogdy pela página Atualizações.'));
   const gameDirText = await readText(p.gameDirTxt);
   return {
     dir,

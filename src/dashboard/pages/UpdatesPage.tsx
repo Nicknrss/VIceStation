@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AppUpdateState, InstallDirChoice, InstallProgress, LarpAutoUpdateState, LarpBackup, LarpPort, LarpRelease } from '../../../shared/types';
-import { compareVersions, coreVersion, pickFull } from '../../../shared/versions';
+import { compareVersions, coreVersion, isDeluxe, pickFull } from '../../../shared/versions';
 import { PORT_NAMES, PORT_RELEASES } from '../../../shared/types';
 import { PortChoice } from '../../components/PortChoice';
 import { AppUpdateCard, useAppUpdate } from '../../components/AppUpdateCard';
@@ -17,7 +17,8 @@ export function UpdatesPage() {
   const { t, settings, setSettings, update, locale } = useApp();
   const larp = useLarpInfo();
   const installedPort = larp.info?.build?.port ?? null;
-  const { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, multi, newest, offered } = useReleases(installedPort);
+  const { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, multi, newest, offered, deluxe, deluxeCard } = useReleases(installedPort, larp.info?.build?.version);
+  const [showDeluxe, setShowDeluxe] = useState(false);
   const [showInstall, setShowInstall] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
@@ -55,7 +56,7 @@ export function UpdatesPage() {
   const switchBuild = portSwitch || (!!installed && !!installedVendor && !!vendor && installedVendor !== vendor);
   const flowVisible = !autoRunning && (!installed || newer || showInstall || switchBuild);
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale) : '?');
-  const history = (data?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port && (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.universal || a.variant === vendor)));
+  const history = (data?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port && (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.universal || a.variant === vendor)) && (!isDeluxe(r.tag) || !!deluxeCard));
 
   // Resumo do topo: um cartão para o jogo e outro para o VIceStation, cada um com o estado e o próximo passo.
   const gamePill: Pill = autoRunning
@@ -178,6 +179,30 @@ export function UpdatesPage() {
           </div>
         )}
         <BuildChoice />
+        {deluxe && deluxeCard && !autoRunning && !(installedPort === 'bogdy' && isDeluxe(installed)) && (
+          <div className="inline-result ok" data-testid="deluxe-offer">
+            <strong>{t('deluxeTitle', { gpu: deluxeCard.name })}</strong>
+            <p>{t('deluxeText')}</p>
+            {showDeluxe ? (
+              <InstallLarp
+                key={deluxe.release.tag}
+                release={deluxe.release}
+                asset={deluxe.asset}
+                switching={!!installed && installedPort !== 'bogdy'}
+                installedPort={installedPort}
+                onInstalled={(_dir, message) => {
+                  setDone(message);
+                  setShowDeluxe(false);
+                  void larp.refresh();
+                }}
+              />
+            ) : (
+              <button className="button primary" onClick={() => setShowDeluxe(true)} data-testid="deluxe-install">
+                {t('deluxeInstall', { version: deluxe.release.tag })}
+              </button>
+            )}
+          </div>
+        )}
 
         {recommended && (
           <>

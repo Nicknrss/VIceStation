@@ -21,12 +21,12 @@ import { PORT_NAMES, type ExitKind, type GameStatus, type LaunchResult, type Pro
 import { launchScriptFor, PS_WILDCARD } from './controls';
 import fs from 'node:fs';
 import os from 'node:os';
-import { BOGDY_EXE, larpPaths, LMB_LAUNCHER } from './larp';
+import { BOGDY_EXE, DELUXE_EXE, isDeluxeDir, larpPaths, LMB_LAUNCHER } from './larp';
 import { configureVodkaGameDir, installOptional, installRuntimes, missingRuntimes, vodkaCommand, vodkaNvProfile } from './vodka';
 import { readLaunchOptions } from './vodka-bindings';
 import { nativeRendererBlock } from '../shared/vodka/launch';
 import { clancyCommand, clancyComponents, configureClancyGameDir, installClancyRuntimes } from './clancy';
-import { bogdyCommand, configureBogdyGameDir, NO_HOST, noteBogdyExit, prepareBogdyLaunch, type BogdyHost, type SlabState } from './bogdy';
+import { bogdyCommand, configureBogdyGameDir, deluxeGameLog, NO_HOST, noteBogdyExit, prepareBogdyLaunch, type BogdyHost, type SlabState } from './bogdy';
 import { configureLmbGameDir, prepareLmbLaunch } from './lmb';
 import { log } from './logger';
 
@@ -34,7 +34,7 @@ import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File'];
 /** VICE_STATION_TEST_GAME_PROCESSES (só nos testes) limita a lista: rodar a suíte não pode fechar um jogo aberto de verdade. */
-const GAME_PROCESSES = process.env.VICE_STATION_TEST_GAME_PROCESSES?.split(',') ?? ['larp.exe', 'vodka-continued.exe', 'vodka.exe', 'vodka-native.exe', 'hustler.exe', 'clancy.exe', BOGDY_EXE, 'larp-znver5.exe', LMB_LAUNCHER, 'game_scarlett_master.exe'];
+const GAME_PROCESSES = process.env.VICE_STATION_TEST_GAME_PROCESSES?.split(',') ?? ['larp.exe', 'vodka-continued.exe', 'vodka.exe', 'vodka-native.exe', 'hustler.exe', 'clancy.exe', BOGDY_EXE, DELUXE_EXE, 'larp-znver5.exe', LMB_LAUNCHER, 'game_scarlett_master.exe'];
 /** Tempo em que uma falha imediata do launch.ps1 (options.ini inválido, game-dir.txt ausente…) é reportada. */
 const EARLY_FAILURE_MS = 5000;
 
@@ -142,6 +142,36 @@ export async function stopGame(): Promise<LaunchResult> {
   return { ok: true, message: forced ? T('O jogo não respondeu ao pedido de fechar e foi encerrado à força.') : T('Jogo fechado.') };
 }
 
+/**
+ * A DELUXE do VIctory Bogdy: o victory-amd.exe termina com o jogo já aberto, que segue num programa da pasta native\\ (e
+ * pode reabrir pelo próprio menu). Espera o último fechar, como o PLAY_AMD.ps1 dela, e devolve o código dele.
+ */
+function waitDeluxeGame(dir: string): Promise<number> {
+  const script = [
+    '$folder = $env:VICESTATION_NATIVE',
+    'function Find-Game { @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($folder, [StringComparison]::OrdinalIgnoreCase) }) }',
+    '$code = 0',
+    'while ($code -eq 0) {',
+    '  $games = Find-Game',
+    '  if (-not $games) { Start-Sleep -Seconds 4; $games = Find-Game; if (-not $games) { break } }',
+    '  foreach ($g in $games) { [void]$g.Handle; $g.WaitForExit(); if ($null -ne $g.ExitCode -and $g.ExitCode -ne 0) { $code = $g.ExitCode } }',
+    '}',
+    'exit $code',
+  ].join('\n');
+  return new Promise(resolve => {
+    const wait = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], {
+      windowsHide: true,
+      stdio: 'ignore',
+      env: { ...process.env, VICESTATION_NATIVE: `${path.join(dir, 'native')}\\` },
+    });
+    wait.on('error', error => {
+      log('warn', 'VIctory Bogdy DELUXE: não foi possível acompanhar o jogo:', error);
+      resolve(0);
+    });
+    wait.on('exit', code => resolve(code ?? 0));
+  });
+}
+
 export async function configureGameDir(larpDir: string, gameDir: string): Promise<LaunchResult> {
   // VODKA, VODKA RDNA e Clancy: não têm configure.ps1. O VIceStation grava o game-dir.txt e o arquivo do
   // launcher de cada um (launcher-config.json do VODKA, launcher.ini do Clancy).
@@ -235,6 +265,7 @@ export async function launch(
   const port = larpPaths(larpDir).port;
   const clancy = port === 'clancy';
   const bogdy = port === 'bogdy';
+  const deluxe = bogdy && isDeluxeDir(larpDir);
   const lmb = port === 'lmb';
   const vodka = port === 'vodka' || port === 'vodka-rdna';
   let child: ReturnType<typeof spawn>;
@@ -253,7 +284,7 @@ export async function launch(
     if (!prepared.ok) return prepared;
     scriptNote = prepared.note;
     const { exe, args, env } = bogdyCommand(larpDir, prepared.gameDir, profile, process.env, { skipIntro, ownedIds, host, dred: prepared.dred, compat, slabOff: prepared.slabOff });
-    slab = { forcedOff: prepared.slabOff, asked: env.BOGDY_COPY_SLAB_REUSE };
+    if (!deluxe) slab = { forcedOff: prepared.slabOff, asked: env.BOGDY_COPY_SLAB_REUSE };
     log('info', `Iniciando o jogo pelo VIctory Bogdy: ${BOGDY_EXE} ${args.join(' ')} em ${larpDir}`);
     fs.mkdirSync(larpPaths(larpDir).logsDir, { recursive: true });
     playLog = fs.createWriteStream(larpPaths(larpDir).playLog, { flags: 'w' });
@@ -324,7 +355,16 @@ export async function launch(
     child.on('exit', code => {
       playLog?.end();
       outLog?.end();
-      resolve(code);
+      if (!deluxe || code !== 0) return resolve(code);
+      void waitDeluxeGame(larpDir).then(gameCode => {
+        const own = deluxeGameLog(larpDir, started);
+        try {
+          if (own) fs.appendFileSync(larpPaths(larpDir).playLog, fs.readFileSync(own));
+        } catch (error) {
+          log('warn', 'VIctory Bogdy DELUXE: log do jogo não copiado para o play.log:', error);
+        }
+        resolve(gameCode);
+      });
     });
   });
 
@@ -334,7 +374,7 @@ export async function launch(
     stopRequested = false;
     const tail = `${output.join('\n')}\n${logTailText(larpDir)}`;
     const exitKind = classifyExit(code, stoppedByUser, tail);
-    if (bogdy) noteBogdyExit(larpDir, code, tail, stoppedByUser, { vendor: host.vendor, slab });
+    if (bogdy && !deluxe) noteBogdyExit(larpDir, code, tail, stoppedByUser, { vendor: host.vendor, slab });
     log(exitKind === 'crash' ? 'warn' : 'info', `Jogo encerrado (${exitKind}): código ${code} após ${durationSec} s`);
     setStatus({ running: false, source: null, pid: null, startedAt: null, lastExit: { code, at: new Date().toISOString(), durationSec, stoppedByUser, exitKind, compat } });
   });

@@ -12,10 +12,10 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { catalogVersionFor, renamedFor, settingsByKeyFor } from '../shared/larp/port-settings';
-import type { GameSettingsInfo, LarpPort } from '../shared/types';
+import { catalogVersionFor, renamedFor, settingsByKeyFor, type SettingsPort } from '../shared/larp/port-settings';
+import type { GameSettingsInfo } from '../shared/types';
 import { decodeText } from './controls';
-import { larpPaths } from './larp';
+import { isDeluxeDir, larpPaths } from './larp';
 import { applyLmb, lmbValues } from './lmb-toml';
 import { isVodkaPort, syncLaunchOptions } from './vodka-bindings';
 import { log } from './logger';
@@ -40,7 +40,12 @@ export function settingsFile(larpDir: string): string {
   return path.join(titleDir(larpDir), 'settings.ini');
 }
 
-function entry(line: string, port: LarpPort): { key: string; value: string } | null {
+/** O catálogo da pasta: o do port, ou o da DELUXE do VIctory Bogdy, que tem os seus próprios ajustes. */
+export function settingsPortOf(larpDir: string): SettingsPort {
+  return isDeluxeDir(larpDir) ? 'bogdy-deluxe' : larpPaths(larpDir).port;
+}
+
+function entry(line: string, port: SettingsPort): { key: string; value: string } | null {
   const t = line.trim();
   if (!t || t.startsWith(';') || t.startsWith('#') || t.startsWith('[')) return null;
   const eq = t.indexOf('=');
@@ -64,7 +69,7 @@ const BOGDY_ALIASES: Record<string, Record<string, string>> = {
   frame_generator: { mvfg: 'fsr' },
 };
 
-export function parseSettings(text: string, port: LarpPort = 'larpcity'): Record<string, string> {
+export function parseSettings(text: string, port: SettingsPort = 'larpcity'): Record<string, string> {
   if (port === 'lmb') return lmbValues(text);
   const values: Record<string, string> = {};
   for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
@@ -75,7 +80,7 @@ export function parseSettings(text: string, port: LarpPort = 'larpcity'): Record
 }
 
 /** Aplica as mudanças como o menu F10 faria, preservando todo o resto do arquivo. */
-export function applySettings(text: string, patch: Record<string, string>, port: LarpPort = 'larpcity'): string {
+export function applySettings(text: string, patch: Record<string, string>, port: SettingsPort = 'larpcity'): string {
   if (port === 'lmb') return applyLmb(text, patch);
   const defs = settingsByKeyFor(port);
   const eol = /\r\n/.test(text) ? '\r\n' : '\n';
@@ -119,7 +124,7 @@ export function applySettings(text: string, patch: Record<string, string>, port:
 }
 
 /** Só aceita o que o port instalado oferece: o XeSS vale no VODKA e no VIctory Bogdy, e não no LARP City. */
-export function validatePatch(patch: unknown, port: LarpPort = 'larpcity'): Record<string, string> {
+export function validatePatch(patch: unknown, port: SettingsPort = 'larpcity'): Record<string, string> {
   if (!patch || typeof patch !== 'object') throw new Error(T('Ajustes inválidos.'));
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
@@ -162,7 +167,7 @@ export function readGameSettings(larpDir: string, larpVersion: string | null): G
   } catch {
     /* o LARP cria o arquivo na primeira execução */
   }
-  const port = larpPaths(larpDir).port;
+  const port = settingsPortOf(larpDir);
   const values = parseSettings(text, port);
   if (port === 'bogdy') delete values[BOGDY_PICKED_KEY];
   if (isVodkaPort(port)) {
@@ -184,7 +189,7 @@ export function readGameSettings(larpDir: string, larpVersion: string | null): G
 
 export async function writeGameSettings(larpDir: string, patch: Record<string, string>): Promise<void> {
   const file = settingsFile(larpDir);
-  const port = larpPaths(larpDir).port;
+  const port = settingsPortOf(larpDir);
   await fsp.mkdir(path.dirname(file), { recursive: true });
   let text = '';
   try {

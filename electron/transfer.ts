@@ -20,13 +20,12 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { anySetting, keyInPort, settingsByKeyFor, settingsFor } from '../shared/larp/port-settings';
-import type { BackupEntry, ImportReport, LarpPort } from '../shared/types';
+import { anySetting, keyInPort, settingsByKeyFor, settingsFor, type SettingsPort } from '../shared/larp/port-settings';
+import type { BackupEntry, ImportReport } from '../shared/types';
 import { createBackup } from './backups';
 import { LARP_CONTROLS, LARP_EXTRA_BINDINGS } from '../shared/larp/controls';
 import { CONTROL_OPTIONS, decodeText, MENU_OPTIONS, readControls, readMenu, validBinding, writeControls } from './controls';
-import { parseSettings, settingsFile, writeGameSettings } from './game-settings';
-import { larpPaths } from './larp';
+import { parseSettings, settingsFile, settingsPortOf, writeGameSettings } from './game-settings';
 import { log } from './logger';
 import { TITLE_ID, titleDir, treeStats } from './saves';
 
@@ -68,7 +67,7 @@ const CONTROL_FLAGS = ['invert_y', 'wheel_invert', 'keyboard_driving'];
 // ---------------------------------------------------------------- configurações
 
 export function renderSettingsExport(larpDir: string): string {
-  const port = larpPaths(larpDir).port;
+  const port = settingsPortOf(larpDir);
   let values: Record<string, string> = {};
   try {
     values = parseSettings(decodeText(fs.readFileSync(settingsFile(larpDir))), port);
@@ -141,7 +140,7 @@ function sameNumber(a: string, b: string): boolean {
 }
 
 /** Confere o arquivo inteiro e devolve o que será gravado, sem gravar nada. */
-export function planSettingsImport(text: string, port: LarpPort = 'larpcity') {
+export function planSettingsImport(text: string, port: SettingsPort = 'larpcity') {
   const defs = settingsByKeyFor(port);
   const settings: Record<string, string> = {};
   const menu: Record<string, string> = {};
@@ -207,7 +206,7 @@ const ALIAS_TO_KEY = new Map(LARP_CONTROLS.flatMap(c => c.aliases.map(a => [a, c
 
 export async function importSettingsText(larpDir: string, text: string): Promise<ImportReport> {
   if (Buffer.byteLength(text) > MAX_BYTES) throw new Error(T('Arquivo grande demais para ser uma exportação de configurações.'));
-  const plan = planSettingsImport(text, larpPaths(larpDir).port);
+  const plan = planSettingsImport(text, settingsPortOf(larpDir));
   let applied = 0;
   if (Object.keys(plan.settings).length) {
     await writeGameSettings(larpDir, plan.settings);

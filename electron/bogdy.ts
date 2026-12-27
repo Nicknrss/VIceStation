@@ -1,5 +1,5 @@
 /**
- * VIctory Bogdy (git.victorybogdy.com/victory-bogdy/victory-bogdy): derivado do LARP, um pacote só, feito e testado em Radeon.
+ * VIctory Bogdy (victorybogdy.xyz/git/victory-bogdy/victory-bogdy): derivado do LARP, um pacote só, feito e testado em Radeon.
  * O VIceStation assume o papel do "VIctory-Bogdy-Launcher.exe" e dos scripts PLAY do pacote (v2.4.0), sem
  * depender do PowerShell 7 que eles pedem:
  *
@@ -16,6 +16,11 @@
  *
  * Os ajustes do jogo ficam em data\7952987A\settings.ini (game-settings.ts). As poucas escolhas de abertura que
  * não são ajustes do jogo ficam em vicestation-bogdy.json, na pasta do port.
+ *
+ * V3.2 DELUXE (deluxe.json na raiz): outro motor, nativo, só para Radeon RX 6000 ou mais nova com Resizable BAR. Abre como
+ * o scripts\\PLAY_AMD.ps1 dela: victory-amd.exe sem argumentos, tudo por variáveis (deluxeCommand). Ele prepara os
+ * gráficos na primeira vez (uns 25 minutos), cria o jogo em native\\, abre-o e termina: o launcher.ts segue o segundo processo.
+ * O script guarda tudo em %LOCALAPPDATA%\\VIctoryBogdy\\deluxe; aqui BOGDY_HOME e BOGDY_DATA_DIR são a pasta do port.
  */
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -27,8 +32,9 @@ import type { BogdyLaunchOptions, GpuVendor, PortComponent, Profile } from '../s
 import { DLSS_BASE, DLSS_FILES, download, installSignedFiles, requireSigned, sha256Of, tarExe } from './clancy';
 import { decodeText } from './controls';
 import { BOGDY_PICKED_KEY, parseSettings, settingsFile } from './game-settings';
+import { settingsByKeyFor } from '../shared/larp/port-settings';
 import { T } from './i18n';
-import { larpPaths } from './larp';
+import { isDeluxeDir, larpPaths } from './larp';
 import { log } from './logger';
 import { readVodkaBindings } from './vodka-bindings';
 
@@ -241,13 +247,46 @@ export function firstSettings(text: string, host: BogdyHost): string {
   return out;
 }
 
+/** Marca, ao lado do settings.ini, que ele é da DELUXE. */
+const DELUXE_MARK = 'vicestation-deluxe-settings.txt';
+
+/**
+ * A DELUXE e a versão comum leem o mesmo settings.ini com opções diferentes. Ao trocar de uma para a outra, o da que
+ * saiu fica guardado ao lado (settings-classic.ini ou settings-deluxe.ini) e volta com ela. Os saves são os mesmos.
+ */
+export function swapDeluxeSettings(dir: string): void {
+  const deluxe = isDeluxeDir(dir);
+  const file = settingsFile(dir);
+  const at = (name: string) => path.join(path.dirname(file), name);
+  if (deluxe === fs.existsSync(at(DELUXE_MARK))) return;
+  const [keep, back] = deluxe ? [at('settings-classic.ini'), at('settings-deluxe.ini')] : [at('settings-deluxe.ini'), at('settings-classic.ini')];
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (fs.existsSync(file)) fs.renameSync(file, keep);
+  if (fs.existsSync(back)) fs.renameSync(back, file);
+  if (deluxe) fs.writeFileSync(at(DELUXE_MARK), '', 'utf8');
+  else fs.rmSync(at(DELUXE_MARK), { force: true });
+  log('info', `VIctory Bogdy: settings.ini trocado para o da ${deluxe ? 'DELUXE' : 'versão comum'}; o outro ficou em ${path.basename(keep)}.`);
+}
+
+/** O settings.ini inicial da DELUXE, com a resolução desta tela quando ela a oferece. */
+export function firstDeluxeSettings(text: string, host: BogdyHost): string {
+  const own = host.display ? `${host.display.width}x${host.display.height}` : '';
+  return settingsByKeyFor('bogdy-deluxe').resolution.choices.includes(own) ? text.replace(/^(\s*resolution\s*=\s*)[^;#\r\n]*/m, `$1${own}`) : text;
+}
+
 /** Cria o settings.ini na primeira abertura, como os scripts do pacote. Nunca mexe num que já exista. */
 export function ensureFirstSettings(dir: string, host: BogdyHost): void {
+  swapDeluxeSettings(dir);
   const file = settingsFile(dir);
   if (fs.existsSync(file)) return;
   const source = path.join(dir, 'scripts', 'default-settings.ini');
   if (!fs.existsSync(source)) return;
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (isDeluxeDir(dir)) {
+    fs.writeFileSync(file, firstDeluxeSettings(decodeText(fs.readFileSync(source)), host), 'utf8');
+    log('info', 'VIctory Bogdy DELUXE: settings.ini criado a partir do padrão do pacote.');
+    return;
+  }
   fs.writeFileSync(file, firstSettings(decodeText(fs.readFileSync(source)), host), 'utf8');
   fs.writeFileSync(path.join(path.dirname(file), SETTINGS_MARKER), '', 'utf8');
   log('info', 'VIctory Bogdy: settings.ini criado a partir do padrão do pacote.');
@@ -418,6 +457,55 @@ export function amdEnv(host: BogdyHost): Record<string, string> {
   return env;
 }
 
+/** A abertura da DELUXE, como o scripts\\PLAY_AMD.ps1 dela: sem argumentos, só variáveis. */
+export function deluxeCommand(
+  dir: string,
+  gameDir: string,
+  profile: Profile,
+  env: NodeJS.ProcessEnv = process.env,
+  { skipIntro = true, ownedIds = [] }: { skipIntro?: boolean; ownedIds?: string[] } = {},
+): { exe: string; args: string[]; env: NodeJS.ProcessEnv } {
+  const out: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(env)) if (!/^(BOGDY|VICTORY)_/i.test(k)) out[k] = v;
+  const cache = path.join(dir, 'cache-deluxe');
+  fs.mkdirSync(path.join(dir, 'data', '7952987A'), { recursive: true });
+  fs.mkdirSync(cache, { recursive: true });
+  const game = gameDir.replace(/[\\/]+$/, '');
+  Object.assign(out, {
+    BOGDY_HOME: dir,
+    BOGDY_DATA_DIR: path.join(dir, 'data'),
+    BOGDY_CACHE_DIR: cache,
+    BOGDY_GAME_DIR: /^[A-Za-z]:$/.test(game) ? `${game}\\` : game,
+    BOGDY_FSR_PATH: path.join(dir, 'fsr'),
+    BOGDY_XESS_PATH: path.join(dir, 'xess'),
+    BOGDY_UPDATE_CHECK: '0',
+    BOGDY_ENGINE: 'native',
+    BOGDY_CONSOLE: profile,
+    BOGDY_NO_MODS: readBogdyLaunch(dir).mods && fs.existsSync(path.join(dir, 'mods')) ? '0' : '1',
+  });
+  if (skipIntro) out.BOGDY_SKIP_INTRO = '1';
+  if (ownedIds.length) out.BOGDY_OWNED = ownedIds.join(',');
+  const bindings = path.join(dir, 'bindings.ini');
+  if (fs.existsSync(bindings)) out.BOGDY_MNK_BINDINGS = bindings;
+  return { exe: larpPaths(dir).bogdyExe, args: [], env: out };
+}
+
+/** O log do jogo da DELUXE nesta abertura (logs\\bogdy-play-…-native.log), para o Diagnóstico ler no play.log. */
+export function deluxeGameLog(dir: string, since: number): string | null {
+  const logs = path.join(dir, 'logs');
+  try {
+    const found = fs
+      .readdirSync(logs)
+      .filter(n => /^bogdy-play-.*-native\.log$/i.test(n))
+      .map(n => ({ file: path.join(logs, n), at: fs.statSync(path.join(logs, n)).mtimeMs }))
+      .filter(x => x.at >= since)
+      .sort((a, b) => b.at - a.at)[0];
+    return found?.file ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function bogdyCommand(
   dir: string,
   gameDir: string,
@@ -432,6 +520,7 @@ export function bogdyCommand(
     slabOff = false,
   }: { skipIntro?: boolean; ownedIds?: string[]; host?: BogdyHost; dred?: boolean; compat?: boolean; slabOff?: boolean } = {},
 ): { exe: string; args: string[]; env: NodeJS.ProcessEnv } {
+  if (isDeluxeDir(dir)) return deluxeCommand(dir, gameDir, profile, env, { skipIntro, ownedIds });
   const out: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(env)) if (!/^(BOGDY|VICTORY)_/i.test(k)) out[k] = v;
   const data = path.join(dir, 'data');
@@ -507,6 +596,12 @@ export async function prepareBogdyLaunch(dir: string, host: BogdyHost): Promise<
   if (!fs.existsSync(p.d3d12Core)) return { ok: false, message: T('A pasta D3D12\\ do VIctory Bogdy não está na pasta: extraia o pacote inteiro ou reinstale o VIctory Bogdy pela página Atualizações.') };
   const notes = await installBogdyRuntimes(dir, host.vendor === 'NVIDIA');
   ensureFirstSettings(dir, host);
+  if (isDeluxeDir(dir)) {
+    // O launcher do autor também a recusa; sem o nome da placa (detecção falhou), o motor decide.
+    if (host.vendor && host.vendor !== 'AMD') return { ok: false, message: T('A V3.2 DELUXE do VIctory Bogdy só roda em placas AMD Radeon RX 6000 ou mais novas. Use a versão comum.') };
+    if (!fs.existsSync(path.join(dir, 'native', 'render.pack'))) notes.push(T('V3.2 DELUXE: a primeira abertura prepara os gráficos e leva uns 25 minutos, com 12 GB livres no disco. O Resizable BAR precisa estar ligado na BIOS.'));
+    return { ok: true, gameDir, note: notes.length ? notes.join(' ') : null, dred: false, slabOff: false };
+  }
   const slab = takeSlabFallback(dir, host.vendor);
   if (slab) notes.push(T('A placa travou numa sessão recente: esta abertura vai sem o reuso de cópias do motor (faltam {v0} depois desta), como no launcher oficial do VIctory Bogdy.', { v0: slab.left }));
   return { ok: true, gameDir, note: notes.length ? notes.join(' ') : null, dred: takeHangMarker(dir), slabOff: slab !== null };

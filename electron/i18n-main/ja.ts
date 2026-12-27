@@ -530,4 +530,6 @@ export const ja: Record<string, string> = {
   "{v0} já é controlada por uma opção: mude a opção em vez da variável.": "{v0} はすでに設定で管理されています。変数ではなく設定を変更してください。",
   "Variável extra inválida: \"{v0}\". Use LARP_NOME=valor, uma vez cada, separadas por ponto e vírgula.": "追加の変数が正しくありません: \"{v0}\"。LARP_NAME=値 を 1 つずつ、セミコロンで区切ってください。",
   "Os drivers 621 ou mais novos fecham o jogo bem mais vezes no Vodka Continued com a geração de quadros DLSS ligada. Se acontecer com você, desligue a geração de quadros ou instale o driver 617.42.": "ドライバー 621 以降では、DLSS フレーム生成をオンにした Vodka Continued でゲームが落ちることがかなり多くなります。起きる場合はフレーム生成をオフにするか、ドライバー 617.42 を入れてください。",
+  "A V3.2 DELUXE do VIctory Bogdy só roda em placas AMD Radeon RX 6000 ou mais novas. Use a versão comum.": "VIctory Bogdy V3.2 DELUXE は AMD Radeon RX 6000 以降でのみ動作します。通常版を使ってください。",
+  "V3.2 DELUXE: a primeira abertura prepara os gráficos e leva uns 25 minutos, com 12 GB livres no disco. O Resizable BAR precisa estar ligado na BIOS.": "V3.2 DELUXE: 初回起動ではグラフィックの準備に約 25 分かかり、ディスクに 12 GB の空きが必要です。BIOS で Resizable BAR を有効にしてください。",
 };

@@ -25,7 +25,7 @@ VIceStation detects your graphics card and marks the port that suits it. You can
 
 | Your card | Start with | Alternative |
 |---|---|---|
-| **AMD Radeon** (RX 6000 or newer) | [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy): built for and tested on Radeon | [LARP City](https://git.larpcity.xyz/larpcity/larp), which has its own AMD build, or [Vodka Continued AMD](https://git.gtahub.st/ClemEsBot1/vodka-continued) (experimental) |
+| **AMD Radeon** (RX 6000 or newer) | [VIctory Bogdy](https://victorybogdy.xyz/git/victory-bogdy/victory-bogdy): built for and tested on Radeon | [LARP City](https://git.larpcity.xyz/larpcity/larp), which has its own AMD build, or [Vodka Continued AMD](https://git.gtahub.st/ClemEsBot1/vodka-continued) (experimental) |
 | **NVIDIA RTX** (20 series or newer) | [Vodka Continued Nvidia](https://git.gtahub.st/ClemEsBot1/vodka-continued): made for RTX | [LARP More Better](https://github.com/larp-more-better/larp-more-better): many RTX options |
 | **NVIDIA GTX 16** | [Clancy](https://github.com/ka1qux/clancy-larp): the only one that accepts this series | none |
 | **Intel Arc** | [LARP City](https://git.larpcity.xyz/larpcity/larp): the only one with its own Arc build | LARP More Better, Clancy |
@@ -101,6 +101,8 @@ Open the address shown in the **Map** tab, or scan its QR code, in the browser o
 
 **Can I turn ray tracing off in every port?** Every port has the control in **My game → Quick settings**. VIctory Bogdy has a real *Off* (on recent Radeon cards it uses the lowest preset instead, as its author does, because a full off can hang the card). The other ports have no full off, so VIceStation uses their lowest level and calls it *Minimum*.
 
+**What is VIctory Bogdy V3.2 DELUXE?** A test version by the same author with its own engine, only for AMD Radeon RX 6000 or newer. VIceStation recognises your card and, if it qualifies, offers DELUXE in **Updates**. It needs Resizable BAR on in the BIOS, Windows 11 and about 12 GB free, and the first start prepares the graphics for about 25 minutes. Your saves are kept, and you can go back to the regular version from the history. The author has not tested it on RX 6000 and 7000 cards or on cards with 8 GB.
+
 **What happened to VODKA?** Its developer stopped the project. Since 3.7.0 VIceStation uses its successor, [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued), for both NVIDIA RTX and AMD Radeon (one package; Radeon support is experimental, RX 6000 or newer). If you already have VODKA, it still opens, and Updates replaces it with Vodka Continued in the same folder, keeping your saves, settings and shader cache.
 
 **Where does Vodka Continued come from?** Only from git.gtahub.st/ClemEsBot1/vodka-continued, with codefloe.com/ClemEsBot1/vodka-continued as the backup, checked against the published SHA-256. **`vodkacontinued[.]com` is a fake site that spreads malware**, according to the project itself: don't download anything from it.
@@ -149,7 +151,7 @@ GitHub Actions runs the tests on Windows. How to publish a version: [docs/RELEAS
 
 Made by **[NickNrss](https://github.com/Nicknrss)**. [GPL-3.0](LICENSE).
 
-- **Ports:** [LARP City](https://git.larpcity.xyz/larpcity/larp) by the LarpCity team, [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) by ClemEsBot1 (which carries on skuza's VODKA), [Clancy](https://github.com/ka1qux/clancy-larp) by ka1qux, [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy) by ByBogdy and [LARP More Better](https://github.com/larp-more-better/larp-more-better) by its team. VIceStation downloads their official packages without changing them.
+- **Ports:** [LARP City](https://git.larpcity.xyz/larpcity/larp) by the LarpCity team, [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) by ClemEsBot1 (which carries on skuza's VODKA), [Clancy](https://github.com/ka1qux/clancy-larp) by ka1qux, [VIctory Bogdy](https://victorybogdy.xyz/git/victory-bogdy/victory-bogdy) by ByBogdy and [LARP More Better](https://github.com/larp-more-better/larp-more-better) by its team. VIceStation downloads their official packages without changing them.
 - **Map:** tiles and landmarks © [GTADB.ORG](https://map.gtadb.org) and contributors; collectibles, activities, services and regions from the [Open GTA 6 Map](https://github.com/fbritoferreira/gta6), © fbritoferreira and contributors, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), stitched and converted by VIceStation ([details](assets/map/LICENSE.txt)). Icons by [Lucide](https://lucide.dev) (ISC).
 - **VIceMenu:** a modified build of [bogdy-menu](https://github.com/ByBogdy/bogdy-menu) by ByBogdy, based on Kerosene, on [ViceHook](https://github.com/0x000NULL/vicehook) by 0x000NULL (MIT). Licenses ship in `assets/vicemenu/VIceMenu/licenses`.
 - **Achievements from the save:** code ported from Makita Launcher and Save Garage (GPL-3.0), with research by SumoNoir.

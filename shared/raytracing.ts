@@ -14,6 +14,12 @@ const BOGDY: Record<RtLevel, Record<string, string>> = {
   light: { ray_tracing: 'lite', host_ray_tracing: 'hardware' },
   full: { ray_tracing: 'default', host_ray_tracing: 'default' },
 };
+/** A DELUXE não tem "lite": o leve é o ray tracing da placa com as sombras no mínimo. */
+const DELUXE: Record<RtLevel, Record<string, string>> = {
+  off: { ray_tracing: 'off' },
+  light: { ray_tracing: 'hardware', rt_directional_shadows: 'medium', rt_local_shadows: 'low' },
+  full: { ray_tracing: 'default', rt_directional_shadows: 'default', rt_local_shadows: 'default' },
+};
 const LARP: Record<RtLevel, Record<string, string>> = {
   off: { bvh_quality: 'low', rt_directional_shadows: 'low', rt_local_shadows: 'low', rt_lod_light_shadows: 'off', rt_dynamic_shadows: 'off', rt_ultra: 'off' },
   light: { bvh_quality: 'default', rt_directional_shadows: 'medium', rt_local_shadows: 'low', rt_lod_light_shadows: 'off', rt_dynamic_shadows: 'default', rt_ultra: 'default' },
@@ -21,12 +27,12 @@ const LARP: Record<RtLevel, Record<string, string>> = {
 };
 
 /** O port desliga o ray tracing por completo? */
-export const rtTurnsOff = (port: SettingsPort): boolean => port === 'bogdy';
+export const rtTurnsOff = (port: SettingsPort): boolean => port === 'bogdy' || port === 'bogdy-deluxe';
 
 /** Os ajustes que o nível grava ("default" tira a chave), só com as opções que o port tem. */
 export function rtPatch(port: SettingsPort, level: RtLevel): Record<string, string> {
   const defs = settingsByKeyFor(port);
-  return Object.fromEntries(Object.entries((port === 'bogdy' ? BOGDY : LARP)[level]).filter(([k]) => defs[k]));
+  return Object.fromEntries(Object.entries((port === 'bogdy' ? BOGDY : port === 'bogdy-deluxe' ? DELUXE : LARP)[level]).filter(([k]) => defs[k]));
 }
 
 /** O nível que os ajustes gravados formam; null quando foram mudados um a um. */
@@ -35,10 +41,11 @@ export function rtLevel(port: SettingsPort, values: Record<string, string>): RtL
     const v = values[k] ?? 'default';
     // Nestes dois, o padrão do port já é o desligado ou o completo.
     if (k === 'rt_ultra' && v === 'default') return 'off';
+    if (port === 'bogdy-deluxe') return k === 'ray_tracing' && (v === 'hardware' || v === 'software') ? 'default' : v;
     if ((k === 'ray_tracing' && v === 'full') || (k === 'host_ray_tracing' && v === 'hardware')) return 'default';
     return v;
   };
-  const want = (k: string, v: string) => (k === 'rt_ultra' && v === 'default' ? 'off' : k === 'host_ray_tracing' && v === 'hardware' ? 'default' : v);
+  const want = (k: string, v: string) => (k === 'rt_ultra' && v === 'default' ? 'off' : port === 'bogdy-deluxe' && k === 'ray_tracing' && v === 'hardware' ? 'default' : k === 'host_ray_tracing' && v === 'hardware' ? 'default' : v);
   return RT_LEVELS.find(level => Object.entries(rtPatch(port, level)).every(([k, v]) => now(k) === want(k, v))) ?? null;
 }
 

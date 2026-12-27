@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { PORT_BACKUP_DIRS, PORT_NAMES, PORTS, type LarpBackup, type LarpPort, type LarpVariant } from '../shared/types';
-import { applyOptions, BOGDY_EXE, inspectLarp, parseOptions } from './larp';
+import { applyOptions, BOGDY_EXE, inspectLarp, isDeluxeDir, parseOptions } from './larp';
 import { coreVersion } from './larp-releases';
 import { log } from './logger';
 
@@ -31,7 +31,7 @@ export const MARKER = 'vicestation-backup.json';
 export const KEEP = 2;
 export const MAX_AGE_DAYS = 30;
 /** O que não entra na cópia: shaders, saves e logs. */
-export const EXCLUDED = new Set(['cache', 'data', 'logs']);
+export const EXCLUDED = new Set(['cache', 'cache-deluxe', 'data', 'logs']);
 /** Arquivos do usuário que seguem com a instalação ao restaurar (launcher.ini: escolhas do Clancy). */
 const USER_FILES = ['controls.ini', 'game-dir.txt', 'launcher.ini', 'lmb.toml'];
 const DAY = 24 * 60 * 60 * 1000;
@@ -115,6 +115,8 @@ function backupName(folder: string, version: string | null, at: Date, root: stri
  * Devolve a pasta da cópia, ou null se não havia nada para guardar.
  */
 export async function moveIntoBackup(sourceDir: string, root: string, folder: string, now = new Date()): Promise<string | null> {
+  // DELUXE do VIctory Bogdy: a native\\ (mais de 1 GB) é toda gerada pelo motor, que a refaz ao abrir.
+  if (isDeluxeDir(sourceDir)) await fsp.rm(path.join(sourceDir, 'native'), { recursive: true, force: true });
   const entries = (await fsp.readdir(sourceDir)).filter(n => !EXCLUDED.has(n.toLowerCase()));
   if (!entries.length) return null;
   const version = await readVersion(sourceDir);
@@ -169,6 +171,7 @@ export interface SlimResult {
 export async function slimPrevious(oldDir: string, newDir: string, folder: string, now = new Date()): Promise<SlimResult> {
   const backup = await moveIntoBackup(oldDir, backupsRoot(oldDir, await portOf(oldDir)), folder, now);
   await fsp.rm(path.join(oldDir, 'cache'), { recursive: true, force: true });
+  await fsp.rm(path.join(oldDir, 'cache-deluxe'), { recursive: true, force: true });
   await fsp.rm(path.join(oldDir, 'logs'), { recursive: true, force: true });
   const oldData = path.join(oldDir, 'data');
   if (fs.existsSync(oldData) && !(await containedIn(oldData, path.join(newDir, 'data')))) {

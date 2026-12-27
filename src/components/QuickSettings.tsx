@@ -51,9 +51,9 @@ export function QuickSettings({ port, onOpenAll }: { port: LarpPort; onOpenAll()
   }
 
   if (!info) return msg ? <div className="inline-result error">{msg.text}</div> : null;
-  const defs = settingsByKeyFor(port);
-  const level = rtLevel(port, info.values);
-  const lowest = t(rtTurnsOff(port) ? 'ctlOff' : 'rtOff');
+  const defs = settingsByKeyFor(info.port);
+  const level = rtLevel(info.port, info.values);
+  const lowest = t(rtTurnsOff(info.port) ? 'ctlOff' : 'rtOff');
   const name = (l: RtLevel) => (l === 'off' ? lowest : t(l === 'light' ? 'rtLight' : 'rtFull'));
   const disabled = busy || running;
   return (
@@ -74,7 +74,7 @@ export function QuickSettings({ port, onOpenAll }: { port: LarpPort; onOpenAll()
           </div>
           <div className="quick-levels" role="radiogroup" aria-labelledby="quick-rt-label" data-testid="quick-rt" data-level={level ?? 'custom'}>
             {RT_LEVELS.map(l => (
-              <button key={l} type="button" role="radio" aria-checked={level === l} className={`button ${level === l ? 'primary' : 'secondary'}`} disabled={disabled} onClick={() => void save(rtPatch(port, l))} data-testid={`quick-rt-${l}`}>
+              <button key={l} type="button" role="radio" aria-checked={level === l} className={`button ${level === l ? 'primary' : 'secondary'}`} disabled={disabled} onClick={() => void save(rtPatch(info.port, l))} data-testid={`quick-rt-${l}`}>
                 {name(l)}
               </button>
             ))}

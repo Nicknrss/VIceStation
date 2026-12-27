@@ -440,8 +440,10 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     await fsp.rm(staging, { recursive: true, force: true });
 
     // VODKA/RDNA: o cache de shaders da versão anterior segue para a nova (mesmo disco: só muda de pasta).
-    if (port !== 'larpcity' && keptAs && fs.existsSync(path.join(keptAs, 'cache')) && !fs.existsSync(path.join(finalDir, 'cache'))) {
-      await fsp.rename(path.join(keptAs, 'cache'), path.join(finalDir, 'cache')).catch(error => log('warn', 'Cache de shaders do VODKA não foi reaproveitado:', error));
+    // A DELUXE do VIctory Bogdy usa um cache próprio (cache-deluxe); os dois seguem, para a volta não preparar tudo de novo.
+    for (const name of port !== 'larpcity' && keptAs ? ['cache', 'cache-deluxe'] : []) {
+      if (!fs.existsSync(path.join(keptAs!, name)) || fs.existsSync(path.join(finalDir, name))) continue;
+      await fsp.rename(path.join(keptAs!, name), path.join(finalDir, name)).catch(error => log('warn', `Cache de shaders (${name}) não foi reaproveitado:`, error));
     }
     if (port === 'vodka' || port === 'vodka-rdna') {
       const gameDir = fs.existsSync(larpPaths(finalDir).gameDirTxt) ? fs.readFileSync(larpPaths(finalDir).gameDirTxt, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)[0].trim() || null : null;

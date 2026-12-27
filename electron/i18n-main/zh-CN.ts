@@ -530,4 +530,6 @@ export const zhCN: Record<string, string> = {
   "{v0} já é controlada por uma opção: mude a opção em vez da variável.": "{v0} 已由某个选项控制：请更改该选项，而不是变量。",
   "Variável extra inválida: \"{v0}\". Use LARP_NOME=valor, uma vez cada, separadas por ponto e vírgula.": "额外变量无效：\"{v0}\"。请使用 LARP_NAME=值，每个只写一次，用分号分隔。",
   "Os drivers 621 ou mais novos fecham o jogo bem mais vezes no Vodka Continued com a geração de quadros DLSS ligada. Se acontecer com você, desligue a geração de quadros ou instale o driver 617.42.": "在 Vodka Continued 中开启 DLSS 帧生成时，621 及更新的驱动会更频繁地导致游戏关闭。如果遇到，请关闭帧生成或安装 617.42 驱动。",
+  "A V3.2 DELUXE do VIctory Bogdy só roda em placas AMD Radeon RX 6000 ou mais novas. Use a versão comum.": "VIctory Bogdy V3.2 DELUXE 仅能在 AMD Radeon RX 6000 或更新的显卡上运行。请使用普通版本。",
+  "V3.2 DELUXE: a primeira abertura prepara os gráficos e leva uns 25 minutos, com 12 GB livres no disco. O Resizable BAR precisa estar ligado na BIOS.": "V3.2 DELUXE：首次启动会准备图形，约需 25 分钟，磁盘需有 12 GB 可用空间。必须在 BIOS 中开启 Resizable BAR。",
 };

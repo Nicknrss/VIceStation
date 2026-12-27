@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { InstallProgress, LarpAutoUpdateState, LarpVariant } from '../shared/types';
-import { compareVersions, coreVersion, pickFull } from '../shared/versions';
+import { compareVersions, coreVersion, isDeluxe, pickFull } from '../shared/versions';
 import { inspectLarp, installedBuild } from './larp';
 import { installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
@@ -68,7 +68,7 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     }
     // Cada port se atualiza com as releases dele (LARP City ou VODKA).
     const port = info.build?.port ?? 'larpcity';
-    const pick = pickFull(releases.releases, vendor, s.includePrereleases, port);
+    const pick = pickFull(releases.releases, vendor, s.includePrereleases, port, isDeluxe(installed));
     if (!pick || compareVersions(pick.release.tag, installed) <= 0) {
       set(deps, { status: 'up-to-date', version: null, message: null });
       return state;
@@ -140,7 +140,7 @@ export async function runCleanReinstall(deps: AutoUpdateDeps): Promise<LarpAutoU
         .map(r => ({ release: r, asset: r.assets.find(a => a.kind === 'FULL' && (a.universal || a.variant === vendor)) }))
         .find(x => x.asset)
     : undefined;
-  const pick = same?.asset ? { release: same.release, asset: same.asset } : pickFull(releases.releases, vendor, s.includePrereleases, port);
+  const pick = same?.asset ? { release: same.release, asset: same.asset } : pickFull(releases.releases, vendor, s.includePrereleases, port, isDeluxe(installed));
   if (!pick) throw new Error(T('Nenhuma build FULL do {port} para {v0} foi encontrada.', { v0: vendor }));
   busy = true;
   const larpDir = s.larpDir;

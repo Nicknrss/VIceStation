@@ -21,13 +21,13 @@ import { installRuntimes, parseCustomEnv, vodkaComponents } from './vodka';
 import { VC_DLSS_PRESETS, VC_GAME_LANGUAGES, VC_INT8_MODES, VC_LIGHTBAR, VC_MIN_BUDGET_MB, VC_PREPARE_MODES, VC_RENDERERS, VC_RR_PRESETS, VC_TRIGGER_STRENGTHS } from '../shared/vodka/launch';
 import { listSaves, titleDir } from './saves';
 import { controlsAreExtended, readControls, validateControlsPatch, writeControls } from './controls';
-import { readGameSettings, settingsFile, validatePatch, writeGameSettings } from './game-settings';
+import { readGameSettings, settingsFile, settingsPortOf, validatePatch, writeGameSettings } from './game-settings';
 import { isVodkaPort, readLaunchOptions, syncLaunchOptions } from './vodka-bindings';
 import { activeEditionIds, applyEditions, ensureEditions, inspectEditions, installUnlocker, removeUnlocker } from './editions';
 import { ensureSavesFolder, exportSaves, exportSettingsTo, importSaves, importSettingsFrom, SETTINGS_EXPORT_NAME } from './transfer';
 import { recommendFull } from './recommend';
 import { readPerf } from './perf';
-import { chosenVariant, isHybrid, primaryGpu } from '../shared/gpu';
+import { chosenVariant, deluxeGpu, isHybrid, primaryGpu } from '../shared/gpu';
 import { backupConfig, decideAutoTune, entryFor, readAutoTune, restoreConfig, writeAutoTune, type SessionEnd } from './auto-tune';
 import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlockAchievement } from './achievements';
 import { archivePlayLog, rotatePlayLog, startAchievementWatch } from './achievement-watch';
@@ -74,7 +74,7 @@ import { startDiscordPresence, type DiscordPresence } from './discord-presence';
 import { onReleaseLarpDir } from './larp-locks';
 import { ACHIEVEMENTS } from '../shared/achievements';
 import { matchLocale } from '../shared/locale';
-import { compareVersions, pickFull } from '../shared/versions';
+import { compareVersions, isDeluxe, pickFull } from '../shared/versions';
 
 // {port} e {backups} das mensagens: a build da pasta configurada agora (ex.: "Vodka AMD", "LARP City NVIDIA").
 setMainDefaults(() => {
@@ -404,6 +404,9 @@ function registerIpc(): void {
     const release = releases.releases.find(r => r.tag === req.tag && (!req.port || (r.port ?? 'larpcity') === req.port));
     const asset = release?.assets.find(a => a.name === req.assetName && a.kind === 'FULL');
     if (!release || !asset) return { ok: false, message: releases.error ? T('Não foi possível consultar o GitHub: {v0}', { v0: releases.error }) : T('Build FULL não encontrada na release escolhida.') };
+    if (asset.port === 'bogdy' && isDeluxe(release.tag) && !deluxeGpu(loadSettings().systemInfo?.gpuDetails, loadSettings().larpBuildVendor)) {
+      return { ok: false, message: T('A V3.2 DELUXE do VIctory Bogdy só roda em placas AMD Radeon RX 6000 ou mais novas. Use a versão comum.') };
+    }
     // Atualização na pasta atual: a versão nova entra no lugar da instalada, e os saves vêm sempre junto.
     const current = loadSettings().larpDir;
     const hasCurrent = !!current && fs.existsSync(path.join(current, 'BUILD.txt'));
@@ -435,7 +438,7 @@ function registerIpc(): void {
     if (result.ok && result.larpDir) {
       // Versão anterior à mais recente (Atualizações → Baixar esta versão): as atualizações ficam paradas nela.
       const s = loadSettings();
-      const newest = pickFull(releases.releases, asset.variant, s.includePrereleases, asset.port);
+      const newest = pickFull(releases.releases, asset.variant, s.includePrereleases, asset.port, isDeluxe(release.tag));
       const older = !!newest && compareVersions(newest.release.tag, release.tag) > 0;
       updateSettings({ larpDir: result.larpDir, larpHoldVersion: older ? release.tag : null, larpPort: asset.port });
       if (asset.port === 'bogdy') finishBogdyInstall(result.larpDir, s.gameExePath, bogdyHost());
@@ -716,7 +719,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
-      const port = larpPaths(ctx.dir).port;
+      const port = settingsPortOf(ctx.dir);
       const valid = validatePatch(patch, port);
       await writeGameSettings(ctx.dir, valid);
       if (port === 'clancy' && (valid.weather_fix === 'on' || valid.weather_fix === 'off')) await writeClancyIni(ctx.dir, { weather_fix: valid.weather_fix });
@@ -1045,7 +1048,7 @@ function registerIpc(): void {
       options: info.options ?? {},
       profile: s.profile,
       perf: readPerf(ctx.dir),
-      port: info.build?.port ?? 'larpcity',
+      port: settingsPortOf(ctx.dir),
     };
     return { input, ...recommendFull(input) };
   };
@@ -1081,7 +1084,7 @@ function registerIpc(): void {
       else if (i.target === 'profile') updateSettings({ profile: i.value as 'series-x' | 'series-s' });
     }
     if (Object.keys(optionsPatch).length) await writeOptions(dir, optionsPatch);
-    if (Object.keys(settingsPatch).length) await writeGameSettings(dir, validatePatch(settingsPatch, larpPaths(dir).port));
+    if (Object.keys(settingsPatch).length) await writeGameSettings(dir, validatePatch(settingsPatch, settingsPortOf(dir)));
   };
   handle('recommend:apply', (_e, keys: unknown) =>
     result(async () => {
@@ -1179,7 +1182,7 @@ function registerIpc(): void {
     if (!s.larpDir || !fs.existsSync(s.larpDir)) return [];
     const ctx = await larpContext();
     return symptomHelp({
-      port: larpPaths(ctx.dir).port,
+      port: settingsPortOf(ctx.dir),
       values: readGameSettings(ctx.dir, null).values,
       profile: s.profile,
       viceMenu: s.viceMenu,
@@ -1211,7 +1214,7 @@ function registerIpc(): void {
         case 'rt-off':
         case 'safe-graphics': {
           await ensureGameClosed();
-          const port = larpPaths(ctx.dir).port;
+          const port = settingsPortOf(ctx.dir);
           await writeGameSettings(ctx.dir, id === 'rt-off' ? rtPatch(port, 'off') : safePatch(port));
           return id === 'rt-off' ? T('Ray tracing no nível mais leve do {port}. Vale na próxima vez que você jogar.') : T('Modo estável aplicado no {port}. Vale na próxima vez que você jogar.');
         }
@@ -1233,7 +1236,7 @@ function registerIpc(): void {
         case 'clear-cache': {
           await ensureGameClosed();
           // O LARP More Better guarda o cache no perfil do Windows; os outros, na pasta do port.
-          const caches = [path.join(ctx.dir, 'cache'), ...(larpPaths(ctx.dir).port === 'lmb' ? lmbCacheDirs() : [])].filter(c => fs.existsSync(c));
+          const caches = [path.join(ctx.dir, 'cache'), path.join(ctx.dir, 'cache-deluxe'), ...(larpPaths(ctx.dir).port === 'lmb' ? lmbCacheDirs() : [])].filter(c => fs.existsSync(c));
           if (!caches.length) return T('Não havia cache de shaders para limpar.');
           for (const cache of caches) await fs.promises.rm(cache, { recursive: true, force: true });
           log('info', `Cache de shaders apagado a pedido do usuário: ${caches.join(', ')}`);

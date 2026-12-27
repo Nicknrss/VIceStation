@@ -530,4 +530,6 @@ export const ar: Record<string, string> = {
   "{v0} já é controlada por uma opção: mude a opção em vez da variável.": "{v0} يتحكم بها خيار بالفعل: غيّر الخيار بدلًا من المتغير.",
   "Variável extra inválida: \"{v0}\". Use LARP_NOME=valor, uma vez cada, separadas por ponto e vírgula.": "متغير إضافي غير صالح: \"{v0}\". استخدم LARP_NAME=قيمة، مرة واحدة لكل متغير، مفصولة بفاصلة منقوطة.",
   "Os drivers 621 ou mais novos fecham o jogo bem mais vezes no Vodka Continued com a geração de quadros DLSS ligada. Se acontecer com você, desligue a geração de quadros ou instale o driver 617.42.": "تعريفات 621 والأحدث تغلق اللعبة أكثر بكثير في Vodka Continued عند تشغيل توليد الإطارات DLSS. إذا حدث ذلك معك فأوقف توليد الإطارات أو ثبّت التعريف 617.42.",
+  "A V3.2 DELUXE do VIctory Bogdy só roda em placas AMD Radeon RX 6000 ou mais novas. Use a versão comum.": "يعمل VIctory Bogdy V3.2 DELUXE فقط على بطاقات AMD Radeon RX 6000 أو الأحدث. استخدم الإصدار العادي.",
+  "V3.2 DELUXE: a primeira abertura prepara os gráficos e leva uns 25 minutos, com 12 GB livres no disco. O Resizable BAR precisa estar ligado na BIOS.": "V3.2 DELUXE: يجهّز التشغيل الأول الرسومات ويستغرق نحو 25 دقيقة، مع 12 غيغابايت خالية على القرص. يجب تفعيل Resizable BAR في BIOS.",
 };
