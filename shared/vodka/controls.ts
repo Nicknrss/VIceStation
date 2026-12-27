@@ -1,9 +1,10 @@
 /**
- * Ações de teclado/mouse do VODKA e do Vodka AMD (bindings.ini), extraídas do launcher oficial
- * (launcher/src-tauri/src/bindings.rs em github.com/skuza-oss/vodka): a lista de ações, os padrões
+ * Ações de teclado/mouse do Vodka Continued (bindings.ini), extraídas do launcher oficial
+ * (launcher/src-tauri/src/bindings.rs, 1.1.2): a lista de ações, os padrões
  * de cada uma e as que só aceitam uma tecla. No VODKA as ações são os botões do controle
  * (RT, A, DpadUp...): cada ação guarda as teclas do teclado/mouse que as disparam.
- * Os mesmos nomes valem nos dois ports VODKA (o RDNA é o mesmo fork, para AMD).
+ * Os mesmos nomes valem na NVIDIA e na AMD. VODKA_CONTROLS é a base comum, que o VIctory Bogdy e o VODKA antigo
+ * também usam; as ações que só o Vodka Continued lê ficam em VC_EXTRA_CONTROLS.
  */
 
 export interface VodkaControlDef {
@@ -85,6 +86,34 @@ export const VODKA_CONTROLS: VodkaControlDef[] = [
   { key: 'LookLeft', defaults: ['J'] },
   { key: 'LookRight', defaults: ['L'] },
 ];
+
+/** Só no Vodka Continued. Vêm sem tecla; rolagem e tiro da aeronave só valem com AircraftBumperYaw ligado. */
+export const VC_EXTRA_CONTROLS: VodkaControlDef[] = [
+  { key: 'Nitro', defaults: [] },
+  { key: 'AircraftRollLeft', defaults: [] },
+  { key: 'AircraftRollRight', defaults: [] },
+  { key: 'AircraftFire', defaults: [] },
+];
+
+export const vodkaControls = (extended: boolean): VodkaControlDef[] => (extended ? [...VODKA_CONTROLS, ...VC_EXTRA_CONTROLS] : VODKA_CONTROLS);
+
+/** No Continued, inclinar a aeronave aceita várias teclas; nitro e tiro, uma só. */
+export const vodkaSingleKeys = (extended: boolean): readonly string[] =>
+  extended ? [...VODKA_SINGLE_KEY_ACTIONS.filter(a => !a.startsWith('AircraftPitch')), 'Nitro', 'AircraftFire'] : VODKA_SINGLE_KEY_ACTIONS;
+
+export function vodkaActionGroups(extended: boolean): { id: VodkaActionGroupId; keys: string[] }[] {
+  if (!extended) return VODKA_ACTION_GROUPS;
+  const extra: Partial<Record<VodkaActionGroupId, string[]>> = { vehicles: ['Nitro'], aircraft: ['AircraftRollLeft', 'AircraftRollRight', 'AircraftFire'] };
+  return VODKA_ACTION_GROUPS.map(g => ({ id: g.id, keys: [...g.keys, ...(extra[g.id] ?? [])] }));
+}
+
+/** Nomes antigos que o jogo ainda lê. */
+export const VC_ACTION_ALIASES: Record<string, string> = {
+  quick_throw: 'QuickThrow', switch_shoulder: 'SwitchShoulder', vehicle_aim: 'VehicleAim',
+  aircraft_yaw_left: 'AircraftYawLeft', yawleft: 'AircraftYawLeft', aircraft_yaw_right: 'AircraftYawRight', yawright: 'AircraftYawRight',
+  aircraft_gear: 'AircraftGear', landinggear: 'AircraftGear', aircraftpitchdown: 'AircraftPitchForward', aircraftpitchup: 'AircraftPitchBack',
+  right_stick_mouse: 'RightStickMouse',
+};
 
 export const VODKA_DEFAULTS = new Map(VODKA_CONTROLS.map(c => [c.key, c.defaults]));
 

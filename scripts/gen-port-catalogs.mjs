@@ -71,14 +71,14 @@ const str = v => {
 function parse(file) {
   const s = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   const constBody = name => {
-    const m = new RegExp(`const ${name}: [^=]*= &?\\[`).exec(s);
+    const m = new RegExp(`const ${name}: [^=]*=\\s*&?\\[`).exec(s);
     if (!m) throw new Error(`const ${name} não encontrada`);
     const open = m.index + m[0].length - 1;
     return s.slice(open + 1, close(s, open));
   };
   /** O lado direito de `const NAME: … = …;` (lista &[…] ou macro numbers![…]/degrees![…]). */
   const constExpr = name => {
-    const m = new RegExp(`const ${name}: [^=]*= (&?\\[|(?:numbers|degrees)!\\s*\\[)`).exec(s);
+    const m = new RegExp(`const ${name}: [^=]*=\\s*(&?\\[|(?:numbers|degrees)!\\s*\\[)`).exec(s);
     if (!m) throw new Error(`const ${name} não encontrada`);
     const open = m.index + m[0].length - 1;
     return `${m[1].startsWith('&') || m[1] === '[' ? '&' : m[1].replace(/\s*\[$/, '')}[${s.slice(open + 1, close(s, open))}]`;

@@ -9,17 +9,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, LMB_FORGE, LMB_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, PORT_BACKUP_DIRS, portBuildName, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, LMB_FORGE, LMB_REPO, VODKA_MIRROR_FORGE, VODKA_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, PORT_BACKUP_DIRS, portBuildName, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
-import { inspectLarp, installedBuild, larpPaths, readPlayLog, writeBogdyBuild, writeClancyBuild, writeLmbBuild, larpExes, writeOptions, writeVodkaBuild } from './larp';
+import { adoptVodkaBuild, inspectLarp, installedBuild, larpPaths, readPlayLog, writeBogdyBuild, writeClancyBuild, writeLmbBuild, larpExes, writeOptions, writeVodkaBuild } from './larp';
 import { finishLmbInstall, lmbCacheDirs, readLmbLaunch, writeLmbLaunch } from './lmb';
 import { clancyComponents, clancyPatchToIni, installClancyRuntimes, readClancyLaunch, writeClancyIni } from './clancy';
 import { bogdyComponents, consoleFor, installBogdyRuntimes, readBogdyLaunch, finishBogdyInstall, writeBogdyLaunch, type BogdyHost } from './bogdy';
-import { installRuntimes, vodkaComponents } from './vodka';
+import { installRuntimes, parseCustomEnv, vodkaComponents } from './vodka';
+import { VC_DLSS_PRESETS, VC_GAME_LANGUAGES, VC_INT8_MODES, VC_LIGHTBAR, VC_MIN_BUDGET_MB, VC_PREPARE_MODES, VC_RENDERERS, VC_RR_PRESETS, VC_TRIGGER_STRENGTHS } from '../shared/vodka/launch';
 import { listSaves, titleDir } from './saves';
-import { readControls, validateControlsPatch, writeControls } from './controls';
+import { controlsAreExtended, readControls, validateControlsPatch, writeControls } from './controls';
 import { readGameSettings, settingsFile, validatePatch, writeGameSettings } from './game-settings';
 import { isVodkaPort, readLaunchOptions, syncLaunchOptions } from './vodka-bindings';
 import { activeEditionIds, applyEditions, ensureEditions, inspectEditions, installUnlocker, removeUnlocker } from './editions';
@@ -41,6 +42,13 @@ import { resourceDir } from './resources';
 // Imagem do mapa interativo (vsmap://map/image): precisa ser registrado antes do app ficar pronto.
 protocol.registerSchemesAsPrivileged([{ scheme: 'vsmap', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
+/** Tamanho real (pixels físicos) do monitor principal. */
+function primaryMonitorSize(): { width: number; height: number } {
+  const d = screen.getPrimaryDisplay();
+  const r = process.platform === 'win32' ? screen.dipToScreenRect(null, d.bounds) : d.bounds;
+  return { width: r.width, height: r.height };
+}
+
 /** Monitor da janela do VIceStation (a posição normal, mesmo minimizada), em pixels reais. */
 function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
   const display = screen.getDisplayMatching(win.isFullScreen() || win.isMaximized() ? win.getBounds() : win.getNormalBounds());
@@ -49,7 +57,7 @@ function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
 }
 import { rtPatch, safePatch } from '../shared/raytracing';
 import { symptomHelp } from './symptoms';
-import { VODKA_HEAP_MB, diagnose, gpuHighPerformance, nvHeapStatus, recommendedHeapMb, removeForeignShaders, runHagsOn, runNvProfile, runPagefileManaged, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
+import { VODKA_HEAP_MB, diagnose, gpuHighPerformance, isVodkaExe, nvHeapStatus, recommendedHeapMb, removeForeignShaders, runHagsOn, runNvProfile, runPagefileManaged, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
 import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
 import { cachedReleases, fetchReleases, PORT_PAGES } from './larp-releases';
 import { approveAndRun, getAutoUpdateState, runAutoUpdate, runCleanReinstall, type AutoUpdateDeps } from './larp-auto-update';
@@ -465,13 +473,13 @@ function registerIpc(): void {
   handle('app-update:install', () => installUpdate());
   handle('app-update:update-and-restart', () => updateAndRestart(async () => (await getStatus()).running));
   handle('shell:open-external', async (_e, url: unknown) => {
-    // Só links do GitHub dos dois projetos e dos sites próprios deles (Forgejo do LARP City, do VIctory Bogdy e espelho do VODKA).
+    // Só links do GitHub dos dois projetos e dos sites próprios deles (Forgejo do LARP City, do VIctory Bogdy e do Vodka Continued).
     const allowed = [
       `https://github.com/${APP_REPO.owner}/${APP_REPO.repo}`,
       `https://github.com/${LARP_REPO.owner}/${LARP_REPO.repo}`,
       PORT_PAGES.larpcity,
       PORT_PAGES.vodka,
-      PORT_PAGES['vodka-rdna'],
+      `${VODKA_MIRROR_FORGE}/${VODKA_REPO.owner}/${VODKA_REPO.repo}`,
       PORT_PAGES.clancy,
       PORT_PAGES.bogdy,
       PORT_PAGES.lmb,
@@ -498,7 +506,7 @@ function registerIpc(): void {
         if (info.build.port === 'clancy') await writeClancyBuild(info.dir, info.build.version);
         else if (info.build.port === 'bogdy') await writeBogdyBuild(info.dir, info.build.version);
         else if (info.build.port === 'lmb') await writeLmbBuild(info.dir, info.build.version);
-        else await writeVodkaBuild(info.dir, info.build.version, undefined, info.build.port);
+        else await writeVodkaBuild(info.dir, info.build.version, info.build.port);
         info = await inspectLarp(info.dir, gpuVendor());
       } catch (error) {
         log('warn', 'Não foi possível gravar o BUILD.txt do port:', error);
@@ -562,6 +570,7 @@ function registerIpc(): void {
     if (!s.larpDir) return { ok: false, message: T('Selecione a pasta do {port} em Meu jogo.') };
     if (isInstalling()) return { ok: false, message: T('O {port} está sendo atualizado. Espere terminar para jogar.') };
     const info = await inspectLarp(s.larpDir, gpuVendor());
+    await adoptVodkaBuild(info);
     if (!info.ok) return { ok: false, message: info.problems.join(' ') };
     const vendor = gpuVendor();
     if (!opts?.ignoreVendorMismatch && vendor && info.build?.vendor && vendor !== info.build.vendor) {
@@ -582,7 +591,9 @@ function registerIpc(): void {
     }
     // Backup automático dos saves antes de jogar (só se mudaram desde o último). Falha não impede o jogo.
     let backupNote = '';
-    if (s.autoBackupBeforeLaunch && !(await getStatus()).running) {
+    // No renderer nativo experimental o backup é sempre feito, como no launcher do Vodka Continued.
+    const native = isVodkaPort(larpPaths(info.dir).port) && readLaunchOptions(info.dir).renderer === 'native';
+    if ((s.autoBackupBeforeLaunch || native) && !(await getStatus()).running) {
       try {
         await autoBackupBeforeLaunch({ dir: backupDir(), larpDir: info.dir, larpVersion: info.build?.version ?? null, containers: listSaves(info.dir).containers.length, keep: s.autoBackupKeep });
       } catch (error) {
@@ -623,7 +634,7 @@ function registerIpc(): void {
         viceMenuLast = prepareViceMenu({ larpDir: info.dir, source: process.env.VICE_STATION_VICEMENU_DIR || resourceDir('vicemenu'), enabled: false, pad: s.viceMenuPad, locale: s.language });
       } else menuNote = installViceMenu(info.dir);
     }
-    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost(), gpu: mainGpu(), compat, ownToast: s.achievementOverlay });
+    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost(), gpu: mainGpu(), compat, ownToast: s.achievementOverlay, display: placement?.monitor ?? primaryMonitorSize() });
     if (minimize && !result.ok) restoreAfterGame();
     if (result.ok) openMapForGame(mapDeps);
     if (result.ok && s.achievementOverlay && !compat) achievementOverlay.prepare(gameDisplay);
@@ -724,9 +735,11 @@ function registerIpc(): void {
   );
 
   // ---------- Opções de abertura do launcher do VODKA (launcher-config.json) ----------
-  const LAUNCH_BOOL = new Set(['skipIntro', 'ultimateEdition', 'viceCityPack', 'lazyPipelines', 'perfOverlay', 'hidePipelineBanner', 'autoMinimize', 'ultrawide', 'disableNativeMods', 'allowTearing', 'vsync', 'asyncCompute', 'weatherFix', 'gpuCrashDiagnostics', 'dsTriggers', 'dsHaptics', 'useMfgUnlocker']);
+  const LAUNCH_BOOL = new Set(['skipIntro', 'ultimateEdition', 'viceCityPack', 'lazyPipelines', 'perfOverlay', 'hidePipelineBanner', 'autoMinimize', 'ultrawide', 'disableNativeMods', 'allowTearing', 'vsync', 'asyncCompute', 'weatherFix', 'rainFix', 'resizableBar', 'noLetterbox', 'steadierSound', 'gpuCrashDiagnostics', 'dsTriggers', 'dsHaptics', 'useMfgUnlocker']);
   const LAUNCH_NUM = new Set(['streamBudget', 'cardBudget', 'keptMipsMb', 'mipBias', 'subrenderWorkers', 'dstorageCacheGb']);
-  const LAUNCH_STR = new Set(['console', 'resolution', 'dlssPreset', 'dlssInt8', 'rt', 'prepareMode', 'gameLanguage', 'dsInput', 'dsTriggerStrength', 'dsLightbar', 'mfgUnlocker']);
+  const LAUNCH_STR = new Set(['console', 'resolution', 'dlssPreset', 'dlssInt8', 'rt', 'prepareMode', 'gameLanguage', 'dsInput', 'dsTriggerStrength', 'dsLightbar', 'mfgUnlocker', 'renderer', 'rrPreset', 'customEnv']);
+  // O launcher do Vodka Continued troca pelo padrão o que não conhece: aqui já não entra.
+  const LAUNCH_CHOICES: Record<string, readonly string[]> = { renderer: VC_RENDERERS, dlssPreset: VC_DLSS_PRESETS, rrPreset: VC_RR_PRESETS, dlssInt8: VC_INT8_MODES, rt: ['hardware'], prepareMode: VC_PREPARE_MODES, gameLanguage: VC_GAME_LANGUAGES, dsTriggerStrength: VC_TRIGGER_STRENGTHS, dsLightbar: VC_LIGHTBAR };
   handle('vodka-launch:get', () =>
     result(async () => {
       const ctx = await larpContext();
@@ -739,6 +752,7 @@ function registerIpc(): void {
       const ctx = await larpContext();
       if (!isVodkaPort(larpPaths(ctx.dir).port)) throw new Error(T('Ajustes inválidos.'));
       if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error(T('Ajustes inválidos.'));
+      const { continued } = larpPaths(ctx.dir);
       const launchPatch: Record<string, unknown> = {};
       const pathsPatch: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
@@ -747,9 +761,15 @@ function registerIpc(): void {
           launchPatch[k] = v;
         } else if (LAUNCH_NUM.has(k)) {
           if (v !== null && (typeof v !== 'number' || !Number.isFinite(v))) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: String(v) }));
+          if (continued && v !== null && (k === 'streamBudget' || k === 'cardBudget') && v < VC_MIN_BUDGET_MB) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: String(v) }));
           launchPatch[k] = v;
         } else if (LAUNCH_STR.has(k)) {
-          if (typeof v !== 'string' || v.length > 200) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: String(v) }));
+          if (typeof v !== 'string' || v.length > (k === 'customEnv' ? 2000 : 200)) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: String(v) }));
+          if (continued && LAUNCH_CHOICES[k] && !LAUNCH_CHOICES[k].includes(v)) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: v }));
+          if (k === 'customEnv') {
+            const env = parseCustomEnv(v);
+            if ('error' in env) throw new Error(env.error === 'managed' ? T('{v0} já é controlada por uma opção: mude a opção em vez da variável.', { v0: env.name }) : T('Variável extra inválida: "{v0}". Use LARP_NOME=valor, uma vez cada, separadas por ponto e vírgula.', { v0: env.name }));
+          }
           launchPatch[k] = v;
         } else if (k === 'modsDir' || k === 'shaderReplace') {
           if (typeof v !== 'string' || v.length > 400) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: String(v) }));
@@ -934,7 +954,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
-      await writeControls(ctx.dir, validateControlsPatch(patch, larpPaths(ctx.dir).port));
+      await writeControls(ctx.dir, validateControlsPatch(patch, larpPaths(ctx.dir).port, controlsAreExtended(ctx.dir)));
       return readControls(ctx.dir);
     }),
   );
@@ -1221,7 +1241,7 @@ function registerIpc(): void {
         }
         case 'gpu-high-performance':
           await ensureDedicatedGpu([...larpExes(ctx.dir), s.gameExePath]);
-          return larpPaths(ctx.dir).port === 'lmb' ? T('O Windows vai usar a GPU de alto desempenho para o larp.exe.') : larpPaths(ctx.dir).port === 'bogdy' ? T('O Windows vai usar a GPU de alto desempenho para o victory-amd.exe.') : larpPaths(ctx.dir).port === 'clancy' ? T('O Windows vai usar a GPU de alto desempenho para o clancy.exe.') : larpPaths(ctx.dir).port !== 'larpcity' ? T('O Windows vai usar a GPU de alto desempenho para o vodka.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
+          return larpPaths(ctx.dir).port === 'lmb' ? T('O Windows vai usar a GPU de alto desempenho para o larp.exe.') : larpPaths(ctx.dir).port === 'bogdy' ? T('O Windows vai usar a GPU de alto desempenho para o victory-amd.exe.') : larpPaths(ctx.dir).port === 'clancy' ? T('O Windows vai usar a GPU de alto desempenho para o clancy.exe.') : larpPaths(ctx.dir).port !== 'larpcity' ? T('O Windows vai usar a GPU de alto desempenho para o vodka-continued.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
         case 'nv-profile': {
           const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === 'NVIDIA');
           if (!gpu) throw new Error('Nenhuma placa NVIDIA detectada.');
@@ -1234,7 +1254,7 @@ function registerIpc(): void {
           const zip = await runZipLogs(exe, ctx.dir);
           if (zip) shell.showItemInFolder(zip);
           if (zip) return T('Pacote de logs criado: {v0}', { v0: zip });
-          return path.basename(exe).toLowerCase() === 'vodka.exe'
+          return isVodkaExe(exe)
             ? T('Não foi possível gerar o pacote de logs.')
             : T('O larp.exe zip-logs terminou, mas o pacote não foi encontrado.');
         }
@@ -1264,7 +1284,7 @@ function registerIpc(): void {
         case 'disable-mfg-unlocker':
           await ensureGameClosed();
           await syncLaunchOptions(ctx.dir, { launch: { useMfgUnlocker: false } });
-          return T('MFG Unlocker desligado no launcher-config do VODKA.');
+          return T('MFG Unlocker desligado no launcher-config do Vodka Continued.');
         case 'enable-test-builds':
           updateSettings({ includePrereleases: true });
           return T('Builds de teste ativadas.');

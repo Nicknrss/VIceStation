@@ -6,7 +6,7 @@
  *
  * O launch.ps1 lê game-dir.txt e options.ini a cada inicialização e grava logs\play.log na pasta do LARP.
  *
- * VODKA: sem scripts; o vodka.exe é aberto direto (vodka.ts monta comando e ambiente) e a saída dele vai
+ * Vodka Continued: sem scripts; o vodka-continued.exe é aberto direto (vodka.ts monta comando e ambiente) e a saída dele vai
  * para logs\play.log, como no LARP City, para o Diagnóstico, o FPS e as conquistas lerem do mesmo lugar.
  *
  * Clancy: o bin\clancy.exe é aberto direto, como o Clancy Launcher faz (clancy.ts monta comando e ambiente):
@@ -20,8 +20,11 @@ import { promisify } from 'node:util';
 import { PORT_NAMES, type ExitKind, type GameStatus, type LaunchResult, type Profile } from '../shared/types';
 import { launchScriptFor, PS_WILDCARD } from './controls';
 import fs from 'node:fs';
+import os from 'node:os';
 import { BOGDY_EXE, larpPaths, LMB_LAUNCHER } from './larp';
-import { configureVodkaGameDir, installRuntimes, installXess, missingRuntimes, usesXess, vodkaCommand, vodkaNvProfile } from './vodka';
+import { configureVodkaGameDir, installOptional, installRuntimes, missingRuntimes, vodkaCommand, vodkaNvProfile } from './vodka';
+import { readLaunchOptions } from './vodka-bindings';
+import { nativeRendererBlock } from '../shared/vodka/launch';
 import { clancyCommand, clancyComponents, configureClancyGameDir, installClancyRuntimes } from './clancy';
 import { bogdyCommand, configureBogdyGameDir, NO_HOST, noteBogdyExit, prepareBogdyLaunch, type BogdyHost, type SlabState } from './bogdy';
 import { configureLmbGameDir, prepareLmbLaunch } from './lmb';
@@ -31,7 +34,7 @@ import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File'];
 /** VICE_STATION_TEST_GAME_PROCESSES (só nos testes) limita a lista: rodar a suíte não pode fechar um jogo aberto de verdade. */
-const GAME_PROCESSES = process.env.VICE_STATION_TEST_GAME_PROCESSES?.split(',') ?? ['larp.exe', 'vodka.exe', 'clancy.exe', BOGDY_EXE, 'larp-znver5.exe', LMB_LAUNCHER, 'game_scarlett_master.exe'];
+const GAME_PROCESSES = process.env.VICE_STATION_TEST_GAME_PROCESSES?.split(',') ?? ['larp.exe', 'vodka-continued.exe', 'vodka.exe', 'vodka-native.exe', 'hustler.exe', 'clancy.exe', BOGDY_EXE, 'larp-znver5.exe', LMB_LAUNCHER, 'game_scarlett_master.exe'];
 /** Tempo em que uma falha imediata do launch.ps1 (options.ini inválido, game-dir.txt ausente…) é reportada. */
 const EARLY_FAILURE_MS = 5000;
 
@@ -211,6 +214,7 @@ export async function launch(
     gpu = {},
     compat = false,
     ownToast = false,
+    display = null,
   }: {
     skipIntro?: boolean;
     ownedIds?: string[];
@@ -220,6 +224,8 @@ export async function launch(
     compat?: boolean;
     /** O aviso de conquista do VIceStation vai aparecer (o do LMB, se houver, fica escondido). */
     ownToast?: boolean;
+    /** Tamanho real do monitor em que o jogo vai abrir (resolução automática do Vodka Continued). */
+    display?: { width: number; height: number } | null;
   } = {},
 ): Promise<LaunchResult> {
   const current = await getStatus();
@@ -236,6 +242,7 @@ export async function launch(
   let playLog: fs.WriteStream | null = null;
   let outLog: fs.WriteStream | null = null;
   let slab: SlabState | null = null;
+  let vodkaExe = '';
   if (lmb) {
     const prepared = prepareLmbLaunch(larpDir, { profile, skipIntro, ownedIds, gpu, ownToast: ownToast && !compat });
     if (!prepared.ok) return prepared;
@@ -265,15 +272,16 @@ export async function launch(
     outLog = fs.createWriteStream(path.join(larpPaths(larpDir).logsDir, 'play-out.log'), { flags: 'w' });
     child = spawn(exe, args, { cwd: larpDir, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   } else if (vodka) {
-    const prepared = await prepareVodkaLaunch(larpDir);
+    const prepared = await prepareVodkaLaunch(larpDir, gpu.name ?? null);
     if (!prepared.ok) return prepared;
     scriptNote = prepared.note;
-    const { exe, args, env } = vodkaCommand(larpDir, prepared.gameDir, profile, process.env, skipIntro, ownedIds, gpu, compat);
-    log('info', `Iniciando o jogo pelo VODKA: vodka.exe ${args.join(' ')} em ${larpDir}`);
+    const { exe, args, env } = vodkaCommand(larpDir, prepared.gameDir, profile, process.env, skipIntro, ownedIds, gpu, compat, display);
+    vodkaExe = path.basename(exe);
+    log('info', `Iniciando o jogo pelo ${PORT_NAMES[port]}: ${vodkaExe} ${args.join(' ')} em ${larpDir}`);
     // logs\play.log: o mesmo lugar do LARP City (o launch.ps1 grava lá). Cada abertura recomeça o arquivo.
     fs.mkdirSync(larpPaths(larpDir).logsDir, { recursive: true });
     playLog = fs.createWriteStream(larpPaths(larpDir).playLog, { flags: 'w' });
-    playLog.write(`VIceStation: ${new Date().toISOString()} vodka.exe ${args.join(' ')}\r\n`);
+    playLog.write(`VIceStation: ${new Date().toISOString()} ${vodkaExe} ${args.join(' ')}\r\n`);
     child = spawn(exe, args, { cwd: larpDir, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   } else {
     const launchScript = await launchScriptFor(larpDir);
@@ -289,7 +297,7 @@ export async function launch(
   if (compat) log('info', 'Abertura compatível: sem VIceMenu, aviso de conquistas, janela movida nem variáveis extras do VIceStation.');
   const started = Date.now();
   const output: string[] = [];
-  const tag = lmb ? `[${LMB_LAUNCHER}]` : bogdy ? `[${BOGDY_EXE}]` : clancy ? '[clancy.exe]' : vodka ? '[vodka.exe]' : '[launch.ps1]';
+  const tag = lmb ? `[${LMB_LAUNCHER}]` : bogdy ? `[${BOGDY_EXE}]` : clancy ? '[clancy.exe]' : vodka ? `[${vodkaExe}]` : '[launch.ps1]';
   const direct = vodka || clancy || bogdy || lmb;
   const collect = (prefix: string) => (chunk: Buffer) => {
     // Clancy e VIctory Bogdy: só o stderr vai para o play.log (o stdout fica no play-out.log), como nos launchers deles.
@@ -333,16 +341,16 @@ export async function launch(
 
   const early = await Promise.race([exited, new Promise<'running'>(r => setTimeout(() => r('running'), EARLY_FAILURE_MS))]);
   if (early === 'running') return { ok: true, message: T('Jogo iniciado. A primeira execução de uma versão nova monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.') + (scriptNote ? ` ${scriptNote}` : '') };
-  if (early === 0) return { ok: true, message: lmb ? T('O {port} terminou sem erro.') : bogdy ? T('O VIctory Bogdy terminou sem erro.') : clancy ? T('O Clancy terminou sem erro.') : vodka ? T('O VODKA terminou sem erro.') : T('O launch.ps1 terminou sem erro.') };
+  if (early === 0) return { ok: true, message: lmb ? T('O {port} terminou sem erro.') : bogdy ? T('O VIctory Bogdy terminou sem erro.') : clancy ? T('O Clancy terminou sem erro.') : vodka ? T('O Vodka Continued terminou sem erro.') : T('O launch.ps1 terminou sem erro.') };
   const reason = output.filter(l => !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)).slice(-3).join(' ') || T('código {v0}', { v0: early });
-  return { ok: false, message: bogdy ? T('O VIctory Bogdy não iniciou: {v0}', { v0: reason }) : clancy ? T('O Clancy não iniciou: {v0}', { v0: reason }) : vodka ? T('O VODKA não iniciou: {v0}', { v0: reason }) : T('O {port} não iniciou: {v0}', { v0: reason }) };
+  return { ok: false, message: bogdy ? T('O VIctory Bogdy não iniciou: {v0}', { v0: reason }) : clancy ? T('O Clancy não iniciou: {v0}', { v0: reason }) : vodka ? T('O Vodka Continued não iniciou: {v0}', { v0: reason }) : T('O {port} não iniciou: {v0}', { v0: reason }) };
 }
 
 /**
  * Antes de abrir o VODKA: pasta do jogo registrada, componentes baixados (se faltarem) e o perfil do
  * driver NVIDIA (shader heap). Este último precisa de administrador na primeira vez: o Diagnóstico faz.
  */
-async function prepareVodkaLaunch(dir: string): Promise<{ ok: true; gameDir: string; note: string | null } | { ok: false; message: string }> {
+async function prepareVodkaLaunch(dir: string, gpuName: string | null): Promise<{ ok: true; gameDir: string; note: string | null } | { ok: false; message: string }> {
   const p = larpPaths(dir);
   let gameDir: string | null = null;
   try {
@@ -351,20 +359,26 @@ async function prepareVodkaLaunch(dir: string): Promise<{ ok: true; gameDir: str
     /* sem game-dir.txt */
   }
   if (!gameDir) return { ok: false, message: T('Selecione o executável do jogo em Meu jogo.') };
+  if (p.continued && readLaunchOptions(dir).renderer === 'native') {
+    const block = nativeRendererBlock(gpuName, Number(os.release().split('.')[2]) || null);
+    if (block === 'gpu') return { ok: false, message: T('O renderer nativo do Vodka Continued não roda nas Radeon RX 6000: ele trava ao abrir. Volte o Renderer para Normal em Ajustes do jogo.') };
+    if (block === 'windows') return { ok: false, message: T('O renderer nativo do Vodka Continued precisa do Windows 11 24H2 (build 26100) ou mais novo. Volte o Renderer para Normal em Ajustes do jogo.') };
+    if (!fs.existsSync(p.nativeExe)) return { ok: false, message: T('O renderer nativo (native\\vodka-native.exe) não está na pasta. Reinstale o Vodka Continued pela página Atualizações ou volte o Renderer para Normal.') };
+  }
   if (missingRuntimes(dir).length) {
     try {
       await installRuntimes(dir);
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) };
     }
-  } else if (usesXess(dir)) await installXess(dir);
+  } else await installOptional(dir);
   let note: string | null = null;
-  // O perfil do driver NVIDIA (nvprofile) é só do VODKA: o RDNA roda em AMD e não tem esse comando.
+  // O perfil do driver NVIDIA (nvprofile) não se aplica à AMD.
   if (p.port === 'vodka') {
     const nv = await vodkaNvProfile(dir);
     if (nv === 2) {
-      note = T('O perfil de shaders do driver NVIDIA para o vodka.exe ainda não foi gravado (precisa de administrador): use o Diagnóstico se o jogo travar ou fechar.');
-      log('warn', 'VODKA: vodka.exe nvprofile pede administrador (código 2).');
+      note = T('O perfil de shaders do driver NVIDIA para o vodka-continued.exe ainda não foi gravado (precisa de administrador): use o Diagnóstico se o jogo travar ou fechar.');
+      log('warn', 'Vodka Continued: nvprofile pede administrador (código 2).');
     }
   }
   return { ok: true, gameDir, note };

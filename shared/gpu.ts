@@ -156,8 +156,8 @@ export const canUseLmb = canUseBogdy;
 
 /**
  * O port indicado para a placa, pelo hardware para o qual cada um é feito (não é medição de desempenho):
- * Radeon → VIctory Bogdy (feito e testado nelas; o LARP City, com build AMD, é a alternativa: o repositório do Vodka
- * AMD foi tirado do GitHub por DMCA em dezembro de 2026); RTX → Vodka Nvidia (só para elas; o LARP
+ * Radeon → VIctory Bogdy (feito e testado nelas; o LARP City, com build AMD, é a alternativa, e o Vodka Continued
+ * AMD é experimental); RTX → Vodka Continued Nvidia (feito para elas; o LARP
  * More Better é a alternativa); GTX 16 → Clancy (o único que aceita); Intel Arc → LARP City (o único com build própria).
  */
 export type BestPort = { port: LarpPort; family: 'amd' | 'rtx' | 'gtx16' | 'intel' };

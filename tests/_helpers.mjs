@@ -212,18 +212,19 @@ export function serveGithubWeb(req, res, releases, { feedLimit = 10, noLatest = 
  * Pasta do VODKA como sai do vodka-win64.zip (arquivos na raiz, sem BUILD.txt). O get-runtimes.ps1 falso
  * cria os arquivos que o VIceStation confere, no -Destination, sem baixar nada.
  */
-export function makeFakeVodka(dir, { version = '0.9.9', exeBytes = 3 } = {}) {
+/** Pasta do Vodka Continued; `old`: a do VODKA de antes (vodka.exe), para os testes de migração. */
+export function makeFakeVodka(dir, { version = '1.1.2', exeBytes = 3, old = false } = {}) {
   fs.mkdirSync(path.join(dir, 'shader-replace'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'vodka.exe'), Buffer.alloc(4096, exeBytes));
-  fs.writeFileSync(path.join(dir, 'vodka-launcher.exe'), Buffer.alloc(1024, 5));
+  fs.writeFileSync(path.join(dir, old ? 'vodka.exe' : 'vodka-continued.exe'), Buffer.alloc(4096, exeBytes));
+  fs.writeFileSync(path.join(dir, old ? 'vodka-launcher.exe' : 'vodka-continued-launcher.exe'), Buffer.alloc(1024, 5));
   fs.writeFileSync(path.join(dir, 'shader-replace', '0001.compute.dxil'), Buffer.alloc(64, 7));
   fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), `# Changelog\n\n## ${version} — Test build\n\n- test\n`);
   fs.writeFileSync(
     path.join(dir, 'scripts', 'get-runtimes.ps1'),
     [
-      "param([string]$Destination = (Join-Path $PSScriptRoot '..'), [ValidateSet('D3D12','DLSS','DLSSRR','DLSSINT8','Streamline','MFG','FSR','SDL3','XeSS')][string[]]$Components)",
-      "foreach ($f in $(if (($Components -join '+') -eq 'XeSS') { 'xess\\libxess.dll' } else { 'D3D12\\D3D12Core.dll','dlss\\nvngx_dlss.dll','streamline\\sl.interposer.dll','mfg\\MFGUnlocker.dll','fsr\\amd_fidelityfx_loader_dx12.dll','SDL3.dll' })) {",
+      "param([string]$Destination = (Join-Path $PSScriptRoot '..'), [ValidateSet('D3D12','DLSS','DLSSRR','DLSSLATEWARP','DLSSINT8','Streamline','MFG','FSR','SDL3','XeSS')][string[]]$Components)",
+      "foreach ($f in $(if (($Components -join '+') -eq 'XeSS') { 'xess\\libxess.dll' } elseif (($Components -join '+') -eq 'DLSSRR') { 'dlss\\nvngx_dlssd.dll' } else { 'D3D12\\D3D12Core.dll','dlss\\nvngx_dlss.dll','streamline\\sl.interposer.dll','mfg\\MFGUnlocker.dll','fsr\\amd_fidelityfx_loader_dx12.dll','SDL3.dll' })) {",
       '  $p = Join-Path $Destination $f; New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; Set-Content -LiteralPath $p $Components.Count',
       '}',
       "Write-Host \"fake runtimes: $($Components -join '+')\"",

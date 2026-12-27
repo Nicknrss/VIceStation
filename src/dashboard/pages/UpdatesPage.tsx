@@ -307,7 +307,7 @@ export function UpdatesPage() {
                     </button>
                   )}
                   <button className="button text" onClick={() => void api.openExternal(r.htmlUrl)}>
-                    {(r.port ?? 'larpcity') === 'vodka' || /github\.com/.test(r.htmlUrl) ? t('viewOnGitHub') : t('viewReleasePage')} ↗
+                    {/github\.com/.test(r.htmlUrl) ? t('viewOnGitHub') : t('viewReleasePage')} ↗
                   </button>
                 </div>
                 {picked === r.tag && asset && (

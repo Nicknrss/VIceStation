@@ -7,6 +7,7 @@ import type { Locale } from '../../shared/types';
 import { anySetting, currentKey } from '../../shared/larp/port-settings';
 import { larpDict, LARP_EN } from './larpDicts.ts';
 import { PORT_SETTINGS_DICTS, type PortSettingKey } from './locales/port-settings.ts';
+import { vcChoice, vcSetting } from './locales/vc-settings.ts';
 import type { AdvancedKey, ChoiceKey, SettingGroupId, SettingKey } from './larpTypes.ts';
 
 export const SETTING_GROUPS: { id: SettingGroupId; keys: string[] }[] = [
@@ -49,6 +50,8 @@ const setting = (key: string, locale: Locale): [string, string] | undefined => {
   const now = currentKey(key);
   const own = d?.settings[now as SettingKey] ?? d?.advanced[now as AdvancedKey];
   if (own) return own;
+  const vc = vcSetting(key, locale);
+  if (vc) return vc;
   const port = portDict(locale);
   if (!port) return undefined;
   const button = /^pad_(\w+)$/.exec(key)?.[1];
@@ -69,6 +72,8 @@ export function settingAbout(key: string, locale: Locale): string {
 
 export function choiceLabel(key: string, choice: string, locale: Locale): string {
   if (key === 'language') return LANGUAGE_NAMES[choice] ?? choice;
+  const vc = vcChoice(key, choice, locale);
+  if (vc) return vc;
   const d = larpDict(locale);
   if (d && choice in d.choices) return d.choices[choice as ChoiceKey];
   return BRAND_CHOICES[choice] ?? portDict(locale)?.choices[choice] ?? choice;

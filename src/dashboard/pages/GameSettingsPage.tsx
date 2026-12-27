@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { LOCALES, type BogdyLaunchOptions, type ClancyLaunchOptions, type GameSettingsInfo, type Locale, type VodkaLaunchOptions } from "../../../shared/types";
+import { type BogdyLaunchOptions, type ClancyLaunchOptions, type GameSettingsInfo, type VodkaLaunchOptions } from "../../../shared/types";
 import type { LarpSettingDef } from "../../../shared/larp/catalog";
 import {
   currentKey,
@@ -22,7 +22,9 @@ import {
   settingAbout,
   settingLabel,
 } from "../../i18n/larpSettings";
-import { LANGUAGE_NAMES, type StringKey } from "../../i18n";
+import { type StringKey } from "../../i18n";
+import { remapContext, VC_SETTINGS_DICTS, type PadContext } from "../../i18n/locales/vc-settings";
+import { VC_DLSS_PRESETS, VC_GAME_LANGUAGES, VC_INT8_MODES, VC_LANGUAGE_NAMES, VC_RR_PRESETS } from "../../../shared/vodka/launch";
 import { useApp } from "../../state/AppContext";
 import { useGameStatus } from "../../state/useGame";
 import { RecommendedSetup } from "../../components/RecommendedSetup";
@@ -80,6 +82,7 @@ const TAB_KEYS: Partial<Record<TabId, string[]>> = {
     "title_denoisers",
     "neural_rendering",
     "neural_rendering_scale",
+    "shadow_smoothing",
     "frame_generation",
     "frame_generator",
     "reflex",
@@ -119,8 +122,13 @@ const TAB_KEYS: Partial<Record<TabId, string[]>> = {
     "hud_scale",
     "panel_scale",
     "perf_overlay",
+    "panel_position",
+    "overlay_opacity",
+    "menu_key",
+    "panel_key",
     "prompts",
     "first_person",
+    "first_person_key",
     "first_person_fov",
     "fov_third_on_foot",
     "fov_third_vehicle",
@@ -131,7 +139,8 @@ const TAB_KEYS: Partial<Record<TabId, string[]>> = {
     "discord_presence",
     "skip_intro",
   ],
-  // Só o VIctory Bogdy guarda o controle no settings.ini; nos outros ports a aba não aparece.
+  // O VIctory Bogdy e o Vodka Continued guardam o controle no settings.ini; nos outros ports a aba não aparece.
+  // As opções controller_* (Vodka Continued) entram por prefixo, em grupos (PAD_GROUPS).
   pad: [
     "ds_triggers",
     "ds_strength_left",
@@ -154,6 +163,12 @@ const TABS: { id: TabId; label: StringKey }[] = [
   { id: "advanced", label: "gsTabAdvanced" },
   { id: "files", label: "gsTabFiles" },
 ];
+
+/** Grupos da aba Controles no Vodka Continued: são mais de cem opções, quase todas de troca de botão. */
+type PadGroup = "main" | "touch" | PadContext;
+const PAD_GROUPS: PadGroup[] = ["main", "touch", "foot", "drive", "boat", "fly", "drone"];
+const padGroup = (key: string): PadGroup =>
+  remapContext(key) ?? (/^controller_(touchpad|swipe|edge)/.test(key) ? "touch" : "main");
 
 /** Subdivisão das 81 Opções avançadas pelo nome da chave (a primeira regra que bate vence). */
 type AdvCat =
@@ -240,6 +255,7 @@ export function GameSettingsPage() {
   const [live, setLive] = useState(false);
   const [openTab, setTabState] = useState<TabId>(lastTab);
   const [adv, setAdv] = useState<AdvCat | "all">("all");
+  const [pad, setPad] = useState<PadGroup>("main");
   const [advQuery, setAdvQuery] = useState("");
   const [presetMsg, setPresetMsg] = useState<string | null>(null);
   const setTab = (id: TabId) => {
@@ -342,6 +358,7 @@ export function GameSettingsPage() {
     (s) =>
       !isAdvanced(s) &&
       !inTabs.has(s.key) &&
+      !s.key.startsWith("controller_") &&
       s.key !== "pipeline_cache_dir",
   );
   const defsOf = (id: TabId): LarpSettingDef[] => {
@@ -350,8 +367,10 @@ export function GameSettingsPage() {
     const keys = TAB_KEYS[id];
     if (!keys) return [];
     const defs = keys.map((k) => catalogByKey[k]).filter(Boolean);
+    if (id === "pad") return [...defs, ...catalog.filter((s) => s.key.startsWith("controller_"))];
     return id === "system" ? [...defs, ...extraSystem] : defs;
   };
+  const padGrouped = !!catalogByKey.controller_remap_cross;
   const advancedAll = defsOf("advanced");
 
   // Busca no nome traduzido, no nome original e na chave; "Alterados" mostra o que difere do arquivo.
@@ -657,7 +676,34 @@ export function GameSettingsPage() {
           tab === "pad" ||
           tab === "system") && (
           <article className="settings-card" data-testid={`gs-panel-${tab}`}>
-            <div className="gs-list">{defsOf(tab).map(row)}</div>
+            {tab === "pad" && padGrouped && (
+              <div className="gs-subtabs" role="radiogroup" aria-label={t("controls")}>
+                {PAD_GROUPS.map((g) => {
+                  const defs = defsOf("pad").filter((d) => padGroup(d.key) === g);
+                  const n = defs.filter(isDirty).length;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      role="radio"
+                      aria-checked={pad === g}
+                      className={`gs-chip${pad === g ? " active" : ""}`}
+                      onClick={() => setPad(g)}
+                      data-testid={`gs-pad-${g}`}
+                    >
+                      {g === "main" ? "DualSense" : g === "touch" ? "Touchpad / Edge" : VC_SETTINGS_DICTS[locale].contexts[g]}{" "}
+                      <span className="gs-chip-n">{defs.length}</span>
+                      {n > 0 && <b className="gs-count">{n}</b>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="gs-list">
+              {defsOf(tab)
+                .filter((d) => tab !== "pad" || !padGrouped || padGroup(d.key) === pad)
+                .map(row)}
+            </div>
           </article>
         )}
 
@@ -818,7 +864,7 @@ function LarpOptionsTab() {
       ) : (
         <LarpOptionsCard options={info.options} onSaved={larp.setInfo} />
       )}
-      {vodka && <VodkaLaunchCard />}
+      {vodka && <VodkaLaunchCard nvidia={port === "vodka"} />}
     </>
   );
 }
@@ -1069,7 +1115,7 @@ function BogdyLaunchCard({ bogdy }: { bogdy: boolean }) {
  * tela de configurações dele: o VIceStation lê, mostra e aplica todas na abertura direta —
  * inclusive clima dinâmico (weatherFix), VSync, tearing, DualSense e as edições compradas.
  */
-function VodkaLaunchCard() {
+function VodkaLaunchCard({ nvidia }: { nvidia: boolean }) {
   const { t, settings, update, setSettings, locale } = useApp();
   const [opts, setOpts] = useState<VodkaLaunchOptions | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1142,6 +1188,9 @@ function VodkaLaunchCard() {
 
   if (!opts) return null;
   const disabled = busy;
+  // O que só o Vodka Continued entende não aparece numa pasta do VODKA antigo.
+  const vc = opts.continued;
+  const plain = (list: readonly string[]) => list.map((c) => [c, c === "default" ? t("gsDefault") : c === "auto" ? t("ctlAuto") : c === "off" ? t("ctlOff") : c] as [string, string]);
   const row = (title: string, hint: string, control: ReactNode) => (
     <div className="gs-row">
       <div className="gs-text">
@@ -1151,11 +1200,12 @@ function VodkaLaunchCard() {
       {control}
     </div>
   );
-  const check = (label: StringKey, checked: boolean, onChange: (v: boolean) => void, testId?: string) => (
+  const check = (label: StringKey, checked: boolean, onChange: (v: boolean) => void, testId?: string, hint?: StringKey) => (
     <label className="check-row">
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} data-testid={testId} />
       <span>
         <strong>{t(label)}</strong>
+        {hint && <small>{t(hint)}</small>}
       </span>
     </label>
   );
@@ -1207,6 +1257,7 @@ function VodkaLaunchCard() {
     <article className="settings-card" data-testid="vodka-launch-card">
       <h2>{t("vlTitle")}</h2>
       <p className="muted-note">{t("vlText")}</p>
+      {!vc && <div className="inline-result error" data-testid="vl-old">{t("vlOldText")}</div>}
       {msg && (
         <div className={`inline-result ${msg.ok ? "ok" : "error"}`} data-testid="vl-result">
           {msg.text}
@@ -1234,10 +1285,15 @@ function VodkaLaunchCard() {
 
       <h3>{t("vlSecPerf")}</h3>
       <div className="gs-list">
+        {vc && row(t("vlRenderer"), t("vlRendererHint"), sel(opts.renderer, [["normal", t("vlRendererNormal")], ["native", t("vlRendererNative")]], (v) => void save({ renderer: v }), "vl-renderer"))}
         {check("vlWeather", opts.weatherFix, (v) => void save({ weatherFix: v }), "vl-weather")}
+        {vc && check("vlRainFix", opts.rainFix, (v) => void save({ rainFix: v }), "vl-rain")}
+        {vc && check("vlResizableBar", opts.resizableBar, (v) => void save({ resizableBar: v }), "vl-rebar", "vlResizableBarHint")}
+        {vc && check("vlLetterbox", opts.noLetterbox, (v) => void save({ noLetterbox: v }), "vl-letterbox")}
+        {vc && check("vlSteadySound", opts.steadierSound, (v) => void save({ steadierSound: v }), "vl-sound", "vlSteadySoundHint")}
         {check("vlTearing", opts.allowTearing, (v) => void save({ allowTearing: v }), "vl-tearing")}
         {check("vlAsyncCompute", opts.asyncCompute, (v) => void save({ asyncCompute: v }), "vl-async")}
-        {check("vlPerfOverlay", opts.perfOverlay, (v) => void save({ perfOverlay: v }))}
+        {!vc && check("vlPerfOverlay", opts.perfOverlay, (v) => void save({ perfOverlay: v }))}
         {check("vlHideBanner", opts.hidePipelineBanner, (v) => void save({ hidePipelineBanner: v }))}
         {check("vlLazy", opts.lazyPipelines, (v) => void save({ lazyPipelines: v }))}
         {check("vlUltrawide", opts.ultrawide, (v) => void save({ ultrawide: v }))}
@@ -1251,15 +1307,15 @@ function VodkaLaunchCard() {
 
       <h3>{t("vlSecMods")}</h3>
       <div className="gs-list">
-        {row(t("vlDlssPreset"), "", sel(opts.dlssPreset, [["default", t("gsDefault")], "off", "a", "b", "c", "d", "e", "f", "j", "k", "l", "m", "n", "o"].map((c) => (Array.isArray(c) ? c : [c, c]) as [string, string]), (v) => void save({ dlssPreset: v }), "vl-dlss-preset"))}
-        {row(t("vlDlssInt8"), "", sel(opts.dlssInt8, [["off", t("ctlOff")], ["on", t("ctlOn")]], (v) => void save({ dlssInt8: v })))}
-        {row(t("vlRt"), "", sel(opts.rt, [["hardware", "Hardware"], ["software", "Software"]], (v) => void save({ rt: v })))}
+        {nvidia && row(t("vlDlssPreset"), "", sel(opts.dlssPreset, plain(VC_DLSS_PRESETS), (v) => void save({ dlssPreset: v }), "vl-dlss-preset"))}
+        {vc && nvidia && row(t("vlRrPreset"), "", sel(opts.rrPreset, plain(VC_RR_PRESETS), (v) => void save({ rrPreset: v }), "vl-rr-preset"))}
+        {nvidia && row(t("vlDlssInt8"), "", sel(opts.dlssInt8, plain(VC_INT8_MODES), (v) => void save({ dlssInt8: v }), "vl-int8"))}
         {row(t("vlPrepareMode"), "", sel(opts.prepareMode, [["full", "Full"], ["balanced", "Balanced"], ["fast", "Fast"]], (v) => void save({ prepareMode: v })))}
         {check("vlDisableMods", opts.disableNativeMods, (v) => void save({ disableNativeMods: v }))}
         {row(t("vlModsDir"), "", pathField("modsDir", opts.modsDir))}
         {row(t("vlShaderReplace"), "", pathField("shaderReplace", opts.shaderReplace))}
-        {check("vlMfgUnlocker", opts.useMfgUnlocker, (v) => void save({ useMfgUnlocker: v }))}
-        {row(t("vlMfgPath"), "", pathField("mfgUnlocker", opts.mfgUnlocker))}
+        {nvidia && check("vlMfgUnlocker", opts.useMfgUnlocker, (v) => void save({ useMfgUnlocker: v }))}
+        {nvidia && row(t("vlMfgPath"), "", pathField("mfgUnlocker", opts.mfgUnlocker))}
       </div>
 
       <h3>{t("vlSecPad")}</h3>
@@ -1273,8 +1329,19 @@ function VodkaLaunchCard() {
 
       <h3>{t("vlSecAdvanced")}</h3>
       <div className="gs-list">
-        {row(t("vlLanguage"), "", sel(opts.gameLanguage, [["auto", t("ctlAuto")], ...LOCALES.map((l) => [l, LANGUAGE_NAMES[l as Locale]] as [string, string])], (v) => void save({ gameLanguage: v }), "vl-language"))}
+        {row(t("vlLanguage"), "", sel(opts.gameLanguage, VC_GAME_LANGUAGES.map((l) => [l, l === "auto" ? t("ctlAuto") : VC_LANGUAGE_NAMES[l]] as [string, string]), (v) => void save({ gameLanguage: v }), "vl-language"))}
         {check("vlAutoMinimize", opts.autoMinimize, (v) => void save({ autoMinimize: v }))}
+        {vc && row(t("vlCustomEnv"), t("vlCustomEnvHint"), (
+          <input
+            key={opts.customEnv}
+            className="text-input"
+            type="text"
+            defaultValue={opts.customEnv}
+            disabled={disabled}
+            onBlur={(e) => { if (e.target.value.trim() !== opts.customEnv) void save({ customEnv: e.target.value.trim() }); }}
+            data-testid="vl-custom-env"
+          />
+        ))}
       </div>
     </article>
   );

@@ -98,6 +98,9 @@ export function keyFromMouse(button: number): string | null {
 const MOUSE_NAMES: Record<string, KeyName> = { MOUSE1: 'left', LMB: 'left', MOUSE2: 'right', RMB: 'right', MOUSE3: 'middle', MMB: 'middle', MOUSE4: 'mouse4', MOUSE5: 'mouse5', SPACE: 'space' };
 const SYMBOLS: Record<string, string> = { ESC: 'Esc', UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
 
+/** Códigos de tecla que o Vodka Continued grava para a pontuação e o teclado numérico (layout americano). */
+const CODE_SYMBOLS: Record<string, string> = { '0XBA': ';', '0XBB': '=', '0XBC': ',', '0XBD': '-', '0XBE': '.', '0XBF': '/', '0XC0': '`', '0XDB': '[', '0XDC': '\\', '0XDD': ']', '0XDE': "'", '0X6A': 'Num *', '0X6B': 'Num +', '0X6D': 'Num -', '0X6E': 'Num .', '0X6F': 'Num /' };
+
 export function prettyKeys(value: string, locale: Locale): string {
   const names = (larpDict(locale) ?? LARP_EN).keys;
   return value
@@ -109,6 +112,7 @@ export function prettyKeys(value: string, locale: Locale): string {
       if (u === 'NONE' || u === 'UNBOUND') return names.none;
       if (MOUSE_NAMES[u]) return names[MOUSE_NAMES[u]];
       if (SYMBOLS[u]) return SYMBOLS[u];
+      if (CODE_SYMBOLS[u]) return CODE_SYMBOLS[u];
       return u.length === 1 ? u : u.charAt(0) + u.slice(1).toLowerCase();
     })
     .join(' / ');

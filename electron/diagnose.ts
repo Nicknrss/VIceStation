@@ -25,9 +25,9 @@ import { applied, rtLevel, rtTurnsOff, safePatch } from '../shared/raytracing';
 import { readBogdyLaunch } from './bogdy';
 import { readLmbLaunch } from './lmb';
 import { readClancyLaunch } from './clancy';
-import { parseSettings, settingsFile } from './game-settings';
-import { readLaunchOptions } from './vodka-bindings';
-import { BOGDY_EXE, larpPaths, parseOptions } from './larp';
+import { parseSettings, readGameSettings, settingsFile } from './game-settings';
+import { continuedBindingFile, readLaunchOptions } from './vodka-bindings';
+import { BOGDY_EXE, larpPaths, OLD_VODKA_EXE, parseOptions, VODKA_EXE } from './larp';
 import { titleDir } from './saves';
 
 import { mainLocale, T } from './i18n';
@@ -126,7 +126,7 @@ export interface DiagnoseContext {
   viceMenu?: boolean;
 }
 
-const isVodkaExe = (exe: string) => path.basename(exe).toLowerCase() === 'vodka.exe';
+export const isVodkaExe = (exe: string) => [VODKA_EXE, OLD_VODKA_EXE].includes(path.basename(exe).toLowerCase());
 const isBogdyExe = (exe: string) => path.basename(exe).toLowerCase() === BOGDY_EXE;
 /** Ports cujo "nvprofile" grava sempre 2 GB e responde só pelo código de saída. */
 const fixedHeapExe = (exe: string) => isVodkaExe(exe) || isBogdyExe(exe);
@@ -146,13 +146,14 @@ function budgetOf(larpDir: string, options: Record<string, string>): string | un
 const wantsBigHeap = (port: LarpPort | undefined) => port === 'vodka' || port === 'bogdy' || port === 'lmb';
 
 /** Ação de corrigir o shader heap, com o comando certo para cada port. */
-function nvProfileAction(port: LarpPort | undefined, mb: number, done: boolean): DiagnosisAction {
+function nvProfileAction(port: LarpPort | undefined, mb: number, done: boolean, exeName: string = VODKA_EXE): DiagnosisAction {
   if (port === 'vodka') {
     return {
       id: 'nv-profile',
       label: `Corrigir: shader heap ${VODKA_HEAP_MB} MiB`,
-      description: T('Abre o PowerShell como administrador e roda vodka.exe nvprofile (o Windows pede confirmação).'),
-      confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nvodka.exe nvprofile\n\nIsso grava o shader heap de 2 GB no perfil do driver NVIDIA para o vodka.exe. Continuar?'),
+      // Numa instalação do VODKA antigo o texto mostra o comando que vai rodar de verdade.
+      description: T('Abre o PowerShell como administrador e roda vodka-continued.exe nvprofile (o Windows pede confirmação).').replaceAll(VODKA_EXE, exeName),
+      confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nvodka-continued.exe nvprofile\n\nIsso grava o shader heap de 2 GB no perfil do driver NVIDIA para o vodka-continued.exe. Continuar?').replaceAll(VODKA_EXE, exeName),
       done,
     };
   }
@@ -372,7 +373,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     const steps: string[] = [];
     if (ctx.gpuVendor === 'NVIDIA' || ctx.buildVendor === 'NVIDIA') {
       const mb = wantsBigHeap(ctx.port) ? VODKA_HEAP_MB : recommendedHeapMb(ctx.vramGB);
-      if (ctx.port === 'vodka') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "vodka.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
+      if (ctx.port === 'vodka') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "vodka-continued.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
       else if (ctx.port === 'bogdy') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "victory-amd.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
       else steps.push(T('NVIDIA: aumente o shader heap do driver para {v0} MiB com "larp.exe nv-profile --mb {v1}" ({v2}). O VIceStation faz isso num PowerShell de administrador.', { v0: mb, v1: mb, v2: mb === 1024 ? T('placas de até 10 GB') : T('placas acima de 10 GB') }));
       actions.push(nvProfileAction(ctx.port, mb, ctx.nvHeapMb === mb));
@@ -553,7 +554,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
         {
           id: 'disable-mfg-unlocker',
           label: T('Desligar o MFG Unlocker'),
-          description: T('Grava useMfgUnlocker = false no launcher-config do VODKA (o menu de configurações dele).'),
+          description: T('Grava useMfgUnlocker = false no launcher-config do Vodka Continued (o menu de configurações dele).'),
         },
         zipLogs,
         { id: 'open-logs', label: T('Abrir a pasta de logs do {port}'), description: T('play.log e pacotes gerados.') },
@@ -781,7 +782,7 @@ const OVERLAY_APPS: [string, string][] = [
   ['msiafterburner.exe', 'MSI Afterburner'],
 ];
 
-const LEGIT_SHADER_RE = /^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface)$/i;
+const LEGIT_SHADER_RE = /^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface|cbvs|srvs|tsrvs|tuavs)$/i;
 
 /** Auditoria da pasta shader-replace de um port VODKA: arquivos de outros pacotes (Victory etc.). */
 export function auditForeignShaders(dir: string): { exists: boolean; marker: boolean; foreign: string[]; legit: number; sourceTree: boolean } {
@@ -910,7 +911,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     const port: LarpPort = isVodkaExe(exe) ? 'vodka' : isClancyExe(exe) ? 'clancy' : isBogdyExe(exe) ? 'bogdy' : larpPaths(ctx.larpDir).port;
     const want = wantsBigHeap(port) ? VODKA_HEAP_MB : recommendedHeapMb(nvidia.vramGB);
     const st = await nvHeapStatus(exe);
-    const action = nvProfileAction(port, want, st.mb === want);
+    const action = nvProfileAction(port, want, st.mb === want, port === 'vodka' ? path.basename(exe) : undefined);
     checks.push({
       id: 'nv-heap',
       status: !st.available ? 'info' : st.mb === want ? 'ok' : st.mb === null ? 'problem' : 'warn',
@@ -1044,13 +1045,17 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     const m = /(\d+)\.(\d+)/.exec(nvidia.driver ?? '');
     if (m && Number(m[1]) >= 400) {
       const cur = `${Number(m[1])}.${Number(m[2])}`;
+      // Dados do Vodka Continued 1.1.2: com a geração de quadros DLSS, o jogo fecha dentro do driver 621 muito mais que no 617.
+      const crashy = Number(m[1]) >= 621 && port === 'vodka' && larpPaths(ctx.larpDir).continued && usesDlssFrames(ctx.larpDir);
       const outdated = Number(m[1]) * 1000 + Number(m[2]) < 572 * 1000 + 16;
       checks.push({
         id: 'driver',
-        status: outdated ? 'warn' : 'ok',
+        status: outdated || crashy ? 'warn' : 'ok',
         title: T('Driver NVIDIA ({v0})', { v0: cur }),
         detail: outdated
           ? T('Mais antigo que 572.16: atualize para o DLSS 4 / geração de quadros e menos resets do driver.')
+          : crashy
+          ? T('Os drivers 621 ou mais novos fecham o jogo bem mais vezes no Vodka Continued com a geração de quadros DLSS ligada. Se acontecer com você, desligue a geração de quadros ou instale o driver 617.42.')
           : T('Versão {v0}, dentro do recomendado (572.16 ou mais novo).', { v0: cur }),
         actions: outdated ? [{ id: 'open-driver-page', label: T('Baixar o driver mais novo'), description: T('Abre a página de drivers da NVIDIA.') }] : [],
       });
@@ -1107,7 +1112,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
         id: 'foreign-shaders',
         status: 'problem',
         title: T('Substituições de shaders'),
-        detail: T('A pasta shader-replace não está ao lado do vodka.exe. Extraia o vodka-win64.zip inteiro numa pasta só.'),
+        detail: T('A pasta shader-replace não está ao lado do vodka-continued.exe. Extraia o vodka-continued-win64.zip inteiro numa pasta só.'),
         actions: [],
       });
     } else if (audit.foreign.length) {
@@ -1117,15 +1122,15 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
         title: T('Substituições de shaders'),
         detail: audit.marker
           ? T('Encontrados {v0} arquivo(s) de outro pacote de shaders (Victory/ReVictory, pelo marcador .shader-pack-version): misturar pacotes causa pipelines faltando e mundo 3D preto.', { v0: audit.foreign.length })
-          : T('Encontrados {v0} arquivo(s) .dxil que não são do pacote do VODKA: misturar pacotes de outros forks causa pipelines faltando e mundo 3D preto.', { v0: audit.foreign.length }),
-        actions: [{ id: 'remove-foreign-shaders', label: T('Remover os arquivos estrangeiros'), description: T('Apaga só os arquivos que não são do pacote do VODKA na pasta shader-replace.') }],
+          : T('Encontrados {v0} arquivo(s) .dxil que não são do pacote do Vodka Continued: misturar pacotes de outros forks causa pipelines faltando e mundo 3D preto.', { v0: audit.foreign.length }),
+        actions: [{ id: 'remove-foreign-shaders', label: T('Remover os arquivos estrangeiros'), description: T('Apaga só os arquivos que não são do pacote do Vodka Continued na pasta shader-replace.') }],
       });
     } else if (audit.legit === 0 && !audit.sourceTree) {
       checks.push({
         id: 'foreign-shaders',
         status: 'problem',
         title: T('Substituições de shaders'),
-        detail: T('A pasta shader-replace não tem nenhum arquivo de shader do VODKA. Extraia shader-replace do vodka-win64.zip de novo.'),
+        detail: T('A pasta shader-replace não tem nenhum arquivo de shader do Vodka Continued. Extraia shader-replace do vodka-continued-win64.zip de novo.'),
         actions: [],
       });
     }
@@ -1138,7 +1143,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
       id: 'remappers',
       status: 'warn',
       title: T('Remapeadores de controle'),
-      detail: T('{v0} rodando: pode trocar gatilhos/botões ou enviar cada botão duas vezes. Feche-o ao jogar (o VODKA lê os controles Xbox, PlayStation e a maioria dos outros direto).', { v0: remappers.join(', ') }),
+      detail: T('{v0} rodando: pode trocar gatilhos/botões ou enviar cada botão duas vezes. Feche-o ao jogar (o Vodka Continued lê os controles Xbox, PlayStation e a maioria dos outros direto).', { v0: remappers.join(', ') }),
       actions: [],
     });
   }
@@ -1181,8 +1186,14 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
   return checks;
 }
 
+/** Geração de quadros do DLSS ligada nos ajustes do jogo. */
+function usesDlssFrames(dir: string): boolean {
+  const v = readGameSettings(dir, null).values;
+  return ['2x', '3x', '4x'].includes(v.frame_generation) && ['dlss', 'default'].includes(v.frame_generator || 'default');
+}
+
 export async function runZipLogs(larpExe: string, larpDir: string): Promise<string | null> {
-  // VODKA não tem zip-logs próprio: o VIceStation monta o pacote (logs + configurações) com o tar.exe.
+  // O Vodka Continued não tem zip-logs próprio: o VIceStation monta o pacote (logs + configurações) com o tar.exe.
   if (isVodkaExe(larpExe)) {
     const p = larpPaths(larpDir);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -1201,7 +1212,7 @@ export async function runZipLogs(larpExe: string, larpDir: string): Promise<stri
     ];
     try {
       const gameDir = fs.readFileSync(p.gameDirTxt, 'utf8').replace(/^﻿/, '').split(/\r?\n/)[0].trim();
-      if (gameDir) candidates.push(path.join(gameDir, 'bindings.ini'));
+      if (gameDir) candidates.push(p.continued ? continuedBindingFile(larpDir, gameDir) : path.join(gameDir, 'bindings.ini'));
     } catch {
       /* sem pasta do jogo registrada */
     }

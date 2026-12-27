@@ -5,7 +5,7 @@
  * porque o LARP só reconhece o perfil com saves e storage juntos. Ao lado fica um .json com os dados
  * do backup (data, motivo, port, versão do port, SHA-256 do zip).
  *
- * Cada port tem a sua subpasta na pasta de backups ("LARP City", "Vodka Nvidia", "Vodka AMD", "Clancy") e o nome
+ * Cada port tem a sua subpasta na pasta de backups ("LARP City", "Vodka Continued AMD", "Clancy"...; as dos nomes antigos, "Vodka Nvidia" e "Vodka AMD", continuam lidas) e o nome
  * do backup traz o port e a versão: VIceStation-saves-Clancy-v1.9.0-20261214-101500-manual.zip. Os backups de antes
  * da 3.1.0 (na raiz, sem port e versão no nome) continuam listados e restauráveis.
  *
@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { PORT_NAMES, PORTS, type BackupEntry, type BackupReason, type BackupsInfo, type LarpPort } from '../shared/types';
+import { PORT_NAMES, PORT_OLD_NAMES, PORTS, type BackupEntry, type BackupReason, type BackupsInfo, type LarpPort } from '../shared/types';
 import { freeBytes } from './larp-install';
 import { larpPaths } from './larp';
 import { log } from './logger';
@@ -93,9 +93,12 @@ function readFolder(folder: string): Located[] {
   return out;
 }
 
+/** Todas as pastas em que pode haver backup: a raiz, a de cada port e as dos nomes antigos. */
+const backupFolders = (dir: string) => [dir, ...PORTS.map(p => portBackupDir(dir, p)), ...Object.values(PORT_OLD_NAMES).map(name => path.join(dir, name))];
+
 /** Backups da raiz (antes da 3.1.0) e das subpastas de cada port, do mais novo para o mais antigo. */
 function readSidecars(dir: string): Located[] {
-  return [dir, ...PORTS.map(p => portBackupDir(dir, p))].flatMap(readFolder).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return backupFolders(dir).flatMap(readFolder).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 function toEntry(s: Located): BackupEntry {
@@ -215,7 +218,7 @@ async function removeFiles(dir: string, id: string): Promise<void> {
 
 /** Pasta onde está o backup `id` (raiz ou subpasta de um port). */
 function folderOf(dir: string, id: string): string | null {
-  for (const folder of [dir, ...PORTS.map(p => portBackupDir(dir, p))]) {
+  for (const folder of backupFolders(dir)) {
     if (fs.existsSync(path.join(folder, `${id}.json`)) || fs.existsSync(path.join(folder, `${id}.zip`))) return folder;
   }
   return null;

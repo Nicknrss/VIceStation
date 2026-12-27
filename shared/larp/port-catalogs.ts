@@ -14,7 +14,7 @@ export interface PortCatalog {
 
 export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', PortCatalog> = {
  "vodka": {
-  "version": "0.9.1",
+  "version": "1.1.2",
   "currentNames": false,
   "items": [
    {
@@ -209,6 +209,7 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "about": "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock.",
     "choices": [
      "20",
+     "25",
      "30",
      "40",
      "60",
@@ -473,7 +474,7 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
    {
     "key": "frame_generator",
     "label": "Frame generator",
-    "about": "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in xess\\ beside vodka.exe; takes effect on restart).",
+    "about": "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in xess\\ beside vodka-continued.exe; takes effect on restart).",
     "choices": [
      "dlss",
      "fsr",
@@ -486,6 +487,20 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "section": "picture"
    },
    "reflex",
+   {
+    "key": "anti_lag",
+    "label": "AMD Anti-Lag 2",
+    "about": "The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. AMD cards. Off by itself while frame generation runs.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_ANTI_LAG",
+    "section": "picture"
+   },
    {
     "key": "frame_warp",
     "label": "Reflex 2 Frame Warp",
@@ -551,6 +566,21 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "section": "picture"
    },
    {
+    "key": "shadow_smoothing",
+    "label": "Smooth lamp shadows",
+    "about": "Softens the grainy edges of ray-traced lamp shadows. Only with Ray-traced local shadows (rt_local_shadows) on Medium or higher. Costs some GPU time.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the filter's program is chosen once, at start"
+    },
+    "env": "LARP_SHADOW_SMOOTHING",
+    "section": "picture"
+   },
+   {
     "key": "full_reflections",
     "label": "Full-detail reflections",
     "about": "Traces ray-traced reflections at full detail at every quality level, as the title's Ultra does. Costs GPU time.",
@@ -580,7 +610,21 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "env": "LARP_DEPTH_OF_FIELD",
     "section": "picture"
    },
-   "first_person",
+   {
+    "key": "first_person",
+    "label": "First-person view",
+    "about": "Switches to the character's view: everywhere, or only in vehicles. Game build 1.0.2.1 only.",
+    "choices": [
+     "off",
+     "on",
+     "vehicles"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_FIRST_PERSON",
+    "section": "picture"
+   },
    {
     "key": "first_person_fov",
     "label": "First-person FOV",
@@ -919,6 +963,49 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
      "kind": "now"
     },
     "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "panel_position",
+    "label": "Performance overlay position",
+    "about": "Choose where on the screen to show the performance overlay.",
+    "choices": [
+     "top-left",
+     "top-right",
+     "bottom-left",
+     "bottom-right",
+     "top-center",
+     "bottom-center"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_PANEL_POSITION",
+    "section": "picture"
+   },
+   {
+    "key": "overlay_opacity",
+    "label": "Overlay opacity",
+    "about": "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.",
+    "choices": [
+     "40%",
+     "45%",
+     "50%",
+     "55%",
+     "60%",
+     "65%",
+     "70%",
+     "75%",
+     "80%",
+     "85%",
+     "90%",
+     "95%",
+     "100%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_OVERLAY_OPACITY",
     "section": "picture"
    },
    {
@@ -1474,11 +1561,3172 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     },
     "env": null,
     "section": "untested"
+   },
+   {
+    "key": "controller_light_bar",
+    "label": "Light bar effect",
+    "about": "Police lights on the light bar. Turn this off to keep your Light bar color on all the time. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_light_bar_color",
+    "label": "Light bar color",
+    "about": "Not on PS5. The light bar's color while the police are not chasing you. Also works with a PS4 controller.",
+    "choices": [
+     "blue",
+     "red",
+     "amber",
+     "magenta",
+     "green",
+     "purple",
+     "white"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_light_bar_jason",
+    "label": "Jason's light bar color",
+    "about": "Not on PS5. Instead of Light bar color while you play Jason. Police lights still win. Also works with a PS4 controller.",
+    "choices": [
+     "blue",
+     "red",
+     "amber",
+     "magenta",
+     "green",
+     "purple",
+     "white"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_light_bar_lucia",
+    "label": "Lucia's light bar color",
+    "about": "Not on PS5. Instead of Light bar color while you play Lucia. Police lights still win. Also works with a PS4 controller.",
+    "choices": [
+     "blue",
+     "red",
+     "amber",
+     "magenta",
+     "green",
+     "purple",
+     "white"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_wanted_stars",
+    "label": "Wanted stars on player lights",
+    "about": "DualSense only, not on PS5. Player lights show wanted stars like PS5 player numbers. All off with none, all five blink at six.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_speaker",
+    "label": "Controller speaker",
+    "about": "DualSense: phone, calls, GPS and police radio on its speaker, or on your normal output too. Off with headphones in the controller.",
+    "choices": [
+     "off",
+     "on",
+     "both"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_speaker_volume",
+    "label": "Controller speaker volume",
+    "about": "DualSense: how loud its speaker is, 1 to 10. Needs Controller speaker on.",
+    "choices": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_mute_button",
+    "label": "Mute button",
+    "about": "DualSense: a press moves its speaker's sounds to the normal output, or back. Lit while muted.",
+    "choices": [
+     "off",
+     "controller speaker"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_speaker_phone",
+    "label": "Controller phone and GPS",
+    "about": "DualSense: phone, calls and GPS play on the controller. Needs Controller speaker on.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_cop_scanner",
+    "label": "Controller cop scanner",
+    "about": "DualSense: the cop scanner plays on the controller. Needs Controller speaker on.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_connection",
+    "label": "Controller connection",
+    "about": "Auto: cable if it's in, else Bluetooth. Bluetooth: always wireless. USB: no haptics or sound without cable. Also works with a PS4 controller.",
+    "choices": [
+     "auto",
+     "bluetooth",
+     "usb"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_vibration_strength",
+    "label": "Vibration strength",
+    "about": "DualSense, on top of the game's own vibration setting: off there is off here. A low Windows volume for the controller makes it weaker.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_haptics_boost",
+    "label": "Haptics boost",
+    "about": "DualSense, USB and Bluetooth. Makes vibration stronger than on PS5, up to about Xbox strength at Max.",
+    "choices": [
+     "off",
+     "low",
+     "medium",
+     "high",
+     "max"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_strength",
+    "label": "Trigger strength",
+    "about": "DualSense: how strong the adaptive triggers are. 10 is as on PS5. Above 10: stronger than PS5, uses more battery.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_aim",
+    "label": "Aim trigger",
+    "about": "Not on PS5. L2 on foot and as a passenger. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_shoot",
+    "label": "Shoot trigger",
+    "about": "Not on PS5. R2 on foot and as a passenger. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_brake",
+    "label": "Brake trigger",
+    "about": "Not on PS5. L2 in the driver's seat of any vehicle. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_gas",
+    "label": "Gas trigger",
+    "about": "Not on PS5. R2 in the driver's seat of any vehicle. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_stiffness",
+    "label": "Always on stiffness",
+    "about": "Not on PS5, uses more battery. Steady resistance on both triggers, 10 is full. Adds to light game effects. Off in menus, the map and F10.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_touchpad",
+    "label": "Touchpad",
+    "about": "Not on PS5. One finger moves around the map, two zoom it. Swipes are D-pad presses outside the map. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "map",
+     "swipes",
+     "map and swipes"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_touchpad_sensitivity",
+    "label": "Touchpad sensitivity",
+    "about": "How fast the touchpad moves and zooms the map, 1 to 10. Higher also takes shorter swipes. Also works with a PS4 controller.",
+    "choices": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_touchpad_invert",
+    "label": "Invert touchpad map",
+    "about": "Off: you move across the map the way your finger goes. On: your finger pulls the map along. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_up",
+    "label": "Swipe up",
+    "about": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_down",
+    "label": "Swipe down",
+    "about": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_left",
+    "label": "Swipe left",
+    "about": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_right",
+    "label": "Swipe right",
+    "about": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_up_hold",
+    "label": "Swipe up and hold",
+    "about": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_down_hold",
+    "label": "Swipe down and hold",
+    "about": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_left_hold",
+    "label": "Swipe left and hold",
+    "about": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_right_hold",
+    "label": "Swipe right and hold",
+    "about": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_cross",
+    "label": "Cross / A",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_circle",
+    "label": "Circle / B",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_square",
+    "label": "Square / X",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_triangle",
+    "label": "Triangle / Y",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_l1",
+    "label": "L1 / LB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_r1",
+    "label": "R1 / RB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_l2",
+    "label": "L2 / LT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_r2",
+    "label": "R2 / RT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_l3",
+    "label": "L3 / LS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_r3",
+    "label": "R3 / RS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_up",
+    "label": "D-pad up",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_down",
+    "label": "D-pad down",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_left",
+    "label": "D-pad left",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_right",
+    "label": "D-pad right",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_options",
+    "label": "Options / Menu",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_touchpad_click",
+    "label": "Create / Touchpad click / View",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_cross",
+    "label": "Cross / A",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_circle",
+    "label": "Circle / B",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_square",
+    "label": "Square / X",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_triangle",
+    "label": "Triangle / Y",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_l1",
+    "label": "L1 / LB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_r1",
+    "label": "R1 / RB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_l2",
+    "label": "L2 / LT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_r2",
+    "label": "R2 / RT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_l3",
+    "label": "L3 / LS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_r3",
+    "label": "R3 / RS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_up",
+    "label": "D-pad up",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_down",
+    "label": "D-pad down",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_left",
+    "label": "D-pad left",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_right",
+    "label": "D-pad right",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_options",
+    "label": "Options / Menu",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_touchpad_click",
+    "label": "Create / Touchpad click / View",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_cross",
+    "label": "Cross / A",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_circle",
+    "label": "Circle / B",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_square",
+    "label": "Square / X",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_triangle",
+    "label": "Triangle / Y",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_l1",
+    "label": "L1 / LB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_r1",
+    "label": "R1 / RB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_l2",
+    "label": "L2 / LT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_r2",
+    "label": "R2 / RT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_l3",
+    "label": "L3 / LS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_r3",
+    "label": "R3 / RS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_up",
+    "label": "D-pad up",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_down",
+    "label": "D-pad down",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_left",
+    "label": "D-pad left",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_right",
+    "label": "D-pad right",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_options",
+    "label": "Options / Menu",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_touchpad_click",
+    "label": "Create / Touchpad click / View",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_cross",
+    "label": "Cross / A",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_circle",
+    "label": "Circle / B",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_square",
+    "label": "Square / X",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_triangle",
+    "label": "Triangle / Y",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_l1",
+    "label": "L1 / LB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_r1",
+    "label": "R1 / RB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_l2",
+    "label": "L2 / LT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_r2",
+    "label": "R2 / RT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_l3",
+    "label": "L3 / LS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_r3",
+    "label": "R3 / RS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_up",
+    "label": "D-pad up",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_down",
+    "label": "D-pad down",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_left",
+    "label": "D-pad left",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_right",
+    "label": "D-pad right",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_options",
+    "label": "Options / Menu",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_touchpad_click",
+    "label": "Create / Touchpad click / View",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_cross",
+    "label": "Cross / A",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_circle",
+    "label": "Circle / B",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_square",
+    "label": "Square / X",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_triangle",
+    "label": "Triangle / Y",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_l1",
+    "label": "L1 / LB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_r1",
+    "label": "R1 / RB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_l2",
+    "label": "L2 / LT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_r2",
+    "label": "R2 / RT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_l3",
+    "label": "L3 / LS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_r3",
+    "label": "R3 / RS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_up",
+    "label": "D-pad up",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_down",
+    "label": "D-pad down",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_left",
+    "label": "D-pad left",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_right",
+    "label": "D-pad right",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_options",
+    "label": "Options / Menu",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_touchpad_click",
+    "label": "Create / Touchpad click / View",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_edge_left_paddle",
+    "label": "Left paddle",
+    "about": "DualSense Edge only, untested: the button its left paddle also presses.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_edge_right_paddle",
+    "label": "Right paddle",
+    "about": "DualSense Edge only, untested: the button its right paddle also presses.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_edge_left_fn",
+    "label": "Left Fn",
+    "about": "DualSense Edge only, untested: the button its left Fn button also presses.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_edge_right_fn",
+    "label": "Right Fn",
+    "about": "DualSense Edge only, untested: the button its right Fn button also presses.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
    }
   ]
  },
  "vodka-rdna": {
-  "version": "0.9.1",
+  "version": "1.1.2",
   "currentNames": false,
   "items": [
    {
@@ -1673,6 +4921,7 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "about": "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock.",
     "choices": [
      "20",
+     "25",
      "30",
      "40",
      "60",
@@ -1937,7 +5186,7 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
    {
     "key": "frame_generator",
     "label": "Frame generator",
-    "about": "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in xess\\ beside vodka.exe; takes effect on restart).",
+    "about": "What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in xess\\ beside vodka-continued.exe; takes effect on restart).",
     "choices": [
      "dlss",
      "fsr",
@@ -1950,6 +5199,20 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "section": "picture"
    },
    "reflex",
+   {
+    "key": "anti_lag",
+    "label": "AMD Anti-Lag 2",
+    "about": "The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. AMD cards. Off by itself while frame generation runs.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_ANTI_LAG",
+    "section": "picture"
+   },
    {
     "key": "frame_warp",
     "label": "Reflex 2 Frame Warp",
@@ -2015,6 +5278,21 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "section": "picture"
    },
    {
+    "key": "shadow_smoothing",
+    "label": "Smooth lamp shadows",
+    "about": "Softens the grainy edges of ray-traced lamp shadows. Only with Ray-traced local shadows (rt_local_shadows) on Medium or higher. Costs some GPU time.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "start",
+     "why": "the filter's program is chosen once, at start"
+    },
+    "env": "LARP_SHADOW_SMOOTHING",
+    "section": "picture"
+   },
+   {
     "key": "full_reflections",
     "label": "Full-detail reflections",
     "about": "Traces ray-traced reflections at full detail at every quality level, as the title's Ultra does. Costs GPU time.",
@@ -2044,7 +5322,21 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     "env": "LARP_DEPTH_OF_FIELD",
     "section": "picture"
    },
-   "first_person",
+   {
+    "key": "first_person",
+    "label": "First-person view",
+    "about": "Switches to the character's view: everywhere, or only in vehicles. Game build 1.0.2.1 only.",
+    "choices": [
+     "off",
+     "on",
+     "vehicles"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_FIRST_PERSON",
+    "section": "picture"
+   },
    {
     "key": "first_person_fov",
     "label": "First-person FOV",
@@ -2383,6 +5675,49 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
      "kind": "now"
     },
     "env": null,
+    "section": "picture"
+   },
+   {
+    "key": "panel_position",
+    "label": "Performance overlay position",
+    "about": "Choose where on the screen to show the performance overlay.",
+    "choices": [
+     "top-left",
+     "top-right",
+     "bottom-left",
+     "bottom-right",
+     "top-center",
+     "bottom-center"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_PANEL_POSITION",
+    "section": "picture"
+   },
+   {
+    "key": "overlay_opacity",
+    "label": "Overlay opacity",
+    "about": "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.",
+    "choices": [
+     "40%",
+     "45%",
+     "50%",
+     "55%",
+     "60%",
+     "65%",
+     "70%",
+     "75%",
+     "80%",
+     "85%",
+     "90%",
+     "95%",
+     "100%"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": "LARP_OVERLAY_OPACITY",
     "section": "picture"
    },
    {
@@ -2938,6 +6273,3167 @@ export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', 
     },
     "env": null,
     "section": "untested"
+   },
+   {
+    "key": "controller_light_bar",
+    "label": "Light bar effect",
+    "about": "Police lights on the light bar. Turn this off to keep your Light bar color on all the time. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_light_bar_color",
+    "label": "Light bar color",
+    "about": "Not on PS5. The light bar's color while the police are not chasing you. Also works with a PS4 controller.",
+    "choices": [
+     "blue",
+     "red",
+     "amber",
+     "magenta",
+     "green",
+     "purple",
+     "white"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_light_bar_jason",
+    "label": "Jason's light bar color",
+    "about": "Not on PS5. Instead of Light bar color while you play Jason. Police lights still win. Also works with a PS4 controller.",
+    "choices": [
+     "blue",
+     "red",
+     "amber",
+     "magenta",
+     "green",
+     "purple",
+     "white"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_light_bar_lucia",
+    "label": "Lucia's light bar color",
+    "about": "Not on PS5. Instead of Light bar color while you play Lucia. Police lights still win. Also works with a PS4 controller.",
+    "choices": [
+     "blue",
+     "red",
+     "amber",
+     "magenta",
+     "green",
+     "purple",
+     "white"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_wanted_stars",
+    "label": "Wanted stars on player lights",
+    "about": "DualSense only, not on PS5. Player lights show wanted stars like PS5 player numbers. All off with none, all five blink at six.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_speaker",
+    "label": "Controller speaker",
+    "about": "DualSense: phone, calls, GPS and police radio on its speaker, or on your normal output too. Off with headphones in the controller.",
+    "choices": [
+     "off",
+     "on",
+     "both"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_speaker_volume",
+    "label": "Controller speaker volume",
+    "about": "DualSense: how loud its speaker is, 1 to 10. Needs Controller speaker on.",
+    "choices": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_mute_button",
+    "label": "Mute button",
+    "about": "DualSense: a press moves its speaker's sounds to the normal output, or back. Lit while muted.",
+    "choices": [
+     "off",
+     "controller speaker"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_speaker_phone",
+    "label": "Controller phone and GPS",
+    "about": "DualSense: phone, calls and GPS play on the controller. Needs Controller speaker on.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_cop_scanner",
+    "label": "Controller cop scanner",
+    "about": "DualSense: the cop scanner plays on the controller. Needs Controller speaker on.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_connection",
+    "label": "Controller connection",
+    "about": "Auto: cable if it's in, else Bluetooth. Bluetooth: always wireless. USB: no haptics or sound without cable. Also works with a PS4 controller.",
+    "choices": [
+     "auto",
+     "bluetooth",
+     "usb"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_vibration_strength",
+    "label": "Vibration strength",
+    "about": "DualSense, on top of the game's own vibration setting: off there is off here. A low Windows volume for the controller makes it weaker.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_haptics_boost",
+    "label": "Haptics boost",
+    "about": "DualSense, USB and Bluetooth. Makes vibration stronger than on PS5, up to about Xbox strength at Max.",
+    "choices": [
+     "off",
+     "low",
+     "medium",
+     "high",
+     "max"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_strength",
+    "label": "Trigger strength",
+    "about": "DualSense: how strong the adaptive triggers are. 10 is as on PS5. Above 10: stronger than PS5, uses more battery.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_aim",
+    "label": "Aim trigger",
+    "about": "Not on PS5. L2 on foot and as a passenger. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_shoot",
+    "label": "Shoot trigger",
+    "about": "Not on PS5. R2 on foot and as a passenger. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_brake",
+    "label": "Brake trigger",
+    "about": "Not on PS5. L2 in the driver's seat of any vehicle. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_gas",
+    "label": "Gas trigger",
+    "about": "Not on PS5. R2 in the driver's seat of any vehicle. Default and when unsure: Trigger strength. Above 10: stronger than PS5, uses more battery.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_trigger_stiffness",
+    "label": "Always on stiffness",
+    "about": "Not on PS5, uses more battery. Steady resistance on both triggers, 10 is full. Adds to light game effects. Off in menus, the map and F10.",
+    "choices": [
+     "off",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_touchpad",
+    "label": "Touchpad",
+    "about": "Not on PS5. One finger moves around the map, two zoom it. Swipes are D-pad presses outside the map. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "map",
+     "swipes",
+     "map and swipes"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_touchpad_sensitivity",
+    "label": "Touchpad sensitivity",
+    "about": "How fast the touchpad moves and zooms the map, 1 to 10. Higher also takes shorter swipes. Also works with a PS4 controller.",
+    "choices": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_touchpad_invert",
+    "label": "Invert touchpad map",
+    "about": "Off: you move across the map the way your finger goes. On: your finger pulls the map along. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "on"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_up",
+    "label": "Swipe up",
+    "about": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_down",
+    "label": "Swipe down",
+    "about": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_left",
+    "label": "Swipe left",
+    "about": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_right",
+    "label": "Swipe right",
+    "about": "What this swipe on the touchpad presses while you play. Needs Swipes on under Touchpad. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_up_hold",
+    "label": "Swipe up and hold",
+    "about": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_down_hold",
+    "label": "Swipe down and hold",
+    "about": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_left_hold",
+    "label": "Swipe left and hold",
+    "about": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_swipe_right_hold",
+    "label": "Swipe right and hold",
+    "about": "Held down while the finger stays after the swipe. Off: only the swipe. Needs Swipes on. Also works with a PS4 controller.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_cross",
+    "label": "Cross / A",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_circle",
+    "label": "Circle / B",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_square",
+    "label": "Square / X",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_triangle",
+    "label": "Triangle / Y",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_l1",
+    "label": "L1 / LB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_r1",
+    "label": "R1 / RB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_l2",
+    "label": "L2 / LT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_r2",
+    "label": "R2 / RT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_l3",
+    "label": "L3 / LS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_r3",
+    "label": "R3 / RS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_up",
+    "label": "D-pad up",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_down",
+    "label": "D-pad down",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_left",
+    "label": "D-pad left",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_right",
+    "label": "D-pad right",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_options",
+    "label": "Options / Menu",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_touchpad_click",
+    "label": "Create / Touchpad click / View",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_cross",
+    "label": "Cross / A",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_circle",
+    "label": "Circle / B",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_square",
+    "label": "Square / X",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_triangle",
+    "label": "Triangle / Y",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_l1",
+    "label": "L1 / LB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_r1",
+    "label": "R1 / RB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_l2",
+    "label": "L2 / LT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_r2",
+    "label": "R2 / RT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_l3",
+    "label": "L3 / LS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_r3",
+    "label": "R3 / RS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_up",
+    "label": "D-pad up",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_down",
+    "label": "D-pad down",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_left",
+    "label": "D-pad left",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_right",
+    "label": "D-pad right",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_options",
+    "label": "Options / Menu",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drive_touchpad_click",
+    "label": "Create / Touchpad click / View",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_cross",
+    "label": "Cross / A",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_circle",
+    "label": "Circle / B",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_square",
+    "label": "Square / X",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_triangle",
+    "label": "Triangle / Y",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_l1",
+    "label": "L1 / LB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_r1",
+    "label": "R1 / RB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_l2",
+    "label": "L2 / LT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_r2",
+    "label": "R2 / RT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_l3",
+    "label": "L3 / LS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_r3",
+    "label": "R3 / RS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_up",
+    "label": "D-pad up",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_down",
+    "label": "D-pad down",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_left",
+    "label": "D-pad left",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_right",
+    "label": "D-pad right",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_options",
+    "label": "Options / Menu",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_boat_touchpad_click",
+    "label": "Create / Touchpad click / View",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_cross",
+    "label": "Cross / A",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_circle",
+    "label": "Circle / B",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_square",
+    "label": "Square / X",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_triangle",
+    "label": "Triangle / Y",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_l1",
+    "label": "L1 / LB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_r1",
+    "label": "R1 / RB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_l2",
+    "label": "L2 / LT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_r2",
+    "label": "R2 / RT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_l3",
+    "label": "L3 / LS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_r3",
+    "label": "R3 / RS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_up",
+    "label": "D-pad up",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_down",
+    "label": "D-pad down",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_left",
+    "label": "D-pad left",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_right",
+    "label": "D-pad right",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_options",
+    "label": "Options / Menu",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_fly_touchpad_click",
+    "label": "Create / Touchpad click / View",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_cross",
+    "label": "Cross / A",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_circle",
+    "label": "Circle / B",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_square",
+    "label": "Square / X",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_triangle",
+    "label": "Triangle / Y",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_l1",
+    "label": "L1 / LB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_r1",
+    "label": "R1 / RB",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_l2",
+    "label": "L2 / LT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_r2",
+    "label": "R2 / RT",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_l3",
+    "label": "L3 / LS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_r3",
+    "label": "R3 / RS",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_up",
+    "label": "D-pad up",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_down",
+    "label": "D-pad down",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_left",
+    "label": "D-pad left",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_right",
+    "label": "D-pad right",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_options",
+    "label": "Options / Menu",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_remap_drone_touchpad_click",
+    "label": "Create / Touchpad click / View",
+    "about": "What this button presses while you play. Menus, the map and F10 stay normal. Prompts on screen still show the original buttons.",
+    "choices": [
+     "cross / A",
+     "circle / B",
+     "square / X",
+     "triangle / Y",
+     "L1 / LB",
+     "R1 / RB",
+     "L2 / LT",
+     "R2 / RT",
+     "L3 / LS",
+     "R3 / RS",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options / Menu",
+     "touchpad click / View"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_edge_left_paddle",
+    "label": "Left paddle",
+    "about": "DualSense Edge only, untested: the button its left paddle also presses.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_edge_right_paddle",
+    "label": "Right paddle",
+    "about": "DualSense Edge only, untested: the button its right paddle also presses.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_edge_left_fn",
+    "label": "Left Fn",
+    "about": "DualSense Edge only, untested: the button its left Fn button also presses.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
+   },
+   {
+    "key": "controller_edge_right_fn",
+    "label": "Right Fn",
+    "about": "DualSense Edge only, untested: the button its right Fn button also presses.",
+    "choices": [
+     "off",
+     "cross",
+     "circle",
+     "square",
+     "triangle",
+     "L1",
+     "R1",
+     "L2",
+     "R2",
+     "L3",
+     "R3",
+     "d-pad up",
+     "d-pad down",
+     "d-pad left",
+     "d-pad right",
+     "options",
+     "touchpad click"
+    ],
+    "when": {
+     "kind": "now"
+    },
+    "env": null,
+    "section": "picture",
+    "ini": "controller"
    }
   ]
  },

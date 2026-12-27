@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PORT_NAMES, type ControlsInfo, type ControlsPatch } from '../../../shared/types';
-import { VODKA_ACTION_GROUPS, vodkaActionLabel } from '../../../shared/vodka/controls';
+import { vodkaActionGroups, vodkaActionLabel } from '../../../shared/vodka/controls';
 import type { StringKey } from '../../i18n';
 import { api, errorMessage } from '../../api';
 import { GamepadTester } from '../../components/GamepadTester';
@@ -30,6 +30,12 @@ const TABS: { id: Tab; label: StringKey | null }[] = [
   { id: 'dualsense', label: null },
   { id: 'tester', label: 'ctlTester' },
 ];
+const ON_OFF: Choice[] = [
+  ['1', 'ctlOn'],
+  ['0', 'ctlOff'],
+];
+/** A lista com o valor do arquivo, se ele não estiver nela (editado à mão ou no jogo). */
+const withCurrent = (value: string | undefined, list: string[]) => [...new Set([value, ...list].filter((v): v is string => !!v))].sort((a, b) => Number(a) - Number(b));
 const ON_OFF_AUTO: Choice[] = [
   ['auto', 'ctlAuto'],
   ['1', 'ctlOn'],
@@ -39,7 +45,7 @@ const ON_OFF_AUTO: Choice[] = [
 /**
  * Controles dos três ports, como o F10 → Controles os grava: modo teclado/controle, ícones dos
  * botões, mouse, teclas do teclado e mouse, DualSense e um teste do controle.
- * O LARP City guarda em controls.ini + menu_style.ini; o VODKA/Vodka AMD, em bindings.ini
+ * O LARP City guarda em controls.ini + menu_style.ini; o Vodka Continued, em bindings.ini
  * (na pasta do jogo) + menu_style.ini — a tela é a mesma, quem muda é o arquivo gravado.
  */
 export function ControlsPage() {
@@ -147,13 +153,13 @@ function ControlsEditor() {
   }
 
   const disabled = busy || running || !info;
-  // VIctory Bogdy: o mesmo bindings.ini do VODKA; o DualSense dele fica em Ajustes do jogo (settings.ini).
+  // VIctory Bogdy: o mesmo formato de bindings.ini do VODKA; o DualSense dele fica em Ajustes do jogo (settings.ini).
   const bogdy = info?.port === 'bogdy';
   // LARP More Better: tudo no lmb.toml; ícones dos botões e DualSense ficam em Ajustes do jogo.
   const lmb = info?.port === 'lmb';
   const isVodka = !!info && (info.port === 'vodka' || info.port === 'vodka-rdna' || bogdy);
   const tabs = TABS.filter(tb => !(bogdy || lmb) || tb.id !== 'dualsense');
-  const groups = isVodka ? VODKA_ACTION_GROUPS : ACTION_GROUPS;
+  const groups = isVodka ? vodkaActionGroups(!!info?.extended) : ACTION_GROUPS;
   const labelOf = (key: string) => (isVodka ? vodkaActionLabel(key) : actionLabel(key, locale));
   const sensitivityChoices = isVodka
     ? [...new Set([info?.options.sensitivity, '0.045', '0.09', '0.135', '0.25', '0.5', '0.75', '1', '1.5', '2', '3'].filter(Boolean) as string[])].sort((a, b) => Number(a) - Number(b))
@@ -179,7 +185,7 @@ function ControlsEditor() {
     <div className="gs-row">
       <div className="gs-text">
         <strong>{title}</strong>
-        <small>{hint}</small>
+        {hint && <small>{hint}</small>}
       </div>
       {control}
     </div>
@@ -236,8 +242,30 @@ function ControlsEditor() {
               {!isVodka && row(t('ctlWheelInvert'), t('ctlWheelInvertHint'), select('options', 'wheel_invert', [['0', 'ctlOff'], ['1', 'ctlOn']]))}
               {row(t('ctlKeyboardDriving'), t('ctlKeyboardDrivingHint'), select('options', 'keyboard_driving', [['1', 'ctlOn'], ['0', 'ctlOff']]))}
               {row(t('ctlAutoCenter'), t('ctlAutoCenterHint'), select('options', 'vehicle_auto_center', [['1', 'ctlOn'], ['auto', 'ctlAuto'], ['0', 'ctlOff']]))}
+              {info?.extended && (
+                <>
+                  {row(t('ctlNativeAim'), t('ctlNativeAimHint'), select('options', 'native_aim', ON_OFF))}
+                  {row(t('ctlAimSensitivity'), '', select('options', 'aim_sensitivity', withCurrent(info.options.aim_sensitivity, ['0.0005', '0.001', '0.0015', '0.002', '0.003', '0.005', '0.01']), 'ctl-aim-sensitivity'))}
+                  {row(t('ctlMenuMouse'), '', select('options', 'menu_mouse', ON_OFF))}
+                  {row(t('ctlWheelWeapons'), '', select('options', 'wheel_weapon_switch', ON_OFF))}
+                </>
+              )}
             </div>
           </article>
+
+          {info?.extended && (
+            <article className="settings-card" data-testid="ctl-extended">
+              <h2>{t('ctlVcTitle')}</h2>
+              <div className="gs-list">
+                {row(t('ctlSprintMode'), '', select('options', 'sprint_mode', [['tap', 'ctlSprintTap'], ['holda', 'ctlSprintHoldA'], ['click', 'ctlSprintClick'], ['hold', 'ctlSprintHoldLs']], 'ctl-sprint'))}
+                {row(t('ctlGasRamp'), t('ctlGasRampHint'), select('options', 'gas_rise_ms', withCurrent(info.options.gas_rise_ms, ['0', '300', '500', '700', '1000', '1500']), 'ctl-gas-ramp'))}
+                {row(t('ctlPcKeys'), t('ctlPcKeysHint'), select('options', 'native_actions', ON_OFF))}
+                {row(t('ctlPadLayout'), t('ctlPadLayoutHint'), select('options', 'auto_pad_layout', ON_OFF))}
+                {row(t('ctlBumperYaw'), t('ctlBumperYawHint'), select('options', 'aircraft_bumper_yaw', ON_OFF, 'ctl-bumper-yaw'))}
+                {row(t('ctlTenkeyless'), t('ctlTenkeylessHint'), select('options', 'aircraft_tenkeyless', ON_OFF))}
+              </div>
+            </article>
+          )}
         </div>
       )}
 

@@ -12,8 +12,8 @@
  *   7. finishing   — move para "<pasta>\LarpCity <versão> <fabricante>" e remove os temporários
  * Em qualquer falha ou cancelamento, os temporários são apagados e as configurações não mudam.
  *
- * VODKA (vodka-win64.zip, só RTX): sem BUILD.txt no pacote. A validação confere vodka.exe, shader-replace\
- * e scripts\get-runtimes.ps1, e o VIceStation grava um BUILD.txt com a versão e o SHA-256 do vodka.exe.
+ * Vodka Continued (vodka-continued-win64.zip): sem BUILD.txt no pacote. A validação confere vodka-continued.exe, shader-replace\
+ * e scripts\get-runtimes.ps1, e o VIceStation grava um BUILD.txt com a versão e o SHA-256 do executável.
  * Depois da migração vem a etapa "runtimes" (vodka.ts), e numa atualização o cache de shaders da versão
  * anterior passa para a nova (o VODKA reaproveita a maior parte dele; o LARP City refaz o seu).
  *
@@ -27,7 +27,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { portBuildName, type InstallProgress, type InstallResult, type LarpPort, type LarpReleaseAsset, type LarpVariant } from '../shared/types';
-import { applyOptions, clancyVersionOf, BOGDY_EXE, inspectLarp, larpPaths, LMB_LAUNCHER, writeLmbBuild, parseOptions, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
+import { applyOptions, clancyVersionOf, BOGDY_EXE, hasVodkaExe, inspectLarp, larpPaths, LMB_LAUNCHER, writeLmbBuild, parseOptions, VODKA_EXE, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
 import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
 import { carryViceMenu } from './vicemenu';
 import { installBogdyRuntimes } from './bogdy';
@@ -184,20 +184,19 @@ export function larpFolderName(variant: LarpVariant, port: LarpPort = 'larpcity'
   if (port === 'clancy') return 'Clancy';
   if (port === 'bogdy') return 'VIctory Bogdy';
   if (port === 'lmb') return 'LARP More Better';
-  if (port === 'vodka') return 'VODKA';
-  if (port === 'vodka-rdna') return 'Vodka AMD';
+  if (port === 'vodka') return 'Vodka Continued';
+  if (port === 'vodka-rdna') return 'Vodka Continued AMD';
   return `Larp ${variant === 'Intel' ? 'Intel Arc' : variant}`;
 }
 
-/** Validação de um vodka-win64.zip / vodka-rdna-win64.zip extraído; grava o BUILD.txt e o options.ini do VIceStation. */
+/** Validação de um vodka-continued-win64.zip extraído; grava o BUILD.txt e o options.ini do VIceStation. */
 async function prepareVodka(root: string, version: string, port: 'vodka' | 'vodka-rdna'): Promise<{ dir: string } | { problem: string }> {
-  const dir = await findBuildDir(root, 3, 'vodka.exe');
-  if (!dir) return { problem: T('O pacote do VODKA não contém o vodka.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.') };
+  const dir = await findBuildDir(root, 3, VODKA_EXE);
+  if (!dir) return { problem: T('O pacote do Vodka Continued não contém o vodka-continued.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.') };
   const p = larpPaths(dir);
-  // No RDNA os shaders não vêm no zip: o get-runtimes baixa o componente Shaders logo em seguida.
-  if (port !== 'vodka-rdna' && !fs.existsSync(p.shaderReplace)) return { problem: T('O pacote do VODKA não tem a pasta shader-replace. Nada foi instalado.') };
-  if (!fs.existsSync(p.runtimesScript)) return { problem: T('O scripts\\get-runtimes.ps1 do VODKA não está na pasta. Reinstale o VODKA pela página Atualizações.') };
-  await writeVodkaBuild(dir, version.replace(/^v/i, ''), version, port);
+  if (!fs.existsSync(p.shaderReplace)) return { problem: T('O pacote do Vodka Continued não tem a pasta shader-replace. Nada foi instalado.') };
+  if (!fs.existsSync(p.runtimesScript)) return { problem: T('O scripts\\get-runtimes.ps1 do Vodka Continued não está na pasta. Reinstale o Vodka Continued pela página Atualizações.') };
+  await writeVodkaBuild(dir, version.replace(/^v/i, ''), port);
   if (!fs.existsSync(p.options)) await fsp.writeFile(p.options, VODKA_OPTIONS_INI, 'utf8');
   return { dir };
 }
@@ -297,7 +296,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (!path.isAbsolute(parentDir) || !fs.existsSync(parentDir)) return fail(T('A pasta de instalação não existe.'));
     if (fs.existsSync(finalDir) && (await fsp.readdir(finalDir)).length > 0) {
       // Uma instalação anterior do LARP é guardada com a versão no nome; qualquer outra pasta não é tocada.
-      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !fs.existsSync(path.join(finalDir, 'vodka.exe')) && !fs.existsSync(path.join(finalDir, 'bin', 'clancy.exe')) && !fs.existsSync(path.join(finalDir, BOGDY_EXE)) && !fs.existsSync(path.join(finalDir, LMB_LAUNCHER))) {
+      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !hasVodkaExe(finalDir) && !fs.existsSync(path.join(finalDir, 'bin', 'clancy.exe')) && !fs.existsSync(path.join(finalDir, BOGDY_EXE)) && !fs.existsSync(path.join(finalDir, LMB_LAUNCHER))) {
         return fail(T('Já existe uma pasta "{v0}" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.', { v0: path.basename(finalDir), v1: parentDir }));
       }
       previousDir = finalDir;

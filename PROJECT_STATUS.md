@@ -1,4 +1,14 @@
-# VIceStation — status 3.6.1
+# VIceStation — status 3.7.0
+
+## 3.7.0 (2026-12-27)
+- **Vodka Continued no lugar do VODKA** (pedido do usuário: "o desenvolvedor dele desistiu do projeto… a gente tem que implementar ele no lugar do Vodka… assumir totalmente a questão de controle dele, configurações"). `VODKA_FORGE = git.gtahub.st`, `VODKA_MIRROR_FORGE = codefloe.com`, `VODKA_REPO = ClemEsBot1/vodka-continued`; as duas listas são unidas por tag (`vodka-continued-1.1.2` vira `v1.1.2`). `vodkacontinued[.]com` é um site falso com malware: nunca usar.
+- **Ids internos mantidos** (`vodka`, `vodka-rdna`), para as configurações salvas valerem. `larpPaths().continued` diz se a pasta é do Continued (`vodka-continued.exe`) ou do VODKA antigo (`vodka.exe`), que segue abrindo como antes e recebe a atualização na mesma pasta.
+- **Abertura**: `vodkaCommand` segue o launcher 1.1.2. No Continued os ajustes não vão mais por variável (o jogo lê o `settings.ini`), só `LARP_RESOLUTION` e `LARP_VSYNC`; resolução automática pelo monitor (`shared/vodka/launch.ts`); renderer nativo por `native\vodka-native.exe play`.
+- **Controles**: modo `extended` em `electron/vodka-bindings.ts`, só no Continued. O VIctory Bogdy e o VODKA antigo não recebem os campos novos.
+- **Catálogo** gerado da 1.1.2: 262 opções, traduções em `src/i18n/locales/vc-settings.ts`; aba Controles dos ajustes em grupos.
+- **Diagnóstico**: aviso para driver NVIDIA 621+ com geração de quadros DLSS; arquivos `cbvs/srvs/tsrvs/tuavs` do `shader-replace` são do pacote.
+- **Testes**: `tests/vodka-continued.test.mjs`. As suítes que abrem um `larp.exe` falso não podem rodar ao mesmo tempo que outras (o `e2e` vê o processo da outra).
+- **Não testado com o jogo real**: nenhuma abertura do Vodka Continued (nem AMD, nem NVIDIA, nem o renderer nativo).
 
 ## 3.6.1 (2026-12-23)
 - **VODKA num repositório só** (pedido do usuário: "a gente vai passar a usar, por enquanto, só um repositório"): `VODKA_FORGE = https://git.vodka.build`, `VODKA_REPO = skuza/vodka` (`shared/types.ts`). Uma consulta à API do Forgejo dá as releases dos dois ports (`vodka` e `vodka-rdna`), com o mesmo `vodka-win64.zip` (o Vodka AMD como variante AMD). Saíram github.com/skuza-oss/vodka, o espelho git.gtahub.st e o fork VGLALALA/vodka-rdna; a lista salva só aproveita releases do git.vodka.build. Teste: `VICE_STATION_VODKA_FORGE` (as antigas `VICE_STATION_VODKA_API`/`VICE_STATION_VODKA_RDNA_API` não existem mais).

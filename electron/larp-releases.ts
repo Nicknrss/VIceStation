@@ -7,9 +7,10 @@
  *    tratar o github.com só como reserva para quando o Forgejo falha escondia a versão nova. Uma única
  *    consulta à API JSON do Forgejo traz as 50 releases mais recentes, com notas e arquivos; o SHA-256
  *    vem das notas ou do SHA256SUMS.txt da release.
- *  - VODKA (Vodka Nvidia e Vodka AMD): só git.vodka.build/skuza/vodka (API do Forgejo), desde dez/2026 o único
- *    repositório. Um pacote por release, vodka-win64.zip, o mesmo para NVIDIA RTX e AMD Radeon (experimental);
- *    o sha256 vem do SHA256SUMS.txt. A mesma consulta dá as releases dos dois ports.
+ *  - Vodka Continued (ids vodka e vodka-rdna; no lugar do VODKA, que o autor abandonou em dez/2026): git.gtahub.st e a
+ *    reserva codefloe.com (Forgejo), unidos por tag. Um pacote por release, vodka-continued-win64.zip, o mesmo para
+ *    NVIDIA RTX e AMD Radeon; o sha256 vem do SHA256SUMS.txt. A mesma consulta dá as releases dos dois ports. A tag
+ *    vodka-continued-1.1.2 vira v1.1.2 aqui, para a comparação de versões e as telas serem as mesmas dos outros.
  *  - VIctory Bogdy (qualquer placa DX12 Ultimate): git.victorybogdy.com (site oficial) e git.gtahub.st (reserva),
  *    ambos pela API do Forgejo e unidos por tag;
  *    o repositório do github.com saiu do ar em dez/2026. O zip vem em partes (.zip.001, .002…), unidas aqui
@@ -32,7 +33,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_REPO, BOGDY_MIRROR_FORGE, LMB_FORGE, LMB_REPO, BOGDY_MIRROR_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_FORGE, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_REPO, BOGDY_MIRROR_FORGE, LMB_FORGE, LMB_REPO, BOGDY_MIRROR_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
 import { T } from './i18n';
 export { compareVersions, coreVersion, pickFull } from '../shared/versions';
 
@@ -56,8 +57,14 @@ interface GhRelease {
   assets: GhAsset[];
 }
 
-/** O pacote do VODKA: um só, para NVIDIA RTX e AMD Radeon (Vodka Nvidia e Vodka AMD instalam o mesmo zip). */
-export const VODKA_ASSET = 'vodka-win64.zip';
+/**
+ * O pacote do Vodka Continued: um só, para NVIDIA RTX e AMD Radeon. Os zips de teste do renderer nativo têm outro nome
+ * e ficam de fora, como as releases de antes da mudança de nome (vodka-win64.zip).
+ */
+export const VODKA_ASSET = 'vodka-continued-win64.zip';
+const VODKA_TAG_RE = /^vodka-continued-v?(?=\d)/i;
+/** Release do Vodka Continued (nunca as do VODKA antigo, que podem estar na lista salva). */
+const isContinuedRelease = (r: { htmlUrl: string }) => r.htmlUrl.includes(`/${VODKA_REPO.owner}/${VODKA_REPO.repo}/`);
 
 /** O pacote do Clancy para Windows: Clancy-<versão>.zip, um só para AMD, NVIDIA e Intel Arc (o -linux.zip fica de fora). */
 export const CLANCY_ASSET_RE = /^Clancy-v?\d+(?:\.\d+)*(?:-(?!linux)[0-9A-Za-z.]+)?\.zip$/i;
@@ -102,7 +109,7 @@ export function parseReleases(raw: unknown, port: LarpPort = 'larpcity'): LarpRe
   return (raw as GhRelease[])
     .filter(r => r && !r.draft && typeof r.tag_name === 'string')
     .map(r => ({
-      tag: r.tag_name,
+      tag: port === 'vodka' || port === 'vodka-rdna' ? r.tag_name.replace(VODKA_TAG_RE, 'v') : r.tag_name,
       name: r.name || r.tag_name,
       prerelease: !!r.prerelease,
       publishedAt: r.published_at ?? '',
@@ -152,8 +159,10 @@ export function mergeReleases(primary: LarpRelease[], secondary: LarpRelease[]):
  *   VICE_STATION_LARP_API    páginas no formato do github.com/larpcity/larp (uma das fontes do LARP City)
  *   VICE_STATION_LARP_FORGE  API do Forgejo do LARP City; com VICE_STATION_LARP_API e sem esta, o Forgejo
  *                            não é consultado (os testes antigos só imitam o github.com)
- *   VICE_STATION_VODKA_FORGE API do Forgejo do VODKA (git.vodka.build), para o Vodka Nvidia e o Vodka AMD; com
- *                            VICE_STATION_LARP_API e sem esta, o VODKA não é consultado (testes sem rede)
+ *   VICE_STATION_VODKA_FORGE API do Forgejo do Vodka Continued (git.gtahub.st), para NVIDIA e AMD; com
+ *                            VICE_STATION_LARP_API e sem esta, ele não é consultado (testes sem rede)
+ *   VICE_STATION_VODKA_MIRROR API do Forgejo da reserva (codefloe.com); com VICE_STATION_VODKA_FORGE ou
+ *                            VICE_STATION_LARP_API e sem esta, a reserva não é consultada
  *   VICE_STATION_CLANCY_API  páginas no formato do github.com/ka1qux/clancy-larp; com VICE_STATION_LARP_API
  *                            e sem esta, o Clancy não é consultado
  *   VICE_STATION_BOGDY_API   API do Forgejo do VIctory Bogdy (git.victorybogdy.com); com VICE_STATION_LARP_API e
@@ -176,6 +185,10 @@ export function forgeBase(): string | null {
 export function vodkaForgeBase(): string | null {
   if (process.env.VICE_STATION_VODKA_FORGE) return trim(process.env.VICE_STATION_VODKA_FORGE);
   return process.env.VICE_STATION_LARP_API ? null : VODKA_FORGE;
+}
+export function vodkaMirrorBase(): string | null {
+  if (process.env.VICE_STATION_VODKA_MIRROR) return trim(process.env.VICE_STATION_VODKA_MIRROR);
+  return process.env.VICE_STATION_VODKA_FORGE || process.env.VICE_STATION_LARP_API ? null : VODKA_MIRROR_FORGE;
 }
 /** Páginas públicas de cada port (links "Ver releases" e o que o VIceStation deixa abrir no navegador). */
 export function clancyBase(): string | null {
@@ -536,9 +549,9 @@ function forgeErrors(port: LarpPort): { busy: () => string; status: (v0: number)
     };
   if (port === 'vodka')
     return {
-      busy: () => T('O site do VODKA pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'),
-      status: v0 => T('O site do VODKA respondeu {v0}.', { v0 }),
-      unexpected: () => T('Resposta inesperada do site do VODKA.'),
+      busy: () => T('O site do Vodka Continued pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'),
+      status: v0 => T('O site do Vodka Continued respondeu {v0}.', { v0 }),
+      unexpected: () => T('Resposta inesperada do site do Vodka Continued.'),
     };
   return {
     busy: () => T('O site do LARP City pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'),
@@ -555,7 +568,7 @@ const forgeWanted = (port: LarpPort, name: string) =>
 export const FORGE_LIMIT = 50;
 
 /**
- * Releases de um port pela API do Forgejo (LARP City: git.larpcity.xyz; VODKA: git.vodka.build; VIctory Bogdy: git.victorybogdy.com e git.gtahub.st).
+ * Releases de um port pela API do Forgejo (LARP City: git.larpcity.xyz; Vodka Continued: git.gtahub.st e codefloe.com; VIctory Bogdy: git.victorybogdy.com e git.gtahub.st).
  * O Forgejo não publica o sha256 de cada arquivo: ele vem das notas da release ou, se faltar lá, do
  * SHA256SUMS.txt da própria release (guardado por tag, porque não muda). Sem hash, o pacote ainda é
  * validado pelo BUILD.txt depois de extraído (e o merge com o github.com completa o hash que faltar).
@@ -629,8 +642,11 @@ interface ReleaseCaches {
   forgeSums?: Record<string, Record<string, string>>;
   /** Até a 3.6.0: hashes do espelho git.gtahub.st do VODKA. Descartado (outro servidor). */
   vodkaForgeSums?: Record<string, Record<string, string>>;
-  /** Hashes do SHA256SUMS.txt das releases do VODKA (git.vodka.build), por tag. */
+  /** Até a 3.6.1: hashes das releases do VODKA antigo (git.vodka.build). Descartado. */
   vodkaBuildSums?: Record<string, Record<string, string>>;
+  /** Hashes do SHA256SUMS.txt das releases do Vodka Continued, por tag: site principal e reserva. */
+  vodkaContinuedSums?: Record<string, Record<string, string>>;
+  vodkaMirrorSums?: Record<string, Record<string, string>>;
   vodkaRdnaWeb?: WebCache;
   /** Páginas do github.com já lidas do Clancy. */
   clancyWeb?: WebCache;
@@ -665,7 +681,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     const parsed = JSON.parse(fs.readFileSync(webFile, 'utf8')) as ReleaseCaches & WebCache;
     // Até a 2.0.1 o arquivo era só o cache das páginas do github.com/larpcity/larp, por tag.
     caches =
-      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed || 'vodkaBuildSums' in parsed || 'vodkaRdnaWeb' in parsed || 'clancyWeb' in parsed || 'bogdyWeb' in parsed || 'bogdySums' in parsed || 'lmbWeb' in parsed || 'lmbSums' in parsed
+      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed || 'vodkaBuildSums' in parsed || 'vodkaContinuedSums' in parsed || 'vodkaMirrorSums' in parsed || 'vodkaRdnaWeb' in parsed || 'clancyWeb' in parsed || 'bogdyWeb' in parsed || 'bogdySums' in parsed || 'lmbWeb' in parsed || 'lmbSums' in parsed
         ? parsed
         : { larpWeb: parsed as WebCache };
   } catch {
@@ -684,6 +700,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   delete next.vodkaWeb;
   delete next.vodkaRdnaWeb;
   delete next.vodkaForgeSums;
+  delete next.vodkaBuildSums;
 
   // LARP City: as duas fontes são consultadas (em paralelo) e unidas por tag, com o github.com como fonte
   // principal (a tag repetida baixa de lá; o Forgejo completa releases e hashes que só ele tem). Nenhuma
@@ -713,23 +730,32 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     }, T('Tempo esgotado ao consultar o GitHub.')),
   ]);
 
-  // VODKA: uma consulta só ao git.vodka.build. O mesmo vodka-win64.zip serve ao Vodka Nvidia e ao Vodka AMD,
-  // então a mesma lista vira as releases dos dois ports.
+  // Vodka Continued: site principal e reserva, unidos por tag. O mesmo zip serve à NVIDIA e à AMD, então a mesma
+  // lista vira as releases dos dois ports.
   type SourceResult = { list: LarpRelease[] | null; error?: string };
   const vfb = vodkaForgeBase();
-  const vodkaGroup: Promise<{ vodka: SourceResult; rdna: SourceResult }> = vfb
-    ? (async () => {
-        let raw: GhRelease[] | null = null;
-        const r = await fetchSource(async () => {
-          const f = await fetchForge(vfb, caches.vodkaBuildSums ?? {}, VODKA_REPO, 'vodka');
-          next.vodkaBuildSums = f.sums;
-          raw = f.raw;
-          return parseReleases(f.raw, 'vodka');
-        }, T('Tempo esgotado ao consultar o site do VODKA.'));
-        const rdna: SourceResult = raw ? { list: parseReleases(raw, 'vodka-rdna') } : { list: null, error: r.error };
-        return { vodka: r, rdna };
-      })()
-    : Promise.resolve({ vodka: { list: null }, rdna: { list: null } });
+  const vmb = vodkaMirrorBase();
+  const vodkaGroup: Promise<{ vodka: SourceResult; rdna: SourceResult }> = (async () => {
+    const source = async (base: string | null, key: 'vodkaContinuedSums' | 'vodkaMirrorSums') => {
+      let raw: GhRelease[] | null = null;
+      if (!base) return { raw, error: undefined };
+      const r = await fetchSource(async () => {
+        const f = await fetchForge(base, caches[key] ?? {}, VODKA_REPO, 'vodka');
+        next[key] = f.sums;
+        raw = f.raw;
+        return [];
+      }, T('Tempo esgotado ao consultar o site do Vodka Continued.'));
+      return { raw: raw as GhRelease[] | null, error: r.error };
+    };
+    const [main, mirror] = await Promise.all([source(vfb, 'vodkaContinuedSums'), source(vmb, 'vodkaMirrorSums')]);
+    const listFor = (port: 'vodka' | 'vodka-rdna'): SourceResult => {
+      const a = main.raw && parseReleases(main.raw, port);
+      const b = mirror.raw && parseReleases(mirror.raw, port);
+      const list = a && b ? mergeReleases(a, b) : (a ?? b);
+      return list ? { list } : { list: null, error: main.error ?? mirror.error };
+    };
+    return { vodka: listFor('vodka'), rdna: listFor('vodka-rdna') };
+  })();
 
   // Clancy: só o github.com (ka1qux/clancy-larp), páginas comuns como o VODKA RDNA.
   const cb = clancyBase();
@@ -807,9 +833,9 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
 
   const releases = [
     ...(larp ?? fromPrevious('larpcity')),
-    // Da lista salva só vale o que veio do git.vodka.build: as releases antigas do github.com e do fork RDNA saíram do ar.
-    ...(vodka ?? (vfb ? fromPrevious('vodka').filter(r => r.htmlUrl.startsWith(`${VODKA_FORGE}/`)) : [])),
-    ...(vodkaRdna ?? (vfb ? fromPrevious('vodka-rdna').filter(r => r.htmlUrl.startsWith(`${VODKA_FORGE}/`)) : [])),
+    // Da lista salva só valem as releases do Vodka Continued: as do VODKA antigo não são mais oferecidas.
+    ...(vodka ?? (vfb || vmb ? fromPrevious('vodka').filter(isContinuedRelease) : [])),
+    ...(vodkaRdna ?? (vfb || vmb ? fromPrevious('vodka-rdna').filter(isContinuedRelease) : [])),
     ...(clancy ?? (cb ? fromPrevious('clancy') : [])),
     ...(bogdy ?? (bb || bmb ? fromPrevious('bogdy').filter(r => !r.htmlUrl.startsWith('https://github.com/')) : [])),
     ...(lmb ?? (lb || lfb ? fromPrevious('lmb') : [])),

@@ -305,8 +305,8 @@ describe('Clancy: backups por port e versão', () => {
     assert.equal(path.dirname(a.file), path.join(dir, 'Clancy'));
     assert.equal(path.dirname(b.file), path.join(dir, 'LARP City'));
     assert.equal(a.port, 'clancy');
-    assert.equal(backupsMod.portTag('vodka-rdna', null), 'Vodka-AMD');
-    assert.equal(backupsMod.portTag('vodka', 'v0.9.9 beta'), 'Vodka-Nvidia-v0.9.9-beta');
+    assert.equal(backupsMod.portTag('vodka-rdna', null), 'Vodka-Continued-AMD');
+    assert.equal(backupsMod.portTag('vodka', 'v0.9.9 beta'), 'Vodka-Continued-Nvidia-v0.9.9-beta');
 
     // Legado (antes da 3.1.0): na raiz, sem port nem versão no nome.
     const legacyId = 'VIceStation-saves-20260101-000000-manual';

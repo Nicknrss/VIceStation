@@ -22,12 +22,12 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { LARP_CLASSIC_PRESET, LARP_CONTROLS, LARP_EXTRA_BINDINGS, LARP_KEY_NAMES } from '../shared/larp/controls';
 import type { ControlsInfo, ControlsPatch, ControlsProfile, LarpPort } from '../shared/types';
-import { VODKA_CONTROLS, VODKA_SINGLE_KEY_ACTIONS } from '../shared/vodka/controls';
+import { vodkaControls, vodkaSingleKeys } from '../shared/vodka/controls';
 import { larpPaths } from './larp';
 import { parseToml, setToml } from './lmb-toml';
 import { log } from './logger';
 import { titleDir } from './saves';
-import { isVodkaPort, readVodkaBindings, syncLaunchOptions, usesBindingsIni, validVodkaToken, vodkaBindingFile, writeVodkaBindings, type VodkaBindingsState } from './vodka-bindings';
+import { continuedBindingFile, isVodkaPort, normalizeVodkaKey, readVodkaBindings, syncLaunchOptions, usesBindingsIni, validVodkaToken, vodkaBindingFile, writeVodkaBindings, type VodkaBindingsState } from './vodka-bindings';
 
 import { T } from './i18n';
 /** Opções do menu_style.ini que o VIceStation edita. O primeiro valor é o padrão. */
@@ -210,21 +210,30 @@ export function readMenu(larpDir: string): Map<string, string> {
   return out;
 }
 
-/** O bindings.ini de cada port: na pasta do jogo (VODKA/Vodka AMD) ou na do próprio port (VIctory Bogdy). */
+/** Vodka Continued: o bindings.ini tem as ações e opções novas (o VODKA antigo e o VIctory Bogdy não as leem). */
+const extendedBindings = (larpDir: string) => {
+  const p = larpPaths(larpDir);
+  return isVodkaPort(p.port) && p.continued;
+};
+
+/** O bindings.ini de cada port: na pasta do jogo (Vodka Continued) ou na do próprio port (VIctory Bogdy). */
 function bindingsOf(larpDir: string): string {
+  if (extendedBindings(larpDir)) return continuedBindingFile(larpDir, gameDirOf(larpDir));
   return vodkaBindingFile(larpDir, larpPaths(larpDir).port === 'bogdy' ? null : gameDirOf(larpDir));
 }
 
-/** Controles do VODKA/Vodka AMD e do VIctory Bogdy: bindings.ini + menu_style.ini, no mesmo modelo da tela. */
+/** Controles do Vodka Continued e do VIctory Bogdy: bindings.ini + menu_style.ini, no mesmo modelo da tela. */
 function readVodkaControls(larpDir: string, port: LarpPort): ControlsInfo {
   const file = bindingsOf(larpDir);
-  const { state, exists } = readVodkaBindings(file);
+  const extended = extendedBindings(larpDir);
+  const { state, exists } = readVodkaBindings(file, extended);
+  const on = (v: boolean) => (v ? '1' : '0');
   const menu = readMenu(larpDir);
   const menuValues: Record<string, string> = {};
   for (const [k, choices] of Object.entries(MENU_OPTIONS)) menuValues[k] = menu.get(k) ?? choices[0];
   menuValues.prompts = state.prompts;
   const bindings: Record<string, string> = {};
-  for (const c of VODKA_CONTROLS) bindings[c.key] = (state.keys[c.key]?.length ? state.keys[c.key].join(', ') : 'none');
+  for (const c of vodkaControls(extended)) bindings[c.key] = (state.keys[c.key]?.length ? state.keys[c.key].join(', ') : 'none');
   return {
     port,
     controlsFile: file,
@@ -238,9 +247,22 @@ function readVodkaControls(larpDir: string, port: LarpPort): ControlsInfo {
       wheel_invert: '0',
       vehicle_auto_center: state.vehicleAutoCenter === 'on' ? '1' : state.vehicleAutoCenter === 'off' ? '0' : 'auto',
       keyboard_driving: state.keyboardDriving ? '1' : '0',
+      ...(extended && {
+        native_aim: on(state.nativeAim),
+        aim_sensitivity: String(state.aimSensitivity),
+        menu_mouse: on(state.menuMouse),
+        wheel_weapon_switch: on(state.wheelWeaponSwitch),
+        sprint_mode: state.sprintMode,
+        gas_rise_ms: String(state.gasRiseMs),
+        native_actions: on(state.nativeActions),
+        auto_pad_layout: on(state.autoPadLayout),
+        aircraft_bumper_yaw: on(state.aircraftBumperYaw),
+        aircraft_tenkeyless: on(state.aircraftTenkeyless),
+      }),
     },
     menu: menuValues,
     launchOverride: false,
+    extended,
   };
 }
 
@@ -325,10 +347,11 @@ async function writeAtomic(file: string, text: string): Promise<void> {
   await fsp.rename(tmp, file);
 }
 
-export function validateControlsPatch(raw: unknown, port: LarpPort = 'larpcity'): ControlsPatch {
+/** `extended`: a pasta é do Vodka Continued (controlsAreExtended). */
+export function validateControlsPatch(raw: unknown, port: LarpPort = 'larpcity', extended = false): ControlsPatch {
   if (!raw || typeof raw !== 'object') throw new Error(T('Alteração inválida.'));
   const p = raw as ControlsPatch;
-  if (usesBindingsIni(port)) return validateVodkaPatch(p);
+  if (usesBindingsIni(port)) return validateVodkaPatch(p, extended);
   const out: ControlsPatch = {};
   if (p.profile !== undefined) {
     if (!['classic', 'modern'].includes(p.profile)) throw new Error(T('Perfil inválido: {v0}.', { v0: String(p.profile) }));
@@ -356,8 +379,12 @@ export function validateControlsPatch(raw: unknown, port: LarpPort = 'larpcity')
   return out;
 }
 
-/** Validação para o bindings.ini do VODKA: mesmos campos da tela, domínios do formato dele. */
-function validateVodkaPatch(p: ControlsPatch): ControlsPatch {
+export const controlsAreExtended = extendedBindings;
+
+const VC_FLAGS = ['native_aim', 'menu_mouse', 'wheel_weapon_switch', 'native_actions', 'auto_pad_layout', 'aircraft_bumper_yaw', 'aircraft_tenkeyless'];
+
+/** Validação para o bindings.ini: mesmos campos da tela, domínios do formato dele. */
+function validateVodkaPatch(p: ControlsPatch, extended: boolean): ControlsPatch {
   const out: ControlsPatch = {};
   if (p.menu !== undefined) {
     if (typeof p.menu !== 'object' || p.menu === null) throw new Error(T('Alteração inválida.'));
@@ -377,18 +404,26 @@ function validateVodkaPatch(p: ControlsPatch): ControlsPatch {
         if (!['0', '1'].includes(v)) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: v }));
       } else if (k === 'vehicle_auto_center') {
         if (!['auto', 'on', 'off', '1', '0'].includes(v)) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: v }));
+      } else if (extended && VC_FLAGS.includes(k)) {
+        if (!['0', '1'].includes(v)) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: v }));
+      } else if (extended && k === 'sprint_mode') {
+        if (!['tap', 'holda', 'click', 'hold'].includes(v)) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: v }));
+      } else if (extended && (k === 'aim_sensitivity' || k === 'gas_rise_ms')) {
+        const n = v.trim() ? Number(v) : NaN;
+        const bad = k === 'gas_rise_ms' ? !Number.isInteger(n) || n < 0 || n > 5000 : !(n >= 0.00005 && n <= 0.05);
+        if (bad) throw new Error(T('Valor inválido para {v0}: {v1}.', { v0: k, v1: v }));
       } else throw new Error(T('Opção desconhecida: {v0}', { v0: k }));
     }
     out.options = p.options;
   }
   if (p.bindings !== undefined) {
-    const known = new Set(VODKA_CONTROLS.map(c => c.key));
+    const known = new Set(vodkaControls(extended).map(c => c.key));
     for (const [k, v] of Object.entries(p.bindings)) {
       if (!known.has(k)) throw new Error(T('Ação desconhecida: {v0}.', { v0: k }));
       const t = v.trim();
       if (!/^(none|unbound)$/i.test(t)) {
         const parts = t.split(',').map(s => s.trim()).filter(Boolean);
-        if (!parts.length || parts.length > 3 || !parts.every(validVodkaToken)) throw new Error(T('Tecla inválida para {v0}: {v1}.', { v0: k, v1: v }));
+        if (!parts.length || parts.length > 3 || !parts.every(extended ? k2 => normalizeVodkaKey(k2) !== null : validVodkaToken)) throw new Error(T('Tecla inválida para {v0}: {v1}.', { v0: k, v1: v }));
       }
     }
     out.bindings = p.bindings;
@@ -398,7 +433,8 @@ function validateVodkaPatch(p: ControlsPatch): ControlsPatch {
 
 async function writeVodkaControls(larpDir: string, patch: ControlsPatch): Promise<void> {
   const file = bindingsOf(larpDir);
-  const { state } = readVodkaBindings(file);
+  const extended = extendedBindings(larpDir);
+  const { state, exists } = readVodkaBindings(file, extended);
   const next: VodkaBindingsState = { ...state, keys: { ...state.keys } };
   if (patch.menu?.prompts) next.prompts = patch.menu.prompts;
   const menuRest = { ...(patch.menu ?? {}) };
@@ -426,15 +462,35 @@ async function writeVodkaControls(larpDir: string, patch: ControlsPatch): Promis
   if (o.invert_y !== undefined) next.invertY = o.invert_y === '1';
   if (o.keyboard_driving !== undefined) next.keyboardDriving = o.keyboard_driving === '1';
   if (o.vehicle_auto_center !== undefined) next.vehicleAutoCenter = o.vehicle_auto_center === '1' ? 'on' : o.vehicle_auto_center === '0' ? 'off' : o.vehicle_auto_center;
+  if (extended) {
+    if (o.native_aim !== undefined) next.nativeAim = o.native_aim === '1';
+    if (o.aim_sensitivity !== undefined) next.aimSensitivity = Number(o.aim_sensitivity);
+    if (o.menu_mouse !== undefined) next.menuMouse = o.menu_mouse === '1';
+    if (o.wheel_weapon_switch !== undefined) next.wheelWeaponSwitch = o.wheel_weapon_switch === '1';
+    if (o.sprint_mode !== undefined) next.sprintMode = o.sprint_mode;
+    if (o.gas_rise_ms !== undefined) next.gasRiseMs = Number(o.gas_rise_ms);
+    if (o.native_actions !== undefined) next.nativeActions = o.native_actions === '1';
+    if (o.auto_pad_layout !== undefined) next.autoPadLayout = o.auto_pad_layout === '1';
+    if (o.aircraft_bumper_yaw !== undefined) next.aircraftBumperYaw = o.aircraft_bumper_yaw === '1';
+    if (o.aircraft_tenkeyless !== undefined) next.aircraftTenkeyless = o.aircraft_tenkeyless === '1';
+  }
   for (const [k, v] of Object.entries(patch.bindings ?? {})) {
     if (!(k in next.keys)) continue;
-    next.keys[k] = /^(none|unbound)$/i.test(v.trim()) ? [] : v.split(',').map(s => s.trim()).filter(Boolean);
+    const list = /^(none|unbound)$/i.test(v.trim()) ? [] : v.split(',').map(s => s.trim()).filter(Boolean);
+    next.keys[k] = extended ? [...new Set(list.map(normalizeVodkaKey).filter((n): n is string => !!n))] : list;
   }
   // Ações de uma tecla só: o jogo usa a última atribuição (o launcher recusa gravar mais de uma).
-  for (const a of VODKA_SINGLE_KEY_ACTIONS) {
+  for (const a of vodkaSingleKeys(extended)) {
     if ((next.keys[a] ?? []).length > 1) next.keys[a] = [(next.keys[a] ?? []).at(-1)!];
   }
-  await writeVodkaBindings(file, next);
+  try {
+    await writeVodkaBindings(file, next);
+  } catch (error) {
+    // Pasta do jogo sem permissão de escrita: como o launcher, um arquivo novo vai para a pasta de dados do port.
+    if (!extended || exists) throw error;
+    log('warn', `bindings.ini não gravado em ${file}; usando a pasta de dados:`, error);
+    await writeVodkaBindings(path.join(larpDir, 'data', 'bindings.ini'), next);
+  }
 }
 
 export async function writeControls(larpDir: string, patch: ControlsPatch): Promise<void> {

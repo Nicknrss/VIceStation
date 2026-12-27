@@ -6,7 +6,7 @@
 import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
 import type { ViceMenuState } from './vicemenu';
 
-export const APP_VERSION = '3.6.1';
+export const APP_VERSION = '3.7.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -15,13 +15,14 @@ export const LARP_REPO = { owner: 'larpcity', repo: 'larp' } as const;
 /** Site oficial das releases do LARP City desde dez/2026 (Forgejo); o github.com fica como reserva. */
 export const LARP_FORGE = 'https://git.larpcity.xyz';
 /**
- * VODKA: fork do LARP para NVIDIA RTX e, de forma experimental, AMD Radeon RDNA 2+ (um só pacote, vodka-win64.zip).
- * Desde dez/2026 o único repositório usado é git.vodka.build/skuza/vodka (Forgejo), para o Vodka Nvidia e o
- * Vodka AMD. O github.com/skuza-oss/vodka, o espelho git.gtahub.st e o fork VGLALALA/vodka-rdna saíram de uso.
+ * Vodka Continued: continuação do VODKA (abandonado pelo autor em dez/2026), para NVIDIA RTX e AMD Radeon RX 6000 ou
+ * mais nova, num pacote só (vodka-continued-win64.zip). Site principal: git.gtahub.st; reserva: codefloe.com, os dois
+ * citados no README do projeto. O domínio vodkacontinued com .com é falso e distribui malware: nunca usar.
+ * Os ids internos continuam 'vodka' (NVIDIA) e 'vodka-rdna' (AMD): saves, escolhas e instalações do VODKA seguem valendo.
  */
-export const VODKA_FORGE = 'https://git.vodka.build';
-export const VODKA_REPO = { owner: 'skuza', repo: 'vodka' } as const;
-/** Os ports do jogo que o VIceStation instala e abre: o LARP City (NVIDIA, AMD, Intel Arc), o VODKA (só RTX) e o VODKA RDNA (só AMD Radeon). */
+export const VODKA_FORGE = 'https://git.gtahub.st';
+export const VODKA_MIRROR_FORGE = 'https://codefloe.com';
+export const VODKA_REPO = { owner: 'ClemEsBot1', repo: 'vodka-continued' } as const;
 /** Clancy: compatibilidade derivada do LARP, um pacote só para AMD, NVIDIA e Intel Arc (github.com/ka1qux/clancy-larp). */
 export const CLANCY_REPO = { owner: 'ka1qux', repo: 'clancy-larp' } as const;
 
@@ -44,7 +45,9 @@ export const LMB_FORGE = 'https://git.gtahub.st';
 
 export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy' | 'lmb';
 export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy', 'lmb'];
-export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy', lmb: 'LARP More Better' };
+export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Continued Nvidia', 'vodka-rdna': 'Vodka Continued AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy', lmb: 'LARP More Better' };
+/** Subpastas de backup de saves com o nome que o port tinha até a 3.6.1: continuam lidas. */
+export const PORT_OLD_NAMES: Partial<Record<LarpPort, string>> = { vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD' };
 /** Pasta, ao lado da do jogo, onde ficam as cópias das versões anteriores de cada port. */
 export const PORT_BACKUP_DIRS: Record<LarpPort, string> = { larpcity: 'Larp backups', vodka: 'VODKA backups', 'vodka-rdna': 'Vodka AMD backups', clancy: 'Clancy backups', bogdy: 'VIctory Bogdy backups', lmb: 'LARP More Better backups' };
 /**
@@ -443,8 +446,8 @@ export interface InstallRequest {
   tag: string;
   assetName: string;
   /**
-   * Port da release escolhida. Necessário quando dois ports publicam a mesma tag e o mesmo pacote: o Vodka Nvidia e
-   * o Vodka AMD instalam o mesmo vodka-win64.zip do git.vodka.build.
+   * Port da release escolhida. Necessário quando dois ports publicam a mesma tag e o mesmo pacote: o Vodka Continued
+   * Nvidia e o AMD instalam o mesmo vodka-continued-win64.zip.
    */
   port?: LarpPort;
   parentDir: string;
@@ -680,13 +683,26 @@ export interface VodkaLaunchOptions {
   ultimateEdition: boolean;
   viceCityPack: boolean;
   dlssPreset: string;
+  /** Modelo do DLSS Ray Reconstruction (LARP_RR_PRESET): auto, F, E, D ou default. */
+  rrPreset: string;
   dlssInt8: string;
   rt: string;
+  /** normal ou native (renderer nativo experimental, native\\vodka-native.exe). */
+  renderer: string;
+  resizableBar: boolean;
+  noLetterbox: boolean;
+  steadierSound: boolean;
+  /** last (último monitor usado), primary ou o id de um monitor (LARP_DISPLAY). */
+  gameDisplay: string;
+  /** Variáveis LARP_* extras do jogador: "LARP_NOME=valor; LARP_OUTRA=valor". */
+  customEnv: string;
+  /** A pasta é do Vodka Continued (vodka-continued.exe); false numa instalação antiga do VODKA. */
+  continued: boolean;
   mipBias: number | null;
   /** 0 = automático; 5 a 8 = escolhido (o launcher do VODKA corrige outros valores para essa faixa). */
   subrenderWorkers: number;
-  /** LARP_RAIN_FIX (VODKA 0.8). */
-  rainFix?: boolean;
+  /** LARP_RAIN_FIX (ligado por padrão desde o VODKA 0.9). */
+  rainFix: boolean;
   lazyPipelines: boolean;
   prepareMode: string;
   perfOverlay: boolean;
@@ -729,6 +745,8 @@ export interface ControlsInfo {
   menu: Record<string, string>;
   /** O jogo vai abrir pela cópia launch-vicestation.ps1 para a escolha de ícones valer. */
   launchOverride: boolean;
+  /** Vodka Continued: ações e opções novas do bindings.ini (nitro, rolagem e tiro da aeronave, aceleração gradual...). */
+  extended?: boolean;
 }
 
 export interface ControlsPatch {

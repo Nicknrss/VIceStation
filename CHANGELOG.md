@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.7.0 (2026-12-27)
+
+### Changed
+- **Vodka Continued takes VODKA's place.** VODKA's developer stopped the project; [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) carries it on. VIceStation now installs, checks, updates, starts and configures it, for NVIDIA RTX and AMD Radeon (experimental). Downloads come from git.gtahub.st, with codefloe.com as the backup, checked against the published SHA-256.
+- **Moving from VODKA is one update.** An existing Vodka Nvidia or Vodka AMD folder still opens as before. Updates installs Vodka Continued in the same folder and keeps saves, settings, shader cache and downloaded components. Save backups made under the old names stay in the list.
+- **It starts like its own launcher.** Same environment, arguments and automatic resolution for your monitor. The game reads its own `settings.ini`, so what you change with F10 in the game is kept.
+
+### Added
+- **All of Vodka Continued's settings (262)**, translated, including the DualSense ones: light bar, triggers, touchpad and button remapping on foot, driving, boating, flying and with the drone.
+- **Its launch options:** native renderer (experimental), Resizable BAR, Ray Reconstruction preset, no letterbox, steadier sound, rain fix and extra `LARP_` variables.
+- **Its controls:** nitro and aircraft roll and fire keys, sprint mode, gradual throttle on the keyboard, native aim, mouse in menus, bumper yaw and more, written to the same `bindings.ini`.
+- **Optional components on demand:** XeSS, Ray Reconstruction, Latewarp and the INT8 DLSS are downloaded when the setting that needs them is on. An outdated MFG Unlocker is replaced.
+- **Troubleshooter:** warns about NVIDIA drivers 621 and newer with DLSS frame generation, which Vodka Continued's developers link to far more crashes, and stops the native renderer where it can't run (RX 6000, Windows before 24H2).
+
 ## 3.6.1 (2026-12-23)
 
 ### Changed

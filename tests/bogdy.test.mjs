@@ -531,7 +531,7 @@ describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
     }
   });
 
-  test('VODKA: o XeSS aparece no upscaler e é gravado no settings.ini', { timeout: 90000 }, async () => {
+  test('Vodka Continued: o XeSS aparece no upscaler e é gravado no settings.ini', { timeout: 90000 }, async () => {
     const vodkaDir = makeFakeVodka(path.join(tempDir('v'), 'VODKA'));
     const dir = prepared('xess-ui', [RTX], vodkaDir, { larpPort: 'vodka' });
     const { app, page, errors } = await launch(dir, env());
@@ -547,7 +547,7 @@ describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
       await page.click('[data-testid="gs-save"]');
       await page.waitForSelector('[data-testid="gs-result"].ok');
       assert.match(fs.readFileSync(iniOf(vodkaDir), 'utf8'), /upscaler\s*=\s*xess/);
-      assert.equal(await page.locator('[data-testid="gs-tab-pad"]').count(), 0);
+      assert.equal(await page.locator('[data-testid="gs-tab-pad"]').count(), 1, 'o Continued guarda o DualSense no settings.ini');
       assert.deepEqual(errors, [], errors.join('\n'));
     } finally {
       await safeClose(app);

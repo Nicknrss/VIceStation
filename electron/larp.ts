@@ -12,17 +12,18 @@
  * Os scripts executados são apenas bin\configure.ps1 e bin\launch.ps1 da pasta escolhida pelo usuário,
  * e só depois de o SHA-256 do larp.exe conferir com o BUILD.txt. Nenhum comando vem de fora.
  *
- * Pasta do VODKA (fork do LARP só para RTX, github.com/skuza-oss/vodka), como sai do vodka-win64.zip:
- *   vodka.exe, vodka-launcher.exe, shader-replace\, scripts\get-runtimes.ps1, CHANGELOG.md
+ * Pasta do Vodka Continued, como sai do vodka-continued-win64.zip:
+ *   vodka-continued.exe, vodka-continued-launcher.exe, native\, shader-replace\, scripts\get-runtimes.ps1, CHANGELOG.md
  *   + o que o get-runtimes.ps1 baixa: D3D12\, dlss\, streamline\, mfg\, fsr\, SDL3.dll
- * O VODKA não traz BUILD.txt nem launch.ps1: o VIceStation grava um BUILD.txt próprio (versão e SHA-256
- * do vodka.exe), escreve o game-dir.txt e abre o vodka.exe direto (vodka.ts), com saves em data\.
+ * Ele não traz BUILD.txt nem launch.ps1: o VIceStation grava um BUILD.txt próprio (versão e SHA-256 do
+ * executável), escreve o game-dir.txt e abre o executável direto (vodka.ts), com saves em data\. As pastas do VODKA
+ * antigo (vodka.exe) continuam reconhecidas e jogáveis até a atualização para o Vodka Continued.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { portBuildName, VODKA_FORGE, VODKA_REPO, type LarpBuild, type LarpInfo, type LarpOptionKey, type LarpPort } from '../shared/types';
+import { portBuildName, PORT_NAMES, VODKA_FORGE, VODKA_REPO, type LarpBuild, type LarpInfo, type LarpOptionKey, type LarpPort } from '../shared/types';
 
 import { T } from './i18n';
 export const OPTION_RULES: Record<LarpOptionKey, { test: RegExp; hint: string }> = {
@@ -34,6 +35,13 @@ export const OPTION_RULES: Record<LarpOptionKey, { test: RegExp; hint: string }>
 /** O executável do VIctory Bogdy, na raiz do pacote (um só para qualquer placa, apesar do nome). */
 export const BOGDY_EXE = 'victory-amd.exe';
 
+/** O executável do Vodka Continued e o do VODKA antigo (instalações ainda não atualizadas), na raiz do pacote. */
+export const VODKA_EXE = 'vodka-continued.exe';
+export const OLD_VODKA_EXE = 'vodka.exe';
+export const hasVodkaExe = (dir: string) => fs.existsSync(path.join(dir, VODKA_EXE)) || fs.existsSync(path.join(dir, OLD_VODKA_EXE));
+/** O executável do VODKA desta pasta; numa pasta sem nenhum, o nome atual. */
+const vodkaExeOf = (dir: string) => path.join(dir, !fs.existsSync(path.join(dir, VODKA_EXE)) && fs.existsSync(path.join(dir, OLD_VODKA_EXE)) ? OLD_VODKA_EXE : VODKA_EXE);
+
 /** O launcher do LARP More Better, na raiz do pacote. */
 export const LMB_LAUNCHER = 'larp-launcher.exe';
 /** O bin\version.json só existe no LARP More Better (o LARP City não o tem). */
@@ -41,22 +49,24 @@ const isLmb = (dir: string) => fs.existsSync(path.join(dir, LMB_LAUNCHER)) && fs
 
 /**
  * De qual port é a pasta. VIctory Bogdy: victory-amd.exe na raiz. Clancy: bin\clancy.exe (o pacote traz também Clancy Launcher.exe e VERSION).
- * VODKA (ou VODKA RDNA): vodka.exe sem o bin\larp.exe do LARP City.
+ * Vodka Continued (NVIDIA ou AMD): vodka-continued.exe, ou o vodka.exe de antes, sem o bin\larp.exe do LARP City.
  */
 export function portOf(dir: string): LarpPort {
   if (fs.existsSync(path.join(dir, 'bin', 'clancy.exe'))) return 'clancy';
   if (fs.existsSync(path.join(dir, BOGDY_EXE))) return 'bogdy';
   // Antes do LARP City: o LARP More Better também tem bin\larp.exe.
   if (isLmb(dir)) return 'lmb';
-  if (fs.existsSync(path.join(dir, 'bin', 'larp.exe')) || !fs.existsSync(path.join(dir, 'vodka.exe'))) return 'larpcity';
-  // RDNA: o "Port: vodka-rdna" do BUILD.txt dele, o scripts\shader-pack.sha256 que só ele traz, ou o nome da pasta.
+  if (fs.existsSync(path.join(dir, 'bin', 'larp.exe')) || !hasVodkaExe(dir)) return 'larpcity';
+  // AMD: o "Port: vodka-rdna" do BUILD.txt, o scripts\shader-pack.sha256 que só ele traz, ou o nome da pasta.
   try {
     const text = fs.readFileSync(path.join(dir, 'BUILD.txt'), 'utf8').replace(/^﻿/, '');
-    if (/^VODKA[\s-]+RDNA\b/i.test(text.split(/\r?\n/)[0] ?? '') || /^Vodka\s+AMD\b/i.test(text.split(/\r?\n/)[0] ?? '') || /^Port:\s*vodka-rdna\s*$/im.test(text)) return 'vodka-rdna';
+    // Com o BUILD.txt do VIceStation, a linha Port decide sozinha.
+    if (/^Port:\s*vodka\s*$/im.test(text)) return 'vodka';
+    if (/^VODKA[\s-]+RDNA\b/i.test(text.split(/\r?\n/)[0] ?? '') || /^Vodka\s+(?:Continued\s+)?AMD\b/i.test(text.split(/\r?\n/)[0] ?? '') || /^Port:\s*vodka-rdna\s*$/im.test(text)) return 'vodka-rdna';
   } catch {
     /* sem BUILD.txt legível: valem os marcadores abaixo */
   }
-  if (fs.existsSync(path.join(dir, 'scripts', 'shader-pack.sha256')) || /rdna|vodka[\s-]*amd/i.test(path.basename(dir))) return 'vodka-rdna';
+  if (fs.existsSync(path.join(dir, 'scripts', 'shader-pack.sha256')) || /rdna|vodka[\s-]*(?:continued[\s-]*)?amd/i.test(path.basename(dir))) return 'vodka-rdna';
   return 'vodka';
 }
 
@@ -67,9 +77,13 @@ export const larpPaths = (dir: string) => {
   const inBin = clancy || lmb;
   return {
   port,
-  /** O executável do port: bin\larp.exe (LARP City), vodka.exe (VODKA e VODKA RDNA) ou bin\clancy.exe (Clancy). */
-  larpExe: port === 'bogdy' ? path.join(dir, BOGDY_EXE) : clancy ? path.join(dir, 'bin', 'clancy.exe') : port !== 'larpcity' && !lmb ? path.join(dir, 'vodka.exe') : path.join(dir, 'bin', 'larp.exe'),
-  vodkaExe: path.join(dir, 'vodka.exe'),
+  /** O executável do port: bin\larp.exe (LARP City), vodka-continued.exe (Vodka Continued) ou bin\clancy.exe (Clancy). */
+  larpExe: port === 'bogdy' ? path.join(dir, BOGDY_EXE) : clancy ? path.join(dir, 'bin', 'clancy.exe') : port !== 'larpcity' && !lmb ? vodkaExeOf(dir) : path.join(dir, 'bin', 'larp.exe'),
+  vodkaExe: vodkaExeOf(dir),
+  /** Vodka Continued (true) ou uma instalação do VODKA antigo (false). */
+  continued: fs.existsSync(path.join(dir, VODKA_EXE)),
+  /** O renderer nativo experimental do Vodka Continued. */
+  nativeExe: path.join(dir, 'native', 'vodka-native.exe'),
   clancyExe: path.join(dir, 'bin', 'clancy.exe'),
   bogdyExe: path.join(dir, BOGDY_EXE),
   /** build-info.json do VIctory Bogdy (SHA-256 do executável publicado). */
@@ -101,7 +115,10 @@ export const larpPaths = (dir: string) => {
 export const larpExes = (dir: string): string[] => {
   const p = larpPaths(dir);
   const zen5 = path.join(p.bin, 'larp-znver5.exe');
-  return p.port === 'lmb' && fs.existsSync(zen5) ? [p.larpExe, zen5] : [p.larpExe];
+  if (p.port === 'lmb' && fs.existsSync(zen5)) return [p.larpExe, zen5];
+  // O renderer nativo do Vodka Continued desenha num processo próprio.
+  if ((p.port === 'vodka' || p.port === 'vodka-rdna') && fs.existsSync(p.nativeExe)) return [p.larpExe, p.nativeExe, path.join(path.dirname(p.nativeExe), 'hustler.exe')];
+  return [p.larpExe];
 };
 
 /** Lê um arquivo de texto removendo o BOM que o PowerShell 5.1 grava com -Encoding utf8. */
@@ -123,7 +140,7 @@ export function parseBuildTxt(text: string): LarpBuild {
   const vendorText = /\bWindows\s+(AMD|NVIDIA|Intel(?:\s+Arc)?)\b/i.exec(title)?.[1]?.toUpperCase();
   const vendor: LarpBuild['vendor'] | undefined = vendorText?.startsWith('INTEL') ? 'Intel' : (vendorText as LarpBuild['vendor'] | undefined);
   const kind = /\((FULL|UPDATE)\)/i.exec(title)?.[1]?.toUpperCase() as LarpBuild['kind'] | undefined;
-  const sha = field('larp.exe SHA-256') ?? field('vodka.exe SHA-256') ?? field('clancy.exe SHA-256') ?? field(`${BOGDY_EXE} SHA-256`);
+  const sha = field('larp.exe SHA-256') ?? field(`${VODKA_EXE} SHA-256`) ?? field(`${OLD_VODKA_EXE} SHA-256`) ?? field('clancy.exe SHA-256') ?? field(`${BOGDY_EXE} SHA-256`);
   const portField = field('Port')?.toLowerCase();
   const port: LarpPort =
     portField === 'lmb'
@@ -132,7 +149,7 @@ export function parseBuildTxt(text: string): LarpBuild {
       ? 'bogdy'
       : portField === 'clancy' || /^Clancy\b/i.test(title)
       ? 'clancy'
-      : portField === 'vodka-rdna' || /^VODKA[\s-]+RDNA\b/i.test(title) || /^Vodka\s+AMD\b/i.test(title)
+      : portField === 'vodka-rdna' || /^VODKA[\s-]+RDNA\b/i.test(title) || /^Vodka\s+(?:Continued\s+)?AMD\b/i.test(title)
         ? 'vodka-rdna'
         : /^VODKA\b/i.test(title) || portField === 'vodka'
           ? 'vodka'
@@ -186,24 +203,41 @@ export function vodkaChangelogVersion(text: string): string | null {
   return /^##\s+v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\b/m.exec(text)?.[1] ?? null;
 }
 
-/** O BUILD.txt que o VIceStation grava numa pasta do VODKA ou do VODKA RDNA (o pacote oficial não tem). */
-export function vodkaBuildTxt(version: string, vodkaExeSha256: string, tag?: string, port: 'vodka' | 'vodka-rdna' = 'vodka'): string {
-  const v = version.replace(/^v/i, '');
+/** Primeira linha do BUILD.txt: "Vodka Continued AMD v1.1.2 - Windows AMD (FULL)". No VODKA antigo, sem o "Continued". */
+function vodkaTitle(port: 'vodka' | 'vodka-rdna', version: string | null, continued: boolean): string {
+  const v = version ? ` v${version}` : '';
   const rdna = port === 'vodka-rdna';
+  return `${continued ? PORT_NAMES[port] : rdna ? 'Vodka AMD' : 'VODKA'}${v} - Windows ${rdna ? 'AMD' : 'NVIDIA'} (FULL)`;
+}
+
+/** O BUILD.txt que o VIceStation grava numa pasta do Vodka Continued (o pacote oficial não tem). */
+export function vodkaBuildTxt(version: string, vodkaExeSha256: string, port: 'vodka' | 'vodka-rdna' = 'vodka', exe: string = VODKA_EXE): string {
+  const v = version.replace(/^v/i, '');
+  const continued = exe !== OLD_VODKA_EXE;
   return [
-    rdna ? `Vodka AMD v${v} - Windows AMD (FULL)` : `VODKA v${v} - Windows NVIDIA (FULL)`,
+    vodkaTitle(port, v, continued),
     `Port: ${port}`,
-    `Source: ${VODKA_FORGE}/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases/tag/${tag ?? `v${v}`}`,
-    `vodka.exe SHA-256: ${vodkaExeSha256.toUpperCase()}`,
-    'Written by VIceStation: the VODKA package has no BUILD.txt of its own.',
+    `Source: ${continued ? `${VODKA_FORGE}/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases/tag/vodka-continued-${v}` : `https://git.vodka.build/skuza/vodka/releases/tag/v${v}`}`,
+    `${exe} SHA-256: ${vodkaExeSha256.toUpperCase()}`,
+    'Written by VIceStation: the package has no BUILD.txt of its own.',
     '',
   ].join('\r\n');
 }
 
-/** Grava (ou refaz) o BUILD.txt de uma pasta do VODKA/RDNA com a versão e o SHA-256 atuais do vodka.exe. */
-export async function writeVodkaBuild(dir: string, version: string, tag?: string, port: 'vodka' | 'vodka-rdna' = 'vodka'): Promise<void> {
-  const sha = await sha256File(path.join(dir, 'vodka.exe'));
-  await fsp.writeFile(path.join(dir, 'BUILD.txt'), vodkaBuildTxt(version, sha, tag, port), 'utf8');
+/** Grava (ou refaz) o BUILD.txt de uma pasta do Vodka Continued com a versão e o SHA-256 atuais do executável. */
+export async function writeVodkaBuild(dir: string, version: string, port: 'vodka' | 'vodka-rdna' = 'vodka'): Promise<void> {
+  const exe = vodkaExeOf(dir);
+  const sha = await sha256File(exe);
+  await fsp.writeFile(path.join(dir, 'BUILD.txt'), vodkaBuildTxt(version, sha, port, path.basename(exe)), 'utf8');
+}
+
+/**
+ * Pasta extraída à mão numa placa AMD: o inspectLarp a reconhece como a variante AMD pela placa, mas o portOf (só a
+ * pasta) diria NVIDIA. O BUILD.txt gravado aqui faz a abertura, os componentes e os ajustes concordarem com a tela.
+ */
+export async function adoptVodkaBuild(info: LarpInfo): Promise<void> {
+  if (!info.ok || info.build?.port !== 'vodka-rdna' || portOf(info.dir) !== 'vodka') return;
+  await writeVodkaBuild(info.dir, info.build.version ?? '', 'vodka-rdna').catch(() => {}); // pasta só de leitura: segue como antes
 }
 
 /** O BUILD.txt que o VIceStation grava numa pasta do Clancy (o pacote só traz o VERSION). */
@@ -315,7 +349,7 @@ const exists = (p: string) => fs.existsSync(p);
  */
 export async function inspectLarp(input: string, detectedVendor: string | null): Promise<LarpInfo> {
   let dir = path.resolve(input);
-  const isPort = (d: string) => exists(path.join(d, 'BUILD.txt')) || exists(path.join(d, 'vodka.exe')) || exists(path.join(d, 'bin', 'clancy.exe')) || exists(path.join(d, BOGDY_EXE)) || isLmb(d);
+  const isPort = (d: string) => exists(path.join(d, 'BUILD.txt')) || hasVodkaExe(d) || exists(path.join(d, 'bin', 'clancy.exe')) || exists(path.join(d, BOGDY_EXE)) || isLmb(d);
   if (!isPort(dir) && exists(dir)) {
     try {
       const children = (await fsp.readdir(dir, { withFileTypes: true })).filter(d => d.isDirectory() && isPort(path.join(dir, d.name)));
@@ -398,10 +432,12 @@ export async function inspectLarp(input: string, detectedVendor: string | null):
  */
 async function inspectVodka(dir: string, detectedVendor: string | null): Promise<LarpInfo> {
   const p = larpPaths(dir);
-  const rdna = p.port === 'vodka-rdna';
   const problems: string[] = [];
   const warnings: string[] = [];
   const buildText = await readText(p.build);
+  // Extraído à mão, sem BUILD.txt: o pacote é um só, então quem diz se é a variante NVIDIA ou AMD é a placa.
+  const port = p.port === 'vodka' && p.continued && !buildText && detectedVendor === 'AMD' ? 'vodka-rdna' : (p.port as 'vodka' | 'vodka-rdna');
+  const rdna = port === 'vodka-rdna';
   const written = buildText ? parseBuildTxt(buildText) : null;
   const changelogVersion = vodkaChangelogVersion((await readText(p.changelog)) ?? '');
   let integrity: LarpInfo['integrity'] = 'unknown';
@@ -410,31 +446,31 @@ async function inspectVodka(dir: string, detectedVendor: string | null): Promise
     actualSha256 = await sha256File(p.vodkaExe);
     if (written && written.port !== 'larpcity' && written.larpExeSha256) integrity = actualSha256 === written.larpExeSha256 ? 'ok' : 'mismatch';
   } catch {
-    problems.push(T('Não foi possível ler o vodka.exe.'));
+    problems.push(T('Não foi possível ler o vodka-continued.exe.'));
   }
   // Com o vodka.exe trocado por fora (o launcher do VODKA se atualiza sozinho), a versão gravada ficou velha.
   const version = integrity === 'ok' ? (written?.version ?? changelogVersion) : (changelogVersion ?? written?.version ?? null);
-  if (integrity === 'mismatch') warnings.push(T('O vodka.exe mudou desde que o VIceStation o instalou (o launcher do VODKA pode tê-lo atualizado). A versão mostrada vem do CHANGELOG.md.'));
+  if (integrity === 'mismatch') warnings.push(T('O vodka-continued.exe mudou desde que o VIceStation o instalou (o launcher do Vodka Continued pode tê-lo atualizado). A versão mostrada vem do CHANGELOG.md.'));
   const build: LarpBuild = {
-    title: rdna ? `Vodka AMD${version ? ` v${version}` : ''} - Windows AMD (FULL)` : `VODKA${version ? ` v${version}` : ''} - Windows NVIDIA (FULL)`,
+    title: vodkaTitle(port, version, p.continued),
     version,
     vendor: rdna ? 'AMD' : 'NVIDIA',
     kind: 'FULL',
     branch: null,
     commit: null,
     larpExeSha256: written?.larpExeSha256 ?? null,
-    port: p.port,
+    port,
   };
   if (!exists(p.shaderReplace)) {
-    // No RDNA os shaders não vêm no zip: o get-runtimes baixa na instalação (sem eles ele nem valida como instalação completa).
-    const msg = T('A pasta shader-replace\\ não está ao lado do vodka.exe: extraia o vodka-win64.zip inteiro, ou reinstale o VODKA pela página Atualizações.');
-    if (rdna) warnings.push(msg);
+    // No fork RDNA antigo os shaders não vêm no zip: o get-runtimes baixa na instalação (sem eles ele nem valida como instalação completa).
+    const msg = T('A pasta shader-replace\\ não está ao lado do vodka-continued.exe: extraia o vodka-continued-win64.zip inteiro, ou reinstale o Vodka Continued pela página Atualizações.');
+    if (rdna && !p.continued) warnings.push(msg);
     else problems.push(msg);
   }
-  if (!exists(p.d3d12Core)) warnings.push(T('Faltam os componentes do VODKA (Direct3D 12, DLSS, Streamline). O VIceStation baixa e confere cada um antes de jogar.'));
+  if (!exists(p.d3d12Core)) warnings.push(T('Faltam os componentes do Vodka Continued (Direct3D 12, DLSS, Streamline). O VIceStation baixa e confere cada um antes de jogar.'));
   if (rdna) {
-    if (detectedVendor === 'NVIDIA' || detectedVendor === 'Intel') warnings.push(T('O VODKA RDNA só funciona em placas AMD Radeon. Com {v0}, use o LARP City.', { v0: detectedVendor }));
-  } else if (detectedVendor === 'AMD' || detectedVendor === 'Intel') warnings.push(T('O VODKA só funciona em placas NVIDIA RTX. Com {v0}, use o LARP City.', { v0: detectedVendor }));
+    if (detectedVendor === 'NVIDIA' || detectedVendor === 'Intel') warnings.push(T('O Vodka Continued AMD só funciona em placas AMD Radeon. Com {v0}, use o LARP City.', { v0: detectedVendor }));
+  } else if (detectedVendor === 'AMD' || detectedVendor === 'Intel') warnings.push(T('O Vodka Continued Nvidia só funciona em placas NVIDIA RTX. Com {v0}, use o LARP City.', { v0: detectedVendor }));
   const gameDirText = await readText(p.gameDirTxt);
   const optionsText = await readText(p.options);
   return {
@@ -613,7 +649,7 @@ async function inspectLmb(dir: string): Promise<LarpInfo> {
 
 /** options.ini que o VIceStation cria para o VODKA: as mesmas chaves do LARP City, lidas ao abrir o jogo. */
 export const VODKA_OPTIONS_INI = [
-  '; VIceStation: options for VODKA, read each time the game is started from VIceStation.',
+  '; VIceStation: options for Vodka Continued, read each time the game is started from VIceStation.',
   '; frame_rate: 30, 40 or 60 (LARP_FRAME_RATE). stream_budget: default or MB (--stream-budget).',
   'frame_rate = default',
   'stream_budget = default',
