@@ -5,6 +5,8 @@
 - **V3.2 DELUXE** (pedido do usuário: "eu quero essa 3.2 Deluxe… o VIceStation tem que identificar a placa do usuário e falar"): oferecida só em Radeon RX 6000+ (`deluxeGpu`), num aviso em Atualizações. É uma linha à parte (`isDeluxe`, `pickFull(..., deluxe)`): a comum e a DELUXE não se atualizam uma para a outra.
 - **Abertura da DELUXE** (`deluxeCommand`): `victory-amd.exe` sem argumentos, só variáveis, com `BOGDY_HOME` na pasta do port (logs em `logs\`, cache em `cache-deluxe\`). O victory-amd.exe termina e o jogo segue em `native\`: `waitDeluxeGame` o acompanha. A `native\` (mais de 1 GB) é gerada pelo motor e não entra nas cópias de versões.
 - **Ajustes da DELUXE**: catálogo próprio (`bogdy-deluxe`, `scripts/gen-deluxe-catalog.mjs`), 115 opções; 35 novas, sem tradução, ficam só no F10. O settings.ini troca junto com a versão (`swapDeluxeSettings`).
+- **Teste real da DELUXE** (RX 9070 XT, pelo launcher compilado): preparação de 19 minutos na primeira vez; na segunda, mundo em 40 s, uns 55 FPS em 2560x1440, VIceMenu carregado, Parar com código 0. O log dela não traz o uso da placa, então o VIceStation ainda não mede o desempenho dela para as recomendações.
+- **Teste intermitente**: `hybrid-gpu` ("opção desligada") falha às vezes, também na 3.7.0; o jogo falso de outra fila ou do teste anterior ainda aparece na lista de processos.
 - **Edição NVIDIA** (`victory-bogdy-nvidia-…`) ainda não é oferecida.
 
 ## 3.7.0 (2026-12-27)

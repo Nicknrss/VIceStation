@@ -42,7 +42,7 @@ export const hasVodkaExe = (dir: string) => fs.existsSync(path.join(dir, VODKA_E
 /** O executável do VODKA desta pasta; numa pasta sem nenhum, o nome atual. */
 const vodkaExeOf = (dir: string) => path.join(dir, !fs.existsSync(path.join(dir, VODKA_EXE)) && fs.existsSync(path.join(dir, OLD_VODKA_EXE)) ? OLD_VODKA_EXE : VODKA_EXE);
 
-/** O jogo da DELUXE do VIctory Bogdy: o victory-amd.exe o cria em native\\, abre e termina. */
+/** Programa da DELUXE do VIctory Bogdy em native\\. O jogo em si roda num victory-amd.exe gerado ali (visto na RX 9070 XT). */
 export const DELUXE_EXE = 'bogdy-native.exe';
 /** A pasta é da DELUXE (motor nativo)? O deluxe.json vem na raiz do pacote. */
 export const isDeluxeDir = (dir: string): boolean => fs.existsSync(path.join(dir, 'deluxe.json')) && fs.existsSync(path.join(dir, BOGDY_EXE));
@@ -120,7 +120,7 @@ export const larpExes = (dir: string): string[] => {
   const p = larpPaths(dir);
   const zen5 = path.join(p.bin, 'larp-znver5.exe');
   if (p.port === 'lmb' && fs.existsSync(zen5)) return [p.larpExe, zen5];
-  if (isDeluxeDir(dir)) return [p.larpExe, path.join(dir, 'native', DELUXE_EXE)];
+  if (isDeluxeDir(dir)) return [p.larpExe, path.join(dir, 'native', BOGDY_EXE), path.join(dir, 'native', DELUXE_EXE)];
   // O renderer nativo do Vodka Continued desenha num processo próprio.
   if ((p.port === 'vodka' || p.port === 'vodka-rdna') && fs.existsSync(p.nativeExe)) return [p.larpExe, p.nativeExe, path.join(path.dirname(p.nativeExe), 'hustler.exe')];
   return [p.larpExe];

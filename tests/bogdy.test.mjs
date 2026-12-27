@@ -152,10 +152,10 @@ describe('VIctory Bogdy V3.2 DELUXE', () => {
     const dir = makeFakeDeluxe(tempDir('dlx-run'));
     fs.copyFileSync(process.execPath, path.join(dir, 'victory-amd.exe'));
     fs.mkdirSync(path.join(dir, 'native'));
-    fs.copyFileSync(process.execPath, path.join(dir, 'native', 'bogdy-native.exe'));
+    fs.copyFileSync(process.execPath, path.join(dir, 'native', 'victory-amd.exe'));
     const boot = path.join(dir, 'boot.cjs');
     fs.writeFileSync(path.join(dir, 'game.js'), "require('fs').writeFileSync(process.argv[2] + '/logs/bogdy-play-x-native.log', 'native: jogo aberto\\n'); setTimeout(() => process.exit(3), 9000);");
-    fs.writeFileSync(boot, "const p = require('path'); if (/victory-amd/i.test(process.execPath)) { require('child_process').spawn(p.join(__dirname, 'native', 'bogdy-native.exe'), [p.join(__dirname, 'game.js'), __dirname], { detached: true, stdio: 'ignore' }).unref(); }");
+    fs.writeFileSync(boot, "const p = require('path'); if (!/native/i.test(p.basename(p.dirname(process.execPath)))) { require('child_process').spawn(p.join(__dirname, 'native', 'victory-amd.exe'), [p.join(__dirname, 'game.js'), __dirname], { detached: true, stdio: 'ignore' }).unref(); }");
     await launcherMod.configureGameDir(dir, gameFolder());
     const saved = process.env.NODE_OPTIONS;
     process.env.NODE_OPTIONS = `--require "${boot.replace(/\\/g, '/')}"`;
