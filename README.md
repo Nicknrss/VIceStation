@@ -119,6 +119,16 @@ Open the address shown in the **Map** tab, or scan its QR code, in the browser o
 
 **Where are my settings and backups?** In `%APPDATA%\vice-station`. You can choose another folder for the backups. They are kept across updates and uninstalls.
 
+## From the same author
+
+Each one works on its own.
+
+| | |
+|---|---|
+| **[VIceMenu](https://github.com/Nicknrss/VIceMenu)** | The in-game menu for story mode. |
+| **[VIceTubeRadio](https://github.com/Nicknrss/VIceTubeRadio)** | YouTube Music as a station on the game's radio, with your phone as the remote. Early version, not part of VIceStation yet. |
+| **[VIce Codex](https://github.com/Nicknrss/vice-codex)** | The 100% guide that reads your save. In development. |
+
 ## How it works
 
 | Part | File |
