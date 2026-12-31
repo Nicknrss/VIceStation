@@ -178,6 +178,8 @@ describe('interface', () => {
       const missing = [];
       for (let i = 0; i < total; i++) {
         await page.waitForSelector(`[data-testid="guide"][data-step="${i}"]`);
+        // O destaque do passo anterior pode ainda estar na tela: espera a página deste.
+        await page.waitForTimeout(400);
         const ok = await page.waitForSelector('[data-testid="guide-ring"]', { timeout: 2500 }).catch(() => null);
         if (!ok) missing.push(await page.getAttribute('[data-testid="guide"]', 'data-target'));
         seen.add(await page.getAttribute('[data-page-body]', 'data-page-body'));
@@ -236,7 +238,7 @@ describe('interface', () => {
       const sel = '.page-body select:not([disabled])';
       await page.waitForSelector(sel);
       const read = () => page.$eval(sel, e => ({ i: e.selectedIndex, editing: e.hasAttribute('data-pad-editing') }));
-      await page.waitForTimeout(150);
+      await page.waitForTimeout(400);
       await page.focus(sel);
       const { i } = await read();
       await press(0);

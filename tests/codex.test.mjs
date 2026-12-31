@@ -125,7 +125,10 @@ test('a conquista tocada abre no Codex; o quadro fica isolado, guarda o lugar e 
     await until(async () => (await windows()).length === 1);
     const [mini] = await windows();
     assert.ok(mini.top && mini.width <= 420 && mini.url.includes('view=mini'));
-    const small = app.windows().find(w => w.url().includes('view=mini'));
+    // Numa máquina lenta, o Playwright vê a janela um pouco depois do Electron.
+    const mini2 = () => app.windows().find(w => w.url().includes('view=mini'));
+    await until(() => Promise.resolve(!!mini2()));
+    const small = mini2();
     await small.waitForSelector('html[data-mini] .map-page');
     await f.evaluate(() => window.__TAURI_INTERNALS__.invoke('overlay', { on: false }));
     await until(async () => (await windows()).length === 0);
@@ -150,7 +153,7 @@ const fakePad = p =>
     window.__hold = set;
     window.__axes = (x, y, ry = 0) => Object.assign(axes, { 0: x, 1: y, 3: ry });
   });
-const [A, B, X, Y, LB, RB, LT, RT, DOWN, LEFT, RIGHT] = [0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 15];
+const [A, B, X, Y, LB, RB, LT, RT, UP, DOWN, LEFT, RIGHT] = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15];
 
 test('a capa: blocos, onde o save parou, menu do Codex escondido, cor do tema e volta', { timeout: 120000 }, async () => {
   const { app, page, errors } = await launch(seed().ud, env);
@@ -254,7 +257,7 @@ test('controle no Codex: páginas, abas, busca com teclado na tela, voltar e sai
     const onTile = route => until(() => page.evaluate(r => document.activeElement?.dataset.cover === r, route));
     // Chega na capa, já com um botão em foco. O direcional leva a um bloco; A abre a página, com o foco nela; B volta ao mesmo bloco.
     await until(() => page.evaluate(() => !!document.activeElement?.closest('.codex-cover')));
-    for (let i = 0; i < 8 && !(await page.evaluate(() => document.activeElement?.dataset.cover === 'mapa')); i++) await press(i % 2 ? RIGHT : DOWN);
+    for (let i = 0; i < 24 && !(await page.evaluate(() => document.activeElement?.dataset.cover === 'mapa')); i++) await press([DOWN, RIGHT, DOWN, RIGHT, UP, LEFT][i % 6]);
     await onTile('mapa');
     // RT passa à página dos guias, com o foco num bloco dela; LT volta.
     await press(RT);
