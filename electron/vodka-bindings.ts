@@ -370,13 +370,13 @@ export function validVodkaToken(token: string): boolean {
   return /^[A-Z][A-Z0-9]*$/i.test(t) && t.length <= 16;
 }
 
-export function isVodkaPort(port: LarpPort | 'bogdy-deluxe'): boolean {
+export function isVodkaPort(port: LarpPort | 'bogdy-deluxe' | 'bogdy-nvidia' | 'suspect-native'): boolean {
   return port === 'vodka' || port === 'vodka-rdna';
 }
 
-/** Ports que guardam teclado e mouse no bindings.ini (o VIctory Bogdy herdou o formato do VODKA). */
+/** Ports que guardam teclado e mouse no bindings.ini (o VIctory Bogdy, o Tequila e o Darner herdaram o formato do VODKA). */
 export function usesBindingsIni(port: LarpPort): boolean {
-  return isVodkaPort(port) || port === 'bogdy';
+  return isVodkaPort(port) || port === 'bogdy' || port === 'tequila' || port === 'darner';
 }
 
 /** Padrões do launcher-config.json › launch (Default do launcher do Vodka Continued). */
@@ -414,6 +414,7 @@ export const VODKA_LAUNCH_DEFAULTS: VodkaLaunchOptions = {
   allowTearing: true,
   vsync: false,
   asyncCompute: true,
+  pathTracing: false,
   weatherFix: false,
   rainFix: true,
   gpuCrashDiagnostics: false,
@@ -429,7 +430,7 @@ export const VODKA_LAUNCH_DEFAULTS: VodkaLaunchOptions = {
   shaderReplace: '',
 };
 
-function readLauncherConfig(dir: string): Record<string, unknown> {
+export function readLauncherConfig(dir: string): Record<string, unknown> {
   try {
     const parsed = JSON.parse(fs.readFileSync(larpPaths(dir).launcherConfig, 'utf8').replace(/^﻿/, '')) as Record<string, unknown>;
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
@@ -485,6 +486,7 @@ export function readLaunchOptions(dir: string): VodkaLaunchOptions {
     allowTearing: asBool(launch.allowTearing, base.allowTearing),
     vsync: asBool(launch.vsync, base.vsync),
     asyncCompute: asBool(launch.asyncCompute, base.asyncCompute),
+    pathTracing: continued && asBool(launch.pathTracing, base.pathTracing),
     weatherFix: asBool(launch.weatherFix, base.weatherFix),
     rainFix: continued && config.rainFixDefaultV090 !== true ? true : asBool(launch.rainFix, base.rainFix),
     gpuCrashDiagnostics: asBool(launch.gpuCrashDiagnostics, base.gpuCrashDiagnostics),

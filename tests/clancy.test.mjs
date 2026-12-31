@@ -75,8 +75,10 @@ describe('Clancy: quem pode usar', () => {
     assert.equal(gpu.canUseClancy([AMD('AMD Radeon RX 5700 XT', 8)]), false);
     assert.equal(gpu.canUseClancy([INTEL('Intel(R) UHD Graphics 630')]), false);
     assert.equal(gpu.canUseClancy([]), false);
-    assert.deepEqual(gpu.availablePorts([AMD('AMD Radeon RX 9070 XT')]), ['larpcity', 'vodka-rdna', 'clancy', 'bogdy', 'lmb']);
-    assert.deepEqual(gpu.availablePorts([NV('NVIDIA GeForce RTX 4070')]), ['larpcity', 'vodka', 'clancy', 'bogdy', 'lmb']);
+    assert.deepEqual(gpu.availablePorts([AMD('AMD Radeon RX 9070 XT')]), ['vodka-rdna', 'clancy', 'bogdy', 'suspect', 'lmb', 'larpcity', 'darner', 'mandy', 'tequila']);
+    const rtx = gpu.availablePorts([NV('NVIDIA GeForce RTX 4070')]);
+    assert.ok(['vodka', 'lmb', 'darner'].includes(rtx[0]), rtx.join());
+    assert.deepEqual([...rtx].sort(), ['bogdy', 'clancy', 'darner', 'larpcity', 'lmb', 'mandy', 'suspect', 'tequila', 'vodka']);
     assert.equal(gpu.effectivePort([AMD('AMD Radeon RX 9070 XT')], null, 'clancy'), 'clancy');
     assert.equal(gpu.effectivePort([NV('NVIDIA GeForce GTX 1080', 8)], null, 'clancy'), 'larpcity');
   });

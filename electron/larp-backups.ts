@@ -19,7 +19,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { PORT_BACKUP_DIRS, PORT_NAMES, PORTS, type LarpBackup, type LarpPort, type LarpVariant } from '../shared/types';
-import { applyOptions, BOGDY_EXE, inspectLarp, isDeluxeDir, parseOptions } from './larp';
+import { applyOptions, BOGDY_EXE, inspectLarp, isDeluxeDir, larpPaths, parseOptions } from './larp';
+import { stopPreparing } from './native-game';
 import { coreVersion } from './larp-releases';
 import { log } from './logger';
 
@@ -32,8 +33,48 @@ export const KEEP = 2;
 export const MAX_AGE_DAYS = 30;
 /** O que não entra na cópia: shaders, saves e logs. */
 export const EXCLUDED = new Set(['cache', 'cache-deluxe', 'data', 'logs']);
+/**
+ * LARP More Better 0.9 ou mais novo: o que o "Native Setup" do launcher dele criou a partir do jogo (a lista do
+ * is_protected_user_path do atualizador dele). São uns 65 GB: nunca entram numa cópia nem são apagados; numa
+ * atualização, mudam de pasta junto com a instalação.
+ */
+export const LMB_CONVERTED = ['packs', 'shaders', 'larp.exe', 'larp-game-dir.txt', 'larp-manifest.json', 'larp-manifest.json.sha256', 'larp-manifest.sha256', 'native-vi.exe', 'native-vi-game-dir.txt', 'native-vi-manifest.json', 'native-vi-manifest.json.sha256', 'native-vi-manifest.sha256', 'larp-hosted-legacy.json', 'native-vi-hosted-legacy.json', 'moonshot-setup.json'];
+const isConverted = (dir: string) => {
+  const p = larpPaths(dir);
+  return p.port === 'lmb' && p.mode === 'native' ? (name: string) => LMB_CONVERTED.includes(name.toLowerCase()) : () => false;
+};
+/** O que o motor nativo do Tequila cria em native\\ (o resto da pasta vem no pacote). */
+const TEQUILA_MADE = /^(render\.p(ack|ipelines).*|tequila\.exe|prepared\.txt|making|preparing\..*)$/i;
+
+/** Tira o que os motores nativos geram e refazem sozinhos ao abrir: são gigabytes que não servem numa cópia. */
+async function dropGenerated(dir: string): Promise<void> {
+  const native = path.join(dir, 'native');
+  const p = larpPaths(dir);
+  if (isDeluxeDir(dir) || p.port === 'darner' || (p.port === 'suspect' && p.mode === 'native')) return fsp.rm(native, { recursive: true, force: true });
+  if (p.port !== 'tequila') return;
+  for (const name of await fsp.readdir(native).catch(() => [])) if (TEQUILA_MADE.test(name)) await fsp.rm(path.join(native, name), { recursive: true, force: true });
+}
+
+/** Leva o motor nativo já preparado do LARP More Better de uma pasta para a outra (mesmo disco: só muda de lugar). */
+export async function moveConverted(from: string, to: string): Promise<void> {
+  if (!fs.existsSync(from) || larpPaths(to).port !== 'lmb' || larpPaths(to).mode !== 'native') return;
+  const names = (await fsp.readdir(from)).filter(n => LMB_CONVERTED.includes(n.toLowerCase()) && !fs.existsSync(path.join(to, n)));
+  if (!names.some(n => n.toLowerCase() === 'packs')) return;
+  const moved: string[] = [];
+  try {
+    for (const name of names) {
+      await fsp.rename(path.join(from, name), path.join(to, name));
+      moved.push(name);
+    }
+  } catch (error) {
+    // Metade em cada pasta não serve a nenhuma: volta tudo.
+    for (const name of moved) await fsp.rename(path.join(to, name), path.join(from, name)).catch(() => {});
+    throw error;
+  }
+  log('info', `LARP More Better: motor nativo já preparado levado para ${to} (${names.length} itens).`);
+}
 /** Arquivos do usuário que seguem com a instalação ao restaurar (launcher.ini: escolhas do Clancy). */
-const USER_FILES = ['controls.ini', 'game-dir.txt', 'launcher.ini', 'lmb.toml'];
+const USER_FILES = ['controls.ini', 'game-dir.txt', 'launcher.ini', 'lmb.toml', 'suspect.toml', 'vicestation-suspect.json', 'vicestation-mandy.json', 'vicestation-darner.json'];
 const DAY = 24 * 60 * 60 * 1000;
 
 interface Marker {
@@ -61,6 +102,10 @@ async function portOf(dir: string): Promise<LarpPort> {
   if (fs.existsSync(path.join(dir, 'bin', 'clancy.exe')) || /clancy/i.test(base)) return 'clancy';
   if (fs.existsSync(path.join(dir, BOGDY_EXE)) || /bogdy/i.test(base)) return 'bogdy';
   if (/more[\s-]*better/i.test(base)) return 'lmb';
+  if (/^suspect/i.test(base)) return 'suspect';
+  if (/^tequila/i.test(base)) return 'tequila';
+  if (/^mandy/i.test(base)) return 'mandy';
+  if (/^darner/i.test(base)) return 'darner';
   return /vodka[\s-]*(continued[\s-]*)?(rdna|amd)/i.test(base) ? 'vodka-rdna' : /vodka/i.test(base) ? 'vodka' : 'larpcity';
 }
 
@@ -115,9 +160,9 @@ function backupName(folder: string, version: string | null, at: Date, root: stri
  * Devolve a pasta da cópia, ou null se não havia nada para guardar.
  */
 export async function moveIntoBackup(sourceDir: string, root: string, folder: string, now = new Date()): Promise<string | null> {
-  // DELUXE do VIctory Bogdy: a native\\ (mais de 1 GB) é toda gerada pelo motor, que a refaz ao abrir.
-  if (isDeluxeDir(sourceDir)) await fsp.rm(path.join(sourceDir, 'native'), { recursive: true, force: true });
-  const entries = (await fsp.readdir(sourceDir)).filter(n => !EXCLUDED.has(n.toLowerCase()));
+  const converted = isConverted(sourceDir);
+  await dropGenerated(sourceDir);
+  const entries = (await fsp.readdir(sourceDir)).filter(n => !EXCLUDED.has(n.toLowerCase()) && !converted(n));
   if (!entries.length) return null;
   const version = await readVersion(sourceDir);
   const vendor = await readVendor(sourceDir);
@@ -173,6 +218,10 @@ export async function slimPrevious(oldDir: string, newDir: string, folder: strin
   await fsp.rm(path.join(oldDir, 'cache'), { recursive: true, force: true });
   await fsp.rm(path.join(oldDir, 'cache-deluxe'), { recursive: true, force: true });
   await fsp.rm(path.join(oldDir, 'logs'), { recursive: true, force: true });
+  if (fs.existsSync(path.join(oldDir, 'packs'))) {
+    log('warn', `O motor nativo preparado continua em ${oldDir}: a pasta não foi apagada.`);
+    return { backup, keptData: oldDir };
+  }
   const oldData = path.join(oldDir, 'data');
   if (fs.existsSync(oldData) && !(await containedIn(oldData, path.join(newDir, 'data')))) {
     log('warn', `Saves da versão anterior não estão todos em ${newDir}; mantidos em ${oldDir}.`);
@@ -265,6 +314,7 @@ async function carryUserFiles(from: string, to: string): Promise<void> {
 export async function restoreBackup(larpDir: string, id: unknown, now = new Date()): Promise<{ version: string | null; savedCurrent: string | null }> {
   const b = findBackup(await listBackups(larpDir), id);
   const folder = path.basename(larpDir);
+  await stopPreparing(larpDir);
   const savedCurrent = await moveIntoBackup(larpDir, backupsRoot(larpDir, b.port), folder, now);
   const entries = (await fsp.readdir(b.path)).filter(n => n !== MARKER && !EXCLUDED.has(n.toLowerCase()));
   const moved: string[] = [];

@@ -3,6 +3,8 @@
  * importa para o LARP é sempre a dedicada. Esta regra única vale para a build baixada, a
  * recomendação, o diagnóstico e o que a tela mostra.
  */
+import { portScore } from './fps-estimate';
+import { bogdyNativeVendor } from './render-mode';
 import type { GpuDetails, LarpPort, LarpVariant } from './types';
 
 /** Integrada pelo nome; como reforço, AMD/Intel com 2 GB ou menos lidos do registro. */
@@ -141,48 +143,89 @@ export function canUseClancy(gpus: GpuDetails[] | null | undefined, chosen?: Lar
   return gpuSupport(g).status !== 'unsupported';
 }
 
-/**
- * Este PC pode usar o VIctory Bogdy? Um pacote só: feito e testado em Radeon; em NVIDIA e Intel Arc o autor o
- * chama de experimental. Exige DirectX 12 Ultimate completo, sem a exceção das GTX 16 que o Clancy abre.
- */
-export function canUseBogdy(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): boolean {
+/** Placa da build escolhida com DirectX 12 Ultimate completo, sem a exceção das GTX 16 que o Clancy abre. */
+function fullDx12(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): boolean {
   const variant = chosenVariant(gpus, chosen);
   const g = buildChoices(gpus).find(c => c.variant === variant)?.gpu;
   return !!g && gpuSupport(g).status !== 'unsupported';
 }
 
 /**
- * A placa da build escolhida roda a DELUXE do VIctory Bogdy? O autor pede "AMD Radeon RX 6000 o más nuevas" (e Resizable
- * BAR, que o motor confere ao abrir). Só vale o que o nome confirma: RX 6000, 7000 e 9000. Devolve a placa, para a tela.
+ * Este PC pode usar o VIctory Bogdy? O Legacy é um pacote para qualquer placa com DirectX 12 Ultimate completo; o Nativo tem
+ * uma edição para Radeon RX 6000 ou mais nova e outra para NVIDIA GTX 16 e RTX. Qual motor serve a qual placa: modeBlock.
  */
-export function deluxeGpu(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): GpuDetails | null {
-  if (chosenVariant(gpus, chosen) !== 'AMD') return null;
-  const g = buildChoices(gpus).find(c => c.variant === 'AMD')?.gpu;
-  return g && isRdna(g) && /\bRX\s*(6\d{3}|7\d{3}|9\d{3})/i.test(g.name) ? g : null;
-}
-
-/** O LARP More Better: um pacote só para qualquer placa com DirectX 12 Ultimate completo, como o VIctory Bogdy. */
-export const canUseLmb = canUseBogdy;
-
-/**
- * O port indicado para a placa, pelo hardware para o qual cada um é feito (não é medição de desempenho):
- * Radeon → VIctory Bogdy (feito e testado nelas; o LARP City, com build AMD, é a alternativa, e o Vodka Continued
- * AMD é experimental); RTX → Vodka Continued Nvidia (feito para elas; o LARP
- * More Better é a alternativa); GTX 16 → Clancy (o único que aceita); Intel Arc → LARP City (o único com build própria).
- */
-export type BestPort = { port: LarpPort; family: 'amd' | 'rtx' | 'gtx16' | 'intel' };
-export function bestPort(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): BestPort | null {
+export function canUseBogdy(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): boolean {
   const variant = chosenVariant(gpus, chosen);
   const g = buildChoices(gpus).find(c => c.variant === variant)?.gpu;
-  if (!g) return null;
-  if (g.vendor === 'NVIDIA' && /\bGTX\s*16\d{2}\b/i.test(g.name)) return { port: 'clancy', family: 'gtx16' };
-  if (gpuSupport(g).status === 'unsupported') return null;
-  if (isRtx(g)) return { port: 'vodka', family: 'rtx' };
-  if (g.vendor === 'AMD') return { port: 'bogdy', family: 'amd' };
-  return g.vendor === 'Intel' ? { port: 'larpcity', family: 'intel' } : null;
+  return fullDx12(gpus, chosen) || (!!g && bogdyNativeVendor(g.name) !== null);
 }
 
-/** Ports que rodam na placa da build escolhida, na ordem em que a tela mostra. O LARP City vale sempre. */
+/** O LARP More Better: um pacote só para qualquer placa com DirectX 12 Ultimate completo. */
+export const canUseLmb = fullDx12;
+
+/**
+ * O Tequila: um pacote só, feito para NVIDIA RTX; AMD Radeon e Intel Arc têm suporte inicial, segundo o autor. Exige
+ * DirectX 12 Ultimate completo.
+ */
+export const canUseTequila = fullDx12;
+
+/** O Mandy pede o DirectX 12 Ultimate completo (DXR 1.1, SM 6.6 e mesh shaders). */
+export const canUseMandy = fullDx12;
+
+/**
+ * O Suspect: o motor Nativo roda em qualquer placa com DirectX 12 Ultimate; o Classic, só em NVIDIA, e aí aceita também
+ * as GTX 16. Qual motor serve a qual placa: modeBlock, em shared/render-mode.ts.
+ */
+export const canUseSuspect = canUseClancy;
+
+/** O Darner: qualquer placa com mesh shaders e SM 6.6, também as GTX 16. */
+export const canUseDarner = canUseClancy;
+
+export type GpuFamily = 'amd' | 'rtx' | 'gtx16' | 'intel';
+
+/**
+ * A ordem para o que o PortWatch não mede: o LARP City (atrás dos medidos), as GTX 16 e as Intel Arc, com relatos
+ * de menos. Segue o suporte que cada autor declara. Um port que falte aqui vai para o fim.
+ */
+const FALLBACK: Record<GpuFamily, LarpPort[]> = {
+  amd: ['larpcity', 'bogdy', 'clancy', 'vodka-rdna', 'suspect', 'lmb', 'darner', 'mandy', 'tequila'],
+  rtx: ['tequila', 'larpcity', 'vodka', 'lmb', 'suspect', 'mandy', 'darner', 'bogdy', 'clancy'],
+  gtx16: ['clancy', 'bogdy', 'suspect', 'darner', 'larpcity'],
+  intel: ['larpcity', 'lmb', 'clancy', 'bogdy', 'suspect', 'darner', 'mandy', 'tequila'],
+};
+
+function cardFamily(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): { gpu: GpuDetails; family: GpuFamily } | null {
+  const variant = chosenVariant(gpus, chosen);
+  const gpu = buildChoices(gpus).find(c => c.variant === variant)?.gpu;
+  if (!gpu) return null;
+  if (gpu.vendor === 'NVIDIA' && /\bGTX\s*16\d{2}\b/i.test(gpu.name)) return { gpu, family: 'gtx16' };
+  if (gpuSupport(gpu).status === 'unsupported') return null;
+  if (isRtx(gpu)) return { gpu, family: 'rtx' };
+  return gpu.vendor === 'AMD' ? { gpu, family: 'amd' } : gpu.vendor === 'Intel' ? { gpu, family: 'intel' } : null;
+}
+
+/**
+ * Os mesmos ports, do melhor ao pior resultado nesta placa: o FPS que os jogadores relataram ao PortWatch, com a parte dos
+ * relatos em que o jogo chegou ao mundo aberto (portScore). Os sem medida vêm depois, na ordem de FALLBACK. Placa sem suporte ou
+ * desconhecida: a ordem não muda.
+ */
+export function sortPorts<P extends LarpPort>(ports: P[], gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): P[] {
+  const card = cardFamily(gpus, chosen);
+  if (!card) return ports;
+  const measured = card.family === 'amd' || card.family === 'rtx';
+  const score = (p: LarpPort) => (measured ? portScore(p, card.gpu.name, card.gpu.vramGB) ?? 0 : 0);
+  const place = (p: LarpPort) => FALLBACK[card.family].indexOf(p) + 1 || 99;
+  return [...ports].sort((a, b) => score(b) - score(a) || place(a) - place(b));
+}
+
+/** O port indicado para a placa: o primeiro da ordem acima, entre os que rodam nela. */
+export type BestPort = { port: LarpPort; family: GpuFamily };
+export function bestPort(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): BestPort | null {
+  const card = cardFamily(gpus, chosen);
+  return card ? { port: availablePorts(gpus, chosen)[0], family: card.family } : null;
+}
+
+/** Ports que rodam na placa da build escolhida, do mais ao menos indicado para ela. O LARP City vale sempre. */
 export function availablePorts(gpus: GpuDetails[] | null | undefined, chosen?: LarpVariant | null): LarpPort[] {
   const out: LarpPort[] = ['larpcity'];
   if (canUseVodka(gpus, chosen)) out.push('vodka');
@@ -190,7 +233,11 @@ export function availablePorts(gpus: GpuDetails[] | null | undefined, chosen?: L
   if (canUseClancy(gpus, chosen)) out.push('clancy');
   if (canUseBogdy(gpus, chosen)) out.push('bogdy');
   if (canUseLmb(gpus, chosen)) out.push('lmb');
-  return out;
+  if (canUseSuspect(gpus, chosen)) out.push('suspect');
+  if (canUseTequila(gpus, chosen)) out.push('tequila');
+  if (canUseMandy(gpus, chosen)) out.push('mandy');
+  if (canUseDarner(gpus, chosen)) out.push('darner');
+  return sortPorts(out, gpus, chosen);
 }
 
 /**
@@ -209,5 +256,9 @@ export function effectivePort(
   if (wanted === 'clancy' && canUseClancy(gpus, chosenVendor)) return 'clancy';
   if (wanted === 'bogdy' && canUseBogdy(gpus, chosenVendor)) return 'bogdy';
   if (wanted === 'lmb' && canUseLmb(gpus, chosenVendor)) return 'lmb';
+  if (wanted === 'suspect' && canUseSuspect(gpus, chosenVendor)) return 'suspect';
+  if (wanted === 'tequila' && canUseTequila(gpus, chosenVendor)) return 'tequila';
+  if (wanted === 'mandy' && canUseMandy(gpus, chosenVendor)) return 'mandy';
+  if (wanted === 'darner' && canUseDarner(gpus, chosenVendor)) return 'darner';
   return 'larpcity';
 }

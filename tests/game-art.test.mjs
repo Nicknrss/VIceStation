@@ -94,12 +94,11 @@ describe('capa do jogo', () => {
     const withArt = await launch(seed(fakeGame()), env);
     try {
       const { page, errors } = withArt;
-      await page.waitForSelector('[data-testid="ov-cover"]');
-      assert.match(await page.getAttribute('[data-testid="ov-cover"]', 'src'), /^data:image\/png;base64,/);
-      assert.equal(await page.getAttribute('[data-testid="ov-cover"]', 'alt'), 'Capa do jogo');
+      // A arte larga ocupa o alto da janela; a capa quadrada só aparece quando não há a larga.
+      await page.waitForSelector('[data-testid="ov-banner"]', { state: 'attached' });
+      assert.equal(await page.locator('[data-testid="ov-cover"]').count(), 0);
       assert.match(await page.locator('[data-testid="ov-banner"]').evaluate(e => getComputedStyle(e).backgroundImage), /data:image\/png/);
-      assert.equal(await page.locator('[data-testid="ov-cover"]').evaluate(e => e.naturalWidth), 48, 'a imagem carregou');
-      assert.equal(await page.textContent('[data-testid="brand-credit"]'), 'por Nicknrss');
+      assert.equal(await page.textContent('[data-testid="brand-credit"]'), 'Made by Nicknrss');
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(withArt.app);
@@ -111,7 +110,6 @@ describe('capa do jogo', () => {
     try {
       await big.page.waitForSelector('[data-testid="bp-home"]');
       await big.page.waitForSelector('[data-testid="bp-art"]');
-      await big.page.waitForSelector('[data-testid="bp-cover"]');
       assert.equal(await big.page.textContent('[data-testid="bp-profile"]'), 'Series S');
       assert.equal(await big.page.textContent('.bp-credit'), 'por Nicknrss');
       await big.page.waitForSelector('[data-testid="bp-recent"]');

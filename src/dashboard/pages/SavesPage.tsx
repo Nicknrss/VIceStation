@@ -4,15 +4,18 @@ import { api, errorMessage } from '../../api';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
 import { formatBytes } from '../../state/useReleases';
+import { Backups } from './BackupsPage';
 import { askConfirm } from '../../components/ConfirmDialog';
 
-/** Saves reais da instalação do LARP (somente leitura) e atalho para backup. */
-export function SavesPage({ onBackups }: { onBackups(): void }) {
+/** Os saves da instalação e os backups deles, na mesma página. */
+export function SavesPage() {
   const { t, settings, locale } = useApp();
   const status = useGameStatus();
   const [saves, setSaves] = useState<SavesInfo | null | undefined>(undefined);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Importar cria um backup de segurança: a lista ao lado relê.
+  const [version, setVersion] = useState(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -29,14 +32,6 @@ export function SavesPage({ onBackups }: { onBackups(): void }) {
 
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale) : '—');
   const running = !!status?.running;
-
-  async function backupNow() {
-    setBusy(true);
-    setMsg(null);
-    const r = await api.createBackup('');
-    setBusy(false);
-    setMsg(r.ok && r.data ? { ok: true, text: t('backupCreated', { name: r.data.id }) } : { ok: false, text: r.error ?? '' });
-  }
 
   async function transfer(kind: 'export' | 'zip' | 'folder' | 'create') {
     if ((kind === 'zip' || kind === 'folder') && saves && saves.totalBytes > 0 && !(await askConfirm(t('savesImportConfirm')))) return;
@@ -69,6 +64,7 @@ export function SavesPage({ onBackups }: { onBackups(): void }) {
       setMsg({ ok: false, text: errorMessage(e) });
     } finally {
       setBusy(false);
+      setVersion(v => v + 1);
       void refresh();
     }
   }
@@ -100,14 +96,19 @@ export function SavesPage({ onBackups }: { onBackups(): void }) {
   if (saves === undefined) return null;
   if (!settings.larpDir || saves === null) {
     return (
-      <article className="settings-card" data-testid="saves-page">
-        <p>{t('savesNoLarp')}</p>
-      </article>
+      <div data-testid="saves-page">
+        <article className="settings-card">
+          <p>{t('savesNoLarp')}</p>
+        </article>
+        <Backups onChanged={() => void refresh()} />
+      </div>
     );
   }
 
   return (
-    <div data-testid="saves-page">
+    <div className="page-cols" data-testid="saves-page">
+      <Backups key={version} onChanged={() => void refresh()} />
+      <div>
       <article className="settings-card">
         <div className="eyebrow">{t('savesFolder')}</div>
         <p className="path-line">{saves.titleDir}</p>
@@ -137,14 +138,8 @@ export function SavesPage({ onBackups }: { onBackups(): void }) {
           </div>
         )}
         <div className="button-row">
-          <button className="button primary" disabled={busy || running || saves.totalBytes === 0} onClick={() => void backupNow()} data-testid="saves-backup-now">
-            {t('backupNow')}
-          </button>
           <button className="button secondary" onClick={() => void api.openSavesDir()} disabled={!saves.exists}>
             {t('openSavesFolder')}
-          </button>
-          <button className="button text" onClick={onBackups}>
-            {t('backups')} →
           </button>
         </div>
       </article>
@@ -173,6 +168,7 @@ export function SavesPage({ onBackups }: { onBackups(): void }) {
           </ul>
         )}
       </article>
+      </div>
     </div>
   );
 }

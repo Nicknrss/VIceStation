@@ -3,10 +3,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
-const { buildChoices, chosenVariant, isHybrid, isIntegrated, primaryGpu } = await import('../shared/gpu.ts');
+const { buildChoices, chosenVariant, isHybrid, isIntegrated, primaryGpu } = createRequire(import.meta.url)('../build/shared/gpu.js');
 
 const TEST_KEY = 'HKCU\\Software\\VIceStationTest\\UserGpuPreferences';
 after(async () => {

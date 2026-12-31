@@ -4,12 +4,13 @@ import { api, errorMessage } from '../../api';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
 import { askConfirm } from '../../components/ConfirmDialog';
+import { TunePc } from '../../components/TunePc';
 
 /**
  * Diagnóstico: lê o último fechamento (código de saída + play.log + crashes.log) e confere no PC os
  * problemas conhecidos do guia do LARP City. Cada correção é um botão; nada é alterado sem clique.
  */
-export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates') => void }) {
+export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates' | 'gameSettings') => void }) {
   const { t, locale } = useApp();
   const status = useGameStatus();
   const running = !!status?.running;
@@ -119,6 +120,7 @@ export function TroubleshootPage({ onNavigate }: { onNavigate: (page: 'updates')
         </div>
       )}
       {running && <div className="inline-result error">{t('gameRunningBlock')}</div>}
+      <TunePc issues={checks ? openChecks.filter(c => c.status !== 'info').length : null} onUpdates={() => onNavigate('updates')} />
 
       <article className="settings-card" data-testid="ts-last-exit">
         <h2>{t('tsLastExit')}</h2>

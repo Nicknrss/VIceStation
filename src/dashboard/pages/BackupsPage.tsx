@@ -14,7 +14,7 @@ const REASON: Record<BackupEntry['reason'], StringKey> = {
 };
 
 /** Backups dos saves: criar (com observação), restaurar (com backup de segurança), apagar, pasta e automático. */
-export function BackupsPage() {
+export function Backups({ onChanged }: { onChanged(): void }) {
   const { t, settings, update, locale } = useApp();
   const status = useGameStatus();
   const [info, setInfo] = useState<BackupsInfo | null>(null);
@@ -48,7 +48,16 @@ export function BackupsPage() {
     } finally {
       setBusy(null);
       void refresh();
+      onChanged();
     }
+  }
+
+  const groups: { title: string; items: BackupEntry[] }[] = [];
+  for (const b of info?.backups ?? []) {
+    const title = `${b.port ? PORT_NAMES[b.port] : 'LARP'}${b.larpVersion ? ` v${b.larpVersion}` : ''}`;
+    const group = groups.find(g => g.title === title);
+    if (group) group.items.push(b);
+    else groups.push({ title, items: [b] });
   }
 
   const create = () =>
@@ -111,36 +120,40 @@ export function BackupsPage() {
       <article className="settings-card">
         <h2>{t('backupsListTitle')}</h2>
         {info && info.backups.length === 0 && <p>{t('backupsNone')}</p>}
-        <ul className="release-list backup-list" data-testid="backup-list">
-          {info?.backups.map(b => (
-            <li key={b.id} data-testid="backup-item" data-reason={b.reason}>
-              <div>
-                <strong>{date(b.createdAt)}</strong>
-                <span className="badge">{t(REASON[b.reason])}</span>
-                {b.port && (
-                  <span className="badge" data-testid="backup-port">
-                    {PORT_NAMES[b.port]}
-                    {b.larpVersion ? ` v${b.larpVersion}` : ''}
-                  </span>
-                )}
-              </div>
-              <span>
-                {t('backupDetails', { containers: b.containers, size: formatBytes(b.zipBytes) })}
-                {b.larpVersion && !b.port ? ` · LARP v${b.larpVersion}` : ''}
-                {b.note ? ` · ${b.note}` : ''}
-                {!b.ok && <b className="warn-text"> · {t('backupMissing')}</b>}
-              </span>
-              <div className="row-actions">
-                <button className="button secondary" disabled={!!busy || running || !b.ok || !settings.larpDir} onClick={() => void restore(b)} data-testid="backup-restore">
-                  {t('restore')}
-                </button>
-                <button className="button text" disabled={!!busy} onClick={() => void remove(b)} data-testid="backup-delete">
-                  {t('delete')}
-                </button>
-              </div>
-            </li>
+        {/* Um grupo por versão em que os saves foram feitos, do mais novo para o mais antigo. */}
+        <div className="backup-groups" data-testid="backup-list">
+          {groups.map((g, i) => (
+            <details key={g.title} open={i === 0} data-testid="backup-group">
+              <summary>
+                <strong data-testid="backup-port">{g.title}</strong>
+                <span className="gs-count">{g.items.length}</span>
+              </summary>
+              <ul className="release-list backup-list">
+                {g.items.map(b => (
+                  <li key={b.id} data-testid="backup-item" data-reason={b.reason}>
+                    <div>
+                      <strong>{date(b.createdAt)}</strong>
+                      <span className="badge">{t(REASON[b.reason])}</span>
+                    </div>
+                    <span>
+                      {t('backupDetails', { containers: b.containers, size: formatBytes(b.zipBytes) })}
+                      {b.note ? ` · ${b.note}` : ''}
+                      {!b.ok && <b className="warn-text"> · {t('backupMissing')}</b>}
+                    </span>
+                    <div className="row-actions">
+                      <button className="button secondary" disabled={!!busy || running || !b.ok || !settings.larpDir} onClick={() => void restore(b)} data-testid="backup-restore">
+                        {t('restore')}
+                      </button>
+                      <button className="button text" disabled={!!busy} onClick={() => void remove(b)} data-testid="backup-delete">
+                        {t('delete')}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
           ))}
-        </ul>
+        </div>
       </article>
 
       <article className="settings-card">

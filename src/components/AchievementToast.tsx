@@ -36,9 +36,9 @@ const SHOW_MS = 5200;
 
 /**
  * Notificação de conquista: o círculo aparece, a pílula se abre e o texto entra, como nos consoles.
- * Recebe uma fila de ids e mostra um por vez.
+ * Recebe uma fila de ids e mostra um por vez. Clicar abre a conquista.
  */
-export function AchievementToast({ queue, onDone }: { queue: string[]; onDone: () => void }) {
+export function AchievementToast({ queue, onDone, onOpen }: { queue: string[]; onDone: () => void; onOpen?: (id: string) => void }) {
   const { t, locale } = useApp();
   const [index, setIndex] = useState(0);
   const played = useRef(-1);
@@ -63,9 +63,9 @@ export function AchievementToast({ queue, onDone }: { queue: string[]; onDone: (
 
   if (!def) return null;
   return (
-    <div className={`ach-toast${def.mythic ? ' mythic' : ''}`} role="status" aria-live="polite" data-testid="ach-toast" data-id={def.id} key={`${def.id}-${index}`}>
+    <div className={`ach-toast${def.mythic ? ' mythic' : ''}`} role="status" aria-live="polite" data-testid="ach-toast" data-id={def.id} key={`${def.id}-${index}`} onClick={onOpen && (() => { onOpen(def.id); onDone(); })}>
       <div className="ach-toast-badge" aria-hidden="true">
-        <AchievementIcon id={def.id} size={40} />
+        <AchievementIcon id={def.id} size={64} />
       </div>
       <div className="ach-toast-text">
         <span className="ach-toast-title">{t(def.mythic ? 'achToastMythic' : 'achToastTitle')}</span>
@@ -76,16 +76,5 @@ export function AchievementToast({ queue, onDone }: { queue: string[]; onDone: (
         </span>
       </div>
     </div>
-  );
-}
-
-/** Ícone próprio de troféu (desenho original, sem marcas de terceiros). */
-export function TrophyIcon({ size = 26 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
-      <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4" />
-      <path d="M12 13v4M9 20h6M10 17h4" />
-    </svg>
   );
 }

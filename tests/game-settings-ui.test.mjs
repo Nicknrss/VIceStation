@@ -11,7 +11,7 @@ function seed() {
   const userData = tempDir('ud-gs');
   const game = tempDir('jogo-gs');
   fs.writeFileSync(path.join(game, 'Game_Scarlett_Master.exe'), 'x');
-  const larp = makeFakeLarp(tempDir('larp-gs'));
+  const larp = makeFakeLarp(path.join(tempDir('larp-gs'), 'Larp AMD'));
   const ini = path.join(larp, 'data', '7952987A', 'settings.ini');
   fs.mkdirSync(path.dirname(ini), { recursive: true });
   fs.writeFileSync(ini, '[picture]\ngamma = 12\n');
@@ -130,17 +130,17 @@ describe('Ajustes do jogo', () => {
     try {
       await navigate(page, 'gameSettings', 'Ajustes do jogo');
       await setGameSetting(page, 'upscaler', 'fsr');
-      await page.click('.nav-item[data-page="updates"]');
+      await page.click('[data-tab="updates"]');
       await page.waitForSelector('[data-testid="unsaved-dialog"]:has-text("1 ajuste(s) em \\"Ajustes do jogo\\"")');
       await page.click('[data-testid="unsaved-stay"]');
       await page.waitForSelector('[data-testid="unsaved-dialog"]', { state: 'detached' });
-      assert.equal(await page.locator('[data-testid="page-title"]').innerText(), 'Ajustes do jogo');
+      assert.equal(await page.locator('[data-tab="gameSettings"][aria-current="page"]').count(), 1);
       await page.waitForSelector('[data-testid="gs-upscaler"][data-value="fsr"]'); // continua na mesma aba
 
       // Cancelar as alterações: sai e o arquivo fica como estava.
-      await page.click('.nav-item[data-page="updates"]');
+      await page.click('[data-tab="updates"]');
       await page.click('[data-testid="unsaved-discard"]');
-      await page.waitForFunction(() => document.querySelector('[data-testid="page-title"]')?.textContent === 'Atualizações');
+      await page.waitForSelector('[data-page-body="updates"]');
       assert.doesNotMatch(fs.readFileSync(ini, 'utf8'), /upscaler/);
 
       // Salvar: grava e então sai.
@@ -149,7 +149,7 @@ describe('Ajustes do jogo', () => {
       await setGameSetting(page, 'upscaler', 'fsr');
       await page.click('.nav-item[data-page="saves"]');
       await page.click('[data-testid="unsaved-save"]');
-      await page.waitForFunction(() => document.querySelector('[data-testid="page-title"]')?.textContent === 'Saves');
+      await page.waitForFunction(() => document.querySelector('[data-testid="page-title"]')?.textContent === 'Saves e backups');
       assert.match(fs.readFileSync(ini, 'utf8'), /^upscaler = fsr$/m);
       // Sem alterações, troca de página sem perguntar.
       await navigate(page, 'gameSettings', 'Ajustes do jogo');
@@ -190,12 +190,12 @@ describe('avisos de atualização', () => {
       await page.click('[data-testid="update-prompt-no"]');
       await page.waitForSelector('[data-testid="update-prompt"]', { state: 'detached' });
       await page.waitForSelector('[data-testid="app-update-banner"]:has-text("Nova versão do VIceStation disponível: 9.9.9")');
-      await page.waitForSelector('[data-testid="nav-dot-updates"]');
+      await page.waitForSelector('[data-testid="nav-dot-game"]');
       assert.equal(await page.locator('[data-testid="nav-dot-settings"]').count(), 0);
       await navigate(page, 'saves', 'Saves');
       await page.waitForSelector('[data-testid="app-update-banner"]');
       await page.click('[data-testid="app-update-banner"]');
-      await page.waitForFunction(() => document.querySelector('[data-testid="page-title"]')?.textContent === 'Atualizações');
+      await page.waitForSelector('[data-page-body="updates"]');
       assert.equal(await page.locator('[data-testid="app-update-banner"]').count(), 0);
       // Resumo do topo: o cartão do VIceStation mostra a versão nova e o botão de atualizar.
       await page.waitForSelector('[data-testid="update-tile-app-status"]:has-text("Atualização disponível")');
@@ -214,7 +214,7 @@ describe('avisos de atualização', () => {
     try {
       await page.click('[data-testid="update-prompt"][data-kind="app"] [data-testid="update-prompt-yes"]');
       await page.waitForSelector('[data-testid="update-prompt-progress"]:has-text("Reiniciando para instalar")', { timeout: 10000 });
-      await new Promise(r => setTimeout(r, 2000));
+      for (let i = 0; i < 60 && !/Reiniciando para instalar/.test(appLog(userData)); i++) await new Promise(r => setTimeout(r, 250));
       assert.match(appLog(userData), /Reiniciando para instalar o VIceStation 9\.9\.9/);
       assert.deepEqual(errors, []);
     } finally {
@@ -247,7 +247,7 @@ describe('avisos de atualização', () => {
       await page.click('[data-testid="app-update-restart"]');
       await page.waitForSelector('[data-testid="app-update-status"]:has-text("Reiniciando para instalar a versão 9.9.9")', { timeout: 10000 });
       assert.equal(await page.locator('[data-testid="app-update-restart"]').count(), 0);
-      await new Promise(r => setTimeout(r, 2000));
+      for (let i = 0; i < 60 && !/Reiniciando para instalar/.test(appLog(userData)); i++) await new Promise(r => setTimeout(r, 250));
       assert.match(appLog(userData), /Reiniciando para instalar o VIceStation 9\.9\.9/);
       assert.deepEqual(errors, []);
     } finally {
@@ -269,7 +269,7 @@ describe('avisos de atualização', () => {
       assert.doesNotMatch(appLog(userData), /Reiniciando para instalar/);
       // O launch.ps1 falso "roda" 8 s.
       await page.waitForSelector('[data-testid="app-update-status"]:has-text("Reiniciando para instalar a versão 9.9.9")', { timeout: 30000 });
-      await new Promise(r => setTimeout(r, 2000));
+      for (let i = 0; i < 60 && !/Reiniciando para instalar/.test(appLog(userData)); i++) await new Promise(r => setTimeout(r, 250));
       assert.match(appLog(userData), /Reiniciando para instalar o VIceStation 9\.9\.9/);
       assert.deepEqual(errors, []);
     } finally {

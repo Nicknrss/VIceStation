@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { PORT_NAMES, type EditionsState, type ExeResult, type LarpInfo } from "../../../shared/types";
+import { isUniversalPort, PORT_NAMES, type EditionsState, type ExeResult, type LarpInfo } from "../../../shared/types";
 import { primaryGpu } from "../../../shared/gpu";
 import { api, errorMessage } from "../../api";
 import { LarpPicker, ConsoleBadge, ProfilePicker } from "../../components/LarpPicker";
 import { useApp } from "../../state/AppContext";
-import { useGameStatus, useLarpInfo } from "../../state/useGame";
+import { useGameStatus, useLarpInfo, useRenderMode } from "../../state/useGame";
 import { QuickSettings } from "../../components/QuickSettings";
+import { usePerformance } from "../../state/usePerformance";
+import { EngineTag } from "../../components/EngineTag";
+import { ModeChoice } from "../../components/ModeChoice";
+import { PerfLines, PerfNote } from "../../components/PerfLines";
+import { InstalledPorts } from "../../components/InstalledPorts";
 import { askConfirm } from "../../components/ConfirmDialog";
 
-export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
+export function GamePage({ onOpenSettings, onOpenUpdates }: { onOpenSettings(): void; onOpenUpdates(): void }) {
   const { t, settings, update } = useApp();
   const larp = useLarpInfo();
   const status = useGameStatus();
@@ -22,6 +27,10 @@ export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
   // Cada port mostra o que é dele: commit só no LARP City, componentes no VODKA e no Clancy, "universal" no Clancy.
   const port = info?.build?.port ?? settings.larpPort ?? "larpcity";
   const nvidiaGpu = primaryGpu(settings.systemInfo?.gpuDetails)?.vendor === "NVIDIA";
+
+  const [modeState, refreshMode] = useRenderMode(info);
+  const perf = usePerformance(status?.running);
+  const single = perf?.items.find((i) => i.port === port && !i.mode);
 
   useEffect(() => {
     let alive = true;
@@ -75,6 +84,38 @@ export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
 
   return (
     <div data-testid="game-page">
+      <EditionsCard />
+
+      <div className="page-cols">
+        <div>
+      <InstalledPorts running={!!status?.running} onSwitched={() => { void larp.refresh(); refreshMode(); }} onOpenUpdates={onOpenUpdates} />
+
+      {info?.ok && (modeState || single) && (
+        <article className="settings-card" data-testid="mode-card">
+          {modeState ? (
+            <ModeChoice
+              port={modeState.port}
+              current={modeState.current}
+              state={modeState}
+              perf={perf}
+              disabled={!!status?.running}
+              onChanged={(r) => {
+                if (r.needsInstall) return onOpenUpdates();
+                void larp.refresh();
+                refreshMode();
+              }}
+            />
+          ) : (
+            <>
+              <h2>{t("perfTitle")}</h2>
+              {info.build?.port && <EngineTag port={info.build.port} text />}
+              <PerfLines item={single!} showMode={false} />
+              <PerfNote perf={perf} />
+            </>
+          )}
+        </article>
+      )}
+
       <article className="settings-card" data-testid="console-card">
         <div className="console-head">
           <h2>{t("profileLabel")}</h2>
@@ -84,10 +125,15 @@ export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
         <ProfilePicker />
       </article>
 
+        </div>
+        <div>
       {info?.ok && <QuickSettings key={port} port={port} onOpenAll={onOpenSettings} />}
 
-      <article className="settings-card">
-        <div className="eyebrow">{t("originalGame")}</div>
+        </div>
+      </div>
+
+      <article className="settings-card exe-card">
+        <div>
         <h2>{t("selectedExe")}</h2>
         <p className="path">{exe ?? t("noExe")}</p>
         {exe && check && (
@@ -95,6 +141,7 @@ export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
             {check.ok ? t("exeOk") : t("exeMissing")}
           </div>
         )}
+        </div>
         <div className="button-row">
           <button className="button secondary" onClick={() => void changeExe()}>
             {exe ? t("changeExe") : t("browseExe")}
@@ -110,9 +157,10 @@ export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
         </div>
       </article>
 
-      <article className="settings-card" data-testid="larp-card">
-        <div className="eyebrow" data-testid="larp-card-port">{PORT_NAMES[port].toUpperCase()}</div>
-        <h2>{t("portInstallTitle")}</h2>
+      <article className="settings-card port-card" data-testid="larp-card">
+        <h2>
+          {t("portInstallTitle")}: <span data-testid="larp-card-port">{PORT_NAMES[port]}</span>
+        </h2>
         <LarpPicker info={info} onInfo={larp.setInfo} />
         {info?.build && (
           <div className="hardware-grid">
@@ -125,7 +173,7 @@ export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
             <div className="hardware-item">
               <small>{t("larpVendor")}</small>
               <strong data-testid="larp-vendor">
-                {port === "clancy" || port === "bogdy" || port === "lmb" ? t("universalBuild") : info.build.vendor ?? "?"} · {info.build.kind ?? "?"}
+                {isUniversalPort(port) ? t("universalBuild") : info.build.vendor ?? "?"} · {info.build.kind ?? "?"}
               </strong>
             </div>
             <div className="hardware-item">
@@ -178,7 +226,7 @@ export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
         {port === "clancy" && nvidiaGpu ? (
           <div className="muted-note">{t("nvProfileClancyNote")}</div>
         ) : port === "bogdy" && nvidiaGpu ? (
-          <div className="muted-note">{t("nvProfileBogdyNote")}</div>
+          <div className="muted-note">{info?.build?.vendor === "NVIDIA" ? t("nvProfileBogdyNote").replace("victory-amd.exe nvprofile", `victory-nvidia.exe nv-profile --mb ${(primaryGpu(settings.systemInfo?.gpuDetails)?.vramGB ?? 16) <= 10 ? 1024 : 2048}`) : t("nvProfileBogdyNote")}</div>
         ) : port !== "clancy" && info?.build?.vendor === "NVIDIA" ? (
           <div className="muted-note">{t("nvProfileNote")}</div>
         ) : null}
@@ -207,11 +255,9 @@ export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
         )}
       </article>
 
-      <EditionsCard />
-
       {info && (
-        <article className="settings-card">
-          <h2>{t("playLogSection")}</h2>
+        <details className="settings-card play-log">
+          <summary>{t("playLogSection")}</summary>
           <pre className="log-view">
             {playLog === null ? t("loading") : playLog || t("emptyPlayLog")}
           </pre>
@@ -226,7 +272,7 @@ export function GamePage({ onOpenSettings }: { onOpenSettings(): void }) {
               {t("openLarpLogs")}
             </button>
           </div>
-        </article>
+        </details>
       )}
     </div>
   );
@@ -384,13 +430,17 @@ function EditionsCard() {
   }
 
   const installed = state?.unlockerInstalled ?? false;
-  // O VIctory Bogdy e o LARP More Better aceitam os pacotes na própria abertura: não há desbloqueio a instalar.
-  const builtIn = settings.larpPort === "bogdy" || settings.larpPort === "lmb";
+  // Estes ports aceitam os pacotes na própria abertura: não há desbloqueio a instalar.
+  const builtIn = ["bogdy", "lmb", "suspect", "tequila", "mandy", "darner"].includes(settings.larpPort ?? "");
   return (
-    <article className="settings-card" data-testid="editions-card">
-      <h2>{t("edTitle")}</h2>
-      <p>{t("edText")}</p>
-      <label className="check-row">
+    <article className="settings-card editions" data-testid="editions-card">
+      <div className="editions-copy">
+        <h2>{t("edTitle")}</h2>
+        <p>{t("edText")}</p>
+        <p className="muted-note">{t("edOnlyOwned")}</p>
+      </div>
+      <div className="editions-packs">
+      <label className={`edition-pack${ult ? " on" : ""}`}>
         <input
           type="checkbox"
           checked={ult}
@@ -406,7 +456,7 @@ function EditionsCard() {
           <small>{t("edUltimateHint")}</small>
         </span>
       </label>
-      <label className="check-row">
+      <label className={`edition-pack${vin ? " on" : ""}`}>
         <input
           type="checkbox"
           checked={vin}
@@ -422,7 +472,8 @@ function EditionsCard() {
           <small>{t("edVintageHint")}</small>
         </span>
       </label>
-      <p className="muted-note">{t("edOnlyOwned")}</p>
+      </div>
+      <div className="editions-foot">
       {!builtIn && (
         <div className={`inline-result ${installed ? "ok" : ""}`} data-testid="edition-unlocker-status">
           {installed ? t("edUnlockerReady") : t("edUnlockerMissing")}
@@ -459,6 +510,7 @@ function EditionsCard() {
           {t("edDocs")}
         </button>
       </div>}
+      </div>
     </article>
   );
 }

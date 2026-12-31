@@ -26,13 +26,21 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { portBuildName, type InstallProgress, type InstallResult, type LarpPort, type LarpReleaseAsset, type LarpVariant } from '../shared/types';
-import { applyOptions, clancyVersionOf, BOGDY_EXE, hasVodkaExe, inspectLarp, larpPaths, LMB_LAUNCHER, writeLmbBuild, parseOptions, VODKA_EXE, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
+import type { RenderMode } from '../shared/render-mode';
+import { PORT_NAMES, portBuildName, type InstallProgress, type InstallResult, type LarpPort, type LarpReleaseAsset, type LarpVariant } from '../shared/types';
+import { applyOptions, clancyVersionOf, BOGDY_EXE, BOGDY_NVIDIA_EXE, folderMode, hasPortExe, inspectLarp, larpPaths, portOf, LMB_LAUNCHER, writeLmbBuild, SUSPECT_CLASSIC_EXES, SUSPECT_NATIVE_EXE, TEQUILA_EXE, MANDY_EXE, DARNER_EXE, writeSuspectBuild, writeTequilaBuild, writeMandyBuild, writeDarnerBuild, parseOptions, VODKA_EXE, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
 import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
 import { carryViceMenu } from './vicemenu';
+import { carryMods } from './mods';
+import { carryVise } from './vise';
 import { installBogdyRuntimes } from './bogdy';
 import { installClancyRuntimes, sha256Of } from './clancy';
-import { pruneBackups, slimPrevious } from './larp-backups';
+import { installSuspectParts } from './suspect';
+import { installTequilaRuntimes, TEQUILA_KEEP } from './tequila';
+import { installMandyRuntimes, MANDY_KEEP, settleMandyNative } from './mandy';
+import { DARNER_KEEP, installDarnerParts } from './darner';
+import { stopPreparing } from './native-game';
+import { moveConverted, pruneBackups, slimPrevious } from './larp-backups';
 import { coreVersion } from './larp-releases';
 import { log } from './logger';
 import { fetchToFile } from './net-download';
@@ -122,15 +130,24 @@ async function migrate(from: string, to: string): Promise<string[]> {
   // configs do launcher.
   const fromPort = larpPaths(from).port;
   if (fromPort !== 'larpcity' && fromPort === larpPaths(to).port) {
-    // Clancy e VIctory Bogdy: entra na pasta que o pacote novo já traz, sem sobrescrever o que é dele.
-    const merge = fromPort === 'clancy' || fromPort === 'bogdy' || fromPort === 'lmb';
-    for (const name of fromPort === 'clancy' ? CLANCY_KEEP : fromPort === 'bogdy' ? BOGDY_KEEP : fromPort === 'lmb' ? LMB_KEEP : VODKA_KEEP) {
+    // Fora do VODKA: entra na pasta que o pacote novo já traz, sem sobrescrever o que é dele.
+    const keep: Partial<Record<LarpPort, string[]>> = { clancy: CLANCY_KEEP, bogdy: BOGDY_KEEP, lmb: LMB_KEEP, suspect: SUSPECT_KEEP, tequila: TEQUILA_KEEP, mandy: MANDY_KEEP, darner: DARNER_KEEP };
+    const merge = fromPort in keep;
+    for (const name of keep[fromPort] ?? VODKA_KEEP) {
       const src = path.join(from, name);
       // Clancy: as pastas bin\D3D12, bin\fsr... já vêm no pacote (só com o WHAT-GOES-HERE.txt); o que já foi
       // baixado entra nelas sem sobrescrever nada. No VODKA, o que o pacote novo já traz fica como veio.
       if (!fs.existsSync(src) || (!merge && fs.existsSync(path.join(to, name)))) continue;
       await fsp.cp(src, path.join(to, name), { recursive: true, errorOnExist: false, force: false });
       copied.push(name);
+    }
+  }
+  if (fromPort === larpPaths(to).port) {
+    try {
+      if (await carryVise(from, to)) copied.push('VISE');
+      await carryMods(from, to);
+    } catch (error) {
+      log('warn', 'Mods não copiados para a instalação nova:', error);
     }
   }
   // No LARP City e no Clancy a pasta de mods fica em bin\\, fora do que é copiado acima.
@@ -180,13 +197,32 @@ export const BOGDY_KEEP = ['dlss', 'streamline', 'mods', 'bindings.ini', 'game-f
 /** O que passa de uma versão do LARP More Better para a seguinte, além de data\\, controls.ini e game-dir.txt. */
 export const LMB_KEEP = ['lmb.toml', 'vicestation-lmb-toasts-off.txt', 'mods', 'bin\\mods', 'presets'];
 
-export function larpFolderName(variant: LarpVariant, port: LarpPort = 'larpcity'): string {
+/**
+ * O que passa de uma versão do Suspect para a seguinte, além de data\\, controls.ini e game-dir.txt: o suspect.toml do
+ * Classic, os componentes que o Native já baixou e os mods. A pasta native\\ não: o motor a refaz a cada versão.
+ */
+export const SUSPECT_KEEP = ['suspect.toml', 'vicestation-suspect.json', 'vicestation-lmb-toasts-off.txt', 'profiles', 'presets', 'mods', 'nvidia-sdk', 'amd-fidelityfx', 'intel-xess', 'screenshots'];
+
+/** `mode`: nos ports com uma pasta por motor, cada um tem a sua. */
+export function larpFolderName(variant: LarpVariant, port: LarpPort = 'larpcity', mode?: RenderMode): string {
+  if (port === 'suspect') return mode === 'native' ? 'Suspect Native' : 'Suspect Classic';
+  if (port === 'tequila' || port === 'mandy' || port === 'darner') return PORT_NAMES[port];
   if (port === 'clancy') return 'Clancy';
-  if (port === 'bogdy') return 'VIctory Bogdy';
-  if (port === 'lmb') return 'LARP More Better';
+  if (port === 'bogdy') return mode === 'native' ? 'VIctory Bogdy Native' : 'VIctory Bogdy';
+  if (port === 'lmb') return mode === 'native' ? 'LARP More Better Native' : 'LARP More Better';
   if (port === 'vodka') return 'Vodka Continued';
   if (port === 'vodka-rdna') return 'Vodka Continued AMD';
   return `Larp ${variant === 'Intel' ? 'Intel Arc' : variant}`;
+}
+
+/**
+ * A pasta de um motor dentro de `parentDir`: a que já tem esse motor ou, para uma instalação nova, a do nome dele. No VIctory
+ * Bogdy, "VIctory Bogdy" pode ter qualquer um dos dois (a V3.2 DELUXE era instalada nela); o outro fica ao lado, com nome próprio.
+ */
+export function modeFolder(parentDir: string, variant: LarpVariant, port: LarpPort, mode?: RenderMode): string {
+  const names = port === 'bogdy' && mode ? (mode === 'native' ? ['VIctory Bogdy Native', 'VIctory Bogdy'] : ['VIctory Bogdy', 'VIctory Bogdy Legacy']) : [larpFolderName(variant, port, mode)];
+  const dirs = names.map(n => path.join(parentDir, n));
+  return dirs.find(d => portOf(d) === port && folderMode(d) === mode) ?? dirs.find(d => !hasPortExe(d)) ?? dirs[dirs.length - 1];
 }
 
 /** Validação de um vodka-continued-win64.zip extraído; grava o BUILD.txt e o options.ini do VIceStation. */
@@ -219,8 +255,8 @@ async function prepareClancy(root: string, version: string): Promise<{ dir: stri
 
 /** Validação de um victory-bogdy-<versão>-windows-x64….zip extraído; grava o BUILD.txt do VIceStation (versão da tag). */
 async function prepareBogdy(root: string, version: string): Promise<{ dir: string } | { problem: string }> {
-  const dir = await findBuildDir(root, 3, BOGDY_EXE);
-  if (!dir) return { problem: T('O pacote do VIctory Bogdy não contém o victory-amd.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.') };
+  const dir = (await findBuildDir(root, 3, BOGDY_EXE)) ?? (await findBuildDir(root, 3, BOGDY_NVIDIA_EXE));
+  if (!dir) return { problem: missingExe('VIctory Bogdy', version.includes('nvidia') ? BOGDY_NVIDIA_EXE : BOGDY_EXE) };
   await writeBogdyBuild(dir, version, version);
   return { dir };
 }
@@ -228,11 +264,49 @@ async function prepareBogdy(root: string, version: string): Promise<{ dir: strin
 /** Validação de um LarpMoreBetter-<versão>.zip extraído; grava o BUILD.txt do VIceStation na raiz. */
 async function prepareLmb(root: string, version: string): Promise<{ dir: string } | { problem: string }> {
   const dir = await findBuildDir(root, 3, LMB_LAUNCHER);
-  if (!dir || !fs.existsSync(path.join(dir, 'bin', 'larp.exe')) || !fs.existsSync(path.join(dir, 'bin', 'version.json')))
+  // Até a 0.8, o motor vem em bin\\; da 0.9 em diante, o pacote traz só o launcher, que prepara o motor nativo.
+  if (!dir || (folderMode(dir) !== 'native' && (!fs.existsSync(path.join(dir, 'bin', 'larp.exe')) || !fs.existsSync(path.join(dir, 'bin', 'version.json')))))
     return { problem: T('O pacote do {port} está incompleto (larp-launcher.exe ou bin\\larp.exe). O mais provável é que o antivírus tenha removido um arquivo. Nada foi instalado.', { port: 'LARP More Better' }) };
   await writeLmbBuild(dir, version, version);
   return { dir };
 }
+
+/** O Suspect: o Suspect-Classic-<versão>.zip, ou o Suspect-Native-<versão>.exe já copiado com o nome que o motor espera. */
+async function prepareSuspect(root: string, version: string, mode: RenderMode | undefined): Promise<{ dir: string } | { problem: string }> {
+  for (const exe of mode === 'native' ? [SUSPECT_NATIVE_EXE] : SUSPECT_CLASSIC_EXES) {
+    const dir = await findBuildDir(root, 3, exe);
+    if (!dir) continue;
+    await writeSuspectBuild(dir, version);
+    return { dir };
+  }
+  return { problem: missingExe('Suspect', mode === 'native' ? SUSPECT_NATIVE_EXE : SUSPECT_CLASSIC_EXES[0]) };
+}
+
+/** Validação do tequila-win64.zip extraído; grava o BUILD.txt do VIceStation. */
+async function prepareTequila(root: string, version: string): Promise<{ dir: string } | { problem: string }> {
+  const dir = await findBuildDir(root, 3, TEQUILA_EXE);
+  if (!dir) return { problem: missingExe('Tequila', TEQUILA_EXE) };
+  await writeTequilaBuild(dir, version);
+  return { dir };
+}
+
+/** O mandy-win64.zip extraído: o motor nativo vai de scripts\\native\\ para native\\, e o BUILD.txt é gravado. */
+async function prepareMandy(root: string, version: string): Promise<{ dir: string } | { problem: string }> {
+  const dir = await findBuildDir(root, 3, MANDY_EXE);
+  if (!dir) return { problem: missingExe('Mandy', MANDY_EXE) };
+  await settleMandyNative(dir);
+  await writeMandyBuild(dir, version);
+  return { dir };
+}
+
+/** O darner.exe, já copiado. */
+async function prepareDarner(root: string, version: string): Promise<{ dir: string } | { problem: string }> {
+  if (!fs.existsSync(path.join(root, DARNER_EXE))) return { problem: missingExe('Darner', DARNER_EXE) };
+  await writeDarnerBuild(root, version);
+  return { dir: root };
+}
+
+const missingExe = (port: string, exe: string) => T('O pacote do {port} não contém o {v0}. O mais provável é que o antivírus o tenha removido. Nada foi instalado.', { port, v0: exe });
 
 /** "Larp AMD (v1.3.0 anterior)", com sufixo numérico se já existir. */
 async function previousName(parentDir: string, dir: string, folderName: string): Promise<string> {
@@ -260,8 +334,12 @@ export interface InstallJob {
   /** 'saves-only': reinstalação limpa; da instalação anterior vêm só os saves (sem opções, controles e ajustes). */
   migrateMode?: 'full' | 'saves-only';
   detectedVendor: LarpVariant | null;
+  /** O motor do pacote, nos ports com uma pasta por motor. */
+  mode?: RenderMode;
   /** Há placa NVIDIA (o DLSS do Clancy só é baixado nela). Sem o dado, vale o fabricante detectado. */
   nvidia?: boolean;
+  /** Marca da placa principal (os componentes do Suspect Nativo). Sem o dado, vale o fabricante detectado. */
+  cardVendor?: string | null;
   onProgress(p: InstallProgress): void;
 }
 
@@ -278,7 +356,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
   const port: LarpPort = asset.port ?? 'larpcity';
   // Nome da build exata para o log ("LARP City AMD", "Vodka AMD", "VIctory Bogdy"...).
   const buildName = portBuildName(port, asset.variant);
-  const finalDir = job.targetDir ?? path.join(parentDir, larpFolderName(asset.variant, port));
+  const finalDir = job.targetDir ?? modeFolder(parentDir, asset.variant, port, job.mode);
   let previousDir: string | null = null;
   const zipFile = path.join(staging, asset.name);
   const extractDir = path.join(staging, 'extract');
@@ -296,7 +374,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     if (!path.isAbsolute(parentDir) || !fs.existsSync(parentDir)) return fail(T('A pasta de instalação não existe.'));
     if (fs.existsSync(finalDir) && (await fsp.readdir(finalDir)).length > 0) {
       // Uma instalação anterior do LARP é guardada com a versão no nome; qualquer outra pasta não é tocada.
-      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !hasVodkaExe(finalDir) && !fs.existsSync(path.join(finalDir, 'bin', 'clancy.exe')) && !fs.existsSync(path.join(finalDir, BOGDY_EXE)) && !fs.existsSync(path.join(finalDir, LMB_LAUNCHER))) {
+      if (!fs.existsSync(path.join(finalDir, 'BUILD.txt')) && !fs.existsSync(path.join(finalDir, LMB_LAUNCHER)) && !hasPortExe(finalDir)) {
         return fail(T('Já existe uma pasta "{v0}" em {v1} que não é uma instalação do LARP City. Escolha outra pasta ou renomeie essa.', { v0: path.basename(finalDir), v1: parentDir }));
       }
       previousDir = finalDir;
@@ -339,12 +417,14 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     const actual = (await sha256Of(zipFile)).toLowerCase();
     if (asset.sha256) {
       if (actual !== asset.sha256)
-        return fail(port === 'bogdy' ? T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.') : T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.'));
+        return fail(port === 'bogdy' || port === 'darner' ? T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.') : T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.'));
     } else {
       log('warn', `Release sem digest SHA-256 para ${asset.name}; a integridade será verificada pelo BUILD.txt.`);
     }
 
-    const needed = await uncompressedSize(zipFile);
+    // O Suspect Nativo e o Darner são um programa só, sem pacote para extrair.
+    const bare = /\.exe$/i.test(asset.name);
+    const needed = bare ? asset.size : await uncompressedSize(zipFile);
     const freeNow = await freeBytes(parentDir);
     if (needed && freeNow !== null && freeNow < needed + SAFETY_BYTES) {
       return fail(T('Espaço insuficiente para extrair: são necessários {v0} GB livres.', { v0: ((needed + SAFETY_BYTES) / 1024 ** 3).toFixed(1) }));
@@ -353,7 +433,8 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     // 4. Extração
     onProgress({ phase: 'extracting', total: needed ?? undefined });
     try {
-      await execFileAsync(tarExe(), ['-xf', zipFile, '-C', extractDir], { windowsHide: true, timeout: 15 * 60000, maxBuffer: 16 * MB, signal: controller.signal });
+      if (bare) await fsp.copyFile(zipFile, path.join(extractDir, port === 'darner' ? DARNER_EXE : SUSPECT_NATIVE_EXE));
+      else await execFileAsync(tarExe(), ['-xf', zipFile, '-C', extractDir], { windowsHide: true, timeout: 15 * 60000, maxBuffer: 16 * MB, signal: controller.signal });
     } catch (error) {
       if (controller.signal.aborted) throw error;
       const e = error as { stderr?: string; message?: string };
@@ -374,6 +455,15 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     } else if (port === 'lmb') {
       const prepared = await prepareLmb(extractDir, job.version);
       if ('problem' in prepared) return fail(prepared.problem);
+    } else if (port === 'suspect') {
+      const prepared = await prepareSuspect(extractDir, job.version, job.mode ?? (bare ? 'native' : 'legacy'));
+      if ('problem' in prepared) return fail(prepared.problem);
+    } else if (port === 'tequila') {
+      const prepared = await prepareTequila(extractDir, job.version);
+      if ('problem' in prepared) return fail(prepared.problem);
+    } else if (port === 'mandy' || port === 'darner') {
+      const prepared = await (port === 'mandy' ? prepareMandy : prepareDarner)(extractDir, job.version);
+      if ('problem' in prepared) return fail(prepared.problem);
     } else if (port !== 'larpcity') {
       const prepared = await prepareVodka(extractDir, job.version, port);
       if ('problem' in prepared) return fail(prepared.problem);
@@ -385,7 +475,10 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     // Pacote universal (Clancy): não há fabricante a conferir.
     if (!asset.universal && info.build.vendor !== asset.variant) return fail(T('O BUILD.txt indica uma build {v0}, mas era esperada {v1}. Nada foi instalado.', { v0: info.build.vendor ?? '?', v1: asset.variant }));
     if ((info.build.port ?? 'larpcity') !== port) return fail(T('O pacote baixado não é do port esperado. Nada foi instalado.'));
-    if (!fs.existsSync(larpPaths(buildDir).larpExe)) {
+    // O motor nativo do LARP More Better só ganha o larp.exe no preparo do launcher dele.
+    const mainExe = port === 'lmb' && folderMode(buildDir) === 'native' ? path.join(buildDir, LMB_LAUNCHER) : larpPaths(buildDir).larpExe;
+    if (!fs.existsSync(mainExe)) {
+      if (port === 'suspect' || port === 'tequila' || port === 'mandy' || port === 'darner') return fail(missingExe(PORT_NAMES[port], path.basename(mainExe)));
       if (port === 'clancy') return fail(T('O pacote do Clancy não contém o bin\\clancy.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.'));
       return fail(T('O bin\\larp.exe não estava na pasta logo depois da extração. O mais provável é que o Windows Defender (ou outro antivírus) o tenha colocado em quarentena. Nada foi instalado. Veja em Segurança do Windows → Proteção contra vírus e ameaças → Histórico de proteção; se o arquivo for do pacote oficial do LARP, permita-o e tente de novo.'));
     }
@@ -402,11 +495,14 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     // 6b. VODKA: componentes de terceiros, pelo get-runtimes.ps1 do pacote (confere hash e assinatura).
     // Uma falha aqui não desfaz a instalação: o VIceStation tenta de novo antes de abrir o jogo.
     let runtimesNote = '';
-    if (port === 'clancy' || port === 'bogdy') {
+    if (port === 'clancy' || port === 'bogdy' || port === 'suspect' || port === 'tequila' || port === 'mandy' || port === 'darner') {
       onProgress({ phase: 'runtimes' });
       try {
-        const install = port === 'bogdy' ? installBogdyRuntimes : installClancyRuntimes;
-        const notes = await install(buildDir, job.nvidia ?? job.detectedVendor === 'NVIDIA', controller.signal);
+        const nvidia = job.nvidia ?? job.detectedVendor === 'NVIDIA';
+        const notes =
+          port === 'suspect' || port === 'darner'
+            ? await (port === 'darner' ? installDarnerParts : installSuspectParts)(buildDir, job.cardVendor ?? job.detectedVendor, controller.signal)
+            : await { bogdy: installBogdyRuntimes, clancy: installClancyRuntimes, tequila: installTequilaRuntimes, mandy: installMandyRuntimes }[port](buildDir, nvidia, controller.signal);
         if (notes.length) runtimesNote = ' ' + notes.join(' ');
       } catch (error) {
         if (controller.signal.aborted) throw error;
@@ -426,6 +522,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     onProgress({ phase: 'finishing' });
     let keptAs: string | null = null;
     if (previousDir) {
+      await stopPreparing(previousDir); // o motor nativo pode estar preparando arquivos em segundo plano
       keptAs = await previousName(parentDir, previousDir, path.basename(finalDir));
       await renameLarpDir(previousDir, keptAs); // solta as vigias do VIceStation e tenta de novo se estiver ocupada
     } else if (fs.existsSync(finalDir)) {
@@ -439,13 +536,15 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     }
     await fsp.rm(staging, { recursive: true, force: true });
 
+    if (port === 'lmb' && keptAs) await moveConverted(keptAs, finalDir).catch(error => log('warn', 'O motor nativo já preparado não foi levado para a versão nova:', error));
+
     // VODKA/RDNA: o cache de shaders da versão anterior segue para a nova (mesmo disco: só muda de pasta).
     // A DELUXE do VIctory Bogdy usa um cache próprio (cache-deluxe); os dois seguem, para a volta não preparar tudo de novo.
     for (const name of port !== 'larpcity' && keptAs ? ['cache', 'cache-deluxe'] : []) {
       if (!fs.existsSync(path.join(keptAs!, name)) || fs.existsSync(path.join(finalDir, name))) continue;
       await fsp.rename(path.join(keptAs!, name), path.join(finalDir, name)).catch(error => log('warn', `Cache de shaders (${name}) não foi reaproveitado:`, error));
     }
-    if (port === 'vodka' || port === 'vodka-rdna') {
+    if (port === 'vodka' || port === 'vodka-rdna' || port === 'tequila') {
       const gameDir = fs.existsSync(larpPaths(finalDir).gameDirTxt) ? fs.readFileSync(larpPaths(finalDir).gameDirTxt, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)[0].trim() || null : null;
       await syncLauncherConfig(finalDir, gameDir);
     }
@@ -479,6 +578,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     return fail(/ENOSPC/.test(msg) ? T('Espaço em disco esgotado durante a instalação. Nada foi instalado.') : T('Falha na instalação: {v0}', { v0: msg }));
   } finally {
     current = null;
-    await fsp.rm(staging, { recursive: true, force: true }).catch(() => {});
+    // Cancelado, um programa do pacote ainda pode segurar um arquivo por instantes. O que restar sai na próxima limpeza (leftovers.ts).
+    await fsp.rm(staging, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(error => log('warn', `Pasta temporária da instalação não apagada (${staging}):`, error));
   }
 }

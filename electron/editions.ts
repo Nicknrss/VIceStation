@@ -59,13 +59,18 @@ export const OTTER_PAGE_URL = 'https://cupears.github.io/ue-vcc-otter-larp-unloc
 const STORE_ID_RE = /^[0-9A-Z]{12}$/;
 
 /** Ports que aceitam os pacotes na própria abertura, sem desbloqueio instalado. */
-const ownsEditions = (dir: string) => ['bogdy', 'lmb'].includes(larpPaths(dir).port);
+const ownsEditions = (dir: string) => ['bogdy', 'lmb', 'suspect', 'tequila', 'mandy', 'darner'].includes(larpPaths(dir).port);
 
-/** Pasta do executável do port: bin\ no LARP City, no Clancy e no LARP More Better; a raiz nos outros. */
+/** Pasta do executável do port: bin\ no LARP City, no Clancy e no LARP More Better até a 0.8; a raiz nos outros. */
 export function editionsExeDir(larpDir: string): string {
-  const port = larpPaths(larpDir).port;
-  return port === 'larpcity' || port === 'clancy' || port === 'lmb' ? path.join(larpDir, 'bin') : larpDir;
+  const { port, mode } = larpPaths(larpDir);
+  return port === 'larpcity' || port === 'clancy' || (port === 'lmb' && mode !== 'native') ? path.join(larpDir, 'bin') : larpDir;
 }
+
+export const PROXY = 'xinput1_4.dll';
+/** O nome que o VISE dá ao xinput1_4.dll que já estava na pasta, e que ele carrega em seguida. */
+export const PROXY_ORIG = 'xinput1_4_orig.dll';
+export const viseBeside = (exeDir: string): boolean => fs.existsSync(path.join(exeDir, 'vise_core.dll')) && fs.existsSync(path.join(exeDir, PROXY));
 
 export function editionsPaths(larpDir: string) {
   const exeDir = editionsExeDir(larpDir);
@@ -73,7 +78,7 @@ export function editionsPaths(larpDir: string) {
   return {
     exeDir,
     modsDir,
-    proxyDll: path.join(exeDir, 'xinput1_4.dll'),
+    proxyDll: path.join(exeDir, viseBeside(exeDir) ? PROXY_ORIG : PROXY),
     durablesDll: path.join(modsDir, 'xstore-durables.dll'),
     durablesTxt: path.join(modsDir, 'durables.txt'),
     userEnv: path.join(larpDir, 'user.env'),
@@ -155,7 +160,7 @@ async function readTextOrNull(file: string): Promise<string | null> {
 export function inspectEditions(dir: string | null, choice: EditionsChoice): EditionsState {
   const empty: EditionsState = { dir, choice, activeIds: [], extraIds: [], unlockerInstalled: false, hasProxyDll: false, hasDurablesDll: false, hasDurablesTxt: false };
   if (!dir) return empty;
-  // VIctory Bogdy (BOGDY_OWNED) e LARP More Better ([addons] do lmb.toml): o próprio port aceita os pacotes na abertura; não há o que instalar na pasta.
+  // VIctory Bogdy (BOGDY_OWNED), LARP More Better e Suspect ([addons] do .toml ou variável) Tequila (LARP_OWNED), Mandy e Darner: o próprio port aceita os pacotes na abertura; não há o que instalar na pasta.
   if (ownsEditions(dir)) return { ...empty, activeIds: activeEditionIds(choice), unlockerInstalled: true };
   const p = editionsPaths(dir);
   const parsed = fs.existsSync(p.durablesTxt) ? parseDurables(fs.readFileSync(p.durablesTxt, 'utf8')) : { active: [] as string[], extra: [] as string[] };

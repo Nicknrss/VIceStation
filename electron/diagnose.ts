@@ -26,9 +26,12 @@ import { applied, rtLevel, rtTurnsOff, safePatch } from '../shared/raytracing';
 import { readBogdyLaunch } from './bogdy';
 import { readLmbLaunch } from './lmb';
 import { readClancyLaunch } from './clancy';
+import { readSuspectLaunch } from './suspect';
+import { readTequilaLaunch } from './tequila';
+import { readMandyLaunch } from './mandy';
 import { parseSettings, readGameSettings, settingsFile, settingsPortOf } from './game-settings';
 import { continuedBindingFile, readLaunchOptions } from './vodka-bindings';
-import { BOGDY_EXE, DELUXE_EXE, larpPaths, OLD_VODKA_EXE, parseOptions, VODKA_EXE } from './larp';
+import { BOGDY_EXE, BOGDY_NVIDIA_EXE, DELUXE_EXE, larpPaths, OLD_VODKA_EXE, parseOptions, MANDY_EXE, TEQUILA_EXE, VODKA_EXE } from './larp';
 import { titleDir } from './saves';
 
 import { mainLocale, T } from './i18n';
@@ -128,9 +131,10 @@ export interface DiagnoseContext {
 }
 
 export const isVodkaExe = (exe: string) => [VODKA_EXE, OLD_VODKA_EXE].includes(path.basename(exe).toLowerCase());
-const isBogdyExe = (exe: string) => [BOGDY_EXE, DELUXE_EXE].includes(path.basename(exe).toLowerCase());
+const isBogdyExe = (exe: string) => [BOGDY_EXE, BOGDY_NVIDIA_EXE, DELUXE_EXE].includes(path.basename(exe).toLowerCase());
 /** Ports cujo "nvprofile" grava sempre 2 GB e responde só pelo código de saída. */
-const fixedHeapExe = (exe: string) => isVodkaExe(exe) || isBogdyExe(exe);
+const isBogdyNvidiaExe = (exe?: string) => !!exe && path.basename(exe).toLowerCase() === BOGDY_NVIDIA_EXE;
+const fixedHeapExe = (exe: string) => isVodkaExe(exe) || (isBogdyExe(exe) && !isBogdyNvidiaExe(exe)) || path.basename(exe).toLowerCase() === TEQUILA_EXE;
 const isClancyExe = (exe: string) => path.basename(exe).toLowerCase() === 'clancy.exe';
 /** O "vodka.exe nvprofile" grava sempre 2 GB (2048 MiB), sem escolha de tamanho. */
 export const VODKA_HEAP_MB = 2048;
@@ -141,10 +145,17 @@ function budgetOf(larpDir: string, options: Record<string, string>): string | un
   if (port === 'clancy') return String(readClancyLaunch(larpDir).streamBudget ?? 'default');
   if (port === 'bogdy') return String(readBogdyLaunch(larpDir).streamBudget ?? 'default');
   if (port === 'lmb') return String(readLmbLaunch(larpDir).streamBudget ?? 'default');
+  if (port === 'suspect') return String(readSuspectLaunch(larpDir).streamBudget ?? 'default');
+  if (port === 'tequila') return String(readTequilaLaunch(larpDir).streamBudget ?? 'default');
+  if (port === 'mandy') return String(readMandyLaunch(larpDir).streamBudget ?? 'default');
+  if (port === 'darner') return 'default';
   return options.stream_budget;
 }
-/** Ports que pedem sempre 2 GB de shader heap, em qualquer placa NVIDIA. */
-const wantsBigHeap = (port: LarpPort | undefined) => port === 'vodka' || port === 'bogdy' || port === 'lmb';
+/** Ports que pedem sempre 2 GB de shader heap. A edição NVIDIA do VIctory Bogdy pede 1 GB nas placas menores, como o LARP. */
+const wantsBigHeap = (port: LarpPort | undefined, exe?: string) => port === 'vodka' || (port === 'bogdy' && !isBogdyNvidiaExe(exe)) || port === 'lmb' || port === 'suspect' || port === 'tequila' || port === 'darner';
+
+/** Nome do programa do Suspect, do Vodka ou do VIctory Bogdy da pasta, para mostrar o comando que vai rodar de verdade. */
+const portExe = (dir: string) => (['suspect', 'vodka', 'bogdy', 'mandy', 'darner'].includes(larpPaths(dir).port) ? path.basename(larpPaths(dir).larpExe) : undefined);
 
 /** Ação de corrigir o shader heap, com o comando certo para cada port. */
 function nvProfileAction(port: LarpPort | undefined, mb: number, done: boolean, exeName: string = VODKA_EXE): DiagnosisAction {
@@ -158,12 +169,25 @@ function nvProfileAction(port: LarpPort | undefined, mb: number, done: boolean, 
       done,
     };
   }
-  if (port === 'bogdy') {
+  // A edição NVIDIA nativa tem o comando no formato do LARP, com o tamanho.
+  const own = port === 'bogdy' && isBogdyNvidiaExe(exeName);
+  const named = (text: string) => (own ? text.replaceAll('larp.exe', BOGDY_NVIDIA_EXE).replaceAll('"Larp (', '"Bogdy (') : port === 'mandy' ? text.replaceAll('larp.exe', MANDY_EXE).replaceAll('"Larp (', '"Leonida (') : text);
+  if (port === 'bogdy' && !own) {
     return {
       id: 'nv-profile',
       label: `Corrigir: shader heap ${VODKA_HEAP_MB} MiB`,
       description: T('Abre o PowerShell como administrador e roda victory-amd.exe nvprofile (o Windows pede confirmação).'),
       confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nvictory-amd.exe nvprofile\n\nIsso grava o shader heap de 2 GB no perfil do driver NVIDIA para o victory-amd.exe. Continuar?'),
+      done,
+    };
+  }
+  if (port === 'suspect' || port === 'tequila' || port === 'darner') {
+    const command = port === 'tequila' ? `${TEQUILA_EXE} nvprofile` : `${exeName} nv-profile --mb ${VODKA_HEAP_MB}`;
+    return {
+      id: 'nv-profile',
+      label: `Corrigir: shader heap ${VODKA_HEAP_MB} MiB`,
+      description: T('Abre o PowerShell como administrador e roda {v0} (o Windows pede confirmação).', { v0: command }),
+      confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\n{v0}\n\nIsso grava o shader heap de 2 GB no perfil do driver NVIDIA para o jogo. Continuar?', { v0: command }),
       done,
     };
   }
@@ -179,8 +203,8 @@ function nvProfileAction(port: LarpPort | undefined, mb: number, done: boolean, 
   return {
     id: 'nv-profile',
     label: `Corrigir: shader heap ${mb} MiB`,
-    description: T('Abre o PowerShell como administrador e roda larp.exe nv-profile (o Windows pede confirmação).'),
-    confirm: T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nlarp.exe nv-profile --mb {v0}\n\nIsso cria ou atualiza o perfil "Larp (shader heap)" no driver NVIDIA. Continuar?', { v0: mb }),
+    description: named(T('Abre o PowerShell como administrador e roda larp.exe nv-profile (o Windows pede confirmação).')),
+    confirm: named(T('O VIceStation vai abrir o PowerShell como administrador e executar:\n\nlarp.exe nv-profile --mb {v0}\n\nIsso cria ou atualiza o perfil "Larp (shader heap)" no driver NVIDIA. Continuar?', { v0: mb })),
     done,
   };
 }
@@ -282,7 +306,7 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
   const seriesS = seriesSAction(ctx.profile);
   const zipLogs = zipLogsAction();
   const reinstall = reinstallAction();
-  const rtPort = ctx.port === 'bogdy' && larpDir ? settingsPortOf(larpDir) : ctx.port;
+  const rtPort = (ctx.port === 'bogdy' || ctx.port === 'suspect') && larpDir ? settingsPortOf(larpDir) : ctx.port;
   const rtOff = rtOffAction(rtPort, gameSettings);
   const safe = safeAction(rtPort, gameSettings);
   const budget = (mb: '2500' | '2000'): DiagnosisAction => ({
@@ -374,11 +398,14 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     const actions: DiagnosisAction[] = [];
     const steps: string[] = [];
     if (ctx.gpuVendor === 'NVIDIA' || ctx.buildVendor === 'NVIDIA') {
-      const mb = wantsBigHeap(ctx.port) ? VODKA_HEAP_MB : recommendedHeapMb(ctx.vramGB);
+      const ownExe = larpDir ? portExe(larpDir) : undefined;
+      const ownBogdy = isBogdyNvidiaExe(ownExe);
+      const mb = wantsBigHeap(ctx.port, ownExe) ? VODKA_HEAP_MB : recommendedHeapMb(ctx.vramGB);
       if (ctx.port === 'vodka') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "vodka-continued.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
-      else if (ctx.port === 'bogdy') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "victory-amd.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
-      else steps.push(T('NVIDIA: aumente o shader heap do driver para {v0} MiB com "larp.exe nv-profile --mb {v1}" ({v2}). O VIceStation faz isso num PowerShell de administrador.', { v0: mb, v1: mb, v2: mb === 1024 ? T('placas de até 10 GB') : T('placas acima de 10 GB') }));
-      actions.push(nvProfileAction(ctx.port, mb, ctx.nvHeapMb === mb));
+      else if (ctx.port === 'bogdy' && !ownBogdy) steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver com "victory-amd.exe nvprofile". O VIceStation faz isso num PowerShell de administrador.'));
+      else if (ctx.port === 'suspect' || ctx.port === 'tequila' || ctx.port === 'darner') steps.push(T('NVIDIA: grave o shader heap de 2 GB no perfil do driver. O VIceStation faz isso num PowerShell de administrador.'));
+      else steps.push(T('NVIDIA: aumente o shader heap do driver para {v0} MiB com "larp.exe nv-profile --mb {v1}" ({v2}). O VIceStation faz isso num PowerShell de administrador.', { v0: mb, v1: mb, v2: mb === 1024 ? T('placas de até 10 GB') : T('placas acima de 10 GB') }).replaceAll('larp.exe', ownBogdy ? BOGDY_NVIDIA_EXE : ctx.port === 'mandy' ? MANDY_EXE : 'larp.exe'));
+      actions.push(nvProfileAction(ctx.port, mb, ctx.nvHeapMb === mb, ownExe));
     }
     if (midVram) {
       steps.push(T('Em placas de 8 a 12 GB: use o perfil Series S e stream_budget = 2500 no options.ini.'));
@@ -635,7 +662,7 @@ export async function nvHeapStatus(larpExe: string): Promise<{ available: boolea
 }
 
 export function parseNvHeap(stdout: string): { mb: number | null; text: string } {
-  const line = stdout.split(/\r?\n/).find(l => /^(larp|clancy)\.exe:/i.test(l.trim())) ?? stdout.trim().split(/\r?\n/)[0] ?? '';
+  const line = stdout.split(/\r?\n/).find(l => /^(larp|clancy|suspect[\w-]*|victory-suspect|victory-nvidia)\.exe:/i.test(l.trim())) ?? stdout.trim().split(/\r?\n/)[0] ?? '';
   const m = /shader heap (\d+) MiB/i.exec(line);
   return { mb: m ? Number(m[1]) : null, text: line.trim() };
 }
@@ -675,7 +702,7 @@ export async function runNvProfile(larpExe: string, mb: 1024 | 2048): Promise<st
     const e = error as { code?: number; stderr?: string; message: string };
     if (e.code === 1223 || /cancel/i.test(e.stderr ?? '')) throw new Error(T('A execução como administrador foi cancelada no aviso do Windows.'));
     if (vodka) throw new Error(T('{v0} nvprofile falhou (código {v1}).', { v0: exeName, v1: e.code ?? '?' }));
-    throw new Error(T('larp.exe nv-profile --mb {v0} falhou (código {v1}).', { v0: mb, v1: e.code ?? '?' }));
+    throw new Error(T('larp.exe nv-profile --mb {v0} falhou (código {v1}).', { v0: mb, v1: e.code ?? '?' }).replaceAll('larp.exe', exeName));
   }
   const after = await nvHeapStatus(larpExe);
   if (after.mb !== mb) throw new Error(T('O comando terminou, mas o driver informa: {v0}.', { v0: after.text || 'sem resposta' }));
@@ -911,9 +938,9 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
 
   if (nvidia) {
     const port: LarpPort = isVodkaExe(exe) ? 'vodka' : isClancyExe(exe) ? 'clancy' : isBogdyExe(exe) ? 'bogdy' : larpPaths(ctx.larpDir).port;
-    const want = wantsBigHeap(port) ? VODKA_HEAP_MB : recommendedHeapMb(nvidia.vramGB);
+    const want = wantsBigHeap(port, exe) ? VODKA_HEAP_MB : recommendedHeapMb(nvidia.vramGB);
     const st = await nvHeapStatus(exe);
-    const action = nvProfileAction(port, want, st.mb === want, port === 'vodka' ? path.basename(exe) : undefined);
+    const action = nvProfileAction(port, want, st.mb === want, port === 'vodka' || port === 'suspect' || port === 'bogdy' ? path.basename(exe) : undefined);
     checks.push({
       id: 'nv-heap',
       status: !st.available ? 'info' : st.mb === want ? 'ok' : st.mb === null ? 'problem' : 'warn',
@@ -1195,11 +1222,11 @@ function usesDlssFrames(dir: string): boolean {
 }
 
 export async function runZipLogs(larpExe: string, larpDir: string): Promise<string | null> {
-  // O Vodka Continued não tem zip-logs próprio: o VIceStation monta o pacote (logs + configurações) com o tar.exe.
-  if (isVodkaExe(larpExe)) {
-    const p = larpPaths(larpDir);
+  // O Vodka Continued, o Tequila, o Suspect e o motor nativo do LMB: o VIceStation monta o pacote (logs + configurações) com o tar.exe.
+  const p = larpPaths(larpDir);
+  if (isVodkaExe(larpExe) || p.port === 'suspect' || p.port === 'tequila' || p.port === 'mandy' || p.mode === 'native') {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const zip = path.join(p.logsDir, `vodka-logs-${stamp}.zip`);
+    const zip = path.join(p.logsDir, `${isVodkaExe(larpExe) ? 'vodka' : p.port}-logs-${stamp}.zip`);
     const candidates: string[] = [
       path.join('logs', 'play.log'),
       path.join('logs', 'play.log.err'),
@@ -1208,6 +1235,8 @@ export async function runZipLogs(larpExe: string, larpDir: string): Promise<stri
       'options.ini',
       'BUILD.txt',
       'launcher-config.json',
+      'suspect.toml',
+      'lmb.toml',
       path.join(titleDir(larpDir), 'settings.ini'),
       path.join(titleDir(larpDir), 'menu_style.ini'),
       'controls.ini',

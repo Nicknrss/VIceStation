@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { PAD_BUTTONS, PAD_NAMES, padModel } from '../gamepad/pads';
 import { useApp } from '../state/AppContext';
+import { PadDrawing } from './PadDrawing';
 
 /**
  * Teste de controle pela Gamepad API do Chromium (a mesma leitura de XInput, DualSense e genéricos que
  * o Windows oferece). Mostra botões, gatilhos e analógicos ao vivo, marca cada botão já pressionado
  * (para conferir se todos funcionam) e testa a vibração quando o controle suporta.
  */
-
-/** Ordem do "standard mapping" do W3C. */
-const STANDARD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', '↑', '↓', '←', '→', 'Xbox'];
-const PLAYSTATION = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', '↑', '↓', '←', '→', 'PS'];
 
 interface PadState {
   index: number;
@@ -34,25 +32,46 @@ function read(): PadState[] {
     }));
 }
 
-const isPlayStation = (id: string) => /054c|dualsense|dualshock|wireless controller/i.test(id);
+const HOLD_MS = 1000;
 
-/** autoCapture: abre já gravando (aba própria do teste). Onde o teste divide a página com outras coisas, começa desligado. */
-export function GamepadTester({ autoCapture = false }: { autoCapture?: boolean }) {
+/**
+ * autoCapture: abre já gravando (aba própria do teste). Onde o teste divide a página com outras coisas, começa desligado.
+ * onExit: a pessoa saiu do teste com o controle.
+ */
+export function GamepadTester({ autoCapture = false, onExit }: { autoCapture?: boolean; onExit?(): void }) {
   const { t } = useApp();
   const [pads, setPads] = useState<PadState[]>([]);
   const [selected, setSelected] = useState(0);
   const [seen, setSeen] = useState<Record<string, Set<number>>>({});
   const [rumble, setRumble] = useState<string | null>(null);
-  // Gravando os botões: a navegação pelo controle fica pausada. Back + Start juntos encerram. Começa ligado: sem isso,
+  // Gravando os botões: a navegação pelo controle fica pausada. Segurar B (○, ou A na Nintendo) por um segundo sai. Começa ligado: sem isso,
   // quem testava pelo controle trocava de aba e de página a cada LB/RB, direcional ou B.
   const [capture, setCapture] = useState(autoCapture);
   const raf = useRef(0);
+  const heldSince = useRef(0);
+  const [held, setHeld] = useState(0);
+  const capturing = useRef(capture);
+  capturing.current = capture;
+  const exit = useRef(onExit);
+  exit.current = onExit;
 
   useEffect(() => {
     const loop = () => {
       const now = read();
       setPads(now);
-      if (now.some(p => (p.buttons[8] ?? 0) > 0.5 && (p.buttons[9] ?? 0) > 0.5)) setCapture(false);
+      // Segurado por um segundo: um toque rápido ainda conta só como teste. Back + Start juntos também valem.
+      const leaving = capturing.current && now.some(p => (p.buttons[1] ?? 0) > 0.5 || ((p.buttons[8] ?? 0) > 0.5 && (p.buttons[9] ?? 0) > 0.5));
+      if (!leaving) heldSince.current = 0;
+      else heldSince.current ||= performance.now();
+      const done = leaving ? Math.min(1, (performance.now() - heldSince.current) / HOLD_MS) : 0;
+      setHeld(done);
+      if (done === 1) {
+        heldSince.current = 0;
+        capturing.current = false;
+        setCapture(false);
+        if (exit.current) exit.current();
+        else document.querySelector<HTMLElement>('[data-testid="pad-capture"]')?.focus();
+      }
       setSeen(prev => {
         let next = prev;
         for (const p of now) {
@@ -88,38 +107,27 @@ export function GamepadTester({ autoCapture = false }: { autoCapture?: boolean }
     }
   }
 
+  // Também sem controle: o navegador só o mostra no primeiro botão apertado, e esse botão já não pode navegar.
   if (!pad) {
     return (
-      <div className="pad-empty" data-testid="pad-empty">
+      <div className="pad-empty" data-testid="pad-empty" data-gamepad-capture={capture ? 'on' : 'off'}>
+        <PadDrawing model="xbox" />
         <strong>{t('padNone')}</strong>
         <span>{t('padNoneHint')}</span>
       </div>
     );
   }
 
-  const names = isPlayStation(pad.id) ? PLAYSTATION : STANDARD;
+  const model = padModel(pad.id);
+  const names = PAD_BUTTONS[model];
   const label = (i: number) => (pad.standard ? (names[i] ?? `B${i}`) : `B${i}`);
   const done = seen[pad.id] ?? new Set<number>();
   const total = pad.standard ? Math.min(pad.buttons.length, 17) : pad.buttons.length;
   const tested = [...done].filter(i => i < total).length;
-  const stick = (x: number, y: number, pressed: boolean, name: string) => (
-    <div className={`pad-stick${pressed ? ' on' : ''}`} title={`${name}: ${x.toFixed(2)}, ${y.toFixed(2)}`}>
-      <i style={{ transform: `translate(${x * 26}px, ${y * 26}px)` }} />
-      <small>{name}</small>
-    </div>
-  );
-  const trigger = (v: number, name: string) => (
-    <div className="pad-trigger">
-      <small>{name}</small>
-      <div>
-        <i style={{ height: `${Math.round(v * 100)}%` }} />
-      </div>
-      <span>{Math.round(v * 100)}%</span>
-    </div>
-  );
-
   return (
     <div className="pad-tester" data-testid="pad-tester" data-gamepad-capture={capture ? 'on' : 'off'}>
+      {pad.standard && <PadDrawing model={model} buttons={pad.buttons} axes={pad.axes} done={done} />}
+      <div className="pad-side">
       {pads.length > 1 && (
         <select value={pad.index} onChange={e => setSelected(Number(e.target.value))}>
           {pads.map(p => (
@@ -129,20 +137,18 @@ export function GamepadTester({ autoCapture = false }: { autoCapture?: boolean }
           ))}
         </select>
       )}
-      <div className="pad-head">
-        <strong data-testid="pad-name">{pad.id}</strong>
-        <span className="muted-note">
-          {pad.standard ? t('padStandard') : t('padNonStandard')} · {t('padTested', { n: tested, total })}
-        </span>
-      </div>
-      {pad.standard && (
-        <div className="pad-analog">
-          {trigger(pad.buttons[6] ?? 0, label(6))}
-          {stick(pad.axes[0] ?? 0, pad.axes[1] ?? 0, (pad.buttons[10] ?? 0) > 0, label(10))}
-          {stick(pad.axes[2] ?? 0, pad.axes[3] ?? 0, (pad.buttons[11] ?? 0) > 0, label(11))}
-          {trigger(pad.buttons[7] ?? 0, label(7))}
+      {capture && (
+        <div className="pad-leave" data-testid="pad-leave">
+          <i style={{ transform: `scaleX(${held})` }} aria-hidden="true" />
+          <span>{t('padHoldExit', { button: label(1) })}</span>
         </div>
       )}
+      <div className="pad-head">
+        <strong>{pad.standard ? PAD_NAMES[model] : pad.id}</strong>
+        <span className="muted-note">
+          <span data-testid="pad-name">{pad.id}</span> · {pad.standard ? t('padStandard') : t('padNonStandard')} · {t('padTested', { n: tested, total })}
+        </span>
+      </div>
       <div className="pad-buttons">
         {pad.buttons.slice(0, total).map((v, i) => (
           <span key={i} className={`pad-btn${v > 0.5 ? ' on' : ''}${done.has(i) ? ' ok' : ''}`} data-testid={`pad-btn-${i}`}>
@@ -169,6 +175,7 @@ export function GamepadTester({ autoCapture = false }: { autoCapture?: boolean }
       </div>
       {capture && <div className="muted-note" data-testid="pad-capture-note">{t('padCaptureNote')}</div>}
       {rumble && <div className="muted-note">{rumble}</div>}
+      </div>
     </div>
   );
 }

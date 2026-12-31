@@ -33,7 +33,7 @@ export function appUpdateLine(t: ReturnType<typeof useApp>['t'], s: AppUpdateSta
 }
 
 /** Atualização do próprio VIceStation (GitHub Releases), sempre com confirmação do usuário. */
-export function AppUpdateCard({ state, setState }: { state: AppUpdateState | null; setState(s: AppUpdateState): void }) {
+export function AppUpdateCard({ state, setState, onNews }: { state: AppUpdateState | null; setState(s: AppUpdateState): void; onNews(): void }) {
   const { t, settings, update, locale } = useApp();
   const s = state;
   const repo = `${APP_REPO.owner}/${APP_REPO.repo}`;
@@ -41,7 +41,6 @@ export function AppUpdateCard({ state, setState }: { state: AppUpdateState | nul
 
   return (
     <article className="settings-card" id="updates-app" data-testid="app-update-card">
-      <div className="eyebrow">VICESTATION</div>
       <h2>{t('appUpdateSection')}</h2>
       <p>{t('appUpdateText', { repo })}</p>
       <p>
@@ -72,6 +71,9 @@ export function AppUpdateCard({ state, setState }: { state: AppUpdateState | nul
           data-testid="check-app-update"
         >
           {s?.status === 'checking' ? t('appChecking') : t('checkNow')}
+        </button>
+        <button className="button secondary" onClick={onNews} data-testid="open-news">
+          {t('newsOpen')}
         </button>
         <button className="button text" onClick={() => void api.openExternal(`https://github.com/${repo}/releases`)}>
           {t('openReleases')} ↗

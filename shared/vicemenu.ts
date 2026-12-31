@@ -1,8 +1,11 @@
 /**
- * VIceMenu: o menu dentro do jogo, igual em todos os ports (native/vicemenu). Tipos e regras do atalho do
+ * VIceMenu: o menu dentro do jogo, igual em todos os ports (assets/vicemenu). Tipos e regras do atalho do
  * controle, sem Node nem DOM, para o processo principal, a interface e os testes.
  */
 import type { LarpPort } from './types';
+
+/** Versão do pacote em assets/vicemenu (projeto próprio: github.com/Nicknrss/VIceMenu). */
+export const VICEMENU_VERSION = '0.5.1';
 
 /** Botões que o menu aceita no atalho, na ordem em que ele os escreve. */
 export const VICEMENU_BUTTONS = ['LB', 'RB', 'LT', 'RT', 'LS', 'RS', 'View', 'Menu', 'A', 'B', 'X', 'Y', 'Up', 'Down', 'Left', 'Right'] as const;
@@ -49,6 +52,9 @@ export interface ViceMenuState {
   gameRunning: boolean;
   /** Situação no jogo aberto agora, lida do ViceHook.log. */
   inGame: 'off' | 'loading' | 'loaded' | 'failed';
+  /** Versão que entra nos ports, e a mais nova do GitHub se houver outra. */
+  version: string;
+  update: string | null;
   problem: ViceMenuProblem | null;
   error?: string;
 }

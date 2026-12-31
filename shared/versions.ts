@@ -1,13 +1,11 @@
 /**
  * Funções puras de versão e escolha de build, usadas pelo main process e pela interface.
  */
+import { bogdyMode, type RenderMode } from './render-mode';
 import type { LarpPort, LarpRelease, LarpReleaseAsset, LarpVariant } from './types';
 
-/**
- * A DELUXE do VIctory Bogdy ("v3.2.0-deluxe"): outro motor, só para Radeon RX 6000 ou mais nova. É uma linha à parte:
- * a versão comum nunca se atualiza para ela, nem ela para a comum; só a escolha do usuário troca uma pela outra.
- */
-export const isDeluxe = (version: string | null | undefined): boolean => /-deluxe\b/i.test(version ?? '');
+/** O motor de uma release, nos ports com um pacote por motor. As listas guardadas por versões antigas do VIceStation não o trazem no VIctory Bogdy. */
+export const releaseMode = (r: Pick<LarpRelease, 'port' | 'tag' | 'mode'>): RenderMode | undefined => r.mode ?? (r.port === 'bogdy' ? bogdyMode(r.tag) : undefined);
 
 /** Release mais recente com build FULL para a variante pedida, do port pedido (LARP City por padrão). */
 export function pickFull(
@@ -15,14 +13,16 @@ export function pickFull(
   variant: LarpVariant,
   includePrereleases: boolean,
   port: LarpPort = 'larpcity',
-  deluxe = false,
+  /** Só releases deste motor (ports com um pacote por motor). Sem ele, a mais nova de qualquer um. */
+  mode: RenderMode | null = null,
 ): { release: LarpRelease; asset: LarpReleaseAsset } | null {
   for (const release of releases) {
     if ((release.port ?? 'larpcity') !== port) continue;
     if (release.prerelease && !includePrereleases) continue;
-    if (port === 'bogdy' && isDeluxe(release.tag) !== deluxe) continue;
+    const has = releaseMode(release);
+    if (mode && has && has !== mode) continue;
     // Clancy: um pacote só para qualquer placa (universal).
-    const asset = release.assets.find(a => a.kind === 'FULL' && (a.variant === variant || a.universal));
+    const asset = release.assets.find(a => a.kind === 'FULL' && (a.variant === variant || (a.universal && !(port === 'bogdy' && has === 'native'))));
     if (asset) return { release, asset };
   }
   return null;
@@ -47,7 +47,8 @@ export function compareVersions(a: string, b: string): number {
   };
   const x = parse(a);
   const y = parse(b);
-  for (let i = 0; i < 3; i++) {
+  // Quatro partes: o Darner publica várias versões no mesmo dia (2026.12.30.01).
+  for (let i = 0; i < 4; i++) {
     const d = (x.nums[i] ?? 0) - (y.nums[i] ?? 0);
     if (d) return d;
   }

@@ -1,3 +1,5 @@
+import { openReportDialog } from '../../components/ReportCard';
+import { openRepo } from "../../components/StarCard";
 import { isHybrid, primaryGpu } from "../../../shared/gpu";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -56,9 +58,10 @@ const SETTINGS_TABS: {
 // A última aba aberta continua aberta ao voltar para a página.
 let lastSettingsTab: SettingsTab = "look";
 
-export function SettingsPage() {
+export function SettingsPage({ onGuide }: { onGuide(): void }) {
   const { t, settings, update, setSettings, locale, info } = useApp();
   const [detecting, setDetecting] = useState(false);
+  const [overlay, setOverlay] = useState<'testing' | 'shown' | 'exclusive' | 'failed' | null>(null);
   const [detectError, setDetectError] = useState("");
   const [logs, setLogs] = useState<string | null>(null);
   const [tab, setTabState] = useState<SettingsTab>(lastSettingsTab);
@@ -193,6 +196,35 @@ export function SettingsPage() {
                 </button>
               ))}
             </div>
+            <h3 className="palette-title">{t("navPlaceTitle")}</h3>
+            <div className="theme-options" role="radiogroup" aria-label={t("navPlaceTitle")} data-testid="nav-place">
+              {(["top", "side"] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.navPlace === p}
+                  className={`button secondary nav-place${settings.navPlace === p ? " selected" : ""}`}
+                  data-testid={`nav-place-${p}`}
+                  onClick={() => void update({ navPlace: p })}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                    <path d={p === "top" ? "M3 9h18" : "M9 4v16"} />
+                  </svg>
+                  {t(p === "top" ? "navPlaceTop" : "navPlaceSide")}
+                </button>
+              ))}
+            </div>
+            {settings.navPlace === "top" && (
+              <label className="check-row">
+                <input type="checkbox" checked={settings.navAutoHide} onChange={(e) => void update({ navAutoHide: e.target.checked })} data-testid="nav-autohide" />
+                <span>
+                  <strong>{t("navAutoHide")}</strong>
+                  <small>{t("navAutoHideHint")}</small>
+                </span>
+              </label>
+            )}
             <h3 className="palette-title">{t("paletteTitle")}</h3>
             <div
               className="palette-options"
@@ -285,6 +317,25 @@ export function SettingsPage() {
               <small>{t("minimizeOnLaunchHint")}</small>
             </span>
           </label>
+          {(
+            [
+              ["hideUpdateNotices", "noticeUpdates", "noticeUpdatesHint"],
+              ["hidePortNotices", "noticePorts", "noticePortsHint"],
+            ] as const
+          ).map(([key, label, hint]) => (
+            <label key={key} className="check-row">
+              <input
+                type="checkbox"
+                checked={!settings[key]}
+                onChange={(e) => void update({ [key]: !e.target.checked })}
+                data-testid={label}
+              />
+              <span>
+                <strong>{t(label)}</strong>
+                <small>{t(hint)}</small>
+              </span>
+            </label>
+          ))}
           <label className="check-row">
             <input
               type="checkbox"
@@ -339,6 +390,26 @@ export function SettingsPage() {
               <small>{t("setAchOverlayHint")}</small>
             </span>
           </label>
+          {settings.achievementOverlay && (
+            <div className="overlay-test">
+              <button
+                className="button secondary small"
+                disabled={overlay === "testing"}
+                data-testid="overlay-test"
+                onClick={() => {
+                  setOverlay("testing");
+                  void api.testOverlay().then(setOverlay).catch(() => setOverlay("failed"));
+                }}
+              >
+                {t("overlayTest")}
+              </button>
+              {overlay && (
+                <span role="status" data-testid="overlay-test-result" data-result={overlay}>
+                  {t(overlay === "testing" ? "overlayTesting" : overlay === "shown" ? "overlayShown" : overlay === "exclusive" ? "overlayExclusive" : "overlayFailed")}
+                </span>
+              )}
+            </div>
+          )}
           {isHybrid(settings.systemInfo?.gpuDetails) && (
             <label className="check-row">
               <input
@@ -367,6 +438,7 @@ export function SettingsPage() {
         <article className="settings-card" data-testid="gamepad-card">
           <h2>{t("padSection")}</h2>
           <p className="muted-note">{t("padSectionText")}</p>
+          <div className="check-list">
           <label className="check-row">
             <input
               type="checkbox"
@@ -379,6 +451,19 @@ export function SettingsPage() {
               <small>{t("padNavHint")}</small>
             </span>
           </label>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={settings.bigPictureIntro}
+              onChange={(e) => void update({ bigPictureIntro: e.target.checked })}
+              data-testid="big-intro"
+            />
+            <span>
+              <strong>{t("bigIntro")}</strong>
+              <small>{t("bigIntroHint")}</small>
+            </span>
+          </label>
+          </div>
           <div className="button-row">
             <button
               className="button primary"
@@ -423,6 +508,9 @@ export function SettingsPage() {
               >
                 {t("openLogs")}
               </button>
+              <button className="button secondary" onClick={openReportDialog} data-testid="help-report">
+                {t("rpTitle")}
+              </button>
             </div>
           </article>
 
@@ -442,12 +530,18 @@ export function SettingsPage() {
               </button>
             </p>
             <p className="muted-note">{t("madeByNote")}</p>
+            <button className="button secondary small" onClick={onGuide} data-testid="guide-open">
+              {t("guideOpen")}
+            </button>
             <p>
               {t("versionLabel")}: {info.version}
             </p>
             <p className="path">
               {t("dataFolder")}: {info.userDataPath}
             </p>
+            <button className="button secondary" onClick={openRepo} data-testid="about-star">
+              ★ {t("starGo")}
+            </button>
           </article>
         </>
       )}

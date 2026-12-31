@@ -3,8 +3,8 @@
  * reconheça, pela Gamepad API do Chromium).
  *
  *   direcional / analógico esquerdo  move o foco para o item mais próximo naquela direção
- *                                     (em listas e controles deslizantes, esquerda/direita mudam o valor)
- *   A / ✕                             aciona o item em foco
+ *   A / ✕                             aciona o item em foco; numa lista ou num controle deslizante, entra nele:
+ *                                     o direcional muda o valor, e A ou B termina
  *   B / ○                             volta: fecha o diálogo ou volta para a Visão geral
  *   LB / RB  (L1 / R1)                página anterior / próxima
  *   LT / RT  (L2 / R2)                aba anterior / próxima dentro da página
@@ -22,11 +22,16 @@
  * do mouse, um clique ou a rodinha devolvem o mouse. Movimentos "fantasmas" (a tela rolando sob o cursor parado)
  * não contam.
  *
+ * Com o foco no quadro do VIce Codex, o controle inteiro vai para ele, menos o Start (assets/codex/pad.js); na borda do
+ * Codex, o foco volta para cá (src/codex/CodexFrame.tsx).
+ *
  * Fica parado quando a janela não está em foco (o jogo aberto na frente, por exemplo) e enquanto o
  * teste de controle da página Controles está gravando os botões ([data-gamepad-capture]).
  */
 import { useEffect, useRef, useState } from 'react';
+import { CODEX_ORIGIN } from '../../shared/codex';
 import { useApp } from '../state/AppContext';
+import { padKind, type PadKind } from './pads';
 import { playNavSound, type NavSound } from './sounds';
 
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
@@ -35,9 +40,6 @@ const REPEAT = 120;
 const DEAD = 0.5;
 
 type Dir = 'up' | 'down' | 'left' | 'right';
-export type PadKind = 'xbox' | 'playstation';
-
-export const padKind = (id: string): PadKind => (/054c|dualshock|dualsense|wireless controller|playstation/i.test(id) ? 'playstation' : 'xbox');
 
 function visible(el: Element): boolean {
   const r = el.getBoundingClientRect();
@@ -73,12 +75,15 @@ export function nextInDirection(from: HTMLElement | null, dir: Dir, list: HTMLEl
     const b = center(el);
     const dx = b.x - a.x;
     const dy = b.y - a.y;
+    // Desvio: o vão entre os dois (zero se um está na frente do outro) e, para desempatar, a distância dos centros.
+    const offX = Math.max(0, a.r.left - b.r.right, b.r.left - a.r.right) + Math.abs(dx) * 0.1;
+    const offY = Math.max(0, a.r.top - b.r.bottom, b.r.top - a.r.bottom) + Math.abs(dy) * 0.1;
     let main: number;
     let side: number;
-    if (dir === 'up') [main, side] = [a.r.top - b.r.bottom, Math.abs(dx)];
-    else if (dir === 'down') [main, side] = [b.r.top - a.r.bottom, Math.abs(dx)];
-    else if (dir === 'left') [main, side] = [a.r.left - b.r.right, Math.abs(dy)];
-    else [main, side] = [b.r.left - a.r.right, Math.abs(dy)];
+    if (dir === 'up') [main, side] = [a.r.top - b.r.bottom, offX];
+    else if (dir === 'down') [main, side] = [b.r.top - a.r.bottom, offX];
+    else if (dir === 'left') [main, side] = [a.r.left - b.r.right, offY];
+    else [main, side] = [b.r.left - a.r.right, offY];
     // Tolerância: itens que se sobrepõem um pouco ainda contam.
     const along = dir === 'up' ? -dy : dir === 'down' ? dy : dir === 'left' ? -dx : dx;
     if (along <= 4 || main < -8) continue;
@@ -206,8 +211,29 @@ function step(sc: HTMLElement, dir: 'up' | 'down') {
   sc.scrollBy({ top: (dir === 'up' ? -1 : 1) * Math.round(h * 0.45), behavior: 'smooth' });
 }
 
-/** Aba anterior/próxima dentro da página (qualquer [role=tablist] visível). */
+/** O quadro do Codex, quando é ele que está em foco. */
+const codexFocused = (): HTMLIFrameElement | null => (document.activeElement instanceof HTMLIFrameElement && document.activeElement.classList.contains('codex-frame') ? document.activeElement : null);
+
+const adjustable = (el: Element | null): boolean => el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && el.type === 'range');
+/** A lista ou o controle deslizante que está sendo mudado com o direcional. */
+const EDITING = 'data-pad-editing';
+const editing = (): HTMLElement | null => {
+  const el = document.querySelector<HTMLElement>(`[${EDITING}]`);
+  if (el && el !== document.activeElement) {
+    el.removeAttribute(EDITING);
+    return null;
+  }
+  return el;
+};
+
+/** LT/RT: a aba anterior/próxima dentro da página; onde não há, as partes da aba do menu (Meu jogo, Ajustes, Atualizações). */
 function switchTab(step: 1 | -1) {
+  const parts = [...document.querySelectorAll<HTMLElement>('.page-tabs button')].filter(visible);
+  if (scope() === document && parts.length && ![...document.querySelectorAll('[role="tablist"]')].some(visible)) {
+    const i = parts.findIndex(p => p.classList.contains('active'));
+    parts[(i + step + parts.length) % parts.length].click();
+    return;
+  }
   const list = [...document.querySelectorAll('[role="tablist"]')].find(visible);
   if (!list) return;
   const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')].filter(t => !t.hasAttribute('disabled'));
@@ -233,6 +259,7 @@ export function GamepadNav() {
   const { settings, update } = useApp();
   const [kind, setKind] = useState<PadKind | null>(null);
   const [active, setActive] = useState(false);
+  const muted = useRef(false);
   const state = useRef({ prev: [] as boolean[], held: null as Dir | null, since: 0, last: 0, lastPage: null as HTMLElement | null });
   const big = settings.bigPicture;
   const soundsRef = useRef(settings.navSounds);
@@ -285,9 +312,17 @@ export function GamepadNav() {
       }
       const k = padKind(pad.id);
       if (k !== kind) setKind(k);
-      if (document.hidden || !document.hasFocus() || document.querySelector('[data-gamepad-capture="on"]')) {
+      const testing = !!document.querySelector('[data-gamepad-capture="on"]');
+      if (document.hidden || !document.hasFocus() || testing) {
         state.current.prev = pad.buttons.map(b => b.pressed);
+        // Ao sair do teste, nada vale até soltar tudo: senão o Start que encerrou o teste ligaria o Big Picture.
+        if (testing) muted.current = true;
         return;
+      }
+      if (muted.current) {
+        if (pad.buttons.some(b => b.pressed || b.value > 0.5) || pad.axes.slice(0, 4).some(a => Math.abs(a) > DEAD)) return;
+        muted.current = false;
+        state.current.prev = [];
       }
       const s = state.current;
       const pressed = pad.buttons.map(b => b.pressed || b.value > 0.5);
@@ -314,9 +349,20 @@ export function GamepadNav() {
       const sound = (k: NavSound) => {
         if (bigRef.current && soundsRef.current) playNavSound(k);
       };
+      const codex = codexFocused();
+      document.body.toggleAttribute('data-pad-codex', !!codex);
+      if (codex) {
+        codex.contentWindow?.postMessage({ pad: { b: pressed, a: pad.axes.slice(0, 4), kind: k, on: document.body.dataset.input === 'pad' } }, CODEX_ORIGIN);
+        if (down(BUTTON.start)) void update({ bigPicture: !bigRef.current });
+        s.prev = pressed;
+        return;
+      }
       if (fire && dir) {
         const el = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-        if (el && (dir === 'left' || dir === 'right') && nudge(el, dir === 'right' ? 1 : -1)) sound('move');
+        if (el && editing() === el) {
+          nudge(el, dir === 'right' || dir === (el instanceof HTMLSelectElement ? 'down' : 'up') ? 1 : -1);
+          sound('move');
+        }
         else {
           // Big Picture com o menu lateral (e sem diálogo aberto): navegação por áreas.
           const zoned = bigRef.current && scope() === document && !!document.querySelector('.bp-rail');
@@ -343,12 +389,15 @@ export function GamepadNav() {
       if (down(BUTTON.a)) {
         const el = document.activeElement as HTMLElement | null;
         sound('select');
-        if (el && el !== document.body) el.click();
+        if (el && adjustable(el)) el.toggleAttribute(EDITING);
+        else if (el && el !== document.body) el.click();
         else focus(nextInDirection(null, 'down', candidates()));
       }
       if (down(BUTTON.b)) {
         sound('back');
-        back();
+        const el = editing();
+        if (el) el.removeAttribute(EDITING);
+        else back();
       }
       if (down(BUTTON.lb) || down(BUTTON.rb) || down(BUTTON.lt) || down(BUTTON.rt)) sound('page');
       if (down(BUTTON.lb)) window.dispatchEvent(new CustomEvent('vice:gamepad-page', { detail: -1 }));
@@ -382,6 +431,8 @@ function GamepadHints({ kind, big, onExit }: { kind: PadKind; big: boolean; onEx
   const g =
     kind === 'playstation'
       ? { a: '✕', b: '○', y: '△', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', start: 'OPTIONS' }
+      : kind === 'nintendo'
+      ? { a: 'B', b: 'A', y: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', start: '+' }
       : { a: 'A', b: 'B', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', start: 'START' };
   const item = (key: string, label: string, cls = '') => (
     <span className="pad-hint">

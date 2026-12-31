@@ -1,7 +1,7 @@
 {
   "name": "vice-station",
-  "version": "3.7.1",
-  "description": "VIceStation: launcher e gerenciador do LARP City para Windows",
+  "version": "4.0.0",
+  "description": "VIceStation: central do GTA 6 no PC",
   "license": "GPL-3.0-only",
   "author": "Nicknrss",
   "homepage": "https://github.com/Nicknrss/VIceStation#readme",
@@ -51,6 +51,7 @@
       "build/**/*",
       "!build/**/*.map",
       "assets/icon-256.png",
+      "src/fonts/OFL-Outfit.txt",
       "package.json"
     ],
     "win": {
@@ -77,6 +78,10 @@
     ],
     "extraResources": [
       {
+        "from": "assets/vicestation-2.ico",
+        "to": "vicestation-2.ico"
+      },
+      {
         "from": "assets/vicemenu",
         "to": "vicemenu",
         "filter": [
@@ -84,8 +89,15 @@
         ]
       },
       {
-        "from": "assets/map",
-        "to": "map",
+        "from": "assets/radio",
+        "to": "radio",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "assets/codex",
+        "to": "codex",
         "filter": [
           "**/*"
         ]

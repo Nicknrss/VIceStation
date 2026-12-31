@@ -34,7 +34,7 @@ import { decodeText } from './controls';
 import { BOGDY_PICKED_KEY, parseSettings, settingsFile } from './game-settings';
 import { settingsByKeyFor } from '../shared/larp/port-settings';
 import { T } from './i18n';
-import { isDeluxeDir, larpPaths } from './larp';
+import { bogdyNative, isDeluxeDir, larpPaths } from './larp';
 import { log } from './logger';
 import { readVodkaBindings } from './vodka-bindings';
 
@@ -171,7 +171,8 @@ export async function installBogdyRuntimes(dir: string, nvidia: boolean, signal?
       notes.push(T('O Visual C++ x64 da Microsoft, que o VIctory Bogdy precisa para abrir, não foi instalado ({v0}). O VIceStation tenta de novo ao abrir o jogo.', { v0: error instanceof Error ? error.message : String(error) }));
     }
   }
-  if (!nvidia) return notes;
+  // O pacote nativo já traz o DLSS e o Streamline que usa.
+  if (!nvidia || isDeluxeDir(dir)) return notes;
   for (const [id, rel] of DOWNLOADED) {
     if (has(dir, rel)) continue;
     try {
@@ -269,9 +270,9 @@ export function swapDeluxeSettings(dir: string): void {
 }
 
 /** O settings.ini inicial da DELUXE, com a resolução desta tela quando ela a oferece. */
-export function firstDeluxeSettings(text: string, host: BogdyHost): string {
+export function firstDeluxeSettings(text: string, host: BogdyHost, port: 'bogdy-deluxe' | 'bogdy-nvidia' = 'bogdy-deluxe'): string {
   const own = host.display ? `${host.display.width}x${host.display.height}` : '';
-  return settingsByKeyFor('bogdy-deluxe').resolution.choices.includes(own) ? text.replace(/^(\s*resolution\s*=\s*)[^;#\r\n]*/m, `$1${own}`) : text;
+  return settingsByKeyFor(port).resolution.choices.includes(own) ? text.replace(/^(\s*resolution\s*=\s*)[^;#\r\n]*/m, `$1${own}`) : text;
 }
 
 /** Cria o settings.ini na primeira abertura, como os scripts do pacote. Nunca mexe num que já exista. */
@@ -283,7 +284,7 @@ export function ensureFirstSettings(dir: string, host: BogdyHost): void {
   if (!fs.existsSync(source)) return;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (isDeluxeDir(dir)) {
-    fs.writeFileSync(file, firstDeluxeSettings(decodeText(fs.readFileSync(source)), host), 'utf8');
+    fs.writeFileSync(file, firstDeluxeSettings(decodeText(fs.readFileSync(source)), host, bogdyNative(dir) === 'NVIDIA' ? 'bogdy-nvidia' : 'bogdy-deluxe'), 'utf8');
     log('info', 'VIctory Bogdy DELUXE: settings.ini criado a partir do padrão do pacote.');
     return;
   }
@@ -457,7 +458,7 @@ export function amdEnv(host: BogdyHost): Record<string, string> {
   return env;
 }
 
-/** A abertura da DELUXE, como o scripts\\PLAY_AMD.ps1 dela: sem argumentos, só variáveis. */
+/** A abertura do motor nativo, como o scripts\\PLAY_AMD.ps1 ou o PLAY_NVIDIA.ps1 do pacote: sem argumentos, só variáveis. */
 export function deluxeCommand(
   dir: string,
   gameDir: string,
@@ -476,6 +477,7 @@ export function deluxeCommand(
     BOGDY_DATA_DIR: path.join(dir, 'data'),
     BOGDY_CACHE_DIR: cache,
     BOGDY_GAME_DIR: /^[A-Za-z]:$/.test(game) ? `${game}\\` : game,
+    ...(bogdyNative(dir) === 'NVIDIA' ? { BOGDY_DLSS_PATH: path.join(dir, 'dlss') } : {}),
     BOGDY_FSR_PATH: path.join(dir, 'fsr'),
     BOGDY_XESS_PATH: path.join(dir, 'xess'),
     BOGDY_UPDATE_CHECK: '0',
@@ -583,6 +585,12 @@ export function bogdyCommand(
   return { exe: larpPaths(dir).bogdyExe, args, env: out };
 }
 
+/** Por que a placa não roda este motor do VIctory Bogdy. */
+export const bogdyBlockText = (mode: 'native' | 'legacy'): string =>
+  mode === 'native'
+    ? T('O motor nativo do VIctory Bogdy não roda nesta placa: ele tem uma edição para AMD Radeon RX 6000 ou mais nova e outra para NVIDIA GTX 16 e RTX. Troque para a edição certa ou para o Legacy em Atualizações.')
+    : T('O VIctory Bogdy Legacy não roda nesta placa. Use o Nativo.');
+
 /** Antes de abrir: pasta do jogo, componentes e settings.ini da primeira vez. */
 export async function prepareBogdyLaunch(dir: string, host: BogdyHost): Promise<{ ok: true; gameDir: string; note: string | null; dred: boolean; slabOff: boolean } | { ok: false; message: string }> {
   const p = larpPaths(dir);
@@ -598,8 +606,8 @@ export async function prepareBogdyLaunch(dir: string, host: BogdyHost): Promise<
   ensureFirstSettings(dir, host);
   if (isDeluxeDir(dir)) {
     // O launcher do autor também a recusa; sem o nome da placa (detecção falhou), o motor decide.
-    if (host.vendor && host.vendor !== 'AMD') return { ok: false, message: T('A V3.2 DELUXE do VIctory Bogdy só roda em placas AMD Radeon RX 6000 ou mais novas. Use a versão comum.') };
-    if (!fs.existsSync(path.join(dir, 'native', 'render.pack'))) notes.push(T('V3.2 DELUXE: a primeira abertura prepara os gráficos e leva uns 25 minutos, com 12 GB livres no disco. O Resizable BAR precisa estar ligado na BIOS.'));
+    if (host.vendor && host.vendor !== bogdyNative(dir)) return { ok: false, message: bogdyBlockText('native') };
+    if (!fs.existsSync(path.join(dir, 'native', 'render.pack'))) notes.push(T('Motor nativo do VIctory Bogdy: a primeira abertura prepara os gráficos e leva uns 25 minutos, com 12 GB livres no disco. Deixe o Resizable BAR ligado na BIOS.'));
     return { ok: true, gameDir, note: notes.length ? notes.join(' ') : null, dred: false, slabOff: false };
   }
   const slab = takeSlabFallback(dir, host.vendor);

@@ -64,12 +64,17 @@ function gameFolder() {
 
 const iniOf = dir => path.join(dir, 'data', '7952987A', 'settings.ini');
 
+/** Capturas, quando pedidas (VICE_STATION_TEST_SHOTS). */
+const shot = async (page, name) => process.env.VICE_STATION_TEST_SHOTS && page.screenshot({ path: path.join(process.env.VICE_STATION_TEST_SHOTS, `${name}.png`), fullPage: true });
+
 after(cleanup);
 
 describe('VIctory Bogdy: placa e pacote', () => {
-  test('qualquer placa DirectX 12 Ultimate; GTX, RX 5000 e Intel UHD não', () => {
+  test('qualquer placa DirectX 12 Ultimate e as GTX 16 (motor nativo); GTX 10, RX 5000 e Intel UHD não', () => {
+    assert.equal(gpu.canUseBogdy([card('NVIDIA', 'NVIDIA GeForce GTX 1660 SUPER', 6)]), true);
+    assert.equal(gpu.canUseLmb([card('NVIDIA', 'NVIDIA GeForce GTX 1660 SUPER', 6)]), false);
     for (const g of [RX, RTX, card('Intel', 'Intel(R) Arc(TM) A770 Graphics', 8)]) assert.equal(gpu.canUseBogdy([g]), true, g.name);
-    for (const g of [card('NVIDIA', 'NVIDIA GeForce GTX 1660 SUPER', 6), card('AMD', 'AMD Radeon RX 5700 XT', 8), card('Intel', 'Intel(R) UHD Graphics 630', 1)]) assert.equal(gpu.canUseBogdy([g]), false, g.name);
+    for (const g of [card('NVIDIA', 'NVIDIA GeForce GTX 1080', 8), card('AMD', 'AMD Radeon RX 5700 XT', 8), card('Intel', 'Intel(R) UHD Graphics 630', 1)]) assert.equal(gpu.canUseBogdy([g]), false, g.name);
     assert.equal(gpu.effectivePort([RX], null, 'bogdy'), 'bogdy');
     assert.equal(gpu.effectivePort([card('NVIDIA', 'NVIDIA GeForce GTX 1080', 8)], null, 'bogdy'), 'larpcity');
   });
@@ -104,18 +109,89 @@ function makeFakeDeluxe(dir) {
   return dir;
 }
 
-describe('VIctory Bogdy V3.2 DELUXE', () => {
-  test('só em Radeon RX 6000 ou mais nova', () => {
-    for (const n of ['AMD Radeon RX 6600', 'AMD Radeon RX 7800 XT', 'AMD Radeon RX 9070 XT']) assert.equal(gpu.deluxeGpu([card('AMD', n, 12)])?.name, n);
-    for (const g of [RTX, card('AMD', 'AMD Radeon RX 5700 XT', 8), card('AMD', 'AMD Radeon RX 580', 8), card('AMD', 'AMD Radeon(TM) Graphics', 1), card('Intel', 'Intel(R) Arc(TM) A770 Graphics', 16)]) assert.equal(gpu.deluxeGpu([g]), null, g.name);
+const NVIDIA_PACKAGE = 'victory-bogdy-nvidia-1.1.0-windows-x64.zip';
+/** Pasta da edição NVIDIA do motor nativo: outro programa e outra marca. */
+function makeFakeNvidia(dir) {
+  makeFakeBogdy(dir);
+  fs.rmSync(path.join(dir, 'shader-replace'), { recursive: true });
+  fs.renameSync(path.join(dir, 'victory-amd.exe'), path.join(dir, 'victory-nvidia.exe'));
+  fs.writeFileSync(path.join(dir, 'nativa.json'), '{"vendor":"nvidia"}');
+  fs.writeFileSync(path.join(dir, 'scripts', 'default-settings.ini'), '[picture]\r\nresolution = 2560x1440\r\nupscaler = dlss\r\n');
+  return dir;
+}
+
+describe('VIctory Bogdy: motor nativo', () => {
+  test('Nativo × Legacy pela versão, com a edição da marca da placa', () => {
+    const { bogdyMode, bogdyNativeVendor } = load('shared/render-mode.js');
+    assert.deepEqual(['v2.4.0', 'v3.1.1', 'v3.2.0', '1.0.2-nvidia'].map(bogdyMode), Array(4).fill('legacy'));
+    assert.deepEqual(['v3.2.0-deluxe', '3.2.0-deluxe', 'v3.3.0', 'v3.4.1', 'v4.0.0', 'v1.1.0-nvidia'].map(bogdyMode), Array(6).fill('native'));
+    for (const n of ['AMD Radeon RX 6600', 'AMD Radeon RX 7800 XT', 'AMD Radeon RX 9070 XT']) assert.equal(bogdyNativeVendor(n), 'AMD', n);
+    for (const n of [RTX.name, 'NVIDIA GeForce GTX 1660 SUPER']) assert.equal(bogdyNativeVendor(n), 'NVIDIA', n);
+    for (const n of ['AMD Radeon RX 5700 XT', 'AMD Radeon RX 580', 'AMD Radeon(TM) Graphics', 'NVIDIA GeForce GTX 1080', 'Intel(R) Arc(TM) A770 Graphics']) assert.equal(bogdyNativeVendor(n), null, n);
+
+    const rel = (tag, at, name) => ({ tag_name: tag, name: tag, draft: false, prerelease: false, published_at: at, body: '', html_url: 'u', assets: [{ name, size: 1, browser_download_url: 'https://x/z', digest: null }] });
+    const list = releasesMod.parseReleases([
+      rel('v3.4.1', '2026-12-29T14:00:00Z', 'victory-bogdy-v3.4.1-windows-x64-x86-64-v3.zip'),
+      rel('v1.1.0-nvidia', '2026-12-28T14:00:00Z', NVIDIA_PACKAGE),
+      rel('v3.2.0-deluxe', '2026-12-27T14:00:00Z', DELUXE_PACKAGE),
+      rel('v3.2.0', '2026-12-26T19:00:00Z', 'victory-bogdy-v3.2.0-windows-x64-x86-64-v3.zip'),
+      rel('v1.0.2-nvidia', '2026-12-26T14:00:00Z', 'victory-bogdy-nvidia-1.0.2-windows-x64.zip'),
+    ], 'bogdy');
+    assert.deepEqual(list.map(r => [r.tag, r.mode]), [['v3.4.1', 'native'], ['v1.1.0-nvidia', 'native'], ['v3.2.0-deluxe', 'native'], ['v3.2.0', 'legacy']]);
+    const tag = (v, mode, l = list) => versions.pickFull(l, v, false, 'bogdy', mode)?.release.tag ?? null;
+    // Uma GeForce nunca recebe a V3.4.1 (só Radeon), nem o Legacy vira Nativo sozinho.
+    assert.deepEqual(['AMD', 'NVIDIA', 'Intel'].map(v => [tag(v, 'native'), tag(v, 'legacy')]), [['v3.4.1', 'v3.2.0'], ['v1.1.0-nvidia', 'v3.2.0'], [null, 'v3.2.0']]);
+    // Lista guardada por uma versão antiga do VIceStation: sem `mode` e com o pacote marcado como universal.
+    const old = list.filter(r => r.tag !== 'v1.1.0-nvidia').map(({ mode: _mode, ...r }) => ({ ...r, assets: r.assets.map(a => ({ ...a, variant: 'AMD', universal: true })) }));
+    assert.deepEqual([tag('NVIDIA', 'native', old), tag('NVIDIA', 'legacy', old), tag('AMD', 'native', old)], [null, 'v3.2.0', 'v3.4.1']);
   });
 
-  test('linha à parte: mais nova por data, não vira a recomendada nem se mistura com a comum', () => {
-    const rel = (tag, at, name) => ({ tag_name: tag, name: tag, draft: false, prerelease: false, published_at: at, body: '', html_url: 'u', assets: [{ name, size: 1, browser_download_url: 'https://x/z', digest: null }] });
-    const list = releasesMod.parseReleases([rel('v3.2.0-deluxe', '2026-12-27T14:00:00Z', DELUXE_PACKAGE), rel('v3.2.0', '2026-12-26T19:00:00Z', 'victory-bogdy-v3.2.0-windows-x64-x86-64-v3.zip')], 'bogdy');
-    assert.equal(list.length, 2);
-    for (const v of ['AMD', 'NVIDIA']) assert.equal(versions.pickFull(list, v, false, 'bogdy').release.tag, 'v3.2.0');
-    assert.equal(versions.pickFull(list, 'AMD', false, 'bogdy', true).release.tag, 'v3.2.0-deluxe');
+  test('edição NVIDIA: nativa.json, victory-nvidia.exe, DLSS do pacote e ajustes próprios', async () => {
+    const dir = makeFakeNvidia(path.join(tempDir('bnv'), 'VIctory Bogdy Native'));
+    await larpMod.writeBogdyBuild(dir, 'v1.1.0-nvidia', 'v1.1.0-nvidia');
+    const info = await larpMod.inspectLarp(dir, 'NVIDIA');
+    assert.deepEqual([info.ok, info.build.port, info.build.version, info.build.vendor, info.build.mode, info.integrity, info.warnings], [true, 'bogdy', '1.1.0-nvidia', 'NVIDIA', 'native', 'ok', []]);
+    const game = gameFolder();
+    const c = bogdyMod.bogdyCommand(dir, game, 'series-x', { PATH: 'x' }, { host: { ...HOST, vendor: 'NVIDIA' }, ownedIds: [] });
+    assert.equal(path.basename(c.exe), 'victory-nvidia.exe');
+    assert.deepEqual([c.env.BOGDY_DLSS_PATH, c.env.BOGDY_ENGINE, c.args], [path.join(dir, 'dlss'), 'native', []]);
+    assert.equal(gs.settingsPortOf(dir), 'bogdy-nvidia');
+    assert.ok(gs.validatePatch({ upscaler: 'dlss' }, 'bogdy-nvidia'));
+    assert.throws(() => gs.validatePatch({ upscaler: 'dlss' }, 'bogdy-deluxe'));
+    await launcherMod.configureGameDir(dir, game);
+    assert.equal((await bogdyMod.prepareBogdyLaunch(dir, { ...HOST, vendor: 'NVIDIA' })).ok, true);
+    assert.equal((await bogdyMod.prepareBogdyLaunch(dir, HOST)).ok, false, 'numa Radeon, a edição é outra');
+  });
+
+  test('edição NVIDIA: o Diagnóstico usa o nv-profile do victory-nvidia.exe, com o tamanho pela placa', () => {
+    const dg = load('electron/diagnose.js');
+    const dir = makeFakeNvidia(tempDir('bnv-diag'));
+    fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'logs', 'play.log'), 'game: x\n');
+    const heap = (larpDir, vramGB) => {
+      const session = { code: 2289696773, at: new Date().toISOString(), durationSec: 120, larpDir };
+      const d = dg.diagnose({ session, port: 'bogdy', gpuVendor: 'NVIDIA', buildVendor: 'NVIDIA', vramGB, ramGB: 32, profile: 'series-x' });
+      assert.equal(d.id, 'device-removed');
+      return d.actions.find(a => a.id === 'nv-profile').confirm;
+    };
+    assert.match(heap(dir, 8), /victory-nvidia\.exe nv-profile --mb 1024[\s\S]*"Bogdy \(shader heap\)"/);
+    assert.match(heap(dir, 16), /victory-nvidia\.exe nv-profile --mb 2048/);
+    const legacy = makeFakeBogdy(tempDir('blg-diag'));
+    assert.match(heap(legacy, 8), /victory-amd\.exe nvprofile/);
+    assert.equal(dg.parseNvHeap('victory-nvidia.exe: profile "Bogdy (shader heap)", matched application "x", shader heap 2048 MiB (0x80000000), power management x\n').mb, 2048);
+  });
+
+  test('uma pasta por motor, sem tocar na que já existe com o nome comum', () => {
+    const { modeFolder } = load('electron/larp-install.js');
+    const { siblingDir } = load('electron/render-modes.js');
+    const at = (parent, ...a) => path.basename(modeFolder(parent, 'AMD', 'bogdy', ...a));
+    const parent = tempDir('motores');
+    assert.deepEqual([at(parent, 'native'), at(parent, 'legacy')], ['VIctory Bogdy Native', 'VIctory Bogdy']);
+    // A DELUXE instalada pela 3.7: fica onde está, e o Legacy ganha outro nome.
+    const native = makeFakeDeluxe(path.join(parent, 'VIctory Bogdy'));
+    assert.deepEqual([at(parent, 'native'), at(parent, 'legacy'), siblingDir(native, 'legacy')], ['VIctory Bogdy', 'VIctory Bogdy Legacy', null]);
+    const legacy = makeFakeBogdy(path.join(parent, 'VIctory Bogdy Legacy'));
+    assert.deepEqual([siblingDir(native, 'legacy'), siblingDir(legacy, 'native')], [legacy, native]);
   });
 
   test('pasta íntegra, abertura só por variáveis e ajustes que trocam com a versão', async () => {
@@ -614,7 +690,51 @@ describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
     }
   });
 
-  test('DELUXE: o aviso diz a placa e instala por cima, com saves; numa RTX não aparece', { timeout: 150000 }, async () => {
+  test('aviso de atualização: escolha do motor com o recomendado, e "nunca mais mostrar" vale nas próximas aberturas', { timeout: 120000 }, async () => {
+    const online = bogdyReleases;
+    const name = 'victory-bogdy-v3.4.1-windows-x64-x86-64-v3.zip';
+    bogdyReleases = [{ tag_name: 'v3.4.1', name: 'V3.4.1', draft: false, prerelease: false, published_at: '2026-12-29T14:02:50Z', body: '', html_url: 'https://victorybogdy.xyz/git/victory-bogdy/victory-bogdy/releases/tag/v3.4.1', assets: [{ name, size: 10, browser_download_url: `${base}/dl/releases/download/d/${name}` }] }, ...online];
+    try {
+      const dir0 = makeFakeDeluxe(path.join(tempDir('aviso'), 'VIctory Bogdy'));
+      await larpMod.writeBogdyBuild(dir0, 'v3.2.0-deluxe', 'v3.2.0-deluxe');
+      const dir = prepared('aviso-cfg', [RX], dir0, { larpPort: 'bogdy' });
+      const soon = { ...env(), VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '300' };
+      let s = await launch(dir, soon);
+      try {
+        const box = s.page.locator('[data-testid="update-prompt"][data-kind="larp"]');
+        await box.waitFor({ timeout: 20000 });
+        assert.match(await box.locator('h2').first().innerText(), /VIctory Bogdy/);
+        assert.deepEqual(await box.locator('[data-testid="update-prompt-versions"] > :not(svg)').allInnerTexts(), ['v3.2.0-deluxe', 'v3.4.1']);
+        await box.locator('[data-testid="mode-choice"][data-mode="native"]').waitFor();
+        await box.locator('[data-testid="mode-native"] [data-testid="mode-recommended"]').waitFor();
+        await shot(s.page, 'aviso-atualizacao');
+        // Marcar o outro motor aqui não troca nada antes do "Atualizar".
+        await box.locator('[data-testid="mode-legacy"]').click();
+        await box.locator('[data-testid="mode-choice"][data-mode="legacy"]').waitFor();
+        assert.equal(readSettings(dir).portModes?.bogdy ?? null, null);
+        await box.locator('[data-testid="update-prompt-never"]').check();
+        await box.locator('[data-testid="update-prompt-no"]').click();
+        await box.waitFor({ state: 'detached' });
+        assert.equal(readSettings(dir).hideUpdateNotices, true);
+      } finally {
+        await safeClose(s.app);
+      }
+      s = await launch(dir, soon);
+      try {
+        await navigate(s.page, 'updates', 'Atualizações');
+        await s.page.waitForSelector('[data-testid="update-status"]:has-text("v3.4.1")');
+        await s.page.waitForTimeout(2500);
+        assert.equal(await s.page.locator('[data-testid="update-prompt"]').count(), 0, 'nunca mais');
+        assert.deepEqual(s.errors, [], s.errors.join('\n'));
+      } finally {
+        await safeClose(s.app);
+      }
+    } finally {
+      bogdyReleases = online;
+    }
+  });
+
+  test('Nativo recomendado na Radeon: a escolha instala ao lado, com saves; numa RTX a edição AMD não aparece', { timeout: 150000 }, async () => {
     const work = makeFakeDeluxe(tempDir('dz'));
     const zip = path.join(tempDir('dzo'), DELUXE_PACKAGE);
     execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-cf', zip, '-C', work, '.']);
@@ -634,7 +754,7 @@ describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
       try {
         await navigate(s.page, 'updates', 'Atualizações');
         await s.page.waitForSelector('[data-testid="release-item"][data-tag="v2.4.0"]');
-        assert.equal(await s.page.locator('[data-testid="deluxe-offer"]').count(), 0);
+        await s.page.waitForSelector('[data-testid="mode-choice"][data-mode="legacy"]');
         assert.equal(await s.page.locator('[data-tag="v3.2.0-deluxe"]').count(), 0);
       } finally {
         await safeClose(s.app);
@@ -643,17 +763,22 @@ describe('VIctory Bogdy na interface', { timeout: 300000 }, () => {
       s = await launch(rx.dir, env());
       try {
         await navigate(s.page, 'updates', 'Atualizações');
-        await s.page.waitForSelector('[data-testid="deluxe-offer"]:has-text("AMD Radeon RX 9070 XT")');
         await s.page.waitForSelector('[data-testid="latest-version"]:has-text("v2.4.0")');
-        await s.page.click('[data-testid="deluxe-install"]');
-        await s.page.click('[data-testid="deluxe-offer"] [data-testid="start-install"]');
-        await s.page.waitForSelector('[data-testid="installed-version"]:has-text("v3.2.0-deluxe")', { timeout: 60000 });
-        await s.page.waitForSelector('[data-testid="deluxe-offer"]', { state: 'detached' });
+        await s.page.waitForSelector('[data-testid="mode-native"] [data-testid="mode-recommended"]');
+        assert.equal(await s.page.locator('[data-testid="mode-legacy"] [data-testid="mode-recommended"]').count(), 0);
+        await s.page.waitForSelector('[data-testid="bogdy-native-note"]');
+        await shot(s.page, 'bogdy-motores');
+        await s.page.click('[data-testid="mode-native"]');
         await s.page.waitForSelector('[data-testid="latest-version"]:has-text("v3.2.0-deluxe")');
-        assert.equal(readSettings(rx.dir).larpHoldVersion, null);
-        assert.ok(fs.existsSync(path.join(rx.larp, 'deluxe.json')));
-        assert.equal(fs.readFileSync(path.join(rx.larp, 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'utf8'), 'meu save');
-        assert.match(fs.readFileSync(iniOf(rx.larp), 'utf8'), /ray_tracing = hardware/);
+        await s.page.click('[data-testid="start-install"]');
+        await s.page.waitForSelector('[data-testid="installed-version"]:has-text("v3.2.0-deluxe")', { timeout: 60000 });
+        const native = path.join(path.dirname(rx.larp), 'VIctory Bogdy Native');
+        assert.deepEqual([readSettings(rx.dir).larpHoldVersion, readSettings(rx.dir).larpDir, readSettings(rx.dir).portModes.bogdy], [null, native, 'native']);
+        assert.ok(fs.existsSync(path.join(native, 'deluxe.json')));
+        assert.ok(fs.existsSync(path.join(rx.larp, 'victory-amd.exe')) && !fs.existsSync(path.join(rx.larp, 'deluxe.json')), 'o Legacy ficou intacto');
+        await s.page.waitForSelector('[data-testid="update-tile-game"]:has-text("VIctory Bogdy · Nativo")');
+        assert.equal(fs.readFileSync(path.join(native, 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'utf8'), 'meu save');
+        assert.match(fs.readFileSync(iniOf(native), 'utf8'), /ray_tracing = hardware/);
         await navigate(s.page, 'gameSettings', 'Ajustes do jogo');
         await gsTab(s.page, 'larp');
         await s.page.waitForSelector('[data-testid="bg-mods"]');

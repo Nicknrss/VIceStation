@@ -154,11 +154,14 @@ function ControlsEditor() {
 
   const disabled = busy || running || !info;
   // VIctory Bogdy: o mesmo formato de bindings.ini do VODKA; o DualSense dele fica em Ajustes do jogo (settings.ini).
-  const bogdy = info?.port === 'bogdy';
+  const bogdy = info?.port === 'bogdy' || info?.port === 'tequila' || info?.port === 'darner';
   // LARP More Better: tudo no lmb.toml; ícones dos botões e DualSense ficam em Ajustes do jogo.
-  const lmb = info?.port === 'lmb';
+  const suspect = info?.port === 'suspect';
+  // O Suspect Nativo tem o controls.ini, e o modo teclado/controle passa na abertura.
+  const suspectNative = suspect && !/\.toml$/i.test(info?.controlsFile ?? '');
+  const lmb = info?.port === 'lmb' || (suspect && !suspectNative);
   const isVodka = !!info && (info.port === 'vodka' || info.port === 'vodka-rdna' || bogdy);
-  const tabs = TABS.filter(tb => !(bogdy || lmb) || tb.id !== 'dualsense');
+  const tabs = TABS.filter(tb => !(bogdy || lmb || suspect) || tb.id !== 'dualsense');
   const groups = isVodka ? vodkaActionGroups(!!info?.extended) : ACTION_GROUPS;
   const labelOf = (key: string) => (isVodka ? vodkaActionLabel(key) : actionLabel(key, locale));
   const sensitivityChoices = isVodka
@@ -198,7 +201,7 @@ function ControlsEditor() {
         <p className="path-line">{info ? (bogdy || lmb ? info.controlsFile : `${info.controlsFile} · ${info.menuFile}`) : '…'}</p>
         {isVodka && (
           <p className="muted-note">
-            <kbd>F10</kbd> {t('vodkaKeyF10')}
+            <kbd>F10</kbd> {info ? t('vodkaKeyF10').replace('Vodka Continued', PORT_NAMES[info.port]) : t('vodkaKeyF10')}
             {!bogdy && (
               <>
                 {' '}· <kbd>F9</kbd> {t('vodkaKeyF9')} · <kbd>F6</kbd> {t('vodkaKeyF6')} · <kbd>Alt</kbd>+<kbd>Enter</kbd> {t('vodkaKeyAltEnter')}
@@ -228,7 +231,7 @@ function ControlsEditor() {
             <h2>{t('ctlModeTitle')}</h2>
             <div className="gs-list">
               {!bogdy && row(t('ctlMode'), t('ctlModeHint'), select('menu', 'controls', MODE, 'ctl-mode'))}
-              {row(t('ctlPrompts'), t('ctlPromptsHint'), select('menu', 'prompts', PROMPTS, 'ctl-prompts'))}
+              {!suspectNative && row(t('ctlPrompts'), t('ctlPromptsHint'), select('menu', 'prompts', PROMPTS, 'ctl-prompts'))}
             </div>
             {info?.launchOverride && <div className="muted-note" data-testid="ctl-launch-note">{t('ctlLaunchOverride')}</div>}
             <div className="muted-note">{t('ctlNextStart')}</div>
@@ -352,7 +355,13 @@ function ControlsEditor() {
         <article className="settings-card">
           <h2>{t('ctlTester')}</h2>
           <div className="muted-note">{t('ctlTesterHint')}</div>
-          <GamepadTester autoCapture />
+          <GamepadTester
+            autoCapture
+            onExit={() => {
+              setTab('general');
+              requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="ctl-tab-general"]')?.focus());
+            }}
+          />
           <div className="muted-note">{t('ctlNoPadRemap')}</div>
         </article>
       )}

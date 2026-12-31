@@ -1,0 +1,25 @@
+# O leitor do VIce Codex sem janela, para a aba VIce Codex do VIceStation. Compila os arquivos de src-tauri/src como estão.
+[package]
+name = "vicecodex-engine"
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+
+[workspace]
+
+[dependencies]
+aes = "0.8"
+ctr = "0.9"
+getrandom = "0.3"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tauri = { path = "tauri" }
+tiny_http = "0.12"
+ureq = "3"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

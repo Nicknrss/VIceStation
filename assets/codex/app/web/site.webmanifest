@@ -1,0 +1,17 @@
+{
+  "name": "VIce Codex",
+  "short_name": "VIce Codex",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#190f22",
+  "theme_color": "#190f22",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

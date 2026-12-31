@@ -64,12 +64,12 @@ describe('controle', () => {
     try {
       await fakePad(page);
       await press(page, B.rb);
-      await page.waitForSelector('.nav-item.active[data-page="map"]');
+      await page.waitForSelector('.nav-item.active[data-page="codex"]');
       await press(page, B.rb);
       await page.waitForSelector('.nav-item.active[data-page="game"]');
       await page.waitForSelector('[data-testid="pad-hints"][data-kind="xbox"]:has-text("LB RB")');
       await press(page, B.rb);
-      await page.waitForSelector('.nav-item.active[data-page="gameSettings"]');
+      await page.waitForSelector('[data-tab="gameSettings"][aria-current="page"]');
       await page.waitForSelector('[data-testid="gs-tab-screen"][aria-selected="true"]');
       // Gatilhos: próxima aba (Tela -> Gráficos) e de volta.
       await press(page, B.rt);
@@ -110,7 +110,7 @@ describe('controle', () => {
       await page.waitForFunction(() => !document.body.hasAttribute('data-big-picture'));
       await until(() => readSettings(userData).bigPicture === false);
 
-      // Controles > teste: já abre gravando os botões; RB não troca de página; Back + Start encerra.
+      // Controles > teste: já abre gravando os botões; RB não troca de página; Back + Start também encerra.
       await navigate(page, 'controls', 'Controles');
       await page.click('[data-testid="ctl-tab-tester"]');
       await page.waitForSelector('[data-gamepad-capture="on"]');
@@ -121,7 +121,24 @@ describe('controle', () => {
         const pad = navigator.getGamepads()[0];
         pad.buttons[8] = pad.buttons[9] = { pressed: true, touched: true, value: 1 };
       });
-      await page.waitForSelector('[data-gamepad-capture="off"]');
+      await page.waitForSelector('[data-testid="ctl-tab-general"][aria-selected="true"]');
+
+      // Um toque no ○ só conta como teste; segurado, sai para a aba Geral, e soltar não volta a página.
+      const hold = on => page.evaluate(v => { navigator.getGamepads()[0].buttons.forEach((_b, i, all) => { all[i] = { pressed: v && i === 1, touched: false, value: v && i === 1 ? 1 : 0 }; }); }, on);
+      await hold(false);
+      await page.click('[data-testid="ctl-tab-tester"]');
+      await page.waitForSelector('[data-testid="pad-leave"]:has-text("Segure ○ para sair do teste")');
+      await press(page, B.b);
+      await page.waitForSelector('[data-testid="pad-btn-1"].ok');
+      assert.equal(await page.locator('[data-gamepad-capture="on"]').count(), 1);
+      await hold(true);
+      await page.waitForSelector('[data-testid="ctl-tab-general"][aria-selected="true"]');
+      await page.waitForTimeout(400);
+      await hold(false);
+      await page.waitForTimeout(300);
+      assert.equal(await activeTestId(page), 'ctl-tab-general');
+      await press(page, B.b);
+      await page.waitForSelector('.nav-item.active[data-page="overview"]');
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);
@@ -137,7 +154,7 @@ describe('controle', () => {
       await page.waitForSelector('[data-testid="bp-home"]');
       await until(async () => await fullScreen());
       assert.equal(await page.locator('.top-nav').count(), 0);
-      await page.waitForSelector('.bp-tile[data-page="achievements"]');
+      await page.waitForSelector('.bp-tile[data-page="codex"]');
       await fakePad(page);
       await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'play');
       // Direcional desce até os blocos; A abre a página na moldura do Big Picture.
@@ -145,7 +162,7 @@ describe('controle', () => {
       await press(page, B.a);
       await page.waitForSelector('[data-testid="bp-page"]'); await page.waitForSelector('.bp-title:has-text("Controles")');
       await press(page, B.rb);
-      await page.waitForSelector('[data-testid="page-title"]:has-text("VIceMenu")');
+      await page.waitForSelector('[data-testid="page-title"]:has-text("Mods")');
       await press(page, B.b);
       await page.waitForSelector('[data-testid="bp-home"]');
       // Tirar da tela cheia por fora (F11, Win+Seta): ela volta sozinha.
@@ -163,30 +180,30 @@ describe('controle', () => {
     }
   });
 
-  test('Big Picture: a confirmação (desmarcar conquista) responde ao controle: A confirma, B cancela', { timeout: 90000 }, async () => {
+  test('Big Picture: a confirmação (refazer a configuração) responde ao controle: A confirma, B cancela', { timeout: 90000 }, async () => {
     const userData = seed({ bigPicture: true });
     const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
-    const unlocked = () => page.getAttribute('[data-testid="ach-baited-my-tackle"]', 'data-unlocked');
     try {
       await page.waitForSelector('[data-testid="bp-home"]');
       await fakePad(page);
-      await page.locator('.bp-tile[data-page="achievements"]').focus();
+      await page.locator('.bp-tile[data-page="settings"]').focus();
       await press(page, B.a);
-      await page.waitForSelector('[data-testid="bp-rail"] .bp-rail-item.active[data-page="achievements"]');
-      await wakeMouse(page);
-      await page.click('[data-testid="ach-unlock-baited-my-tackle"]');
-      await page.waitForSelector('[data-testid="ach-baited-my-tackle"][data-unlocked="true"]');
-      await page.waitForSelector('[data-testid="ach-toast"]', { state: 'detached', timeout: 15000 });
-      // A no "Desmarcar": abre a pergunta do próprio app (não a janela do Windows), com o foco no "Sim".
-      await page.locator('[data-testid="ach-relock-baited-my-tackle"]').focus();
+      await page.waitForSelector('[data-testid="bp-rail"] .bp-rail-item.active[data-page="settings"]');
+      await page.waitForTimeout(250); // a página nova põe o foco no primeiro item dela
+      await page.locator('[data-testid="settings-tab-help"]').focus();
+      await press(page, B.a);
+      // A no "Refazer": abre a pergunta do próprio app (não a janela do Windows), com o foco no "Sim".
+      const remove = page.locator('[data-testid="redo-setup"]');
+      await remove.focus();
+      const opener = await activeTestId(page);
       await press(page, B.a);
       await page.waitForSelector('[data-testid="confirm-dialog"]');
       await until(async () => (await activeTestId(page)) === 'confirm-yes');
       // B cancela: nada muda e o foco volta ao botão.
       await press(page, B.b);
       await page.waitForSelector('[data-testid="confirm-dialog"]', { state: 'detached' });
-      assert.equal(await unlocked(), 'true');
-      await until(async () => (await activeTestId(page)) === 'ach-relock-baited-my-tackle');
+      assert.equal(readSettings(userData).onboarding.completed, true);
+      await until(async () => (await activeTestId(page)) === opener);
       // O direcional fica dentro da pergunta; A confirma.
       await press(page, B.a);
       await page.waitForSelector('[data-testid="confirm-dialog"]');
@@ -195,7 +212,7 @@ describe('controle', () => {
       await press(page, B.left);
       await until(async () => (await activeTestId(page)) === 'confirm-yes');
       await press(page, B.a);
-      await page.waitForSelector('[data-testid="ach-baited-my-tackle"][data-unlocked="false"]');
+      await page.waitForSelector('[data-testid="wizard"]');
       assert.equal(await page.locator('[data-testid="confirm-dialog"]').count(), 0);
       assert.deepEqual(errors, []);
     } finally {
@@ -211,13 +228,15 @@ describe('controle', () => {
     try {
       await page.waitForSelector('[data-testid="bp-home"]');
       await fakePad(page);
-      await page.locator('.bp-tile[data-page="achievements"]').focus();
+      await page.locator('.bp-tile[data-page="game"]').focus();
       await press(page, B.a);
-      await page.waitForSelector('[data-testid="bp-rail"] .bp-rail-item.active[data-page="achievements"]');
-      await page.waitForSelector('[data-testid="ach-list"] > li');
-      assert.ok((await max()) > 200, 'a página de conquistas rola');
+      await page.waitForSelector('[data-testid="bp-rail"] .bp-rail-item.active[data-page="game"]');
+      const openNews = async () => { await page.locator('[data-testid="page-tabs"] [data-tab="news"]').focus(); await press(page, B.a); await page.waitForSelector('[data-testid="news-page"]'); };
+      await openNews();
+      const firstButton = page.locator('.page-body button').first();
+      assert.ok((await max()) > 200, 'a página de novidades rola');
       // Desce até o fim só com o direcional.
-      await page.locator('[data-testid="ach-sound"]').focus();
+      await firstButton.focus();
       const tap = async b => { await press(page, b); await new Promise(r => setTimeout(r, 120)); };
       for (let i = 0; i < 80 && (await top()) < (await max()) - 2; i++) await tap(B.down);
       await until(async () => (await top()) >= (await max()) - 2, 8000);
@@ -227,7 +246,7 @@ describe('controle', () => {
       // Mais para cima chega no "Voltar"; para a esquerda, no menu lateral.
       for (let i = 0; i < 10 && (await activeTestId(page)) !== 'bp-back'; i++) await tap(B.up);
       assert.equal(await activeTestId(page), 'bp-back');
-      await page.locator('[data-testid="ach-search"]').focus();
+      await firstButton.focus();
       const inRail = () => page.evaluate(() => !!document.activeElement?.closest('[data-testid="bp-rail"]'));
       for (let i = 0; i < 6 && !(await inRail()); i++) await tap(B.left); // passa pelos filtros e chega ao menu
       assert.ok(await inRail(), 'o direcional para a esquerda chega ao menu lateral');
@@ -239,9 +258,10 @@ describe('controle', () => {
       // Analógico direito rola a página do Big Picture, mesmo com o foco no menu lateral e o menu
       // com rolagem própria (tela pequena, como o monitor de 1024x768 do CI).
       await wakeMouse(page);
-      await page.locator('.bp-rail-item[data-page="achievements"]').click();
+      await page.locator('.bp-rail-item[data-page="game"]').click();
       await page.addStyleTag({ content: '.bp-rail { max-height: 200px; }' });
-      await page.waitForSelector('[data-testid="ach-list"] > li');
+      await openNews();
+      await page.locator('.bp-rail-item[data-page="game"]').focus();
       await page.evaluate(() => { navigator.getGamepads()[0].axes[3] = 1; });
       await until(async () => (await top()) > 100, 5000);
       await page.evaluate(() => { navigator.getGamepads()[0].axes[3] = -1; });

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { createRequire } from 'node:module';
-import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir, autoConfirm } from './_helpers.mjs';
+import { cleanup, launch, makeFakeLarp, navigate, safeClose, tempDir } from './_helpers.mjs';
 import { ROOT } from './_helpers.mjs';
 
 const require = createRequire(import.meta.url);
@@ -92,137 +92,6 @@ function seed(achievements) {
   if (achievements) fs.writeFileSync(path.join(userData, 'achievements.json'), JSON.stringify({ version: 1, unlocked: achievements }));
   return userData;
 }
-
-describe('interface', () => {
-  test('desbloquear mostra a notificação, soma o gamerscore e persiste; secreta se revela; desmarcar', { timeout: 90000 }, async () => {
-    const userData = seed();
-    const env = { VICE_STATION_LARP_API: 'http://127.0.0.1:9' };
-    const { app, page, errors } = await launch(userData, env);
-    try {
-      await navigate(page, 'achievements', 'Conquistas');
-      await page.waitForSelector('[data-testid="ach-score"]:has-text("0 / 1000 G")');
-      // Secreta: nome escondido até revelar.
-      await page.waitForSelector('[data-testid="ach-trust"]:has-text("Conquista secreta")');
-      await page.click('[data-testid="ach-reveal-trust"]');
-      await page.waitForSelector('[data-testid="ach-trust"]:has-text("Conclua Breakfast Run.")');
-
-      await page.click('[data-testid="ach-sound"]'); // sem som no teste
-      await page.click('[data-testid="ach-unlock-baited-my-tackle"]');
-      await page.waitForSelector('[data-testid="ach-toast"]:has-text("Conquista desbloqueada")');
-      await page.waitForSelector('[data-testid="ach-toast"]:has-text("10 G – Isca no anzol")');
-      await page.waitForSelector('[data-testid="ach-score"]:has-text("10 / 1000 G")');
-      await page.waitForSelector('[data-testid="ach-count"]:has-text("1 de 55 conquistas")');
-      // Na lista, o nome traduzido; a busca acha pelo traduzido e pelo original em inglês.
-      await page.waitForSelector('[data-testid="ach-baited-my-tackle"]:has-text("Isca no anzol")');
-      for (const q of ['isca no anzol', 'baited my tackle']) {
-        await page.fill('[data-testid="ach-search"]', q);
-        await page.waitForFunction(() => document.querySelectorAll('[data-testid="ach-list"] > li').length === 1);
-        await page.waitForSelector('[data-testid="ach-baited-my-tackle"]');
-      }
-      await page.fill('[data-testid="ach-search"]', '');
-      assert.equal(JSON.parse(fs.readFileSync(path.join(userData, 'achievements.json'), 'utf8')).unlocked['baited-my-tackle'].source, 'manual');
-      await page.waitForSelector('[data-testid="ach-toast"]', { state: 'detached', timeout: 10000 });
-      assert.deepEqual(errors, []);
-    } finally {
-      await safeClose(app);
-    }
-
-    const second = await launch(userData, env);
-    try {
-      await autoConfirm(second.page);
-      await navigate(second.page, 'achievements', 'Conquistas');
-      await second.page.waitForSelector('[data-testid="ach-baited-my-tackle"][data-unlocked="true"]');
-      await second.page.click('[data-testid="ach-filter-unlocked"]');
-      assert.equal(await second.page.locator('[data-testid="ach-list"] > li').count(), 1);
-      await second.page.click('[data-testid="ach-relock-baited-my-tackle"]');
-      await second.page.waitForSelector('[data-testid="ach-score"]:has-text("0 / 1000 G")');
-    } finally {
-      await safeClose(second.app);
-    }
-  });
-
-  test('desbloquear uma conquista lá embaixo não mexe na página: ela fica no mesmo lugar até reabrir', { timeout: 90000 }, async () => {
-    const userData = seed();
-    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
-    try {
-      await navigate(page, 'achievements', 'Conquistas');
-      await page.click('[data-testid="ach-sound"]');
-      const ids = () => page.locator('[data-testid="ach-list"] > li').evaluateAll(els => els.map(e => e.getAttribute('data-testid')));
-      const before = await ids();
-      const target = before[before.length - 3];
-      const item = page.locator(`[data-testid="${target}"]`);
-      await item.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(300);
-      const y0 = (await item.boundingBox()).y;
-      await item.locator('[data-testid^="ach-unlock-"]').click();
-      await page.waitForSelector(`[data-testid="${target}"][data-unlocked="true"]`);
-      await page.waitForTimeout(500);
-      assert.ok(Math.abs((await item.boundingBox()).y - y0) < 4, `a conquista saiu do lugar: ${y0} → ${(await item.boundingBox()).y}`);
-      assert.deepEqual(await ids(), before, 'a ordem não muda enquanto a página está aberta');
-      // Ao trocar o filtro (ou reabrir a página), as desbloqueadas vão para o topo, como antes.
-      await page.click('[data-testid="ach-filter-unlocked"]');
-      await page.click('[data-testid="ach-filter-all"]');
-      assert.equal((await ids())[1], target, 'depois da Mítica, a desbloqueada');
-      assert.deepEqual(errors, []);
-    } finally {
-      await safeClose(app);
-    }
-  });
-
-  test('ordem em que pegou: nº de cada uma, primeira e mais recente com a data, três jeitos de ordenar', { timeout: 90000 }, async () => {
-    const [a, b, c, d] = [ACHIEVEMENTS[5], ACHIEVEMENTS[2], ACHIEVEMENTS[9], ACHIEVEMENTS[1]];
-    const userData = seed({
-      [d.id]: { at: '2026-12-10T21:00:00.000Z', source: 'auto' },
-      [c.id]: { at: '2026-12-03T12:00:00.000Z', source: 'auto' },
-      [a.id]: { at: '2026-12-01T09:30:00.000Z', source: 'manual' },
-      [b.id]: { at: '2026-12-03T12:00:00.000Z', source: 'auto' },
-    });
-    const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
-    try {
-      await navigate(page, 'achievements', 'Conquistas');
-      // Mesma data (lidas do mesmo save): vale a ordem da lista.
-      for (const [x, n] of [[a, 1], [b, 2], [c, 3], [d, 4]]) await page.waitForSelector(`[data-testid="ach-rank-${x.id}"]:text-is("#${n}")`);
-      assert.equal(await page.locator(`[data-testid="ach-rank-${a.id}"]`).getAttribute('title'), '1ª conquista desbloqueada');
-      await page.waitForSelector('[data-testid="ach-first"]:has-text("Primeira conquista"):has-text("2026")');
-      await page.waitForSelector('[data-testid="ach-latest"]:has-text("Mais recente")');
-      assert.match(await page.locator('[data-testid="ach-first"]').innerText(), /1 de dezembro de 2026/);
-      assert.match(await page.locator('[data-testid="ach-latest"]').innerText(), /10 de dezembro de 2026/);
-
-      const ids = async () => (await page.locator('[data-testid="ach-list"] > li').evaluateAll(els => els.map(e => e.getAttribute('data-testid')))).map(t => t.slice(4));
-      // Padrão: mais recentes primeiro (depois da Mítica).
-      assert.deepEqual((await ids()).slice(1, 5), [d.id, c.id, b.id, a.id]);
-      await page.click('[data-testid="ach-sort-oldest"]');
-      assert.deepEqual((await ids()).slice(0, 4), [a.id, b.id, c.id, d.id]);
-      await page.click('[data-testid="ach-sort-list"]');
-      assert.deepEqual(await ids(), ACHIEVEMENTS.map(x => x.id));
-      // A escolha fica guardada.
-      await navigate(page, 'overview', 'Visão geral');
-      await navigate(page, 'achievements', 'Conquistas');
-      assert.equal(await page.locator('[data-testid="ach-sort"]').getAttribute('data-value'), 'list');
-      assert.deepEqual(errors, []);
-    } finally {
-      await safeClose(app);
-    }
-  });
-
-  test('a última conquista dispara também a Mítica, uma notificação depois da outra', { timeout: 90000 }, async () => {
-    const pre = Object.fromEntries(others.slice(0, -1).map(a => [a.id, { at: '2026-12-01T00:00:00Z', source: 'manual' }]));
-    const last = others.at(-1);
-    const { app, page, errors } = await launch(seed(pre), { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
-    try {
-      await navigate(page, 'achievements', 'Conquistas');
-      await page.click('[data-testid="ach-sound"]');
-      await page.click('[data-testid="ach-filter-locked"]');
-      await page.click(`[data-testid="ach-unlock-${last.id}"]`);
-      await page.waitForSelector(`[data-testid="ach-toast"][data-id="${last.id}"]`);
-      await page.waitForSelector(`[data-testid="ach-toast"][data-id="${MYTHIC.id}"]:has-text("Conquista Mítica desbloqueada")`, { timeout: 10000 });
-      await page.waitForSelector('[data-testid="ach-score"]:has-text("1000 / 1000 G")');
-      assert.deepEqual(errors, []);
-    } finally {
-      await safeClose(app);
-    }
-  });
-});
 
 // Linha como o LARP (tracing com cores) grava no play.log; o formato vem de um play.log real.
 const E = '\x1b';
@@ -312,28 +181,27 @@ describe('detecção automática (play.log)', () => {
     fs.writeFileSync(playLog, ['larp 1.3.0', logLine('2026-12-09T18:10:56.784596Z', '112', 100)].join('\n'));
     const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });
     try {
-      await page.waitForSelector('[data-testid="nav-dot-achievements"]', { timeout: 15000 });
-      await navigate(page, 'achievements', 'Conquistas');
-      await page.click('[data-testid="ach-sound"]');
+      await page.waitForSelector('[data-testid="nav-dot-codex"]', { timeout: 15000 });
+      await navigate(page, 'codex', 'VIce Codex');
       await page.waitForSelector('[data-testid="ach-pending-112"]:has-text("Conquista nº 112 do jogo")');
       await page.selectOption('[data-testid="ach-pending-select-112"]', 'baited-my-tackle');
       await page.click('[data-testid="ach-pending-assign-112"]');
       await page.waitForSelector('[data-testid="ach-toast"]:has-text("10 G – Isca no anzol")');
-      await page.waitForSelector('[data-testid="ach-auto-baited-my-tackle"]:has-text("Automática")');
       await page.waitForSelector('[data-testid="ach-pending"]', { state: 'detached' });
-      await page.waitForSelector('[data-testid="ach-auto-status"]:has-text("automaticamente: 1")');
+      const saved = () => JSON.parse(fs.readFileSync(path.join(userData, 'achievements.json'), 'utf8')).unlocked['baited-my-tackle'];
+      assert.equal(saved().source, 'auto');
       await page.waitForSelector('[data-testid="ach-toast"]', { state: 'detached', timeout: 10000 });
 
-      // Desmarca; o jogo reporta de novo numa sessão nova: volta sozinho, sem perguntar.
-      await autoConfirm(page);
-      await page.click('[data-testid="ach-relock-baited-my-tackle"]');
-      await page.waitForSelector('[data-testid="ach-score"]:has-text("0 / 1000 G")');
+      // Desmarcada; o jogo reporta de novo numa sessão nova: volta sozinha, sem perguntar. O aviso abre a conquista no Codex.
+      store.lockAchievement(userData, 'baited-my-tackle');
       fs.appendFileSync(playLog, '\n' + logLine('2026-12-09T19:00:00Z', '112', 100));
       await navigate(page, 'overview', 'Visão geral');
-      await navigate(page, 'achievements', 'Conquistas');
+      await navigate(page, 'codex', 'VIce Codex');
       await page.waitForSelector('[data-testid="ach-toast"]:has-text("Isca no anzol")');
-      await page.waitForSelector('[data-testid="ach-score"]:has-text("10 / 1000 G")');
+      assert.ok(saved());
       assert.equal(await page.locator('[data-testid="ach-pending"]').count(), 0);
+      await page.click('[data-testid="ach-toast"]');
+      await page.frameLocator('[data-testid="codex-frame"]').locator('main h1:has-text("Isca no anzol")').waitFor({ timeout: 15000 });
       assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);

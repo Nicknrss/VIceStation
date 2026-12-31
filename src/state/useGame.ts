@@ -1,6 +1,7 @@
 import { chosenVariant, primaryGpu } from '../../shared/gpu';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameArt, GameStatus, LarpAutoUpdateState, LarpInfo, LarpVariant, Profile, SystemInfo } from '../../shared/types';
+import type { RenderModeState } from '../../shared/render-mode';
 import { api } from '../api';
 import { useApp } from './AppContext';
 
@@ -55,6 +56,24 @@ export function useLarpInfo() {
   useEffect(() => api.onLarpAutoUpdate(s => s.status === 'done' && void refresh()), [refresh]);
 
   return { info, setInfo, loading, refresh };
+}
+
+/** Nativo × Legacy da instalação atual; null nos ports de um motor só. O segundo item relê (depois de uma troca). */
+export function useRenderMode(info: LarpInfo | null): [RenderModeState | null, () => void] {
+  const [state, setState] = useState<RenderModeState | null>(null);
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    void api
+      .getRenderMode?.()
+      .then(s => alive && setState(s))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [info, turn]);
+  const refresh = useCallback(() => setTurn(n => n + 1), []);
+  return [state, refresh];
 }
 
 /** Estado da atualização automática do LARP City feita em segundo plano. */

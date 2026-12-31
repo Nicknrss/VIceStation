@@ -232,7 +232,7 @@ describe('ray tracing e placa, em todos os ports', () => {
   });
 
   test('port indicado: Radeon, RTX, GTX 16, Arc e placa sem suporte', () => {
-    assert.deepEqual([RX, RTX, GTX16, ARC].map(g => gpu.bestPort([g])?.port), ['bogdy', 'vodka', 'clancy', 'larpcity']);
+    assert.deepEqual([RX, RTX, GTX16, ARC].map(g => gpu.bestPort([g])?.port), ['vodka-rdna', 'darner', 'clancy', 'larpcity']);
     assert.equal(gpu.bestPort([card('NVIDIA', 'NVIDIA GeForce GTX 1080', 8)]), null);
     for (const g of [RX, RTX, GTX16, ARC]) assert.ok(gpu.availablePorts([g]).includes(gpu.bestPort([g]).port), g.name);
     assert.deepEqual([RX, RTX, ARC, GTX16].map(g => gpu.canUseLmb([g])), [true, true, true, false]);
@@ -281,7 +281,7 @@ describe('LARP More Better na interface', { timeout: 200000 }, () => {
       JSON.stringify({
         schemaVersion: 1, language: 'pt-BR', languageChosen: true, themeMode: 'dark', legacyImported: true,
         gameExePath: path.join(gameFolder(), 'game_scarlett_master.exe'), larpDir, profile: 'series-x',
-        portPromptSeen: true, vodkaRdnaPromptSeen: true, clancyPromptSeen: true, bogdyPromptSeen: true, lmbPromptSeen: true,
+        portPromptSeen: true, vodkaRdnaPromptSeen: true, clancyPromptSeen: true, bogdyPromptSeen: true, lmbPromptSeen: true, suspectPromptSeen: true, tequilaPromptSeen: true, mandyPromptSeen: true, darnerPromptSeen: true,
         onboarding: { completed: true, completedAt: '2026-12-09T00:00:00Z', appVersion: '3.1.0' },
         systemInfo: {
           os: 'Windows 11', osName: 'Windows 11', osVersion: '24H2', osBuild: '26100', arch: '64 bits', cpu: 'CPU', cpuName: 'CPU',
@@ -293,7 +293,8 @@ describe('LARP More Better na interface', { timeout: 200000 }, () => {
     try {
       await page.waitForSelector('[data-testid="dash-port-name"]:has-text("LARP City")');
       await navigate(page, 'updates', 'Atualizações');
-      await page.waitForSelector('[data-testid="port-why"]:has-text("VIctory Bogdy")');
+      await page.waitForSelector('[data-testid="port-why"]:has-text("Vodka Continued AMD")');
+      assert.match(await page.locator('[data-testid="port-why"]').innerText(), /PortWatch/);
       await page.click('[data-testid="port-lmb"]');
       await page.waitForSelector('[data-testid="latest-version"]:has-text("v0.8.1")');
       await page.waitForSelector('[data-testid="lmb-install-note"]');
@@ -316,9 +317,11 @@ describe('LARP More Better na interface', { timeout: 200000 }, () => {
       await page.waitForSelector('[data-testid="quick-rt"][data-level="full"]');
       await page.click('[data-testid="quick-rt-off"]');
       await page.waitForSelector('[data-testid="quick-rt"][data-level="off"]');
+      await page.waitForSelector('[data-testid="quick-result"].ok');
       assert.equal(readToml(lmbDir)['raw_block.rt_directional_shadows'], 'low');
       await page.click('[data-testid="quick-rt-full"]');
       await page.waitForSelector('[data-testid="quick-rt"][data-level="full"]');
+      await page.waitForSelector('[data-testid="quick-result"].ok');
       assert.equal(readToml(lmbDir)['raw_block.rt_directional_shadows'], undefined);
       await page.selectOption('[data-testid="quick-frame_generation"]', '2x');
       await page.waitForSelector('[data-testid="quick-result"].ok');

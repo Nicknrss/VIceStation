@@ -1,5 +1,5 @@
 import { isHybrid } from '../../shared/gpu';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Recommendation, RecommendationsInfo } from '../../shared/types';
 import { api, errorMessage } from '../api';
 import { choiceLabel, settingLabel } from '../i18n/larpSettings';
@@ -14,7 +14,7 @@ const id = (r: Recommendation) => `${r.target}:${r.key}`;
  * "Melhor configuração para este PC": o main process calcula a partir da placa, da VRAM, da RAM e da
  * tela; aqui o usuário vê o valor atual, o recomendado e o motivo, e escolhe o que aplicar.
  */
-export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
+export function RecommendedSetup({ onApplied, embedded = false, onInfo }: { onApplied?(): void; /** Dentro de outro cartão: já calculado e sem título. */ embedded?: boolean; onInfo?(info: RecommendationsInfo): void }) {
   const { t, locale, settings, setSettings } = useApp();
   const status = useGameStatus();
   const running = !!status?.running;
@@ -25,6 +25,7 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
 
   function show(data: RecommendationsInfo) {
     setInfo(data);
+    onInfo?.(data);
     setChosen(new Set(data.items.filter(i => !i.done).map(id)));
   }
 
@@ -35,6 +36,31 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
       const r = await api.getRecommendations();
       if (r.ok && r.data) show(r.data);
       else setMsg({ ok: false, text: r.error ?? '' });
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!embedded || asked.current) return;
+    asked.current = true;
+    void detect();
+  });
+
+  async function undo() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.undoRecommendations();
+      if (r.ok && r.data) {
+        show(r.data);
+        setSettings(await api.getSettings());
+        setMsg({ ok: true, text: t('tuneUndone') });
+        onApplied?.();
+      } else setMsg({ ok: false, text: r.error ?? '' });
     } catch (e) {
       setMsg({ ok: false, text: errorMessage(e) });
     } finally {
@@ -106,9 +132,9 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
   const input = info?.input;
 
   return (
-    <article className="settings-card" data-testid="rec-card">
-      <h2>{t('recTitle')}</h2>
-      <p className="muted-note">{t('recText')}</p>
+    <article className={embedded ? 'rec-embedded' : 'settings-card'} data-testid="rec-card">
+      {!embedded && <h2>{t('recTitle')}</h2>}
+      {!embedded && <p className="muted-note">{t('recText')}</p>}
       {input && (
         <p className="path-line" data-testid="rec-machine">
           {[
@@ -191,6 +217,11 @@ export function RecommendedSetup({ onApplied }: { onApplied?(): void }) {
         {pending.length > 0 && (
           <button className="button primary" disabled={busy || running || chosen.size === 0} onClick={() => void apply()} data-testid="rec-apply">
             {t('recApply', { n: chosen.size })}
+          </button>
+        )}
+        {info?.canUndo && (
+          <button className="button text" disabled={busy || running} onClick={() => void undo()} data-testid="rec-undo">
+            {t('tuneUndo')}
           </button>
         )}
       </div>

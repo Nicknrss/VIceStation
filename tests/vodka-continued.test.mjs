@@ -22,7 +22,8 @@ const controls = load('electron/controls.js');
 const install = load('electron/larp-install.js');
 const backups = load('electron/backups.js');
 const diagnose = load('electron/diagnose.js');
-const { autoResolution, nativeRendererBlock } = load('shared/vodka/launch.js');
+const { autoResolution } = load('shared/vodka/launch.js');
+const { modeBlock } = load('shared/render-mode.js');
 
 after(cleanup);
 
@@ -159,9 +160,9 @@ describe('abertura do Vodka Continued', () => {
     assert.equal(exe, path.join(dir, 'native', 'vodka-native.exe'));
     assert.deepEqual(args, ['play', game, '--hosted', '--nvidia']);
     assert.deepEqual([env.LARP_CONSOLE, env.LARP_STREAM_BUDGET_MB, env.VODKA_NATIVE_ROOT], ['series-s', '2048', path.join(dir, 'cache', 'native')]);
-    assert.equal(nativeRendererBlock('AMD Radeon RX 6800 XT', 26100), 'gpu');
-    assert.equal(nativeRendererBlock('AMD Radeon RX 9070 XT', 22631), 'windows');
-    assert.equal(nativeRendererBlock('AMD Radeon RX 9070 XT', 26300), null);
+    assert.equal(modeBlock('vodka-rdna', 'native', { name: 'AMD Radeon RX 6800 XT' }, 26100), 'gpu');
+    assert.equal(modeBlock('vodka-rdna', 'native', { name: 'AMD Radeon RX 9070 XT' }, 18363), 'windows');
+    assert.equal(modeBlock('vodka-rdna', 'native', { name: 'AMD Radeon RX 9070 XT' }, 26300), null);
   });
 
   test('MFG Unlocker: RTX 30 só com a geração de quadros DLSS; o menu dele não abre sozinho', () => {
@@ -250,7 +251,7 @@ describe('telas do Vodka Continued', () => {
     write(path.join(userData, 'settings.json'), JSON.stringify({
       schemaVersion: 1, language: 'pt-BR', languageChosen: true, themeMode: 'dark', legacyImported: true,
       gameExePath: path.join(game, 'game_scarlett_master.exe'), larpDir: dir, larpPort: 'vodka-rdna', profile: 'series-x',
-      portPromptSeen: true, vodkaRdnaPromptSeen: true, clancyPromptSeen: true, bogdyPromptSeen: true, lmbPromptSeen: true,
+      portPromptSeen: true, vodkaRdnaPromptSeen: true, clancyPromptSeen: true, bogdyPromptSeen: true, lmbPromptSeen: true, suspectPromptSeen: true, tequilaPromptSeen: true, mandyPromptSeen: true, darnerPromptSeen: true,
       onboarding: { completed: true, completedAt: '2026-12-09T00:00:00Z', appVersion: '1.0.0' },
     }));
     const { app, page, errors } = await launch(userData, { VICE_STATION_LARP_API: 'http://127.0.0.1:9' });

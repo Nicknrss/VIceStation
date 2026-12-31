@@ -45,6 +45,8 @@ export function portTag(port: LarpPort, version: string | null): string {
 export const portBackupDir = (dir: string, port: LarpPort) => path.join(dir, PORT_NAMES[port]);
 
 interface Sidecar extends Omit<BackupEntry, 'ok' | 'file'> {
+  /** `larpVersion` é a versão que fez os saves (4.0.0). Antes, era a instalada na hora do backup. */
+  fromSaves?: true;
   fingerprint: string;
   schema: 1;
 }
@@ -96,6 +98,55 @@ function readFolder(folder: string): Located[] {
 /** Todas as pastas em que pode haver backup: a raiz, a de cada port e as dos nomes antigos. */
 const backupFolders = (dir: string) => [dir, ...PORTS.map(p => portBackupDir(dir, p)), ...Object.values(PORT_OLD_NAMES).map(name => path.join(dir, name))];
 
+/** A versão que jogou por último com estes saves, ao lado deles: segue com a data\ nas atualizações. */
+const playedFile = (larpDir: string) => path.join(larpDir, 'data', 'vicestation-saves.json');
+const savesNewest = (larpDir: string) => treeStats(path.join(titleDir(larpDir), 'saves')).newest;
+
+export function markSavesVersion(larpDir: string, version: string | null): void {
+  try {
+    if (version && fs.existsSync(path.join(larpDir, 'data'))) fs.writeFileSync(playedFile(larpDir), JSON.stringify({ version, port: larpPaths(larpDir).port }), 'utf8');
+  } catch (error) {
+    log('warn', 'Versão dos saves não anotada:', error);
+  }
+}
+
+/**
+ * A versão do port em que os saves foram feitos. Depois de uma atualização ela não é a instalada: vale a anotada na última vez que
+ * o jogo abriu; sem anotação, a do último backup, se os saves não mudaram depois dele.
+ */
+export function savesVersion(larpDir: string, installed: string | null, backupsDir: string): string | null {
+  try {
+    const j = JSON.parse(fs.readFileSync(playedFile(larpDir), 'utf8')) as { version?: unknown; port?: unknown };
+    // Saves trazidos de outro port: a versão dele não diz nada aqui.
+    if (typeof j.version === 'string' && j.version) return j.port === larpPaths(larpDir).port ? j.version : installed;
+  } catch {
+    /* ainda sem anotação */
+  }
+  const last = readSidecars(backupsDir).find(s => s.larpDir === larpDir);
+  return last?.larpVersion && savesNewest(larpDir) <= Date.parse(last.createdAt) ? last.larpVersion : installed;
+}
+
+/**
+ * Backups de antes da 4.0.0 levam a versão instalada, não a que fez os saves: ao atualizar e jogar, o primeiro backup saía com a
+ * versão nova. Os saves são da sessão anterior, e a versão dela é a do backup automático anterior do mesmo port. Corrigido uma vez.
+ */
+export function fixVersions(dir: string): void {
+  const last = new Map<string, string | null>();
+  for (const s of readSidecars(dir).reverse()) {
+    const key = s.port ?? s.larpDir;
+    const launched = s.larpVersion;
+    if (!s.fromSaves) {
+      const { folder, ...rest } = s;
+      try {
+        fs.writeFileSync(path.join(folder, `${s.id}.json`), JSON.stringify({ ...rest, larpVersion: last.get(key) ?? launched, fromSaves: true }, null, 2), 'utf8');
+      } catch (error) {
+        log('warn', `Versão do backup ${s.id} não corrigida:`, error);
+      }
+    }
+    if (s.reason === 'before-launch') last.set(key, launched);
+  }
+}
+
 /** Backups da raiz (antes da 3.1.0) e das subpastas de cada port, do mais novo para o mais antigo. */
 function readSidecars(dir: string): Located[] {
   return backupFolders(dir).flatMap(readFolder).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -109,7 +160,8 @@ function toEntry(s: Located): BackupEntry {
   } catch {
     ok = false;
   }
-  const { fingerprint: _f, schema: _s, folder: _d, ...rest } = s;
+  const { fingerprint: _f, schema: _s, folder: _d, fromSaves: _v, ...rest } = s;
+  void _v;
   void _f;
   void _s;
   void _d;
@@ -117,6 +169,7 @@ function toEntry(s: Located): BackupEntry {
 }
 
 export async function listBackups(dir: string, isDefaultDir: boolean, port?: LarpPort): Promise<BackupsInfo> {
+  fixVersions(dir);
   // Separação por port (como as cópias de versão do LARP): com o port atual, só os backups dele
   // (legados sem port registrado aparecem em qualquer um).
   const backups = readSidecars(dir).filter(s => !port || !s.port || s.port === port).map(toEntry);
@@ -158,7 +211,8 @@ export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
   const free = await freeBytes(folder);
   if (free !== null && free < stats.bytes + 64 * 1024 * 1024) throw new Error(T('Espaço insuficiente na pasta de backups ({v0}).', { v0: o.dir }));
 
-  const tag = portTag(port, o.larpVersion);
+  const version = savesVersion(o.larpDir, o.larpVersion, o.dir);
+  const tag = portTag(port, version);
   let id = `VIceStation-saves-${tag}-${stamp()}-${o.reason}`;
   for (let i = 2; fs.existsSync(path.join(folder, `${id}.zip`)); i++) id = `VIceStation-saves-${tag}-${stamp()}-${i}-${o.reason}`;
   const zip = path.join(folder, `${id}.zip`);
@@ -180,7 +234,8 @@ export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
       port,
       note: (o.note ?? '').slice(0, 200),
       larpDir: o.larpDir,
-      larpVersion: o.larpVersion,
+      larpVersion: version,
+      fromSaves: true,
       containers: o.containers,
       dataBytes: stats.bytes,
       zipBytes,
@@ -188,7 +243,7 @@ export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
       fingerprint: fingerprint(o.larpDir),
     };
     await fsp.writeFile(path.join(folder, `${id}.json`), JSON.stringify(sidecar, null, 2), 'utf8');
-    log('info', `Backup de saves criado: ${zip} (${PORT_NAMES[port]} ${o.larpVersion ?? '?'}, ${o.reason}, ${stats.files} arquivos).`);
+    log('info', `Backup de saves criado: ${zip} (${PORT_NAMES[port]} ${version ?? '?'}, ${o.reason}, ${stats.files} arquivos).`);
     return toEntry({ ...sidecar, folder });
   } finally {
     await fsp.rm(partial, { force: true }).catch(() => {});
@@ -199,6 +254,7 @@ export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
 export async function autoBackupBeforeLaunch(o: Omit<CreateOptions, 'reason' | 'note'> & { keep: number }): Promise<BackupEntry | null> {
   const tdir = titleDir(o.larpDir);
   if (!fs.existsSync(tdir) || treeStats(tdir).files === 0) return null;
+  fixVersions(o.dir);
   const current = fingerprint(o.larpDir);
   const last = readSidecars(o.dir).find(s => s.larpDir === o.larpDir);
   if (last && last.fingerprint === current) return null;
@@ -284,6 +340,7 @@ export async function restoreBackup(o: RestoreOptions): Promise<{ safetyBackup: 
     }
     // O estado anterior está no backup de segurança; a cópia temporária pode sair.
     if (hadCurrent) await fsp.rm(replaced, { recursive: true, force: true });
+    markSavesVersion(o.larpDir, sidecar.larpVersion);
     log('info', `Backup restaurado: ${o.id} → ${tdir}. Backup de segurança: ${safetyBackup?.id ?? 'nenhum (não havia saves)'}.`);
     return { safetyBackup };
   } finally {

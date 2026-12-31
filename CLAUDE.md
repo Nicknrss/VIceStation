@@ -1,6 +1,6 @@
 # VIceStation: instruções para o Claude Code
 
-VIceStation é um launcher Electron + React + TypeScript + Vite que assume por completo os ports do jogo (LARP City, Vodka Continued Nvidia/AMD, que substituiu o VODKA na 3.7.0, Clancy, VIctory Bogdy e LARP More Better). Licença GPL-3.0. Autor: Nicknrss.
+VIceStation é a central do GTA 6 no PC (não o apresente como launcher do LARP City): um app Electron + React + TypeScript + Vite que assume por completo os ports do jogo (LARP City, Vodka Continued Nvidia/AMD, que substituiu o VODKA na 3.7.0, Clancy, VIctory Bogdy, LARP More Better, Suspect, Tequila, Mandy e Darner). Licença GPL-3.0. Autor: Nicknrss.
 
 ## Projeto
 
@@ -13,6 +13,7 @@ VIceStation é um launcher Electron + React + TypeScript + Vite que assume por c
 - i18n: todo texto novo entra nos 14 idiomas.
   - Interface: `src/i18n/locales/*`.
   - Processo principal: `electron/i18n-main/*`, com `T('frase pt')`.
+- Aba VIce Codex: `assets/codex/app` é o pacote pronto do projeto Nicknrss/vice-codex; não edite à mão, refaça com `node codex/station.mjs <pasta do vice-codex>`.
 - Ajustes do jogo: cada port tem o seu catálogo (`shared/larp/port-settings.ts`, gerado por `scripts/gen-port-catalogs.mjs`). Use `settingsFor(port)`, nunca `LARP_SETTINGS` direto.
 - O registro de cada versão está em `PROJECT_STATUS.md` (pt) e no `CHANGELOG.md` (inglês, também usado nas notas de release). README e notas de release são em inglês.
 

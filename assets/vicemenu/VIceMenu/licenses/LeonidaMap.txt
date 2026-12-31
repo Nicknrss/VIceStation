@@ -1,0 +1,14 @@
+Places of the VIce Codex guide (src/game/codex.inc)
+
+"Map data from Open GTA 6 Map (fbritoferreira), CC BY 4.0" - https://github.com/fbritoferreira/gta6
+Copyright (c) 2026 fbritoferreira and contributors.
+
+"GTA VI Landmarks Data (CC BY 4.0) - https://map.gtadb.org"
+Copyright (C) 2025-2026 GTADB.ORG and contributors.
+
+License: Creative Commons Attribution 4.0 International - https://creativecommons.org/licenses/by/4.0/legalcode
+
+Changes: taken from the map pack of VIce Codex (names in Portuguese), only some categories, coordinates converted from map
+pixels to the game's metres.
+
+Grand Theft Auto and its names belong to Rockstar Games and Take-Two Interactive. Not affiliated with or endorsed by them.

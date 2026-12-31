@@ -1,10 +1,10 @@
 /**
- * Ajustes da V3.2 DELUXE do VIctory Bogdy (motor nativo). Gerado por scripts/gen-deluxe-catalog.mjs do
+ * Ajustes do motor nativo do VIctory Bogdy, edição AMD. Gerado por scripts/gen-deluxe-catalog.mjs do
  * settings.schema.json do pacote; não editar à mão. Fonte: GPL-3.0.
  */
 import type { LarpSettingDef } from './catalog';
 
-export const DELUXE_SETTINGS_VERSION = '3.2.0-deluxe';
+export const DELUXE_SETTINGS_VERSION = '3.4.1';
 
 export const DELUXE_SETTINGS: LarpSettingDef[] = [
  {
@@ -13,15 +13,22 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "label": "Resolution",
   "about": "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).",
   "choices": [
+   "6144x3456",
+   "6144x2560",
+   "6016x3384",
+   "5120x2880",
    "5120x2160",
    "5120x1440",
    "3840x2400",
    "3840x2160",
    "3840x1600",
+   "3840x1080",
    "3440x1440",
    "2560x1600",
    "2560x1440",
    "2560x1080",
+   "2160x1440",
+   "1920x1440",
    "1920x1200",
    "1920x1080",
    "1680x1050",
@@ -65,21 +72,69 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "env": "BOGDY_HDR"
  },
  {
+  "key": "hdr_paper_white",
+  "section": "picture",
+  "label": "HDR: menu brightness",
+  "about": "With HDR on: how bright the menus and the HUD are, in nits. Raise it if they look dim, lower it if they glare. The game world stays as it is: Exposure is for that. Default 150. Changes at once.",
+  "choices": [
+   "80",
+   "100",
+   "150",
+   "200",
+   "250",
+   "300",
+   "400",
+   "500"
+  ],
+  "when": {
+   "kind": "now"
+  },
+  "env": "BOGDY_HDR_PAPER_WHITE"
+ },
+ {
+  "key": "vsync",
+  "section": "picture",
+  "label": "VSync",
+  "about": "Off: each picture is shown as soon as it is ready; best with FreeSync. On: no tearing, and no more pictures than the screen shows, generated ones too. Adaptive: on, but off while the game is slower than the screen.",
+  "choices": [
+   "off",
+   "on",
+   "adaptive"
+  ],
+  "when": {
+   "kind": "now"
+  },
+  "env": "BOGDY_VSYNC"
+ },
+ {
   "key": "frame_rate",
   "section": "picture",
   "label": "Frame rate cap",
-  "about": "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock.",
+  "about": "The most frames a second the game itself makes. With frame generation 2x twice as many are shown: 60 here are 120 on the screen.",
   "choices": [
    "20",
+   "25",
    "30",
+   "35",
    "40",
+   "45",
+   "48",
+   "50",
+   "55",
    "60",
+   "72",
+   "75",
+   "80",
+   "90",
+   "100",
    "116",
    "120",
    "138",
    "144",
    "158",
    "165",
+   "180",
+   "200",
    "224",
    "240",
    "unlimited"
@@ -93,7 +148,7 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "key": "sync_interval",
   "section": "picture",
   "label": "Sync interval",
-  "about": "Display refreshes a frame; it sets the frame rate only while the frame-rate cap is 0.",
+  "about": "With VSync on: how many refreshes of the screen each picture stays for (2 at 60 Hz is 30 a second). Not with frame generation.",
   "choices": [
    "1",
    "2",
@@ -166,6 +221,22 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "env": "BOGDY_UPSCALER_SCALE"
  },
  {
+  "key": "fsr_version",
+  "section": "picture",
+  "label": "FSR version",
+  "about": "Which of AMD's upscalers FSR uses. Auto: the newest your card has (FSR 4 on RX 9000). 3.1 and 2.3 are lighter on the card and can be steadier on glass and lights, but less sharp.",
+  "choices": [
+   "auto",
+   "3.1",
+   "2.3"
+  ],
+  "when": {
+   "kind": "start",
+   "why": "the upscaler is made as the game begins"
+  },
+  "env": "BOGDY_PC_FSR_VERSION"
+ },
+ {
   "key": "scaling_mode",
   "section": "picture",
   "label": "Render scale (title's)",
@@ -216,10 +287,12 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "key": "frame_generation",
   "section": "picture",
   "label": "Frame generation",
-  "about": "Pictures generated between the game's frames: with FSR or XeSS, one to each (2x). Needs FSR or XeSS as the upscaler.",
+  "about": "Frames generated between the game's own: 2x puts one between every two; only Bogdy FG makes 3x and 4x. The picture is smoother, but the controls do not answer any sooner. Best from 40 real FPS up. Needs FSR or XeSS as the upscaler.",
   "choices": [
    "off",
-   "2x"
+   "2x",
+   "3x",
+   "4x"
   ],
   "when": {
    "kind": "now"
@@ -230,10 +303,11 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "key": "frame_generator",
   "section": "picture",
   "label": "Frame generator",
-  "about": "Who makes the frames in between: AMD FSR or Intel XeSS.",
+  "about": "Who makes the frames in between: Intel XeSS (default) and AMD FSR make 2x; Bogdy FG, VIctory Bogdy's own, makes 2x, 3x or 4x on any card.",
   "choices": [
    "fsr",
-   "xess"
+   "xess",
+   "bogdy"
   ],
   "when": {
    "kind": "now"
@@ -260,7 +334,7 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "key": "object_detail_distance",
   "section": "untested",
   "label": "Object detail distance",
-  "about": "Distance scale of object detail.",
+  "about": "Distance scale of object detail. Higher values load many more objects, which costs memory and speed. At 4 the game can close while a save loads; pick 2 or less if it does.",
   "choices": [
    "0.25",
    "0.5",
@@ -473,7 +547,7 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "key": "depth_of_field",
   "section": "picture",
   "label": "Depth of field",
-  "about": "Off: no blur of what is nearer or farther than the focus. Shaders are translated again, once.",
+  "about": "Off: no blur of what is nearer or farther than the focus.",
   "choices": [
    "off",
    "on"
@@ -504,39 +578,6 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "section": "untested",
   "label": "Local shadow quality",
   "about": "Quality of the shadows of local lights.",
-  "choices": [
-   "low",
-   "medium",
-   "high",
-   "ultra"
-  ],
-  "when": {
-   "kind": "now"
-  },
-  "env": null
- },
- {
-  "key": "reflection_quality",
-  "section": "untested",
-  "label": "Reflection quality",
-  "about": "Quality of the game's reflections.",
-  "choices": [
-   "low",
-   "medium",
-   "high",
-   "ultra"
-  ],
-  "when": {
-   "kind": "start",
-   "why": "a crash was reported after changing reflections during play"
-  },
-  "env": null
- },
- {
-  "key": "global_illumination_quality",
-  "section": "untested",
-  "label": "Global illumination quality",
-  "about": "Quality of the global illumination.",
   "choices": [
    "low",
    "medium",
@@ -616,7 +657,7 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "key": "vignette",
   "section": "picture",
   "label": "Vignette",
-  "about": "Off: the picture's vignette is left out. Shaders are translated again, once.",
+  "about": "Off: the picture's vignette is left out. Coloured edges that tell you something stay.",
   "choices": [
    "off",
    "on"
@@ -645,7 +686,7 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "key": "dark_edges",
   "section": "picture",
   "label": "Dark screen edges",
-  "about": "Off: top, bottom and sides are not darkened. Shaders are translated again, once.",
+  "about": "Off: top, bottom and sides are not darkened.",
   "choices": [
    "off",
    "on"
@@ -659,7 +700,7 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "key": "heat_haze",
   "section": "picture",
   "label": "Heat haze",
-  "about": "Off: no shimmer of hot air over roads, fires and exhausts; the sky and the atmosphere stay as they are. Leaves out the heat haze alone (Lighting's Heap defrag and heat haze also skips the defrag). Shaders are translated again, once. Takes effect at the next start.",
+  "about": "Off: no shimmer of hot air over roads, fires and exhausts; the sky and the atmosphere stay as they are. Leaves out the heat haze alone (Lighting's Heap defrag and heat haze also skips the defrag). Counts at once.",
   "choices": [
    "off",
    "on"
@@ -684,6 +725,39 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
    "why": "the title takes memory for what rays find when it loads it"
   },
   "env": "BOGDY_RAY_TRACING"
+ },
+ {
+  "key": "reflection_quality",
+  "section": "untested",
+  "label": "Reflection quality",
+  "about": "Quality of the game's reflections.",
+  "choices": [
+   "low",
+   "medium",
+   "high",
+   "ultra"
+  ],
+  "when": {
+   "kind": "start",
+   "why": "a crash was reported after changing reflections during play"
+  },
+  "env": null
+ },
+ {
+  "key": "global_illumination_quality",
+  "section": "untested",
+  "label": "Global illumination quality",
+  "about": "Quality of the global illumination.",
+  "choices": [
+   "low",
+   "medium",
+   "high",
+   "ultra"
+  ],
+  "when": {
+   "kind": "now"
+  },
+  "env": null
  },
  {
   "key": "rt_directional_shadows",
@@ -775,22 +849,6 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
    "1.5",
    "2",
    "4"
-  ],
-  "when": {
-   "kind": "now"
-  },
-  "env": null
- },
- {
-  "key": "texture_quality",
-  "section": "untested",
-  "label": "Texture quality",
-  "about": "Texture quality; no reader of it was found.",
-  "choices": [
-   "low",
-   "medium",
-   "high",
-   "ultra"
   ],
   "when": {
    "kind": "now"
@@ -976,7 +1034,7 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "key": "hud_placement",
   "section": "picture",
   "label": "HUD placement",
-  "about": "Experimental radar placement on native ultrawide output.",
+  "about": "On a screen wider than 16:9: the radar at the edge of the screen, or beside the middle, nearer to your eyes. The rest of the HUD stays at the edges.",
   "choices": [
    "centered",
    "screen edges"
@@ -1022,7 +1080,7 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
   "key": "discord_presence",
   "section": "picture",
   "label": "Discord Rich Presence",
-  "about": "Shows on your Discord profile that you play V3.2 DELUXE. It speaks only to the Discord app on this PC.",
+  "about": "Shows on your Discord profile that you play V3.4. It speaks only to the Discord app on this PC.",
   "choices": [
    "off",
    "on"
@@ -1031,37 +1089,6 @@ export const DELUXE_SETTINGS: LarpSettingDef[] = [
    "kind": "now"
   },
   "env": "BOGDY_DISCORD_PRESENCE"
- },
- {
-  "key": "desired_fps",
-  "section": "untested",
-  "label": "Desired frame rate",
-  "about": "A frame rate the title keeps beside the cap; no reader of it was found.",
-  "choices": [
-   "30",
-   "40",
-   "60"
-  ],
-  "when": {
-   "kind": "now"
-  },
-  "env": null
- },
- {
-  "key": "graphics_quality_preset",
-  "section": "untested",
-  "label": "Graphics quality preset",
-  "about": "The title's graphics preset number; no reader of it was found.",
-  "choices": [
-   "0",
-   "1",
-   "2",
-   "3"
-  ],
-  "when": {
-   "kind": "now"
-  },
-  "env": null
  },
  {
   "key": "mirror_quality",

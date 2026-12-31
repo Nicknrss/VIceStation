@@ -12,8 +12,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { InstallProgress, LarpAutoUpdateState, LarpVariant } from '../shared/types';
-import { compareVersions, coreVersion, isDeluxe, pickFull } from '../shared/versions';
+import { isUniversalPort, type InstallProgress, type LarpAutoUpdateState, type LarpVariant } from '../shared/types';
+import { compareVersions, coreVersion, pickFull, releaseMode } from '../shared/versions';
 import { inspectLarp, installedBuild } from './larp';
 import { installLarp, isInstalling } from './larp-install';
 import { fetchReleases } from './larp-releases';
@@ -25,8 +25,13 @@ export interface AutoUpdateDeps {
   releasesCache: string;
   detectedVendor(): LarpVariant | null;
   gameRunning(): Promise<boolean>;
-  onInstalled(larpDir: string): void;
+  /** Antes de trocar a versão da pasta. */
+  beforeInstall?(larpDir: string, version: string | null): void;
+  /** `updatedTo`: a versão nova, quando foi uma atualização (não na reinstalação). */
+  onInstalled(larpDir: string, updatedTo?: string): void;
   onState(s: LarpAutoUpdateState): void;
+  /** Marca da placa principal: decide quais componentes de terceiros o port baixa. */
+  cardVendor?(): string | null;
   onProgress(p: InstallProgress): void;
 }
 
@@ -54,8 +59,8 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     set(deps, { status: 'checking', message: null });
     const info = await inspectLarp(s.larpDir, deps.detectedVendor());
     const installed = info.build?.version;
-    // Clancy e VIctory Bogdy: pacote único, sem fabricante no BUILD.txt; vale a placa detectada só para escolher o pacote.
-    const vendor = info.build?.vendor ?? (info.build?.port === 'clancy' || info.build?.port === 'bogdy' || info.build?.port === 'lmb' ? (deps.detectedVendor() ?? 'NVIDIA') : null);
+    // Clancy, VIctory Bogdy e os outros de pacote único, sem fabricante no BUILD.txt; vale a placa detectada só para escolher o pacote.
+    const vendor = info.build?.vendor ?? (isUniversalPort(info.build?.port) ? (deps.detectedVendor() ?? 'NVIDIA') : null);
     if (!installed || !vendor || info.build?.kind !== 'FULL') {
       set(deps, { status: 'idle', message: null });
       return state;
@@ -68,7 +73,7 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     }
     // Cada port se atualiza com as releases dele (LARP City ou VODKA).
     const port = info.build?.port ?? 'larpcity';
-    const pick = pickFull(releases.releases, vendor, s.includePrereleases, port, isDeluxe(installed));
+    const pick = pickFull(releases.releases, vendor, s.includePrereleases, port, info.build?.mode);
     if (!pick || compareVersions(pick.release.tag, installed) <= 0) {
       set(deps, { status: 'up-to-date', version: null, message: null });
       return state;
@@ -90,18 +95,22 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     }
     log('info', `Atualização automática do ${installedBuild(s.larpDir).name}: ${installed} → ${pick.release.tag} em ${s.larpDir}`);
     set(deps, { status: 'installing', kind: 'update', version: pick.release.tag, message: null });
+    deps.beforeInstall?.(s.larpDir, installed);
     const result = await installLarp({
       asset: pick.asset,
       version: pick.release.tag,
       parentDir: path.dirname(s.larpDir),
+      mode: releaseMode(pick.release),
       targetDir: s.larpDir,
       migrateFrom: s.larpDir,
       detectedVendor: deps.detectedVendor(),
+      nvidia: deps.cardVendor?.() === undefined ? undefined : deps.cardVendor() === 'NVIDIA',
+      cardVendor: deps.cardVendor?.(),
       onProgress: deps.onProgress,
     });
     approved = null;
     if (result.ok && result.larpDir) {
-      deps.onInstalled(result.larpDir);
+      deps.onInstalled(result.larpDir, pick.release.tag);
       set(deps, { status: 'done', message: result.message });
     } else {
       set(deps, { status: 'error', message: result.message });
@@ -136,11 +145,11 @@ export async function runCleanReinstall(deps: AutoUpdateDeps): Promise<LarpAutoU
   const port = info.build?.port ?? 'larpcity';
   const same = installed
     ? releases.releases
-        .filter(r => (r.port ?? 'larpcity') === port && coreVersion(r.tag) === installed)
+        .filter(r => (r.port ?? 'larpcity') === port && coreVersion(r.tag) === installed && (!info.build?.mode || !releaseMode(r) || releaseMode(r) === info.build.mode))
         .map(r => ({ release: r, asset: r.assets.find(a => a.kind === 'FULL' && (a.universal || a.variant === vendor)) }))
         .find(x => x.asset)
     : undefined;
-  const pick = same?.asset ? { release: same.release, asset: same.asset } : pickFull(releases.releases, vendor, s.includePrereleases, port, isDeluxe(installed));
+  const pick = same?.asset ? { release: same.release, asset: same.asset } : pickFull(releases.releases, vendor, s.includePrereleases, port, info.build?.mode);
   if (!pick) throw new Error(T('Nenhuma build FULL do {port} para {v0} foi encontrada.', { v0: vendor }));
   busy = true;
   const larpDir = s.larpDir;
@@ -153,10 +162,13 @@ export async function runCleanReinstall(deps: AutoUpdateDeps): Promise<LarpAutoU
         asset: pick.asset,
         version: pick.release.tag,
         parentDir: path.dirname(larpDir),
+        mode: releaseMode(pick.release),
         targetDir: larpDir,
         migrateFrom: larpDir,
         migrateMode: 'saves-only',
         detectedVendor: deps.detectedVendor(),
+        nvidia: deps.cardVendor?.() === undefined ? undefined : deps.cardVendor() === 'NVIDIA',
+        cardVendor: deps.cardVendor?.(),
         onProgress: deps.onProgress,
       });
       if (result.ok && result.larpDir) {

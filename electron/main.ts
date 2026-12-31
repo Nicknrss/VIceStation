@@ -4,19 +4,27 @@
  * Segurança do renderer: contextIsolation, sandbox, sem nodeIntegration, navegação externa bloqueada
  * e cada handler IPC valida a origem da chamada.
  */
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, protocol, screen, shell, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, powerMonitor, powerSaveBlocker, protocol, screen, shell, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, LMB_FORGE, LMB_REPO, VODKA_MIRROR_FORGE, VODKA_REPO, type AppInfo, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, PORT_BACKUP_DIRS, portBuildName, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, LMB_FORGE, LMB_REPO, VODKA_MIRROR_FORGE, VODKA_REPO, type AppInfo, type ShaderStatus, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallTarget, type InstallTargetRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, PORT_BACKUP_DIRS, PORTS, portBuildName, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
-import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup } from './backups';
-import { adoptVodkaBuild, inspectLarp, installedBuild, larpPaths, readPlayLog, writeBogdyBuild, writeClancyBuild, writeLmbBuild, larpExes, writeOptions, writeVodkaBuild } from './larp';
-import { finishLmbInstall, lmbCacheDirs, readLmbLaunch, writeLmbLaunch } from './lmb';
+import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup, markSavesVersion, savesVersion } from './backups';
+import { adoptVodkaBuild, hasPortExe, inspectLarp, installedBuild, larpPaths, readPlayLog, writeBogdyBuild, writeClancyBuild, writeLmbBuild, larpExes, writeOptions, writeSuspectBuild, writeTequilaBuild, writeMandyBuild, writeDarnerBuild, writeVodkaBuild } from './larp';
+import { installSuspectParts, readSuspectLaunch, suspectComponents, writeSuspectLaunch } from './suspect';
+import { installMandyRuntimes, mandyComponents, readMandyLaunch, writeMandyLaunch } from './mandy';
+import { darnerComponents, installDarnerParts, readDarnerLaunch, writeDarnerLaunch } from './darner';
+import { installTequilaRuntimes, readTequilaLaunch, tequilaComponents, writeTequilaLaunch } from './tequila';
+import { carrySaves, currentMode, renderModeState, siblingDir, switchMode, type ModeContext } from './render-modes';
+import { measuredFor, recordFps } from './fps-history';
+import { communityFps, estimateFps, firstStartGB, packageGB, type PerformanceInfo, type PortPerformance } from '../shared/fps-estimate';
+import { defaultMode, hasRenderModes, modeBlock, modeHasOwnFolder, RENDER_MODES, type RenderMode, type RenderModeChange, type RenderModeState } from '../shared/render-mode';
+import { ensureLmbToml, finishLmbInstall, lmbCacheDirs, readLmbLaunch, writeLmbLaunch } from './lmb';
 import { clancyComponents, clancyPatchToIni, installClancyRuntimes, readClancyLaunch, writeClancyIni } from './clancy';
-import { bogdyComponents, consoleFor, installBogdyRuntimes, readBogdyLaunch, finishBogdyInstall, writeBogdyLaunch, type BogdyHost } from './bogdy';
+import { bogdyBlockText, bogdyComponents, consoleFor, installBogdyRuntimes, readBogdyLaunch, finishBogdyInstall, writeBogdyLaunch, type BogdyHost } from './bogdy';
 import { installRuntimes, parseCustomEnv, vodkaComponents } from './vodka';
 import { VC_DLSS_PRESETS, VC_GAME_LANGUAGES, VC_INT8_MODES, VC_LIGHTBAR, VC_MIN_BUDGET_MB, VC_PREPARE_MODES, VC_RENDERERS, VC_RR_PRESETS, VC_TRIGGER_STRENGTHS } from '../shared/vodka/launch';
 import { listSaves, titleDir } from './saves';
@@ -27,20 +35,23 @@ import { activeEditionIds, applyEditions, ensureEditions, inspectEditions, insta
 import { ensureSavesFolder, exportSaves, exportSettingsTo, importSaves, importSettingsFrom, SETTINGS_EXPORT_NAME } from './transfer';
 import { recommendFull } from './recommend';
 import { readPerf } from './perf';
-import { chosenVariant, deluxeGpu, isHybrid, primaryGpu } from '../shared/gpu';
+import { availablePorts, chosenVariant, isHybrid, primaryGpu } from '../shared/gpu';
 import { backupConfig, decideAutoTune, entryFor, readAutoTune, restoreConfig, writeAutoTune, type SessionEnd } from './auto-tune';
-import { assignXboxId, dismissPending, lockAchievement, readAchievements, unlockAchievement } from './achievements';
+import { assignXboxId, dismissPending, readAchievements } from './achievements';
 import { archivePlayLog, rotatePlayLog, startAchievementWatch } from './achievement-watch';
-import { AchievementOverlay, overlayPayloads } from './overlay';
+import { AchievementOverlay, exclusiveFullscreen, overlayPayloads } from './overlay';
 import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
-import { closeMapWindow, displayRects, initMap, openMapForGame, stopMap, type MapMainDeps } from './map-main';
+import { closeCodexWindows, displayRects, initCodex, openCodexForGame, stopCodex, type CodexDeps } from './codex-main';
 import { padFromGame, prepareViceMenu, sendPadToGame, viceMenuState, viceMenuWasInGame, type ViceMenuPrepared } from './vicemenu';
+import { checkViceMenu, downloadViceMenu, viceMenuSource, viceMenuUpdate } from './vicemenu-update';
+import { CODEX_ORIGIN } from '../shared/codex';
 import { normalizeViceMenuPad } from '../shared/vicemenu';
 import { resourceDir } from './resources';
 
-// Imagem do mapa interativo (vsmap://map/image): precisa ser registrado antes do app ficar pronto.
-protocol.registerSchemesAsPrivileged([{ scheme: 'vsmap', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+// A tela do VIce Codex (vicecodex://app) e as imagens dos mods: precisam ser registrados antes do app ficar pronto.
+// vsmod://image/<id>: a imagem de um mod do catálogo, buscada e guardada pelo processo principal.
+protocol.registerSchemesAsPrivileged(['vicecodex', 'vsmod'].map(scheme => ({ scheme, privileges: { standard: true, secure: true, supportFetchAPI: true } })));
 
 /** Tamanho real (pixels físicos) do monitor principal. */
 function primaryMonitorSize(): { width: number; height: number } {
@@ -58,23 +69,35 @@ function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
 import { rtPatch, safePatch } from '../shared/raytracing';
 import { symptomHelp } from './symptoms';
 import { VODKA_HEAP_MB, diagnose, gpuHighPerformance, isVodkaExe, nvHeapStatus, recommendedHeapMb, removeForeignShaders, runHagsOn, runNvProfile, runPagefileManaged, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
-import { cancelInstall, freeBytes, installLarp, isInstalling } from './larp-install';
+import { cancelInstall, freeBytes, installLarp, isInstalling, modeFolder } from './larp-install';
 import { cachedReleases, fetchReleases, PORT_PAGES } from './larp-releases';
 import { approveAndRun, getAutoUpdateState, runAutoUpdate, runCleanReinstall, type AutoUpdateDeps } from './larp-auto-update';
 import * as larpBackups from './larp-backups';
-import { configureGameDir, getStatus, launch, onStatusChange, ownGameRunning, stopGame } from './launcher';
+import { configureGameDir, getStatus, goOnVodka, isPreparing, launch, onPreparing, onStatusChange, ownGameRunning, prepareShaders, setPreparing, stopGame } from './launcher';
+import { shaderStatus, stopShaderPrep, isVodkaNative } from './shader-prep';
+import { vodkaLater } from './vodka-stage';
+import { pcChecks, readPcFacts, setBalancedPower, setGameModeOn } from './pc-checks';
+import { prepareClancyNative, skipClancyPreparing, clancyPrepared } from './clancy-native';
 import { getLogFile, initLogger, log, readTail } from './logger';
+import { reportUrl, scrub, type ReportInfo } from '../shared/report';
 import { scanLarpLogs } from './log-scan';
 import { importLegacy, loadSettings, updateSettings } from './settings';
 import { detectSystem } from './system';
+import { findInstalled, listInstalledPorts, outsidePorts, same, trashPort } from './installed-ports';
+import { ensureVise, removeVise } from './vise';
+import { achievementImage, fetchAchievementImages } from './achievement-images';
+import { hostFolder, hostState, joinServer, listServers, openServerPage, serverIcon, startHost, stopHost } from './servers';
+import { countUpdates, importMods, installMod, modImage, modsInfo, radioApp, removeMod } from './mods';
 
 import { setMainDefaults, setMainLocale, T } from './i18n';
-import { readPlayStats, recordSession } from './play-stats';
+import { fillDaysFromLogs, readPlayStats, recordSession } from './play-stats';
 import { startDiscordPresence, type DiscordPresence } from './discord-presence';
-import { onReleaseLarpDir } from './larp-locks';
+import { APP_ICON, refreshShortcutIcons } from './shortcut-icons';
+import { sweepLeftovers } from './leftovers';
+import { onReleaseLarpDir, releaseLarpDir } from './larp-locks';
 import { ACHIEVEMENTS } from '../shared/achievements';
 import { matchLocale } from '../shared/locale';
-import { compareVersions, isDeluxe, pickFull } from '../shared/versions';
+import { compareVersions, pickFull, releaseMode } from '../shared/versions';
 
 // {port} e {backups} das mensagens: a build da pasta configurada agora (ex.: "Vodka AMD", "LARP City NVIDIA").
 setMainDefaults(() => {
@@ -204,6 +227,19 @@ const mainGpu = () => {
   return { vendor: g?.vendor ?? null, name: g?.name ?? null };
 };
 
+/** Depois de instalar um port com ajustes num .toml: Ajustes do jogo já mostram os valores certos para a placa. */
+function finishPortInstall(dir: string, gameExe: string | null): void {
+  const { port, mode } = larpPaths(dir);
+  if (port === 'lmb') finishLmbInstall(dir, gameExe, mainGpu());
+  if (port === 'suspect' && mode !== 'native') {
+    try {
+      ensureLmbToml(dir, mainGpu());
+    } catch (error) {
+      log('warn', 'Suspect: suspect.toml não preparado (a abertura tenta de novo):', error);
+    }
+  }
+}
+
 /** Console que o port vai usar: no VIctory Bogdy, o modo de imagem do settings.ini pode escolher outro. */
 function realConsole(profile: Profile): Profile {
   const dir = loadSettings().larpDir;
@@ -224,11 +260,12 @@ async function clearPictureModeOf(profile: Profile): Promise<void> {
 
 // ---------- VIceMenu (plugin em todos os ports) ----------
 let viceMenuLast: ViceMenuPrepared | null = null;
+const menuSource = () => viceMenuSource(app.getPath('userData'), process.env.VICE_STATION_VICEMENU_DIR || resourceDir('vicemenu'));
 
 async function viceMenuInfo() {
   const s = loadSettings();
   const st = await getStatus();
-  return viceMenuState({ larpDir: s.larpDir, enabled: s.viceMenu, pad: s.viceMenuPad, game: { running: st.running, startedAt: st.startedAt }, last: viceMenuLast });
+  return { ...viceMenuState({ larpDir: s.larpDir, enabled: s.viceMenu, pad: s.viceMenuPad, game: { running: st.running, startedAt: st.startedAt }, last: viceMenuLast }), version: menuSource().version, update: viceMenuUpdate(app.getPath('userData')) };
 }
 
 async function broadcastViceMenu(): Promise<void> {
@@ -239,7 +276,7 @@ async function broadcastViceMenu(): Promise<void> {
 /** Instala (ou tira) o menu no port; devolve o aviso para a mensagem de lançamento, vazio se deu certo. */
 function installViceMenu(dir: string): string {
   const s = loadSettings();
-  const r = prepareViceMenu({ larpDir: dir, source: process.env.VICE_STATION_VICEMENU_DIR || resourceDir('vicemenu'), enabled: s.viceMenu, pad: s.viceMenuPad, locale: s.language });
+  const r = prepareViceMenu({ larpDir: dir, source: menuSource().dir, enabled: s.viceMenu, pad: s.viceMenuPad, locale: s.language });
   viceMenuLast = r;
   if (r.pad !== s.viceMenuPad) updateSettings({ viceMenuPad: r.pad });
   if (r.ok) return '';
@@ -261,6 +298,30 @@ async function applyViceMenu(): Promise<void> {
 }
 
 /** Até a 3.5.1 o VIceStation guardava aqui o menu clássico (Z-ROX.exe e os arquivos dele), que não existe mais. */
+/** Anota de que versão o usuário veio. Antes da 4.0.0 isso não era guardado: vale a última que o registro mostra. */
+function noteVersion(): void {
+  const s = loadSettings();
+  if (s.lastVersion === APP_VERSION && s.updatedFrom) return;
+  // Quem já abriu esta versão antes de ela anotar a anterior: o registro ainda sabe de onde a pessoa veio.
+  const before = (s.lastVersion === APP_VERSION ? null : s.lastVersion) ?? lastLoggedVersion() ?? s.onboarding.appVersion;
+  updateSettings({ lastVersion: APP_VERSION, ...(before && before !== APP_VERSION ? { updatedFrom: before } : {}) });
+}
+function lastLoggedVersion(): string | null {
+  for (const name of ['vice-station.log', 'vice-station.1.log']) {
+    try {
+      const hits = [...fs.readFileSync(path.join(app.getPath('userData'), 'logs', name), 'utf8').matchAll(/VIceStation (\d+\.\d+\.\d+) iniciado/g)].filter(h => h[1] !== APP_VERSION);
+      if (hits.length) return hits[hits.length - 1][1];
+    } catch {
+      /* sem registro */
+    }
+  }
+  return null;
+}
+/** Procura e apaga o que sobrou de instalações interrompidas, ao lado dos ports. */
+async function sweepInstallLeftovers(): Promise<void> {
+  const s = loadSettings();
+  await sweepLeftovers([s.larpDir ? path.dirname(s.larpDir) : null, s.installParentDir], s.backupDir ?? path.join(app.getPath('userData'), 'backups')).catch(error => log('warn', 'Limpeza das sobras de instalação falhou:', error));
+}
 function removeOldModMenu(): void {
   const dir = path.join(app.getPath('userData'), 'modmenu');
   if (!['Z-ROX.exe', 'Z-ROX settings.txt'].some(f => fs.existsSync(path.join(dir, f)))) return;
@@ -286,10 +347,14 @@ function registerIpc(): void {
     material: supportsMica() ? 'mica' : 'none',
     userDataPath: app.getPath('userData'),
     logFile: getLogFile(),
+    quietNews: process.env.VICE_STATION_TEST_QUIET_NEWS === '1',
   }));
 
   handle('settings:get', () => loadSettings());
-  handle('stats:get', () => readPlayStats(app.getPath('userData')));
+  handle('stats:get', () => {
+    fillDaysFromLogs(app.getPath('userData'), path.dirname(getLogFile()));
+    return readPlayStats(app.getPath('userData'));
+  });
   handle('settings:update', async (_e, patch: SettingsPatch) => {
     if (patch?.profile) await clearPictureModeOf(patch.profile).catch(error => log('warn', 'Modo de imagem não ajustado ao console:', error));
     const next = updateSettings(patch ?? {});
@@ -316,6 +381,25 @@ function registerIpc(): void {
     }
     return { ok: true, data: await viceMenuInfo() };
   });
+  /** Sozinho, ao abrir e a cada 30 min; com `force`, pelo botão. O VIceMenu tem versões próprias, fora das do VIceStation. */
+  handle('vicemenu:check', (_e, force: unknown) =>
+    result(async () => {
+      const next = await checkViceMenu(app.getPath('userData'), force === true);
+      const s = loadSettings();
+      if (next && s.viceMenu && !s.hideUpdateNotices) notifyUpdate(`vicemenu:${next}`, T('Nova versão do VIceMenu'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: next }));
+      return viceMenuInfo();
+    }),
+  );
+  let menuUpdating: Promise<string> | null = null;
+  handle('vicemenu:update', () =>
+    result(async () => {
+      menuUpdating ??= downloadViceMenu(app.getPath('userData')).finally(() => (menuUpdating = null));
+      await menuUpdating;
+      // Com o jogo aberto, entra na próxima abertura.
+      await applyViceMenu();
+      return viceMenuInfo();
+    }),
+  );
   handle('vicemenu:open-folder', async () => {
     const dir = (await viceMenuInfo()).dir;
     if (dir) await shell.openPath(dir);
@@ -364,6 +448,10 @@ function registerIpc(): void {
     const port = info.build?.port ?? larpPaths(info.dir).port;
     if (port === 'clancy') return { ...info, components: clancyComponents(info.dir, hasNvidia()) };
     if (port === 'bogdy') return { ...info, components: bogdyComponents(info.dir, hasNvidia()) };
+    if (port === 'suspect') return { ...info, components: suspectComponents(info.dir, mainGpu().vendor) };
+    if (port === 'tequila') return { ...info, components: tequilaComponents(info.dir, hasNvidia()) };
+    if (port === 'mandy') return { ...info, components: mandyComponents(info.dir, hasNvidia()) };
+    if (port === 'darner') return { ...info, components: darnerComponents(info.dir, mainGpu().vendor) };
     if (isVodkaPort(port)) return { ...info, components: vodkaComponents(info.dir) };
     return info;
   };
@@ -396,54 +484,102 @@ function registerIpc(): void {
     if (!dir || !fs.existsSync(dir)) return null;
     return { dir, freeBytes: await freeBytes(dir) };
   });
+  /**
+   * Para onde vai uma instalação. O mesmo cálculo vale para o que a tela mostra e para o que é instalado.
+   * - Atualização na pasta atual: a versão nova entra no lugar da instalada, e os saves vêm sempre junto.
+   * - Outro port, outro motor ou outra build: vai para a pasta dele ("Vodka Continued", "Larp NVIDIA"…) ao lado da atual e leva
+   *   os saves (opções, controles e cache são de cada port). A atual não é tocada. Se a pasta do outro motor já existe, ela é
+   *   atualizada com o que era dela, e os saves mais novos vão depois.
+   * - Um port já instalado que não está em uso (`updateDir`): na pasta dele, sem mudar qual está em uso.
+   */
+  const installPlan = async (req: InstallTargetRequest) => {
+    const current = loadSettings().larpDir;
+    const hasCurrent = !!current && fs.existsSync(path.join(current, 'BUILD.txt'));
+    const updating = typeof req.updateDir === 'string' && !(current && same(req.updateDir, current)) ? await findInstalled(current, req.updateDir) : null;
+    if (updating && (updating.port !== req.port || (updating.mode && req.mode && updating.mode !== req.mode))) throw new Error(T('Este port não está mais na pasta.'));
+    const currentBuild = hasCurrent && req.replaceCurrent && !updating ? (await inspectLarp(current, null)).build : null;
+    const currentVendor = currentBuild?.vendor ?? null;
+    const portSwitch = !!currentBuild && (currentBuild.port ?? 'larpcity') !== req.port;
+    const modeSwitch = !portSwitch && !!currentBuild?.mode && !!req.mode && currentBuild.mode !== req.mode;
+    const other = modeSwitch ? siblingDir(current!, req.mode!) : null;
+    const switching = portSwitch || modeSwitch || (!!currentVendor && !req.universal && currentVendor !== req.variant);
+    const targetDir = updating?.dir ?? other ?? (req.replaceCurrent && hasCurrent && !switching ? current : null);
+    const parentDir = outsidePorts(switching ? path.dirname(current!) : req.parentDir);
+    return { current, currentBuild, currentVendor, portSwitch, modeSwitch, other, switching, parentDir, targetDir, updating };
+  };
+  handle('larp:install-target', async (_e, req: InstallTargetRequest): Promise<InstallTarget | null> => {
+    if (!req || typeof req.parentDir !== 'string' || !path.isAbsolute(req.parentDir)) return null;
+    try {
+      const { targetDir, parentDir } = await installPlan(req);
+      const dir = targetDir ?? modeFolder(parentDir, req.variant, req.port, req.mode ?? undefined);
+      return { dir, freeBytes: await freeBytes(path.dirname(dir)), exists: hasPortExe(dir) || fs.existsSync(path.join(dir, 'BUILD.txt')) };
+    } catch (error) {
+      log('warn', 'Pasta de instalação não calculada:', error);
+      return null;
+    }
+  });
   handle('larp:install', async (event, req: InstallRequest): Promise<InstallResult> => {
     if (isInstalling()) return { ok: false, message: T('Já existe uma instalação em andamento.') };
+    if (isPreparing()) return { ok: false, message: T('O jogo está sendo preparado. Espere terminar ou cancele o preparo.') };
     if (!req || typeof req.parentDir !== 'string' || !path.isAbsolute(req.parentDir)) return { ok: false, message: T('Pasta de instalação inválida.') };
     // A release e o pacote são buscados de novo aqui: o renderer só informa qual escolheu.
     const releases = await fetchReleases(releasesCache());
-    const release = releases.releases.find(r => r.tag === req.tag && (!req.port || (r.port ?? 'larpcity') === req.port));
+    const release = releases.releases.find(r => r.tag === req.tag && (!req.port || (r.port ?? 'larpcity') === req.port) && r.assets.some(a => a.name === req.assetName));
     const asset = release?.assets.find(a => a.name === req.assetName && a.kind === 'FULL');
     if (!release || !asset) return { ok: false, message: releases.error ? T('Não foi possível consultar o GitHub: {v0}', { v0: releases.error }) : T('Build FULL não encontrada na release escolhida.') };
-    if (asset.port === 'bogdy' && isDeluxe(release.tag) && !deluxeGpu(loadSettings().systemInfo?.gpuDetails, loadSettings().larpBuildVendor)) {
-      return { ok: false, message: T('A V3.2 DELUXE do VIctory Bogdy só roda em placas AMD Radeon RX 6000 ou mais novas. Use a versão comum.') };
+    const mode = releaseMode(release);
+    if (asset.port === 'bogdy' && mode) {
+      const { card, windowsBuild } = await modeContext();
+      if (modeBlock('bogdy', mode, card, windowsBuild) || (mode === 'native' && card.vendor && card.vendor !== asset.variant)) return { ok: false, message: bogdyBlockText(mode) };
     }
-    // Atualização na pasta atual: a versão nova entra no lugar da instalada, e os saves vêm sempre junto.
-    const current = loadSettings().larpDir;
-    const hasCurrent = !!current && fs.existsSync(path.join(current, 'BUILD.txt'));
-    // Troca de build (PC com vídeo integrado e dedicada: o usuário escolheu outro fabricante em Atualizações):
-    // a build nova vai para a pasta dela ("Larp NVIDIA"…) ao lado da atual, com os saves; a atual não é tocada.
-    // Troca de port (placa RTX: LARP City ⇄ VODKA): o outro port vai para a pasta dele ("VODKA", "Larp NVIDIA")
-    // ao lado da atual e leva só os saves (opções, controles e cache são de cada port). A atual não é tocada.
-    const currentBuild = hasCurrent && req.replaceCurrent ? (await inspectLarp(current, null)).build : null;
-    const currentVendor = currentBuild?.vendor ?? null;
-    const portSwitch = !!currentBuild && (currentBuild.port ?? 'larpcity') !== asset.port;
-    const switching = portSwitch || (!!currentVendor && currentVendor !== asset.variant);
-    const targetDir = req.replaceCurrent && hasCurrent && !switching ? current : null;
-    const migrateFrom = targetDir ?? (switching ? current : typeof req.migrateFrom === 'string' && path.isAbsolute(req.migrateFrom) ? req.migrateFrom : null);
+    const { current, currentBuild, currentVendor, portSwitch, modeSwitch, other, switching, parentDir, targetDir, updating } = await installPlan({ ...req, port: asset.port, variant: asset.variant, universal: !!asset.universal, mode: mode ?? null });
+    const migrateFrom = targetDir ?? (portSwitch && !loadSettings().portCarrySaves ? null : switching ? current : typeof req.migrateFrom === 'string' && path.isAbsolute(req.migrateFrom) ? req.migrateFrom : null);
     if (portSwitch) log('info', `Troca de port: ${portBuildName(currentBuild?.port, currentBuild?.vendor)} → ${portBuildName(asset.port, asset.variant)}, ao lado de ${current} (só os saves)`);
+    else if (modeSwitch) log('info', `Troca de motor do ${portBuildName(asset.port, asset.variant)}: ${currentBuild!.mode} → ${mode}, ao lado de ${current}`);
     else if (switching) log('info', `Troca de build: ${portBuildName('larpcity', currentVendor)} → ${portBuildName('larpcity', asset.variant)}, ao lado de ${current}`);
     // Port diferente da pasta de origem (instalação nova com "trazer saves"): só os saves servem.
     const fromOtherPort = !!migrateFrom && fs.existsSync(migrateFrom) && larpPaths(migrateFrom).port !== asset.port;
+    // Anotada antes de atualizar: a data\ leva a anotação para a versão nova.
+    if (current && currentBuild) markSavesVersion(current, savesVersion(current, currentBuild.version ?? null, backupDir()));
     const result = await installLarp({
       asset,
       version: release.tag,
-      parentDir: switching ? path.dirname(current!) : req.parentDir,
+      parentDir,
       targetDir,
       migrateFrom,
-      migrateMode: portSwitch || fromOtherPort ? 'saves-only' : 'full',
+      migrateMode: portSwitch || (modeSwitch && !other) || fromOtherPort ? 'saves-only' : 'full',
+      mode,
       detectedVendor: gpuVendor(),
       nvidia: hasNvidia(),
+      cardVendor: mainGpu().vendor,
       onProgress: p => event.sender.send('larp:install-progress', p),
     });
     if (result.ok && result.larpDir) {
       // Versão anterior à mais recente (Atualizações → Baixar esta versão): as atualizações ficam paradas nela.
       const s = loadSettings();
-      const newest = pickFull(releases.releases, asset.variant, s.includePrereleases, asset.port, isDeluxe(release.tag));
+      const newest = pickFull(releases.releases, asset.variant, s.includePrereleases, asset.port, mode);
       const older = !!newest && compareVersions(newest.release.tag, release.tag) > 0;
-      updateSettings({ larpDir: result.larpDir, larpHoldVersion: older ? release.tag : null, larpPort: asset.port });
+      if (!updating) updateSettings({ larpDir: result.larpDir, larpHoldVersion: older ? release.tag : null, larpPort: asset.port, ...(mode ? { portModes: { ...s.portModes, [asset.port]: mode } } : {}) });
+      // Vodka Continued e Tequila: os dois motores vêm no mesmo pacote, e a instalação nova abre no escolhido antes de baixar.
+      const ctx = await modeContext();
+      const wanted = s.portModes?.[asset.port] ?? defaultMode(asset.port, ctx.card, ctx.windowsBuild);
+      if (!targetDir && !modeHasOwnFolder(asset.port) && wanted && currentMode(result.larpDir) !== wanted) {
+        await switchMode(result.larpDir, wanted, ctx, backupDir()).catch(error => log('warn', 'Motor escolhido não gravado na instalação nova:', error));
+      }
+      if (other) await carrySaves(current!, result.larpDir, backupDir()).catch(error => log('warn', 'Saves não levados na troca de motor:', error));
       if (asset.port === 'bogdy') finishBogdyInstall(result.larpDir, s.gameExePath, bogdyHost());
-      if (asset.port === 'lmb') finishLmbInstall(result.larpDir, s.gameExePath, mainGpu());
+      finishPortInstall(result.larpDir, s.gameExePath);
       if (older) log('info', `Versão anterior do ${portBuildName(asset.port, asset.variant)} instalada a pedido (${release.tag}); atualizações paradas nela até o usuário liberar.`);
+      // Atualizado na mesma pasta: as novidades da versão aparecem em seguida.
+      if (targetDir && targetDir === current && currentBuild && compareVersions(release.tag, currentBuild.version ?? '') > 0) updateSettings({ portNews: { port: asset.port, version: release.tag } });
+      if (req.removeOld === true && current && !updating && !same(current, result.larpDir) && larpPaths(current).port !== asset.port) {
+        try {
+          await trashPort({ ...(await findInstalled(current, current)), current: false }, backupDir());
+        } catch (error) {
+          log('warn', 'Port anterior não removido:', error);
+          result.message += ` ${T('O port anterior continua na pasta: {v0}', { v0: error instanceof Error ? error.message : String(error) })}`;
+        }
+      }
       if (larpUpdateDeps) void runAutoUpdate(larpUpdateDeps);
     }
     return result;
@@ -466,6 +602,9 @@ function registerIpc(): void {
       if (isInstalling() || getAutoUpdateState().status === 'installing') throw new Error(T('Já existe uma instalação em andamento.'));
       if ((await getStatus()).running) throw new Error(T('Feche o jogo antes de restaurar outra versão do {port}.'));
       const r = await larpBackups.restoreBackup(dir, id);
+      // A cópia pode ser do outro motor: vale o que ficou na pasta.
+      const { port, mode } = larpPaths(dir);
+      if (mode) updateSettings({ portModes: { ...loadSettings().portModes, [port]: mode } });
       return r.version ?? '?';
     }),
   );
@@ -474,7 +613,7 @@ function registerIpc(): void {
   handle('app-update:check', () => checkForUpdate());
   handle('app-update:download', () => downloadUpdate());
   handle('app-update:install', () => installUpdate());
-  handle('app-update:update-and-restart', () => updateAndRestart(async () => (await getStatus()).running));
+  handle('app-update:update-and-restart', () => updateAndRestart(async () => isPreparing() || (await getStatus()).running));
   handle('shell:open-external', async (_e, url: unknown) => {
     // Só links do GitHub dos dois projetos e dos sites próprios deles (Forgejo do LARP City, do VIctory Bogdy e do Vodka Continued).
     const allowed = [
@@ -483,9 +622,14 @@ function registerIpc(): void {
       PORT_PAGES.larpcity,
       PORT_PAGES.vodka,
       `${VODKA_MIRROR_FORGE}/${VODKA_REPO.owner}/${VODKA_REPO.repo}`,
+      'https://vimp.app',
       PORT_PAGES.clancy,
       PORT_PAGES.bogdy,
       PORT_PAGES.lmb,
+      PORT_PAGES.suspect,
+      PORT_PAGES.tequila,
+      PORT_PAGES.mandy,
+      PORT_PAGES.darner,
       `${LMB_FORGE}/${LMB_REPO.owner}/${LMB_REPO.repo}`,
       `${BOGDY_MIRROR_FORGE}/${BOGDY_MIRROR_REPO.owner}/${BOGDY_MIRROR_REPO.repo}`,
     ];
@@ -509,6 +653,10 @@ function registerIpc(): void {
         if (info.build.port === 'clancy') await writeClancyBuild(info.dir, info.build.version);
         else if (info.build.port === 'bogdy') await writeBogdyBuild(info.dir, info.build.version);
         else if (info.build.port === 'lmb') await writeLmbBuild(info.dir, info.build.version);
+        else if (info.build.port === 'suspect') await writeSuspectBuild(info.dir, info.build.version);
+        else if (info.build.port === 'tequila') await writeTequilaBuild(info.dir, info.build.version);
+        else if (info.build.port === 'mandy') await writeMandyBuild(info.dir, info.build.version);
+        else if (info.build.port === 'darner') await writeDarnerBuild(info.dir, info.build.version);
         else await writeVodkaBuild(info.dir, info.build.version, info.build.port);
         info = await inspectLarp(info.dir, gpuVendor());
       } catch (error) {
@@ -548,6 +696,67 @@ function registerIpc(): void {
   }
 
   handle('game:configure', () => ensureGameDir(true));
+  /** O que o usuário pediu na tela do preparo em andamento. */
+  let prepAsked: 'skip' | 'cancel' | null = null;
+  handle('game:stop-preparing', (_e, how: unknown) => {
+    if (how !== 'skip' && how !== 'cancel') return false;
+    prepAsked = how;
+    if (how === 'skip' && goOnVodka()) return true;
+    return skipClancyPreparing() || stopShaderPrep(how);
+  });
+  app.on('before-quit', () => {
+    if (isPreparing() && !skipClancyPreparing()) stopShaderPrep('cancel');
+  });
+  const PREP_CANCELLED = () => T('Preparo cancelado. O que já foi feito fica guardado, e a próxima vez continua daí.');
+  const prepCard = () => {
+    const gpu = primaryGpu(loadSettings().systemInfo?.gpuDetails);
+    return { ...mainGpu(), driver: gpu?.driver ?? null };
+  };
+  const prepShape = () => {
+    const s = loadSettings();
+    return { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), gpu: prepCard(), display: displayRects(s.gameMonitor)?.monitor ?? primaryMonitorSize(), language: s.language };
+  };
+  const clancyPrep = (dir: string, version: string | null | undefined, play: boolean) => {
+    const card = prepCard();
+    return prepareClancyNative(dir, { gameDir: path.dirname(loadSettings().gameExePath!), version: version ?? '?', card: card.name ?? '', driver: card.driver ?? '', onProgress: p => setPreparing(p && { ...p, play, canSkip: play }) });
+  };
+  handle('game:shader-status', async (): Promise<ShaderStatus | null> => {
+    const s = loadSettings();
+    if (!s.larpDir || !fs.existsSync(s.larpDir)) return null;
+    const gameDir = s.gameExePath ? path.dirname(s.gameExePath) : null;
+    if (larpPaths(s.larpDir).port === 'clancy' && currentMode(s.larpDir) === 'native' && gameDir) return { how: 'before', ready: clancyPrepared(s.larpDir, gameDir, (await inspectLarp(s.larpDir, gpuVendor())).build?.version ?? '?', prepCard()), port: 'clancy' };
+    return shaderStatus(s.larpDir, gameDir, s.profile ?? 'series-x', prepCard());
+  });
+  handle('game:prepare', async (): Promise<LaunchResult> => {
+    const s = loadSettings();
+    if (!s.larpDir || !s.gameExePath || !fs.existsSync(s.gameExePath)) return { ok: false, message: T('Selecione o executável do jogo em Meu jogo.') };
+    if (isInstalling()) return { ok: false, message: T('Já existe uma instalação em andamento.') };
+    if (isPreparing()) return { ok: false, message: T('O jogo está sendo preparado. Espere terminar ou cancele o preparo.') };
+    if ((await getStatus()).running) return { ok: false, message: T('Feche o jogo antes: os saves podem estar sendo gravados.') };
+    const configured = await ensureGameDir(false);
+    if (!configured.ok) return configured;
+    const info = await inspectLarp(s.larpDir, gpuVendor());
+    if (!info.ok) return { ok: false, message: info.problems.join(' ') };
+    prepAsked = null;
+    if (info.build?.port === 'clancy' && currentMode(info.dir) === 'native') {
+      const r = await clancyPrep(info.dir, info.build.version, false);
+      return prepAsked ? { ok: false, message: PREP_CANCELLED() } : r.fallback ? { ok: false, message: r.fallback } : { ok: true, message: T('Os shaders estão prontos.') };
+    }
+    if (shaderStatus(info.dir, path.dirname(s.gameExePath), s.profile ?? 'series-x', prepCard()).how !== 'before') return { ok: false, message: T('Este port prepara os shaders dentro do jogo.') };
+    if (isVodkaNative(info.dir)) return launchGame({ prepareOnly: true, ignoreVendorMismatch: true });
+    const r = await prepareShaders(info.dir, s.profile ?? 'series-x', prepShape(), { play: false, canSkip: false });
+    if (r?.end === 'failed') return { ok: false, message: T('Os shaders não puderam ser preparados antes ({v0}); o jogo prepara ao abrir.', { v0: r.why }) };
+    return r && r.end !== 'done' ? { ok: false, message: PREP_CANCELLED() } : { ok: true, message: T('Os shaders estão prontos.') };
+  });
+  // Aviso de conquista de teste: dá tempo de voltar ao jogo e diz se ele está em tela cheia exclusiva, que cobre qualquer janela.
+  handle('overlay:test', async () => {
+    const before = achievementOverlay.lastShown;
+    await new Promise(r => setTimeout(r, Number(process.env.VICE_STATION_TEST_OVERLAY_MS) || 5000));
+    achievementOverlay.show(overlayPayloads({ newly: ['just-like-paradise'] }));
+    await new Promise(r => setTimeout(r, 1000));
+    if (achievementOverlay.lastShown === before) return 'failed';
+    return (await exclusiveFullscreen()) ? 'exclusive' : 'shown';
+  });
   handle('game:stop', async () => {
     restoreAfterGame();
     return stopGame();
@@ -565,18 +774,22 @@ function registerIpc(): void {
       }
     }
   };
-  handle('game:launch', async (_e, opts: { ignoreVendorMismatch?: boolean; compat?: boolean } | undefined): Promise<LaunchResult> => {
+  handle('game:launch', (_e, opts: { ignoreVendorMismatch?: boolean; compat?: boolean } | undefined) => launchGame({ ignoreVendorMismatch: opts?.ignoreVendorMismatch === true, compat: opts?.compat === true }));
+  /** `prepareOnly`: o Vodka Continued nativo só termina de preparar abrindo; fecha antes de o jogo começar. */
+  async function launchGame(opts: { ignoreVendorMismatch?: boolean; compat?: boolean; prepareOnly?: boolean }): Promise<LaunchResult> {
+    const only = opts.prepareOnly === true;
     const s = loadSettings();
     // Abertura compatível (opção em Configurações, ou só desta vez depois de o jogo fechar sozinho): como o
     // launcher do próprio port abriria, sem os extras do VIceStation.
-    const compat = opts?.compat === true || s.compatLaunch;
+    const compat = !only && (opts.compat === true || s.compatLaunch);
     if (!s.larpDir) return { ok: false, message: T('Selecione a pasta do {port} em Meu jogo.') };
     if (isInstalling()) return { ok: false, message: T('O {port} está sendo atualizado. Espere terminar para jogar.') };
+    if (isPreparing()) return { ok: false, message: T('O jogo está sendo preparado. Espere terminar ou cancele o preparo.') };
     const info = await inspectLarp(s.larpDir, gpuVendor());
     await adoptVodkaBuild(info);
     if (!info.ok) return { ok: false, message: info.problems.join(' ') };
     const vendor = gpuVendor();
-    if (!opts?.ignoreVendorMismatch && vendor && info.build?.vendor && vendor !== info.build.vendor) {
+    if (!opts.ignoreVendorMismatch && vendor && info.build?.vendor && vendor !== info.build.vendor) {
       return { ok: false, message: `vendor-mismatch:${info.build.vendor}:${vendor}` };
     }
     const configured = await ensureGameDir(false);
@@ -592,10 +805,29 @@ function registerIpc(): void {
         log('warn', 'Não foi possível gravar os pacotes de edição antes de jogar:', error);
       }
     }
+    // Clancy nativo: o preparo vem antes de tudo, com o VIceStation à vista mostrando o andamento.
+    let clancyNative = false;
+    let vodkaPrep: { packed: boolean; only: boolean } | null = null;
+    let nativeNote = '';
+    if (info.build?.port === 'clancy' && currentMode(info.dir) === 'native' && !(await getStatus()).running) {
+      prepAsked = null;
+      const r = await clancyPrep(info.dir, info.build.version, true);
+      if ((prepAsked as string | null) === 'cancel') return { ok: false, message: PREP_CANCELLED() };
+      clancyNative = !r.fallback;
+      if (r.fallback) nativeNote = ` ${r.fallback}`;
+    } else if ((s.prepareShaders || only) && !compat && !(await getStatus()).running) {
+      // Vodka Continued e Tequila: o jogo só abre com os shaders prontos, a não ser que o usuário pule.
+      const native = currentMode(info.dir) === 'native';
+      const r = await prepareShaders(info.dir, s.profile ?? 'series-x', prepShape(), { play: !only, canSkip: !native }, isVodkaNative(info.dir) ? vodkaLater(info.dir) : 0);
+      if (isVodkaNative(info.dir)) vodkaPrep = { packed: r?.end === 'done', only };
+      if (r?.end === 'cancel') return { ok: false, message: PREP_CANCELLED() };
+      if (r?.end === 'skip') nativeNote = ` ${T('Preparo pulado: o jogo prepara o resto ao rodar.')}`;
+      if (r?.end === 'failed') nativeNote = ` ${T('Os shaders não puderam ser preparados antes ({v0}); o jogo prepara ao abrir.', { v0: r.why })}`;
+    }
     // Backup automático dos saves antes de jogar (só se mudaram desde o último). Falha não impede o jogo.
     let backupNote = '';
-    // No renderer nativo experimental o backup é sempre feito, como no launcher do Vodka Continued.
-    const native = isVodkaPort(larpPaths(info.dir).port) && readLaunchOptions(info.dir).renderer === 'native';
+    // Nos motores nativos o backup é sempre feito, como no launcher do Vodka Continued.
+    const native = currentMode(info.dir) === 'native';
     if ((s.autoBackupBeforeLaunch || native) && !(await getStatus()).running) {
       try {
         await autoBackupBeforeLaunch({ dir: backupDir(), larpDir: info.dir, larpVersion: info.build?.version ?? null, containers: listSaves(info.dir).containers.length, keep: s.autoBackupKeep });
@@ -604,6 +836,8 @@ function registerIpc(): void {
         backupNote = T(' Atenção: o backup automático dos saves falhou ({v0}).', { v0: error instanceof Error ? error.message : String(error) });
       }
     }
+    // Daqui em diante os saves são desta versão.
+    markSavesVersion(info.dir, info.build?.version ?? null);
     // Integrada + dedicada: garante que o Windows rode o jogo na dedicada (preferência por usuário).
     if (s.preferDedicatedGpu && isHybrid(s.systemInfo?.gpuDetails)) await ensureDedicatedGpu([...larpExes(info.dir), s.gameExePath]);
     // Monitor do jogo (pixels reais do Windows), anotado antes de minimizar: o escolhido na Visão geral;
@@ -615,7 +849,7 @@ function registerIpc(): void {
       (s.gameOnAppMonitor && mainWindow && !mainWindow.isDestroyed() ? screen.getDisplayMatching(mainWindow.getNormalBounds()) : null);
     achievementOverlay.setDisplay(gameDisplay || null);
     // Sai da frente do jogo assim que ele é disparado; volta se ele falhar logo no início.
-    const minimize = s.minimizeOnLaunch && !!mainWindow && !mainWindow.isDestroyed();
+    const minimize = !only && s.minimizeOnLaunch && !!mainWindow && !mainWindow.isDestroyed();
     if (minimize) {
       minimizedForGame = true;
       mainWindow!.minimize();
@@ -634,17 +868,18 @@ function registerIpc(): void {
     let menuNote = '';
     if (!(await getStatus()).running) {
       if (compat) {
-        viceMenuLast = prepareViceMenu({ larpDir: info.dir, source: process.env.VICE_STATION_VICEMENU_DIR || resourceDir('vicemenu'), enabled: false, pad: s.viceMenuPad, locale: s.language });
+        viceMenuLast = prepareViceMenu({ larpDir: info.dir, source: menuSource().dir, enabled: false, pad: s.viceMenuPad, locale: s.language });
       } else menuNote = installViceMenu(info.dir);
     }
-    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost(), gpu: mainGpu(), compat, ownToast: s.achievementOverlay, display: placement?.monitor ?? primaryMonitorSize() });
+    const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost(), gpu: prepCard(), compat, ownToast: s.achievementOverlay, display: placement?.monitor ?? primaryMonitorSize(), severalNvidia: (s.systemInfo?.gpuDetails ?? []).filter(g => g.vendor === 'NVIDIA').length > 1, language: s.language, clancyNative, vodkaPrep });
+    if (only) return result;
     if (minimize && !result.ok) restoreAfterGame();
-    if (result.ok) openMapForGame(mapDeps);
+    if (result.ok) openCodexForGame(codexDeps);
     if (result.ok && s.achievementOverlay && !compat) achievementOverlay.prepare(gameDisplay);
     if (result.ok && placement && !compat) startWindowPlacement(path.join(app.getPath('userData'), 'scripts'), placement.monitor, placement.work, { names: larpExes(info.dir).map(f => path.basename(f)) });
-    const notes = backupNote + editionsNote + menuNote;
+    const notes = nativeNote + backupNote + editionsNote + menuNote;
     return notes && result.ok ? { ...result, message: result.message + notes } : result;
-  });
+  }
 
   // ---------- Saves e backups ----------
   const defaultBackupDir = () => path.join(app.getPath('userData'), 'backups');
@@ -661,6 +896,7 @@ function registerIpc(): void {
     return { dir: info.dir, version: info.build?.version ?? null };
   };
   const ensureGameClosed = async () => {
+    if (isPreparing()) throw new Error(T('O jogo está sendo preparado. Espere terminar ou cancele o preparo.'));
     if ((await getStatus()).running) throw new Error(T('Feche o jogo antes: os saves podem estar sendo gravados.'));
   };
   const result = async <T>(fn: () => Promise<T>) => {
@@ -738,7 +974,7 @@ function registerIpc(): void {
   );
 
   // ---------- Opções de abertura do launcher do VODKA (launcher-config.json) ----------
-  const LAUNCH_BOOL = new Set(['skipIntro', 'ultimateEdition', 'viceCityPack', 'lazyPipelines', 'perfOverlay', 'hidePipelineBanner', 'autoMinimize', 'ultrawide', 'disableNativeMods', 'allowTearing', 'vsync', 'asyncCompute', 'weatherFix', 'rainFix', 'resizableBar', 'noLetterbox', 'steadierSound', 'gpuCrashDiagnostics', 'dsTriggers', 'dsHaptics', 'useMfgUnlocker']);
+  const LAUNCH_BOOL = new Set(['skipIntro', 'ultimateEdition', 'viceCityPack', 'lazyPipelines', 'perfOverlay', 'hidePipelineBanner', 'autoMinimize', 'ultrawide', 'disableNativeMods', 'allowTearing', 'vsync', 'asyncCompute', 'weatherFix', 'rainFix', 'resizableBar', 'noLetterbox', 'steadierSound', 'gpuCrashDiagnostics', 'dsTriggers', 'dsHaptics', 'useMfgUnlocker', 'pathTracing']);
   const LAUNCH_NUM = new Set(['streamBudget', 'cardBudget', 'keptMipsMb', 'mipBias', 'subrenderWorkers', 'dstorageCacheGb']);
   const LAUNCH_STR = new Set(['console', 'resolution', 'dlssPreset', 'dlssInt8', 'rt', 'prepareMode', 'gameLanguage', 'dsInput', 'dsTriggerStrength', 'dsLightbar', 'mfgUnlocker', 'renderer', 'rrPreset', 'customEnv']);
   // O launcher do Vodka Continued troca pelo padrão o que não conhece: aqui já não entra.
@@ -812,12 +1048,12 @@ function registerIpc(): void {
       return readClancyLaunch(ctx.dir);
     }),
   );
-  // ---------- VIctory Bogdy (vicestation-bogdy.json) e LARP More Better (lmb.toml): opções de abertura ----------
+  // ---------- VIctory Bogdy (vicestation-bogdy.json) LARP More Better, Suspect e Tequila: opções de abertura ----------
   handle('bogdy-launch:get', () =>
     result(async () => {
       const ctx = await larpContext();
       const port = larpPaths(ctx.dir).port;
-      return port === 'bogdy' ? readBogdyLaunch(ctx.dir) : port === 'lmb' ? readLmbLaunch(ctx.dir) : null;
+      return port === 'bogdy' ? readBogdyLaunch(ctx.dir) : port === 'lmb' ? readLmbLaunch(ctx.dir) : port === 'suspect' ? readSuspectLaunch(ctx.dir) : port === 'tequila' ? readTequilaLaunch(ctx.dir) : port === 'mandy' ? readMandyLaunch(ctx.dir) : port === 'darner' ? readDarnerLaunch(ctx.dir) : null;
     }),
   );
   handle('bogdy-launch:set', (_e, patch: unknown) =>
@@ -825,6 +1061,10 @@ function registerIpc(): void {
       await ensureGameClosed();
       const ctx = await larpContext();
       if (larpPaths(ctx.dir).port === 'lmb') return writeLmbLaunch(ctx.dir, patch);
+      if (larpPaths(ctx.dir).port === 'suspect') return writeSuspectLaunch(ctx.dir, patch);
+      if (larpPaths(ctx.dir).port === 'tequila') return writeTequilaLaunch(ctx.dir, patch);
+      if (larpPaths(ctx.dir).port === 'mandy') return writeMandyLaunch(ctx.dir, patch);
+      if (larpPaths(ctx.dir).port === 'darner') return writeDarnerLaunch(ctx.dir, patch);
       if (larpPaths(ctx.dir).port !== 'bogdy') throw new Error(T('Ajustes inválidos.'));
       return writeBogdyLaunch(ctx.dir, patch);
     }),
@@ -834,10 +1074,229 @@ function registerIpc(): void {
     const port = larpPaths(dir).port;
     if (port === 'bogdy') await writeBogdyLaunch(dir, { streamBudget: mb });
     else if (port === 'lmb') writeLmbLaunch(dir, { streamBudget: mb });
+    else if (port === 'suspect') writeSuspectLaunch(dir, { streamBudget: mb });
+    else if (port === 'tequila') await writeTequilaLaunch(dir, { streamBudget: mb });
+    else if (port === 'mandy') writeMandyLaunch(dir, { streamBudget: mb });
+    else if (port === 'darner') return;
     else if (port === 'clancy') await writeClancyIni(dir, clancyPatchToIni({ streamBudget: mb }));
     else await writeOptions(dir, { stream_budget: mb === null ? 'default' : String(mb) });
   };
-  // ---------- Componentes de terceiros do port (VODKA, Vodka AMD, Clancy) ----------
+  // ---------- Nativo × Legacy ----------
+  const modeContext = async (): Promise<ModeContext> => ({
+    card: mainGpu(),
+    windowsBuild: Number(os.release().split('.')[2]) || null,
+    vendor: gpuVendor(),
+    releases: (await cachedReleases(releasesCache()))?.releases ?? [],
+    includePrereleases: loadSettings().includePrereleases,
+  });
+  handle('render-mode:get', async (): Promise<RenderModeState | null> => {
+    const s = loadSettings();
+    return s.larpDir && fs.existsSync(s.larpDir) ? renderModeState(s.larpDir, await modeContext()) : null;
+  });
+  handle('render-mode:set', (_e, mode: unknown) =>
+    result(async (): Promise<RenderModeChange> => {
+      if (!RENDER_MODES.includes(mode as RenderMode)) throw new Error(T('Ajustes inválidos.'));
+      await ensureGameClosed();
+      if (isInstalling()) throw new Error(T('Já existe uma instalação em andamento.'));
+      const s = loadSettings();
+      if (!s.larpDir) throw new Error(T('A pasta do {port} não está configurada.'));
+      const ctx = await modeContext();
+      const { port } = larpPaths(s.larpDir);
+      const changed = await switchMode(s.larpDir, mode as RenderMode, ctx, backupDir());
+      const dir = changed.dir ?? s.larpDir;
+      // Trocar de pasta solta a versão anterior escolhida: ela valia para a outra.
+      updateSettings({ larpDir: dir, larpPort: port, portModes: { ...s.portModes, [port]: mode as RenderMode }, ...(dir !== s.larpDir ? { larpHoldVersion: null } : {}) });
+      log('info', `${installedBuild(dir).name}: ${mode === 'native' ? 'Nativo' : 'Legacy'}${changed.dir ? ` em ${dir}` : ' (falta instalar)'}.`);
+      return { state: await renderModeState(dir, ctx), needsInstall: !changed.dir, savesCopied: changed.savesCopied };
+    }),
+  );
+  handle('ports:list', async () => {
+    const s = loadSettings();
+    const { releases, vendor } = await modeContext();
+    return (await listInstalledPorts(s.larpDir)).map(p => {
+      // Cada pasta compara com a versão mais nova do mesmo port e do mesmo motor.
+      const newest = pickFull(releases, vendor ?? 'NVIDIA', s.includePrereleases, p.port, p.mode)?.release.tag;
+      return { ...p, update: newest && p.version && compareVersions(newest, p.version) > 0 ? newest : null };
+    });
+  });
+  handle('ports:use', (_e, dir: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      if (isInstalling()) throw new Error(T('Já existe uma instalação em andamento.'));
+      const s = loadSettings();
+      const to = await findInstalled(s.larpDir, dir);
+      if (to.current) return { savesCopied: false };
+      const savesCopied = s.portCarrySaves && (await carrySaves(s.larpDir!, to.dir, backupDir(), T('Antes de trocar de port')));
+      updateSettings({ larpDir: to.dir, larpPort: to.port, larpHoldVersion: null, ...(to.mode ? { portModes: { ...s.portModes, [to.port]: to.mode } } : {}) });
+      finishPortInstall(to.dir, s.gameExePath);
+      log('info', `Port em uso: ${to.name} em ${to.dir}.`);
+      // O port que passou a valer pode ter versão nova: procura já, sem segurar a troca.
+      if (larpUpdateDeps) void runAutoUpdate(larpUpdateDeps);
+      return { savesCopied };
+    }),
+  );
+  handle('ports:remove', (_e, dir: unknown) =>
+    result(async () => {
+      await ensureGameClosed();
+      if (isInstalling()) throw new Error(T('Já existe uma instalação em andamento.'));
+      const s = loadSettings();
+      const p = await findInstalled(s.larpDir, dir);
+      if (p.current) {
+        // O port em uso: antes de sair, passa a vez ao que tem o save mais novo. Sem outro port, fica anotado onde ele estava.
+        const next = (await listInstalledPorts(s.larpDir)).filter(x => !x.current).sort((a, b) => (b.savesAt ?? 0) - (a.savesAt ?? 0))[0];
+        if (next && s.portCarrySaves) await carrySaves(p.dir, next.dir, backupDir(), T('Antes de trocar de port'));
+        updateSettings({ larpDir: next?.dir ?? null, larpHoldVersion: null, installParentDir: path.dirname(p.dir), ...(next ? { larpPort: next.port, ...(next.mode ? { portModes: { ...s.portModes, [next.port]: next.mode } } : {}) } : {}) });
+        try {
+          await releaseLarpDir();
+          await trashPort({ ...p, current: false }, backupDir());
+        } catch (error) {
+          updateSettings({ larpDir: p.dir, larpPort: p.port, larpHoldVersion: s.larpHoldVersion, portModes: s.portModes });
+          throw error;
+        }
+        if (next) finishPortInstall(next.dir, s.gameExePath);
+        return null;
+      }
+      await trashPort(p, backupDir());
+      return null;
+    }),
+  );
+  const mods = (force = false) => modsInfo(app.getPath('userData'), loadSettings().larpDir, force);
+  const modsTarget = async (id: unknown): Promise<{ dir: string; id: string }> => {
+    const dir = loadSettings().larpDir;
+    if (typeof id !== 'string') throw new Error(T('Ajustes inválidos.'));
+    if (!dir || !fs.existsSync(dir)) throw new Error(T('A pasta do {port} não está configurada.'));
+    await ensureGameClosed();
+    if (isInstalling()) throw new Error(T('Já existe uma instalação em andamento.'));
+    return { dir, id };
+  };
+  const hookFile = () => path.join(menuSource().dir, 'ViceHook.dll');
+  /** Mods do próprio jogador: os arquivos soltos na tela ou, sem eles, os escolhidos na janela do Windows. */
+  handle('mods:import', (_e, dropped: unknown, replace: unknown) =>
+    result(async () => {
+      const { dir } = await modsTarget('import');
+      const old = typeof replace === 'string' ? replace : undefined;
+      let paths = Array.isArray(dropped) ? dropped.filter((p): p is string => typeof p === 'string' && path.isAbsolute(p)) : [];
+      if (!Array.isArray(dropped)) {
+        const options: Electron.OpenDialogOptions = { title: T('Escolha o mod'), properties: old ? ['openFile'] : ['openFile', 'multiSelections'], filters: [{ name: 'Mods', extensions: ['zip', '7z', 'rar', 'asi', 'luau', 'dll', 'ini', 'json', 'toml'] }] };
+        const win = mainWindow;
+        paths = process.env.VICE_STATION_TEST_PICK_MOD ? [process.env.VICE_STATION_TEST_PICK_MOD] : (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths;
+      }
+      if (!paths.length) return null;
+      const done = await importMods({ larpDir: dir, hook: hookFile(), paths, replace: old });
+      return { ...(await mods()), ...done };
+    }),
+  );
+  handle('mods:radio', () =>
+    result(async () => {
+      const dir = loadSettings().larpDir;
+      const failed = dir ? await shell.openPath(radioApp(dir)) : '';
+      if (failed) throw new Error(failed);
+      return null;
+    }),
+  );
+  handle('mods:updates', () => countUpdates(app.getPath('userData'), loadSettings().larpDir).catch(() => 0));
+  handle('mods:list', (_e, force: unknown) => result(() => mods(force === true)));
+  handle('mods:install', (_e, id: unknown) =>
+    result(async () => {
+      const to = await modsTarget(id);
+      const done = await installMod({ userData: app.getPath('userData'), larpDir: to.dir, hook: hookFile(), id: to.id, vendor: gpuVendor() });
+      return { ...(await mods()), ...done };
+    }),
+  );
+  /** O VISE sozinho, para quem coloca os próprios scripts. */
+  handle('mods:vise', (_e, on: unknown) =>
+    result(async () => {
+      const { dir } = await modsTarget('vise');
+      if (on === true) await ensureVise(dir);
+      else removeVise(dir);
+      return mods();
+    }),
+  );
+  handle('mods:remove', (_e, id: unknown) =>
+    result(async () => {
+      const from = await modsTarget(id);
+      removeMod(from.dir, from.id);
+      return mods();
+    }),
+  );
+  handle('servers:list', () => result(() => listServers()));
+  handle('servers:join', (_e, id: unknown) => result(() => joinServer(id)));
+  handle('servers:page', (_e, id: unknown) => openServerPage(id));
+  handle('servers:host', () => hostState());
+  handle('servers:host-start', (_e, config: unknown) => result(() => startHost(config)));
+  handle('servers:host-stop', () =>
+    result(async () => {
+      stopHost();
+      return hostState();
+    }),
+  );
+  handle('servers:host-folder', async () => void (await shell.openPath(hostFolder())));
+  protocol.handle('vsmod', async request => {
+    const { host, pathname } = new URL(request.url);
+    if (host === 'server' || host === 'achievement') {
+      const id = decodeURIComponent(pathname.slice(1));
+      const icon = await (host === 'server' ? serverIcon(id) : achievementImage(id));
+      return icon ? new Response(new Uint8Array(icon), { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=3600' } }) : new Response(null, { status: 204 });
+    }
+    const image = await modImage(app.getPath('userData'), host === 'avatar' ? 'avatar' : 'image', decodeURIComponent(pathname.slice(1)), path.join(resourceDir('radio'), 'logo.png'));
+    return image ? new Response(new Uint8Array(image.body), { headers: { 'Content-Type': image.type, 'Cache-Control': 'max-age=86400' } }) : new Response(null, { status: 204 });
+  });
+  handle('mods:page', async (_e, id: unknown) => {
+    // O endereço vem do catálogo já conferido (sempre https), nunca da tela.
+    const mod = (await mods()).mods.find(m => m.id === id);
+    if (mod?.url) await shell.openExternal(mod.url);
+  });
+  /** Motor de uma instalação nova, escolhido antes de baixar. */
+  handle('render-mode:choose', (_e, port: unknown, mode: unknown) => {
+    const p = PORTS.find(x => x === port);
+    if (!p || !hasRenderModes(p) || !RENDER_MODES.includes(mode as RenderMode)) throw new Error(T('Ajustes inválidos.'));
+    return updateSettings({ portModes: { ...loadSettings().portModes, [p]: mode as RenderMode } });
+  });
+  // ---------- FPS esperado e espaço em disco, por port e motor ----------
+  handle('performance:get', async (): Promise<PerformanceInfo> => {
+    const s = loadSettings();
+    const ctx = await modeContext();
+    const gpu = primaryGpu(s.systemInfo?.gpuDetails);
+    const dir = s.larpDir && fs.existsSync(s.larpDir) ? s.larpDir : null;
+    const info = dir ? await inspectLarp(dir, null) : null;
+    const here = dir && info?.ok ? larpPaths(dir).port : null;
+    const hereMode = dir && here ? currentMode(dir) : null;
+    const forced = process.env.VICE_STATION_TEST_DISPLAY?.split('x').map(Number);
+    let display = forced?.length === 2 ? { width: forced[0], height: forced[1] } : primaryMonitorSize();
+    try {
+      const picked = /^(\d{3,5})x(\d{3,5})$/.exec(dir ? (readGameSettings(dir, null).values.resolution ?? '') : '');
+      if (picked) display = { width: Number(picked[1]), height: Number(picked[2]) };
+    } catch {
+      /* sem ajustes legíveis: a tela */
+    }
+    const parent = dir ? path.dirname(dir) : s.installParentDir;
+    const free = parent && fs.existsSync(parent) ? await freeBytes(parent) : null;
+    const freeGB = free === null ? null : free / 1024 ** 3;
+    const items: PortPerformance[] = [];
+    for (const port of availablePorts(s.systemInfo?.gpuDetails, s.larpBuildVendor)) {
+      for (const mode of hasRenderModes(port) ? RENDER_MODES : [null]) {
+        if (mode && modeBlock(port, mode, ctx.card, ctx.windowsBuild)) continue;
+        const pick = pickFull(ctx.releases, ctx.vendor ?? 'NVIDIA', ctx.includePrereleases, port, mode);
+        // Pacote do mesmo motor já aqui: a primeira abertura (o cache) já ocupou o que ia ocupar.
+        const used = here === port && (!mode || mode === hereMode) && !!dir && fs.existsSync(path.join(dir, 'cache'));
+        const need = firstStartGB(port, mode);
+        const needGB = used ? 5 : Math.ceil(need.gb + (here === port && (!mode || mode === hereMode) ? 0 : packageGB(pick?.asset.size ?? 0)));
+        items.push({
+          port,
+          mode,
+          fps: estimateFps(port, mode, { gpuName: gpu?.name ?? null, vendor: gpu?.vendor ?? null, vramGB: gpu?.vramGB ?? null, display, profile: s.profile }),
+          measured: measuredFor(app.getPath('userData'), port, mode),
+          installed: used,
+          needGB,
+          needPublished: used || need.published,
+          freeGB: freeGB === null ? null : Math.floor(freeGB),
+          enough: freeGB === null ? null : freeGB >= needGB,
+        });
+      }
+    }
+    return { gpuName: gpu?.name ?? null, display, profile: s.profile, community: communityFps(gpu?.name, gpu?.vramGB), items };
+  });
+  // ---------- Componentes de terceiros do port ----------
   handle('port:install-components', () =>
     result(async () => {
       await ensureGameClosed();
@@ -849,6 +1308,14 @@ function registerIpc(): void {
         for (const n of notes) log('warn', n);
       } else if (port === 'bogdy') {
         for (const n of await installBogdyRuntimes(s.larpDir, hasNvidia())) log('warn', n);
+      } else if (port === 'suspect') {
+        for (const n of await installSuspectParts(s.larpDir, mainGpu().vendor)) log('warn', n);
+      } else if (port === 'tequila') {
+        for (const n of await installTequilaRuntimes(s.larpDir, hasNvidia())) log('warn', n);
+      } else if (port === 'mandy') {
+        for (const n of await installMandyRuntimes(s.larpDir, hasNvidia())) log('warn', n);
+      } else if (port === 'darner') {
+        for (const n of await installDarnerParts(s.larpDir, mainGpu().vendor)) log('warn', n);
       } else if (isVodkaPort(port)) await installRuntimes(s.larpDir);
       return withComponents(await inspectLarp(s.larpDir, gpuVendor()));
     }),
@@ -906,7 +1373,7 @@ function registerIpc(): void {
   );
 
   // ---------- Arquivos que o F10 grava: avisa a interface quando mudam (inclusive com o jogo aberto) ----------
-  const WATCHED = new Set(['settings.ini', 'lmb.toml', 'controls.ini', 'menu_style.ini']);
+  const WATCHED = new Set(['settings.ini', 'lmb.toml', 'suspect.toml', 'controls.ini', 'menu_style.ini']);
   let watchedDir: string | null = null;
   let watchers: fs.FSWatcher[] = [];
   let changeTimer: NodeJS.Timeout | null = null;
@@ -922,7 +1389,7 @@ function registerIpc(): void {
           const file = String(name ?? '').toLowerCase();
           if (!WATCHED.has(file)) return;
           // No LARP More Better os ajustes ficam no lmb.toml: para a tela, é a mesma mudança.
-          changed.add(file === 'lmb.toml' ? 'settings.ini' : file);
+          changed.add(file === 'lmb.toml' || file === 'suspect.toml' ? 'settings.ini' : file);
           if (changeTimer) clearTimeout(changeTimer);
           changeTimer = setTimeout(() => {
             const files = [...changed];
@@ -1050,20 +1517,10 @@ function registerIpc(): void {
       perf: readPerf(ctx.dir),
       port: settingsPortOf(ctx.dir),
     };
-    return { input, ...recommendFull(input) };
+    return { input, ...recommendFull(input), canUndo: !!recommendUndo()?.stamp };
   };
   handle('recommend:get', () => result(recommendations));
   handle('achievements:get', () => readAchievements(app.getPath('userData')));
-  handle('achievements:unlock', (_e, id: unknown) => result(async () => {
-    const r = unlockAchievement(app.getPath('userData'), String(id), 'manual');
-    void refreshDiscord();
-    return r;
-  }));
-  handle('achievements:lock', (_e, id: unknown) => result(async () => {
-    const r = lockAchievement(app.getPath('userData'), String(id));
-    void refreshDiscord();
-    return r;
-  }));
   handle('achievements:assign', (_e, xboxId: unknown, id: unknown) => result(async () => {
     const r = assignXboxId(app.getPath('userData'), String(xboxId), String(id));
     // O que estava pendente (desbloqueado antes, sem mapa) agora conta: avisa sobre o jogo também.
@@ -1086,6 +1543,28 @@ function registerIpc(): void {
     if (Object.keys(optionsPatch).length) await writeOptions(dir, optionsPatch);
     if (Object.keys(settingsPatch).length) await writeGameSettings(dir, validatePatch(settingsPatch, settingsPortOf(dir)));
   };
+  /** A cópia dos ajustes de antes da última vez que o recomendado foi aplicado. */
+  const undoFile = path.join(app.getPath('userData'), 'recommend-undo.json');
+  function recommendUndo(): { stamp: string; dir: string } | null {
+    try {
+      const j = JSON.parse(fs.readFileSync(undoFile, 'utf8')) as { stamp: string; dir: string };
+      return j.dir === loadSettings().larpDir && fs.existsSync(path.join(app.getPath('userData'), 'auto-tune-backups', j.stamp, 'backup.json')) ? j : null;
+    } catch {
+      return null;
+    }
+  }
+  handle('recommend:undo', () =>
+    result(async () => {
+      await ensureGameClosed();
+      const kept = recommendUndo();
+      if (!kept) throw new Error(T('Não há ajustes recomendados para desfazer.'));
+      const profile = restoreConfig(app.getPath('userData'), kept.stamp);
+      if (profile) updateSettings({ profile });
+      fs.rmSync(undoFile, { force: true });
+      log('info', `Configuração recomendada desfeita (cópia ${kept.stamp}).`);
+      return recommendations();
+    }),
+  );
   handle('recommend:apply', (_e, keys: unknown) =>
     result(async () => {
       await ensureGameClosed();
@@ -1094,6 +1573,10 @@ function registerIpc(): void {
       // Recalcula aqui: o renderer só diz quais itens quer.
       const { items } = await recommendations();
       const chosen = items.filter(i => keys.includes(`${i.target}:${i.key}`) && !i.done);
+      if (chosen.length) {
+        const stamp = backupConfig(app.getPath('userData'), { settings: settingsFile(ctx.dir), options: larpPaths(ctx.dir).options }, loadSettings().profile);
+        fs.writeFileSync(undoFile, JSON.stringify({ stamp, dir: loadSettings().larpDir }), 'utf8');
+      }
       await applyItems(ctx.dir, chosen);
       log('info', `Configuração recomendada aplicada: ${chosen.map(i => `${i.key}=${i.value}`).join(', ') || 'nada'}.`);
       return recommendations();
@@ -1193,7 +1676,11 @@ function registerIpc(): void {
     const s = loadSettings();
     if (!s.larpDir) return [];
     const ctx = await larpContext();
-    return systemChecks({ larpDir: ctx.dir, gpus: s.systemInfo?.gpuDetails ?? [], profile: s.profile, gameExePath: s.gameExePath, ramGB: s.systemInfo?.ramGB ?? null });
+    const [known, facts] = await Promise.all([
+      systemChecks({ larpDir: ctx.dir, gpus: s.systemInfo?.gpuDetails ?? [], profile: s.profile, gameExePath: s.gameExePath, ramGB: s.systemInfo?.ramGB ?? null }),
+      readPcFacts([ctx.dir, s.gameExePath ?? ''], powerMonitor.isOnBatteryPower()),
+    ]);
+    return [...known, ...pcChecks(facts)];
   });
   handle('diagnosis:action', (_e, id: unknown) =>
     result(async (): Promise<string> => {
@@ -1244,11 +1731,11 @@ function registerIpc(): void {
         }
         case 'gpu-high-performance':
           await ensureDedicatedGpu([...larpExes(ctx.dir), s.gameExePath]);
-          return larpPaths(ctx.dir).port === 'lmb' ? T('O Windows vai usar a GPU de alto desempenho para o larp.exe.') : larpPaths(ctx.dir).port === 'bogdy' ? T('O Windows vai usar a GPU de alto desempenho para o victory-amd.exe.') : larpPaths(ctx.dir).port === 'clancy' ? T('O Windows vai usar a GPU de alto desempenho para o clancy.exe.') : larpPaths(ctx.dir).port !== 'larpcity' ? T('O Windows vai usar a GPU de alto desempenho para o vodka-continued.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
+          return ['suspect', 'tequila', 'mandy', 'darner'].includes(larpPaths(ctx.dir).port) ? T('O Windows vai usar a GPU de alto desempenho para o {v0}.', { v0: path.basename(exe) }) : larpPaths(ctx.dir).port === 'lmb' ? T('O Windows vai usar a GPU de alto desempenho para o larp.exe.') : larpPaths(ctx.dir).port === 'bogdy' ? T('O Windows vai usar a GPU de alto desempenho para o victory-amd.exe.') : larpPaths(ctx.dir).port === 'clancy' ? T('O Windows vai usar a GPU de alto desempenho para o clancy.exe.') : larpPaths(ctx.dir).port !== 'larpcity' ? T('O Windows vai usar a GPU de alto desempenho para o vodka-continued.exe.') : T('O Windows vai usar a GPU de alto desempenho para o larp.exe.');
         case 'nv-profile': {
           const gpu = s.systemInfo?.gpuDetails.find(g => g.vendor === 'NVIDIA');
           if (!gpu) throw new Error('Nenhuma placa NVIDIA detectada.');
-          const mb = larpPaths(ctx.dir).port === 'lmb' ? VODKA_HEAP_MB : recommendedHeapMb(gpu.vramGB);
+          const mb = ['lmb', 'suspect', 'darner'].includes(larpPaths(ctx.dir).port) ? VODKA_HEAP_MB : recommendedHeapMb(gpu.vramGB);
           const out = await runNvProfile(exe, mb);
           log('info', `nv-profile --mb ${mb}: ${out}`);
           return `Shader heap NVIDIA configurado: ${out}`;
@@ -1257,7 +1744,7 @@ function registerIpc(): void {
           const zip = await runZipLogs(exe, ctx.dir);
           if (zip) shell.showItemInFolder(zip);
           if (zip) return T('Pacote de logs criado: {v0}', { v0: zip });
-          return isVodkaExe(exe)
+          return isVodkaExe(exe) || ['suspect', 'tequila', 'mandy', 'darner'].includes(larpPaths(ctx.dir).port)
             ? T('Não foi possível gerar o pacote de logs.')
             : T('O larp.exe zip-logs terminou, mas o pacote não foi encontrado.');
         }
@@ -1276,6 +1763,15 @@ function registerIpc(): void {
         case 'hags-on':
           await runHagsOn();
           return T('HAGS ligado. Reinicie o Windows para valer.');
+        case 'power-balanced':
+          await setBalancedPower();
+          return T('Plano de energia Equilibrado em uso.');
+        case 'game-mode-on':
+          await setGameModeOn();
+          return T('Modo de Jogo ligado.');
+        case 'open-display-settings':
+          await shell.openExternal('ms-settings:display-advanced');
+          return '';
         case 'open-driver-page':
           await shell.openExternal('https://www.nvidia.com/drivers');
           return '';
@@ -1320,6 +1816,26 @@ function registerIpc(): void {
     if (dir && fs.existsSync(dir)) await shell.openPath(dir);
   });
 
+  /** Relatar um problema: o log inteiro passa por scrub() antes de sair do PC, e só sai quando o jogador envia. */
+  const report = async (): Promise<ReportInfo> => {
+    const s = loadSettings();
+    const pc = s.systemInfo;
+    const build = s.larpDir ? await inspectLarp(s.larpDir, gpuVendor()).then(i => i.build, () => null) : null;
+    const session = lastSession();
+    const names = [os.userInfo().username, path.basename(os.homedir()), os.hostname()];
+    return {
+      version: app.getVersion(),
+      larp: s.larpDir && build ? scrub(`${[build.title, currentMode(s.larpDir)].filter(Boolean).join(', ')}${session ? `, exit ${session.code}` : ''}`, names) : '',
+      system: pc ? scrub([`${pc.osName} ${pc.osVersion} (${pc.osBuild})`, pc.gpu, pc.cpuName, pc.ram].filter(Boolean).join(', '), names) : `Windows ${os.release()}`,
+      log: scrub(readTail(60), names),
+    };
+  };
+  handle('report:get', () => report());
+  handle('report:open', async (_e, what: unknown, withLog: unknown) => {
+    const text = typeof what === 'string' ? what.slice(0, 3000) : '';
+    const info = await report();
+    await shell.openExternal(reportUrl(withLog === true ? info : { ...info, log: '' }, text.trim().split(/\n|(?<=[.!?])\s/)[0].slice(0, 90), text));
+  });
   handle('logs:tail', (_e, lines: number) => readTail(Number(lines) || 200));
   handle('logs:open-folder', async () => {
     await shell.openPath(path.dirname(getLogFile()));
@@ -1360,8 +1876,8 @@ function windowOptions(): BrowserWindowConstructorOptions {
   };
 }
 
-/** Carrega o app numa janela (hash = tela, ex.: "map") e trava a navegação para fora dele. */
-function loadApp(win: BrowserWindow, hash: string): void {
+/** Carrega o app na janela e trava a navegação para fora dele. */
+function loadApp(win: BrowserWindow): void {
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
@@ -1374,13 +1890,17 @@ function loadApp(win: BrowserWindow, hash: string): void {
       log('warn', 'Navegação bloqueada:', url);
     }
   });
+  // O quadro do VIce Codex não sai da origem dele.
+  win.webContents.on('will-frame-navigate', details => {
+    if (!details.isMainFrame && !details.url.startsWith(`${CODEX_ORIGIN}/`)) details.preventDefault();
+  });
   win.webContents.on('render-process-gone', (_e, details) => log('error', 'Renderer encerrado:', details));
   win.webContents.on('preload-error', (_e, p, error) => log('error', 'Erro no preload', p, error));
-  if (isDev) void win.loadURL(hash ? `${DEV_URL}#${hash}` : DEV_URL);
-  else void win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), hash ? { hash } : undefined);
+  if (isDev) void win.loadURL(DEV_URL);
+  else void win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 }
 
-const mapDeps: MapMainDeps = { handle, mainWindow: () => mainWindow, windowOptions, loadApp };
+const codexDeps: CodexDeps = { handle, mainWindow: () => mainWindow };
 
 /** Encerra o processo quando não resta janela principal. */
 function quitWithoutWindow(): void {
@@ -1408,13 +1928,13 @@ function createWindow(): void {
   mainWindow.on('focus', keepFullScreen);
   mainWindow.on('closed', () => {
     mainWindow = null;
-    // O mapa é companheiro do app: fechar o VIceStation fecha a janela do mapa.
-    closeMapWindow();
+    // Fechar o VIceStation fecha também as janelas do Codex.
+    closeCodexWindows();
     // O aviso de conquista fica escondido e reaproveitado: vivo, ele impedia o window-all-closed, e o processo
     // sem janela segurava a trava de instância única (o app não abria de novo).
     if (!ownGameRunning()) quitWithoutWindow();
   });
-  loadApp(mainWindow, '');
+  loadApp(mainWindow);
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -1442,15 +1962,17 @@ if (!app.requestSingleInstanceLock()) {
         const s = loadSettings();
         return chosenVariant(s.systemInfo?.gpuDetails, s.larpBuildVendor);
       },
-      gameRunning: async () => (await getStatus()).running,
-      onInstalled: larpDir => {
-        const s = updateSettings({ larpDir });
+      cardVendor: () => mainGpu().vendor,
+      gameRunning: async () => isPreparing() || (await getStatus()).running,
+      beforeInstall: (larpDir, version) => markSavesVersion(larpDir, savesVersion(larpDir, version, loadSettings().backupDir ?? path.join(app.getPath('userData'), 'backups'))),
+      onInstalled: (larpDir, updatedTo) => {
+        const s = updateSettings({ larpDir, ...(updatedTo ? { portNews: { port: larpPaths(larpDir).port, version: updatedTo } } : {}) });
         if (larpPaths(larpDir).port === 'bogdy') finishBogdyInstall(larpDir, s.gameExePath, bogdyHost());
-        if (larpPaths(larpDir).port === 'lmb') finishLmbInstall(larpDir, s.gameExePath, mainGpu());
+        finishPortInstall(larpDir, s.gameExePath);
       },
       onState: s => {
         mainWindow?.webContents.send('larp:auto-update', s);
-        if (s.status === 'available' && s.version) notifyUpdate(`larp:${s.version}`, T('Nova atualização do {port} encontrada'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: s.version }));
+        if (s.status === 'available' && s.version && !loadSettings().hideUpdateNotices) notifyUpdate(`larp:${s.version}`, T('Nova atualização do {port} encontrada'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: s.version }));
       },
       onProgress: p => mainWindow?.webContents.send('larp:install-progress', p),
     };
@@ -1467,6 +1989,8 @@ if (!app.requestSingleInstanceLock()) {
     initLogger();
     // Necessário para os avisos do Windows saírem com o nome e o ícone do VIceStation (mesmo appId do instalador).
     if (process.platform === 'win32') app.setAppUserModelId('com.vicestation.desktop');
+    if (app.isPackaged && process.platform === 'win32') refreshShortcutIcons(app.getPath('appData'), process.execPath, path.join(process.resourcesPath, APP_ICON));
+    noteVersion();
     log('info', `VIceStation ${APP_VERSION} iniciado · Electron ${process.versions.electron} · ${os.release()} · ${isDev ? 'dev' : 'produção'}`);
     applyThemeMode(loadSettings().themeMode);
     {
@@ -1475,6 +1999,25 @@ if (!app.requestSingleInstanceLock()) {
       setMainLocale(s.languageChosen ? s.language : matchLocale(app.getLocale()));
     }
     nativeTheme.on('updated', () => mainWindow?.webContents.send('theme:changed', effectiveTheme()));
+    // O preparo: o PC não dorme no meio e, se o próprio motor prepara ao abrir, o VIceStation volta à vista até o jogo aparecer.
+    let awake: number | null = null;
+    let shownForPrep = false;
+    onPreparing(status => {
+      mainWindow?.webContents.send('game:status', status);
+      if (status.preparing && awake === null) awake = powerSaveBlocker.start('prevent-app-suspension');
+      if (!status.preparing && awake !== null) {
+        powerSaveBlocker.stop(awake);
+        awake = null;
+      }
+      const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+      if (status.preparing && status.running && minimizedForGame && win?.isMinimized()) {
+        win.restore();
+        shownForPrep = true;
+      } else if (!status.preparing && shownForPrep) {
+        shownForPrep = false;
+        if (status.running && minimizedForGame) win?.minimize();
+      }
+    });
     onStatusChange(status => {
       mainWindow?.webContents.send('game:status', status);
       // Guarda a última sessão iniciada pelo VIceStation para o diagnóstico (sobrevive a reiniciar o app).
@@ -1496,7 +2039,7 @@ if (!app.requestSingleInstanceLock()) {
           log('warn', 'Não foi possível guardar a última sessão:', error);
         }
       }
-      if (!status.running && status.lastExit) {
+      if (!status.running && status.lastExit && !status.lastExit.prepOnly) {
         try {
           recordSession(app.getPath('userData'), status.lastExit.at, status.lastExit.durationSec);
         } catch (error) {
@@ -1510,7 +2053,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     onUpdateState(state => {
       mainWindow?.webContents.send('app-update:state', state);
-      if (state.status === 'available' && state.version) notifyUpdate(`app:${state.version}`, T('Nova atualização do VIceStation encontrada'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: state.version }));
+      if (state.status === 'available' && state.version && !loadSettings().hideUpdateNotices) notifyUpdate(`app:${state.version}`, T('Nova atualização do VIceStation encontrada'), T('A versão {v0} está disponível. Abra o VIceStation para atualizar.', { v0: state.version }));
     });
     // Conquistas automáticas: lê o play.log enquanto o jogo roda, ao fechar e ao abrir o app.
     // A leitura ao abrir e ao jogar de novo recupera o que passou batido (save com o app fechado).
@@ -1522,21 +2065,25 @@ if (!app.requestSingleInstanceLock()) {
       emit: r => {
         mainWindow?.webContents.send('achievements:detected', r);
         void refreshDiscord();
-        // Sobre o jogo: só quando o toast interno não está à vista (jogando ou minimizado).
-        if (loadSettings().achievementOverlay && (gameIsRunning || mainWindow?.isMinimized())) {
+        // Sobre o jogo: sempre que o aviso interno pode não estar à vista. A janela sem foco conta: nos motores nativos o
+        // programa que abre o jogo termina antes dele, e aí só o som chegava.
+        if (loadSettings().achievementOverlay && (gameIsRunning || !mainWindow || mainWindow.isMinimized() || !mainWindow.isFocused())) {
           achievementOverlay.show(overlayPayloads({ newly: r.newly.slice(-3) }));
         }
       },
       intervalMs: Number(process.env.VICE_STATION_ACH_SCAN_MS) || 4000,
     });
     discord = startDiscordPresence();
+    app.on('before-quit', stopHost);
     app.on('before-quit', () => discord?.stop());
     app.on('before-quit', () => achievementOverlay.destroy());
-    app.on('before-quit', () => void stopMap());
+    app.on('before-quit', () => void stopCodex());
     onStatusChange(status => {
       gameIsRunning = status.running;
       void refreshDiscord();
       if (!status.running) stopWindowPlacement();
+      const playedDir = loadSettings().larpDir;
+      if (!status.running && status.lastExit && playedDir) recordFps(app.getPath('userData'), playedDir, currentMode(playedDir));
       // O atalho trocado dentro do jogo passa a valer em todos os ports.
       if (!status.running) setTimeout(adoptViceMenuPad, 1500);
       void broadcastViceMenu();
@@ -1545,8 +2092,13 @@ if (!app.requestSingleInstanceLock()) {
       if (!status.running) setTimeout(() => achievementWatch?.scanNow(), 1500);
     });
     registerIpc();
+    // A sessão jogada antes desta abertura (ou por fora do VIceStation) também conta.
+    const lastDir = loadSettings().larpDir;
+    if (lastDir && fs.existsSync(lastDir)) recordFps(app.getPath('userData'), lastDir, currentMode(lastDir));
     removeOldModMenu();
-    initMap(mapDeps);
+    void sweepInstallLeftovers();
+    setTimeout(() => void fetchAchievementImages(), 8000);
+    initCodex(codexDeps);
     createWindow();
     // Procura atualização do VIceStation alguns segundos depois de abrir (só no app instalado e se permitido).
     if (loadSettings().autoCheckAppUpdates) setTimeout(() => void checkForUpdate(), 6000);

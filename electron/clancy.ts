@@ -46,8 +46,8 @@ const AGILITY_KNOWN: Record<string, { pkg: string; files: Record<string, string>
     },
   },
 };
-const FSR_BASE = 'https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/';
-const FSR_FILES: Record<string, string> = {
+export const FSR_BASE = 'https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/';
+export const FSR_FILES: Record<string, string> = {
   'amd_fidelityfx_loader_dx12.dll': 'E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB',
   'amd_fidelityfx_upscaler_dx12.dll': 'AAD4FCCCCB29084A655F9A4F9F613BD22C8C03FB4A0F8840148CC6543B4CCACE',
   'amd_fidelityfx_framegeneration_dx12.dll': 'E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6',
@@ -216,6 +216,7 @@ export async function installClancyRuntimes(dir: string, nvidia: boolean, signal
 /** Padrões do Clancy Launcher 1.9.0 (settings.rs › DEFAULTS) para as chaves que o VIceStation usa. */
 export const CLANCY_DEFAULTS: Record<string, string> = {
   game_dir: '',
+  engine: '',
   console: 'series-x',
   skip_intro: 'off',
   window_mode: 'borderless',

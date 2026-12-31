@@ -5,3 +5,7 @@
 *.asi binary
 *.dll binary
 assets/vicemenu/** -text
+assets/codex/app/** -text
+*.exe binary
+*.jpg binary
+*.webp binary

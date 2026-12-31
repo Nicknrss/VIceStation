@@ -14,7 +14,7 @@ import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { _electron as electron } from 'playwright-core';
-import { autoConfirm } from './_helpers.mjs';
+import { autoConfirm, navigate } from './_helpers.mjs';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
@@ -58,7 +58,7 @@ async function launch(userData, extraEnv = {}) {
   const app = await electron.launch({
     executablePath: ELECTRON,
     args: [ROOT, '--lang=pt-BR'],
-    env: { ...process.env, VICE_STATION_LARP_API: 'http://127.0.0.1:9', VICE_STATION_USER_DATA: userData, ...extraEnv },
+    env: { ...process.env, VICE_STATION_TEST_QUIET_NEWS: '1', VICE_STATION_LARP_API: 'http://127.0.0.1:9', VICE_STATION_USER_DATA: userData, ...extraEnv },
     timeout: 30000,
   });
   running.add(app);
@@ -74,11 +74,6 @@ async function launch(userData, extraEnv = {}) {
 
 const readSettings = dir => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
 const title = page => page.locator('[data-testid="page-title"]').innerText();
-
-async function navigate(page, id, expected) {
-  await page.click(`.nav-item[data-page="${id}"]`);
-  await page.waitForFunction(t => document.querySelector('[data-testid="page-title"]')?.textContent === t, expected, { timeout: 5000 });
-}
 
 /**
  * Pasta LARP falsa com a mesma estrutura de uma build FULL real. Os scripts imitam os oficiais:
@@ -127,8 +122,8 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
 
       // Etapa de compatibilidade: a pasta-mãe é aceita e a build dentro dela é encontrada e validada.
       await page.waitForSelector('[data-testid="step-compat"]');
-      // Antes de selecionar ou baixar, a pergunta "Você já tem o LARP City?", sem resposta escolhida.
-      await page.waitForSelector('[data-testid="larp-question"]:has-text("Você já tem o LARP City neste PC?")');
+      // Antes de selecionar ou baixar, a pergunta "Você já tem um port?", sem resposta escolhida.
+      await page.waitForSelector('[data-testid="larp-question"]:has-text("Você já tem um port do GTA 6 neste PC?")');
       assert.equal(await page.locator('[data-testid="mode-existing"]').getAttribute('aria-checked'), 'false');
       assert.equal(await page.locator('[data-testid="mode-download"]').getAttribute('aria-checked'), 'false');
       assert.equal(await page.locator('[data-testid="choose-larp"], [data-testid="install-flow"]').count(), 0);
@@ -137,7 +132,7 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
       await page.waitForSelector('[data-testid="install-flow"], .inline-result.error');
       await page.click('[data-testid="mode-existing"]');
       assert.equal(await page.locator('[data-testid="mode-existing"]').getAttribute('aria-checked'), 'true');
-      await page.waitForSelector('text=Selecione a pasta do LARP City');
+      await page.waitForSelector('text=Selecione a pasta do port');
       assert.equal(await page.locator('[data-testid="install-flow"]').count(), 0);
       await page.click('[data-testid="choose-larp"]');
       await page.waitForSelector('[data-testid="larp-checks"] li.ok', { timeout: 10000 });
@@ -152,7 +147,7 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
       assert.equal(await title(page), 'Visão geral');
       await page.waitForSelector('[data-testid="overview"]');
 
-      for (const [id, expected] of [['game', 'Meu jogo'], ['updates', 'Atualizações'], ['achievements', 'Conquistas'], ['backups', 'Backups'], ['saves', 'Saves'], ['settings', 'Configurações'], ['overview', 'Visão geral']]) {
+      for (const [id, expected] of [['game', 'Meu jogo'], ['updates', 'Atualizações'], ['codex', 'VIce Codex'], ['backups', 'Backups'], ['saves', 'Saves'], ['settings', 'Configurações'], ['overview', 'Visão geral']]) {
         await navigate(page, id, expected);
       }
 
@@ -220,6 +215,7 @@ describe(`VIceStation ${VERSION}`, { timeout: 240000 }, () => {
       // Saída limpa (código 0) agora é "Fechado pelo usuário", sem texto de erro.
       await page.waitForSelector('text=/Fechado pelo usuário/');
       await navigate(page, 'game', 'Meu jogo');
+      await page.click('.play-log summary');
       await page.waitForSelector('.log-view:has-text("fake run")');
       assert.deepEqual(errors, [], `erros no console: ${errors.join('\n')}`);
     } finally {

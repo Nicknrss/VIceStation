@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AppUpdateState, InstallDirChoice, InstallProgress, LarpAutoUpdateState, LarpBackup, LarpPort, LarpRelease } from '../../../shared/types';
-import { compareVersions, coreVersion, isDeluxe, pickFull } from '../../../shared/versions';
+import { compareVersions, coreVersion, pickFull, releaseMode } from '../../../shared/versions';
 import { PORT_NAMES, PORT_RELEASES } from '../../../shared/types';
+import { CodexUpdateButton, useCodexInfo } from '../../codex/CodexFrame';
+import { InstalledPorts } from '../../components/InstalledPorts';
 import { PortChoice } from '../../components/PortChoice';
 import { AppUpdateCard, useAppUpdate } from '../../components/AppUpdateCard';
 import { api } from '../../api';
@@ -9,16 +11,21 @@ import { InstallLarp, variantLabel } from '../../components/InstallLarp';
 import { buildChoices } from '../../../shared/gpu';
 import { ReleaseNotes } from '../../components/ReleaseNotes';
 import { useApp } from '../../state/AppContext';
-import { useLarpAutoUpdate, useLarpInfo } from '../../state/useGame';
+import { useGameStatus, useLarpAutoUpdate, useLarpInfo, useRenderMode } from '../../state/useGame';
 import { formatBytes, useReleases } from '../../state/useReleases';
+import { usePerformance } from '../../state/usePerformance';
+import { ModeChoice } from '../../components/ModeChoice';
+import type { RenderMode } from '../../../shared/render-mode';
 import { askConfirm } from '../../components/ConfirmDialog';
 
-export function UpdatesPage() {
+export function UpdatesPage({ onNews, onMods, modUpdates, menuUpdate, onMenu }: { onNews(): void; onMods(): void; modUpdates: number; menuUpdate: string | null; onMenu(): void }) {
   const { t, settings, setSettings, update, locale } = useApp();
   const larp = useLarpInfo();
+  const gameRunning = !!useGameStatus()?.running;
   const installedPort = larp.info?.build?.port ?? null;
-  const { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, multi, newest, offered, deluxe, deluxeCard } = useReleases(installedPort, larp.info?.build?.version);
-  const [showDeluxe, setShowDeluxe] = useState(false);
+  const { data, loading, refresh, vendor, recommended, port, picks, rtx, rdna, multi, newest, offered, mode, engine, modeVersions } = useReleases(installedPort, larp.info?.build?.mode);
+  const [modeState, refreshMode] = useRenderMode(larp.info);
+  const perf = usePerformance(loading);
   const [showInstall, setShowInstall] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
@@ -29,6 +36,7 @@ export function UpdatesPage() {
   const autoRunning = auto?.status === 'installing';
   const [appState, setAppState] = useAppUpdate();
   const [checkingAll, setCheckingAll] = useState(false);
+  const [modsChecked, setModsChecked] = useState(false);
   const [allHistory, setAllHistory] = useState(false);
 
   async function checkNow() {
@@ -36,27 +44,46 @@ export function UpdatesPage() {
     await refresh(true);
     setChecked(true);
   }
-  /** "Procurar atualizações" do topo: o jogo e o VIceStation de uma vez. */
+  /** Os mods instalados; o ponto na aba Mods acompanha. */
+  async function checkMods() {
+    void api.checkViceMenu(true).then(r => r.data && window.dispatchEvent(new CustomEvent('vs-menu-update', { detail: r.data.update })), () => undefined);
+    try {
+      const r = await api.getMods(true);
+      if (!r.ok || !r.data) return;
+      window.dispatchEvent(new CustomEvent('vs-mod-updates', { detail: r.data.installed.filter(m => m.update).length + (r.data.vise?.update ? 1 : 0) }));
+      setModsChecked(r.data.installed.length > 0 && !r.data.offline);
+    } catch {
+      /* sem a lista de mods, o jogo e o VIceStation seguem */
+    }
+  }
+  /** "Procurar atualizações" do topo: o jogo, o VIceStation, o VIce Codex e os mods de uma vez. */
   async function checkAll() {
     setCheckingAll(true);
     setChecked(false);
     const appCanCheck = !appState || appState.status === 'not-available' || appState.status === 'available' || appState.status === 'error';
-    await Promise.all([refresh(true), appCanCheck ? api.checkAppUpdate().then(setAppState) : null]);
+    await Promise.all([refresh(true), appCanCheck ? api.checkAppUpdate().then(setAppState) : null, checkMods(), api.checkCodex(true).catch(() => undefined)]);
     setChecked(true);
     setCheckingAll(false);
   }
 
+  const codex = useCodexInfo();
   const installed = larp.info?.build?.version ?? null;
   const latest = recommended?.release.tag ?? null;
   // Placa RTX com o outro port escolhido (LARP City ⇄ VODKA): instala ao lado, levando os saves.
   const portSwitch = !!installed && !!installedPort && installedPort !== port;
-  const newer = installed && latest && !portSwitch ? compareVersions(latest, installed) > 0 : false;
+  // Mesmo port, outro motor, num pacote próprio (Suspect, LARP More Better).
+  const installedMode = larp.info?.build?.mode ?? null;
+  const modeSwitch = !!installed && !portSwitch && !!mode && !!installedMode && installedMode !== mode;
+  // O motor da instalação atual: a escolha vale na hora. Sem ela (port novo ou outro motor), diz o que baixar.
+  const liveMode = !!installed && !portSwitch && !modeSwitch && modeState?.port === port ? modeState : null;
+  const newer = installed && latest && !portSwitch && !modeSwitch ? compareVersions(latest, installed) > 0 : false;
   // PC com vídeo integrado e dedicada: a build escolhida pode ser de outro fabricante que a instalada.
   const installedVendor = larp.info?.build?.vendor ?? null;
-  const switchBuild = portSwitch || (!!installed && !!installedVendor && !!vendor && installedVendor !== vendor);
+  const switchBuild = portSwitch || modeSwitch || (!!installed && !!installedVendor && !!vendor && installedVendor !== vendor);
   const flowVisible = !autoRunning && (!installed || newer || showInstall || switchBuild);
+  const newPortError = port === 'suspect' ? data?.suspectError : port === 'tequila' ? data?.tequilaError : port === 'mandy' ? data?.mandyError : port === 'darner' ? data?.darnerError : undefined;
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale) : '?');
-  const history = (data?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port && (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.universal || a.variant === vendor)) && (!isDeluxe(r.tag) || !!deluxeCard));
+  const history = (data?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port && (!mode || !releaseMode(r) || releaseMode(r) === mode) && (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.universal || a.variant === vendor)));
 
   // Resumo do topo: um cartão para o jogo e outro para o VIceStation, cada um com o estado e o próximo passo.
   const gamePill: Pill = autoRunning
@@ -92,7 +119,7 @@ export function UpdatesPage() {
           <UpdateTile
             testid="update-tile-game"
             eyebrow={t('tileGame')}
-            title={PORT_NAMES[installedPort ?? port]}
+            title={`${PORT_NAMES[installedPort ?? port]}${modeState && modeState.port === installedPort ? ` · ${t(modeState.current === 'native' ? 'modeNative' : 'modeLegacy')}` : ''}`}
             pill={gamePill}
             version={<span data-testid="installed-version">{installed ? `v${installed}` : t('notInstalled')}</span>}
             sub={
@@ -105,6 +132,7 @@ export function UpdatesPage() {
                     {recommended.release.prerelease ? ` · ${t('testBuild')}` : ''}
                   </span>
                 )}
+                {recommended && newer && <span data-testid="update-tile-disk">{t('diskUpdate', { need: formatBytes(recommended.asset.size * 4 + 512 * 1024 ** 2) })}</span>}
               </>
             }
             action={
@@ -132,8 +160,35 @@ export function UpdatesPage() {
               )
             }
           />
+          <UpdateTile
+            testid="update-tile-codex"
+            eyebrow={t('codexGuide')}
+            title="VIce Codex"
+            pill={codex?.update ? ['accent', t('pillAvailable')] : ['ok', t('pillUpToDate')]}
+            version={<span>{codex ? `v${codex.version}` : '—'}</span>}
+            sub={codex?.update ? <span>{t('tileLatest', { version: `v${codex.update}` })}</span> : null}
+            action={<CodexUpdateButton />}
+          />
         </div>
+        {menuUpdate && (
+          <div className="mods-updates" data-testid="update-menu">
+            <strong>{t('vmNew', { version: menuUpdate })}</strong>
+            <button className="button primary small" onClick={onMenu} data-testid="update-menu-go">
+              {t('newsGo', { page: 'VIceMenu' })}
+            </button>
+          </div>
+        )}
+        {(modUpdates > 0 || modsChecked) && (
+          <div className="mods-updates" data-testid="update-mods" data-n={modUpdates}>
+            <strong>{modUpdates ? t('modsUpdatesFound', { n: modUpdates }) : t('modsUpToDate')}</strong>
+            <button className={`button ${modUpdates ? 'primary' : 'secondary'} small`} onClick={onMods} data-testid="update-mods-go">
+              {t('newsGo', { page: t('mods') })}
+            </button>
+          </div>
+        )}
       </section>
+
+      <InstalledPorts running={gameRunning} onSwitched={() => { void larp.refresh(); refreshMode(); }} onOpenUpdates={() => goTo('updates-game', '[data-testid="start-install"]')} />
 
       <article className="settings-card" id="updates-game" data-testid="updates-game">
         <div className="eyebrow" data-testid="port-eyebrow">
@@ -150,9 +205,10 @@ export function UpdatesPage() {
         {port === 'clancy' && data?.clancyError && <div className="inline-result error">{t('clancyReleasesError', { error: data.clancyError })}</div>}
         {port === 'bogdy' && data?.bogdyError && <div className="inline-result error">{t('bogdyReleasesError', { error: data.bogdyError })}</div>}
         {port === 'lmb' && data?.lmbError && <div className="inline-result error">{t('lmbReleasesError', { error: data.lmbError })}</div>}
+        {newPortError && <div className="inline-result error">{t('portReleasesError', { port: PORT_NAMES[port], error: newPortError })}</div>}
         {!vendor && <div className="inline-result error">{t('vendorNoGpu')}</div>}
-        {vendor && data && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && !(port === 'vodka-rdna' && data.vodkaRdnaError) && !(port === 'clancy' && data.clancyError) && !(port === 'bogdy' && data.bogdyError) && !(port === 'lmb' && data.lmbError) && (
-          <div className="inline-result error">{port === 'clancy' ? t('noClancyRelease') : port === 'bogdy' ? t('noBogdyRelease') : port === 'lmb' ? t('noLmbRelease') : port !== 'larpcity' ? t('noVodkaRelease') : t('noBuildForGpu', { vendor })}</div>
+        {vendor && data && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && !(port === 'vodka-rdna' && data.vodkaRdnaError) && !(port === 'clancy' && data.clancyError) && !(port === 'bogdy' && data.bogdyError) && !(port === 'lmb' && data.lmbError) && !newPortError && (
+          <div className="inline-result error">{port === 'clancy' ? t('noClancyRelease') : port === 'bogdy' ? t('noBogdyRelease') : port === 'lmb' ? t('noLmbRelease') : ['suspect', 'tequila', 'mandy', 'darner'].includes(port) ? t('noPortRelease', { port: PORT_NAMES[port] }) : port !== 'larpcity' ? t('noVodkaRelease') : t('noBuildForGpu', { vendor })}</div>
         )}
         {multi && (
           <PortChoice
@@ -165,7 +221,22 @@ export function UpdatesPage() {
             onChange={p => void update({ larpPort: p })}
           />
         )}
-        <ReleaseChannel releases={data?.releases ?? []} vendor={vendor} port={port} />
+        {engine && (
+          <ModeChoice
+            port={port}
+            current={liveMode?.current ?? engine}
+            state={liveMode}
+            perf={perf}
+            versions={modeVersions ?? undefined}
+            disabled={autoRunning}
+            note={!multi}
+            onChanged={() => {
+              void larp.refresh();
+              refreshMode();
+            }}
+          />
+        )}
+        <ReleaseChannel releases={data?.releases ?? []} vendor={vendor} port={port} mode={mode} />
         {settings.larpHoldVersion && installed && coreVersion(settings.larpHoldVersion) === coreVersion(installed) && (
           <div className="inline-result ok" data-testid="larp-hold">
             {t('larpHoldNote', { version: settings.larpHoldVersion })}{' '}
@@ -179,31 +250,6 @@ export function UpdatesPage() {
           </div>
         )}
         <BuildChoice />
-        {deluxe && deluxeCard && !autoRunning && !(installedPort === 'bogdy' && isDeluxe(installed)) && (
-          <div className="inline-result ok" data-testid="deluxe-offer">
-            <strong>{t('deluxeTitle', { gpu: deluxeCard.name })}</strong>
-            <p>{t('deluxeText')}</p>
-            {showDeluxe ? (
-              <InstallLarp
-                key={deluxe.release.tag}
-                release={deluxe.release}
-                asset={deluxe.asset}
-                switching={!!installed && installedPort !== 'bogdy'}
-                installedPort={installedPort}
-                onInstalled={(_dir, message) => {
-                  setDone(message);
-                  setShowDeluxe(false);
-                  void larp.refresh();
-                }}
-              />
-            ) : (
-              <button className="button primary" onClick={() => setShowDeluxe(true)} data-testid="deluxe-install">
-                {t('deluxeInstall', { version: deluxe.release.tag })}
-              </button>
-            )}
-          </div>
-        )}
-
         {recommended && (
           <>
             <h2 data-testid="update-status">
@@ -211,6 +257,8 @@ export function UpdatesPage() {
                 ? t('notInstalled')
                 : portSwitch
                   ? t('portSwitchStatus', { installed: PORT_NAMES[installedPort!], chosen: PORT_NAMES[port] })
+                  : modeSwitch
+                    ? t('modeSwitchStatus', { installed: t(installedMode === 'native' ? 'modeNative' : 'modeLegacy'), chosen: t(mode === 'native' ? 'modeNative' : 'modeLegacy') })
                   : switchBuild
                     ? t('buildSwitchStatus', { installed: variantLabel(installedVendor!), chosen: variantLabel(vendor!) })
                     : newer
@@ -225,7 +273,8 @@ export function UpdatesPage() {
             )}
             {flowVisible && (
               <InstallLarp
-                key={`${port}:${moveTo?.dir ?? 'current'}`}
+                key={`${port}:${mode ?? ''}:${moveTo?.dir ?? 'current'}`}
+                modeSwitch={modeSwitch}
                 release={recommended.release}
                 asset={recommended.asset}
                 moveTo={moveTo}
@@ -295,7 +344,7 @@ export function UpdatesPage() {
         )}
       </article>
 
-      <AppUpdateCard state={appState} setState={setAppState} />
+      <AppUpdateCard state={appState} setState={setAppState} onNews={onNews} />
 
       {installed && <LarpBackupsCard version={installed} onRestored={() => void larp.refresh()} />}
 
@@ -308,12 +357,12 @@ export function UpdatesPage() {
         </article>
       )}
 
-      <article className="settings-card">
+      <article className="settings-card" data-testid="release-history">
         <h2>{t('releaseHistory')}</h2>
         <ul className="release-list">
           {(allHistory ? history : history.filter((r, i) => i < HISTORY_SHORT || r.tag === picked)).map(r => {
             const asset = r.assets.find(a => a.kind === 'FULL' && (!vendor || a.universal || a.variant === vendor));
-            const isInstalled = !portSwitch && !!installed && coreVersion(r.tag) === coreVersion(installed) && (!installedVendor || asset?.variant === installedVendor);
+            const isInstalled = !portSwitch && !modeSwitch && !!installed && coreVersion(r.tag) === coreVersion(installed) && (!installedVendor || asset?.variant === installedVendor);
             const older = !!latest && compareVersions(latest, r.tag) > 0;
             return (
               <li key={r.tag} data-testid="release-item" data-tag={r.tag}>
@@ -376,10 +425,10 @@ export function UpdatesPage() {
  * Canal de versões, bem à vista no cartão do jogo: Estável (padrão) ou Builds de teste, cada um com a versão
  * mais recente que ele traria para esta placa. Trocar só muda o que é oferecido; nada é instalado sozinho.
  */
-function ReleaseChannel({ releases, vendor, port }: { releases: LarpRelease[]; vendor: ReturnType<typeof useReleases>['vendor']; port: LarpPort }) {
+function ReleaseChannel({ releases, vendor, port, mode }: { releases: LarpRelease[]; vendor: ReturnType<typeof useReleases>['vendor']; port: LarpPort; mode: RenderMode | null }) {
   const { t, settings, update } = useApp();
-  const stable = vendor ? pickFull(releases, vendor, false, port) : null;
-  const test = vendor ? pickFull(releases, vendor, true, port) : null;
+  const stable = vendor ? pickFull(releases, vendor, false, port, mode) : null;
+  const test = vendor ? pickFull(releases, vendor, true, port, mode) : null;
   const hasTest = !!test?.release.prerelease;
   const options = [
     { id: 'stable', on: !settings.includePrereleases, title: t('channelStable'), text: t('channelStableText'), pick: stable, testid: 'channel-stable' },

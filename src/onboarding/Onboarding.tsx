@@ -10,7 +10,9 @@ import { HardwareGrid } from '../components/HardwareGrid';
 import { LarpPicker, ProfilePicker } from '../components/LarpPicker';
 import { InstallLarp } from '../components/InstallLarp';
 import { PortChoice } from '../components/PortChoice';
-import { PORT_NAMES } from '../../shared/types';
+import { isUniversalPort, PORT_NAMES } from '../../shared/types';
+import { ModeChoice } from '../components/ModeChoice';
+import { usePerformance } from '../state/usePerformance';
 import { LogoMark } from '../components/Logo';
 import { useReleases } from '../state/useReleases';
 import { gpuVendor, recommendedProfile, useLarpInfo } from '../state/useGame';
@@ -37,7 +39,8 @@ export function Onboarding() {
   const detectStarted = useRef(false);
   const larp = useLarpInfo();
   const larpInstalledPort = larp.info?.build?.port ?? null;
-  const releases = useReleases(larpInstalledPort);
+  const releases = useReleases(larpInstalledPort, larp.info?.build?.mode);
+  const perf = usePerformance(releases.loading);
   // Antes de baixar ou selecionar, a pergunta: o usuário já tem o LARP? (null = ainda não respondeu)
   const [larpMode, setLarpMode] = useState<'download' | 'existing' | null>(settings.larpDir ? 'existing' : null);
 
@@ -278,7 +281,7 @@ export function Onboarding() {
                   <strong>
                     {vendor
                       ? releases.port !== 'larpcity'
-                        ? `${PORT_NAMES[releases.port]} · ${releases.port === 'vodka' ? 'NVIDIA RTX' : releases.port === 'clancy' || releases.port === 'bogdy' || releases.port === 'lmb' ? t('universalBuild') : 'AMD Radeon'}`
+                        ? `${PORT_NAMES[releases.port]} · ${releases.port === 'vodka' ? 'NVIDIA RTX' : isUniversalPort(releases.port) ? t('universalBuild') : 'AMD Radeon'}`
                         : t('buildForVendor', { vendor })
                       : t('vendorUnknown')}
                     {releases.recommended ? ` · ${releases.recommended.release.tag}` : ''}
@@ -324,8 +327,9 @@ export function Onboarding() {
                   onChange={p => void update({ larpPort: p })}
                 />
               )}
+              {larpMode === 'download' && releases.engine && <ModeChoice note={!releases.multi} port={releases.port} current={releases.engine} state={null} perf={perf} versions={releases.modeVersions ?? undefined} />}
               {larpMode !== 'download' ? null : releases.recommended ? (
-                <InstallLarp key={releases.port} release={releases.recommended.release} asset={releases.recommended.asset} onInstalled={() => void larp.refresh()} />
+                <InstallLarp key={`${releases.port}:${releases.mode ?? ''}`} release={releases.recommended.release} asset={releases.recommended.asset} onInstalled={() => void larp.refresh()} />
               ) : (
                 <div className="inline-result error">
                   {releases.loading || !releases.data
@@ -342,6 +346,14 @@ export function Onboarding() {
                             ? t('bogdyReleasesError', { error: releases.data.bogdyError })
                           : releases.port === 'lmb' && releases.data.lmbError
                             ? t('lmbReleasesError', { error: releases.data.lmbError })
+                          : releases.port === 'suspect' && releases.data.suspectError
+                            ? t('portReleasesError', { port: PORT_NAMES.suspect, error: releases.data.suspectError })
+                          : releases.port === 'tequila' && releases.data.tequilaError
+                            ? t('portReleasesError', { port: PORT_NAMES.tequila, error: releases.data.tequilaError })
+                          : releases.port === 'mandy' && releases.data.mandyError
+                            ? t('portReleasesError', { port: PORT_NAMES.mandy, error: releases.data.mandyError })
+                          : releases.port === 'darner' && releases.data.darnerError
+                            ? t('portReleasesError', { port: PORT_NAMES.darner, error: releases.data.darnerError })
                           : releases.data.error
                             ? t('releasesError', { error: releases.data.error })
                             : releases.port === 'clancy'
@@ -350,6 +362,8 @@ export function Onboarding() {
                               ? t('noBogdyRelease')
                             : releases.port === 'lmb'
                               ? t('noLmbRelease')
+                            : ['suspect', 'tequila', 'mandy', 'darner'].includes(releases.port)
+                              ? t('noPortRelease', { port: PORT_NAMES[releases.port] })
                             : releases.port !== 'larpcity'
                               ? t('noVodkaRelease')
                               : t('noBuildForGpu', { vendor })}

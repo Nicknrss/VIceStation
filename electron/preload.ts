@@ -4,7 +4,7 @@
  * O preload roda em sandbox: só pode usar o módulo 'electron'. Por isso os nomes dos canais ficam
  * aqui e os tipos de shared/ são importados apenas como tipo (apagados na compilação).
  */
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 import type { AppUpdateState, EffectiveTheme, GameStatus, InstallProgress, LarpAutoUpdateState, ViceStationApi } from '../shared/types';
 
 const api: ViceStationApi = {
@@ -30,6 +30,10 @@ const api: ViceStationApi = {
   launchGame: opts => ipcRenderer.invoke('game:launch', opts),
   stopGame: () => ipcRenderer.invoke('game:stop'),
   getGameStatus: () => ipcRenderer.invoke('game:status'),
+  stopPreparing: how => ipcRenderer.invoke('game:stop-preparing', how),
+  prepareNow: () => ipcRenderer.invoke('game:prepare'),
+  getShaderStatus: () => ipcRenderer.invoke('game:shader-status'),
+  testOverlay: () => ipcRenderer.invoke('overlay:test'),
   onGameStatus: cb => {
     const listener = (_e: IpcRendererEvent, s: GameStatus) => cb(s);
     ipcRenderer.on('game:status', listener);
@@ -67,6 +71,7 @@ const api: ViceStationApi = {
   openBackupDir: () => ipcRenderer.invoke('backups:open-dir'),
   openSavesDir: () => ipcRenderer.invoke('saves:open-dir'),
   getControls: () => ipcRenderer.invoke('controls:get'),
+  getInstallTarget: request => ipcRenderer.invoke('larp:install-target', request),
   getInstallDir: () => ipcRenderer.invoke('larp:install-dir'),
   getLarpAutoUpdate: () => ipcRenderer.invoke('larp:auto-update-state'),
   onLarpAutoUpdate: cb => {
@@ -86,6 +91,7 @@ const api: ViceStationApi = {
   createSavesFolder: () => ipcRenderer.invoke('transfer:create-saves-folder'),
   getRecommendations: () => ipcRenderer.invoke('recommend:get'),
   applyRecommendations: keys => ipcRenderer.invoke('recommend:apply', keys),
+  undoRecommendations: () => ipcRenderer.invoke('recommend:undo'),
   getAutoTune: () => ipcRenderer.invoke('autotune:get'),
   undoAutoTune: () => ipcRenderer.invoke('autotune:undo'),
   onAutoTuneApplied: cb => {
@@ -96,8 +102,6 @@ const api: ViceStationApi = {
   getAchievements: () => ipcRenderer.invoke('achievements:get'),
   getPlayStats: () => ipcRenderer.invoke('stats:get'),
   getGameArt: () => ipcRenderer.invoke('game:art'),
-  unlockAchievement: id => ipcRenderer.invoke('achievements:unlock', id),
-  lockAchievement: id => ipcRenderer.invoke('achievements:lock', id),
   assignAchievement: (xboxId, id) => ipcRenderer.invoke('achievements:assign', xboxId, id),
   dismissAchievement: xboxId => ipcRenderer.invoke('achievements:dismiss', xboxId),
   scanAchievements: () => ipcRenderer.invoke('achievements:scan'),
@@ -106,24 +110,16 @@ const api: ViceStationApi = {
     ipcRenderer.on('achievements:detected', fn);
     return () => ipcRenderer.removeListener('achievements:detected', fn);
   },
-  getMap: () => ipcRenderer.invoke('map:get'),
-  getMapTexts: locale => ipcRenderer.invoke('map:texts', locale),
-  mapAction: action => ipcRenderer.invoke('map:action', action),
-  onMapChanged: cb => {
-    const fn = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
-    ipcRenderer.on('map:changed', fn);
-    return () => ipcRenderer.removeListener('map:changed', fn);
+  getCodex: () => ipcRenderer.invoke('codex:get'),
+  checkCodex: now => ipcRenderer.invoke('codex:check', now === true),
+  installCodex: () => ipcRenderer.invoke('codex:install'),
+  openCodexWindow: (displayId, route) => ipcRenderer.invoke('codex:open-window', displayId, route),
+  onCodexChanged: cb => {
+    const fn = (_e: IpcRendererEvent, info: Parameters<typeof cb>[0]) => cb(info);
+    ipcRenderer.on('codex:changed', fn);
+    return () => ipcRenderer.removeListener('codex:changed', fn);
   },
-  getSecondScreen: () => ipcRenderer.invoke('second-screen:get'),
-  setSecondScreen: enabled => ipcRenderer.invoke('second-screen:set', enabled),
-  onSecondScreen: cb => {
-    const fn = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
-    ipcRenderer.on('second-screen:state', fn);
-    return () => ipcRenderer.removeListener('second-screen:state', fn);
-  },
-  qrSvg: text => ipcRenderer.invoke('qr:svg', text),
   listDisplays: () => ipcRenderer.invoke('displays:list'),
-  openMapWindow: displayId => ipcRenderer.invoke('map:open-window', displayId),
   onDisplaysChanged: cb => {
     const fn = () => cb();
     ipcRenderer.on('displays:changed', fn);
@@ -131,6 +127,8 @@ const api: ViceStationApi = {
   },
   getConsole: profile => ipcRenderer.invoke('console:get', profile),
   getViceMenu: () => ipcRenderer.invoke('vicemenu:get'),
+  checkViceMenu: force => ipcRenderer.invoke('vicemenu:check', force),
+  updateViceMenu: () => ipcRenderer.invoke('vicemenu:update'),
   onViceMenu: cb => {
     const fn = (_e: unknown, s: Parameters<typeof cb>[0]) => cb(s);
     ipcRenderer.on('vicemenu:state', fn);
@@ -153,6 +151,28 @@ const api: ViceStationApi = {
   setClancyLaunch: patch => ipcRenderer.invoke('clancy-launch:set', patch),
   getBogdyLaunch: () => ipcRenderer.invoke('bogdy-launch:get'),
   setBogdyLaunch: patch => ipcRenderer.invoke('bogdy-launch:set', patch),
+  getRenderMode: () => ipcRenderer.invoke('render-mode:get'),
+  listInstalledPorts: () => ipcRenderer.invoke('ports:list'),
+  useInstalledPort: dir => ipcRenderer.invoke('ports:use', dir),
+  removeInstalledPort: dir => ipcRenderer.invoke('ports:remove', dir),
+  getMods: force => ipcRenderer.invoke('mods:list', force),
+  installMod: id => ipcRenderer.invoke('mods:install', id),
+  getServers: () => ipcRenderer.invoke('servers:list'),
+  joinServer: id => ipcRenderer.invoke('servers:join', id),
+  openServerPage: id => ipcRenderer.invoke('servers:page', id),
+  getHost: () => ipcRenderer.invoke('servers:host'),
+  startHost: config => ipcRenderer.invoke('servers:host-start', config),
+  stopHost: () => ipcRenderer.invoke('servers:host-stop'),
+  openHostFolder: () => ipcRenderer.invoke('servers:host-folder'),
+  importMods: (files, replace) => ipcRenderer.invoke('mods:import', files && files.map(f => webUtils.getPathForFile(f)), replace),
+  countModUpdates: () => ipcRenderer.invoke('mods:updates'),
+  openRadio: () => ipcRenderer.invoke('mods:radio'),
+  setVise: on => ipcRenderer.invoke('mods:vise', on),
+  removeMod: id => ipcRenderer.invoke('mods:remove', id),
+  openModPage: id => ipcRenderer.invoke('mods:page', id),
+  setRenderMode: mode => ipcRenderer.invoke('render-mode:set', mode),
+  chooseRenderMode: (port, mode) => ipcRenderer.invoke('render-mode:choose', port, mode),
+  getPerformance: () => ipcRenderer.invoke('performance:get'),
   installPortComponents: () => ipcRenderer.invoke('port:install-components'),
   getEditions: () => ipcRenderer.invoke('editions:get'),
   setEditions: patch => ipcRenderer.invoke('editions:set', patch),
@@ -163,6 +183,8 @@ const api: ViceStationApi = {
   troubleshootChecks: () => ipcRenderer.invoke('diagnosis:checks'),
   scanGameLog: () => ipcRenderer.invoke('diagnosis:log'),
   runDiagnosisAction: id => ipcRenderer.invoke('diagnosis:action', id),
+  getReport: () => ipcRenderer.invoke('report:get'),
+  openReport: (what, withLog) => ipcRenderer.invoke('report:open', what, withLog),
   readLogTail: lines => ipcRenderer.invoke('logs:tail', lines),
   openLogFolder: () => ipcRenderer.invoke('logs:open-folder'),
   showInFolder: file => ipcRenderer.invoke('shell:show-in-folder', file),

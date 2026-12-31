@@ -57,10 +57,14 @@ const CLASSIC = new Map(LARP_CLASSIC_PRESET);
 const KEY_NAMES = new Set(LARP_KEY_NAMES);
 const DEFAULTS = new Map(LARP_CONTROLS.map(c => [c.key, c.default]));
 
-const isLmb = (larpDir: string) => larpPaths(larpDir).port === 'lmb';
+/** Controles dentro do .toml do port: LARP More Better e Suspect Classic. O Suspect Nativo usa o controls.ini. */
+const inToml = (larpDir: string) => {
+  const { port, mode } = larpPaths(larpDir);
+  return port === 'lmb' || (port === 'suspect' && mode !== 'native');
+};
 
 export function controlsFile(larpDir: string): string {
-  if (isLmb(larpDir)) return path.join(larpDir, 'lmb.toml');
+  if (inToml(larpDir)) return path.join(larpDir, larpPaths(larpDir).port === 'suspect' ? 'suspect.toml' : 'lmb.toml');
   return path.join(larpDir, 'controls.ini');
 }
 
@@ -216,10 +220,10 @@ const extendedBindings = (larpDir: string) => {
   return isVodkaPort(p.port) && p.continued;
 };
 
-/** O bindings.ini de cada port: na pasta do jogo (Vodka Continued) ou na do próprio port (VIctory Bogdy). */
+/** O bindings.ini de cada port: na pasta do jogo (Vodka Continued e Tequila) ou na do próprio port (VIctory Bogdy e Darner). */
 function bindingsOf(larpDir: string): string {
-  if (extendedBindings(larpDir)) return continuedBindingFile(larpDir, gameDirOf(larpDir));
-  return vodkaBindingFile(larpDir, larpPaths(larpDir).port === 'bogdy' ? null : gameDirOf(larpDir));
+  if (extendedBindings(larpDir) || larpPaths(larpDir).port === 'tequila') return continuedBindingFile(larpDir, gameDirOf(larpDir));
+  return vodkaBindingFile(larpDir, ['bogdy', 'darner'].includes(larpPaths(larpDir).port) ? null : gameDirOf(larpDir));
 }
 
 /** Controles do Vodka Continued e do VIctory Bogdy: bindings.ini + menu_style.ini, no mesmo modelo da tela. */
@@ -315,7 +319,7 @@ export function readControls(larpDir: string): ControlsInfo {
   const port = larpPaths(larpDir).port;
   if (usesBindingsIni(port)) return readVodkaControls(larpDir, port);
   const text = readText(controlsFile(larpDir));
-  const entries = port === 'lmb' ? lmbEntries(text ?? '') : parseIni(text ?? '');
+  const entries = inToml(larpDir) ? lmbEntries(text ?? '') : parseIni(text ?? '');
   const profile = inferProfile(entries);
   const menu = readMenu(larpDir);
   const menuValues: Record<string, string> = {};
@@ -327,7 +331,7 @@ export function readControls(larpDir: string): ControlsInfo {
   }
   // Clancy: mesmo controls.ini (raiz) e menu_style.ini do LARP City; sem launch.ps1 que anule escolhas.
   return {
-    port: port === 'clancy' || port === 'lmb' ? port : 'larpcity',
+    port,
     controlsFile: controlsFile(larpDir),
     controlsExists: text !== null,
     menuFile: menuFile(larpDir),
@@ -487,7 +491,7 @@ async function writeVodkaControls(larpDir: string, patch: ControlsPatch): Promis
     await writeVodkaBindings(file, next);
   } catch (error) {
     // Pasta do jogo sem permissão de escrita: como o launcher, um arquivo novo vai para a pasta de dados do port.
-    if (!extended || exists) throw error;
+    if (exists || (!extended && larpPaths(larpDir).port !== 'tequila')) throw error;
     log('warn', `bindings.ini não gravado em ${file}; usando a pasta de dados:`, error);
     await writeVodkaBindings(path.join(larpDir, 'data', 'bindings.ini'), next);
   }
@@ -495,10 +499,10 @@ async function writeVodkaControls(larpDir: string, patch: ControlsPatch): Promis
 
 export async function writeControls(larpDir: string, patch: ControlsPatch): Promise<void> {
   if (usesBindingsIni(larpPaths(larpDir).port)) return writeVodkaControls(larpDir, patch);
-  if (isLmb(larpDir)) {
+  if (inToml(larpDir)) {
     const file = controlsFile(larpDir);
     await writeAtomic(file, applyLmbControls(readText(file) ?? '', patch));
-    log('info', 'lmb.toml atualizado: controles.');
+    log('info', `${path.basename(file)} atualizado: controles.`);
     return;
   }
   if (patch.menu && Object.keys(patch.menu).length) {

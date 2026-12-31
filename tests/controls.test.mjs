@@ -148,6 +148,7 @@ describe('páginas Controles e Visão geral', () => {
       await page.waitForSelector('[data-testid="bind-value-sprint"]:has-text("Espaço")');
       await page.click('[data-testid="bind-change-sprint"]');
       await page.waitForSelector('[data-testid="ctl-capturing"]');
+      await page.waitForTimeout(500); // a página começa a ouvir o teclado logo depois de mostrar o aviso
       await page.keyboard.press('KeyK');
       await page.waitForSelector('[data-testid="bind-value-sprint"]:has-text("K")');
       assert.match(fs.readFileSync(path.join(larp, 'controls.ini'), 'utf8'), /^sprint = K$/m);

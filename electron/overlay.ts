@@ -6,6 +6,9 @@
  * atrás de um jogo em tela cheia, e ia sempre para o monitor principal. Agora ela usa o nível 'screen-saver'
  * (o mais alto), é trazida para a frente a cada aviso e vai para o monitor onde o jogo abriu.
  *
+ * Trazer para a frente uma vez só não bastava: um jogo que volta ao topo logo depois cobria o aviso, e só o som chegava.
+ * Enquanto ele está na tela, a janela volta para a frente a cada RAISE_MS.
+ *
  * O jogo em tela cheia "exclusiva" de verdade não deixa nenhuma janela por cima; os ports usam tela cheia sem
  * borda (ou o Windows a trata assim), e é nela que o aviso aparece.
  *
@@ -14,10 +17,12 @@
  * padrão ligado); sem o jogo aberto, o aviso só aparece se a janela do VIceStation estiver minimizada (com
  * ela visível, quem avisa é o toast interno).
  */
+import { execFile } from 'node:child_process';
 import { BrowserWindow, screen, type Display } from 'electron';
 import { ACHIEVEMENTS, type AchievementDef } from '../shared/achievements';
 import { achievementSvg, TIER_COLORS, tierOf } from '../shared/achievement-glyphs';
 import { achievementDescription, achievementName } from '../shared/achievement-texts';
+import { achievementImage } from './achievement-images';
 import { log } from './logger';
 
 import { mainLocale, T } from './i18n';
@@ -32,6 +37,8 @@ export interface OverlayToast {
   subtitle: string;
   gamerscore: number;
   mythic?: boolean;
+  /** A imagem da conquista, em data:. */
+  image?: string;
 }
 
 /** Conquistas recém-desbloqueadas viram avisos do overlay, na ordem em que foram detectadas. */
@@ -68,6 +75,7 @@ export function overlayRect(area: { x: number; y: number; width: number; height:
 }
 
 export const SHOW_MS = 6000;
+const RAISE_MS = 250;
 
 /** HTML estático do aviso (sem script nenhum): cartão escuro que sobe, ícone da conquista, nome e descrição. */
 export function toastHtml(toast: OverlayToast): string {
@@ -88,6 +96,7 @@ export function toastHtml(toast: OverlayToast): string {
   @keyframes out{to{opacity:0;transform:translateY(${OVERLAY_HEIGHT}px)}}
   .icon{flex:0 0 auto;width:60px;height:60px;border-radius:28%;display:grid;place-items:center;color:${color};
     background:radial-gradient(circle at 30% 25%,${color}4d,${color}14 70%);border:1.5px solid ${color}b3}
+  .icon.art{width:68px;height:68px;border:0;border-radius:10px;background:none;object-fit:cover}
   .text{min-width:0;flex:1}
   .sub{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#c7d0dc;font-weight:600}
   .name{font-size:16px;font-weight:600;line-height:1.25;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -95,7 +104,7 @@ export function toastHtml(toast: OverlayToast): string {
   .g{align-self:flex-start;flex:0 0 auto;font-size:12px;font-weight:700;color:#0d0d0d;background:#f5d27a;border-radius:999px;padding:2px 8px}
 </style></head>
 <body><div class="card${toast.mythic ? ' mythic' : ''}" data-testid="overlay-card">
-  <div class="icon">${icon}</div>
+  ${toast.image ? `<img class="icon art" src="${escapeHtml(toast.image)}" alt="">` : `<div class="icon">${icon}</div>`}
   <div class="text"><div class="sub">${escapeHtml(toast.subtitle)}</div><div class="name">${escapeHtml(toast.name)}</div>${desc}</div>
   ${chip}
 </div></body></html>`;
@@ -106,6 +115,7 @@ export class AchievementOverlay {
   private win: BrowserWindow | null = null;
   private queue: OverlayToast[] = [];
   private timer: NodeJS.Timeout | null = null;
+  private raise: NodeJS.Timeout | null = null;
   private showing = false;
   /** Monitor do jogo, anotado ao abrir (o escolhido, o do VIceStation ou o principal). */
   private displayId: number | null = null;
@@ -179,6 +189,9 @@ export class AchievementOverlay {
     if (!toast) return;
     this.showing = true;
     try {
+      // Quase sempre já está no PC; se não estiver, o aviso não espera mais que isto.
+      const image = toast.id ? await achievementImage(toast.id, 2500) : null;
+      if (image) toast.image = `data:image/png;base64,${image.toString('base64')}`;
       const win = this.ensureWindow();
       const bounds = overlayRect(this.display().bounds);
       win.setBounds(bounds);
@@ -188,6 +201,8 @@ export class AchievementOverlay {
         win.setAlwaysOnTop(true, 'screen-saver');
         win.showInactive();
         win.moveTop();
+        if (this.raise) clearInterval(this.raise);
+        this.raise = setInterval(() => !win.isDestroyed() && win.isVisible() && win.moveTop(), RAISE_MS);
         this.lastShown = { toast, bounds: win.getBounds(), alwaysOnTop: win.isAlwaysOnTop() };
       }
     } catch (error) {
@@ -195,6 +210,8 @@ export class AchievementOverlay {
     }
     this.timer = setTimeout(() => {
       this.showing = false;
+      if (this.raise) clearInterval(this.raise);
+      this.raise = null;
       if (this.win && !this.win.isDestroyed()) this.win.hide();
       void this.pump();
     }, SHOW_MS);
@@ -203,8 +220,18 @@ export class AchievementOverlay {
   destroy(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (this.raise) clearInterval(this.raise);
+    this.raise = null;
     this.queue = [];
     if (this.win && !this.win.isDestroyed()) this.win.destroy();
     this.win = null;
   }
+}
+
+/** Há um jogo em tela cheia exclusiva? Só o Windows sabe dizer; sem resposta, vale não. */
+export function exclusiveFullscreen(): Promise<boolean> {
+  const script = `Add-Type -Namespace V -Name N -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);'; $s = 0; [void][V.N]::SHQueryUserNotificationState([ref]$s); $s`;
+  return new Promise(resolve => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { windowsHide: true, timeout: 15000 }, (error, stdout) => resolve(!error && stdout.trim() === '3'));
+  });
 }

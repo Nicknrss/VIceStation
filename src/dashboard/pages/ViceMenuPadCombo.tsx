@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { viceMenuPadConflict } from "../../../shared/vicemenu";
 import { errorMessage } from "../../api";
-import { padKind, type PadKind } from "../../gamepad/GamepadNav";
+import { padKind, type PadKind } from "../../gamepad/pads";
 import { useApp } from "../../state/AppContext";
 
 /** Botões do VIceMenu pelo índice da Gamepad API: aceita também os gatilhos. */
@@ -37,6 +37,24 @@ const SHOW: Record<PadKind, Record<string, string>> = {
     Down: "↓",
     Left: "←",
     Right: "→",
+  },
+  nintendo: {
+    A: "B",
+    B: "A",
+    X: "Y",
+    Y: "X",
+    LB: "L",
+    RB: "R",
+    LT: "ZL",
+    RT: "ZR",
+    LS: "L3",
+    RS: "R3",
+    Up: "↑",
+    Down: "↓",
+    Left: "←",
+    Right: "→",
+    View: "−",
+    Menu: "+",
   },
   playstation: {
     LT: "L2",

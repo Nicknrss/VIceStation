@@ -12,10 +12,10 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { catalogVersionFor, renamedFor, settingsByKeyFor, type SettingsPort } from '../shared/larp/port-settings';
+import { catalogVersionFor, renamedFor, settingsByKeyFor, usesToml, type SettingsPort } from '../shared/larp/port-settings';
 import type { GameSettingsInfo } from '../shared/types';
 import { decodeText } from './controls';
-import { isDeluxeDir, larpPaths } from './larp';
+import { bogdyNative, larpPaths } from './larp';
 import { applyLmb, lmbValues } from './lmb-toml';
 import { isVodkaPort, syncLaunchOptions } from './vodka-bindings';
 import { log } from './logger';
@@ -34,16 +34,23 @@ const ENV_FROM_LAUNCHER: Record<string, string> = { frame_rate: 'options.ini (fr
  */
 export const BOGDY_PICKED_KEY = 'resolution_picked';
 
-/** settings.ini do save; no LARP More Better, o lmb.toml da pasta dele. */
+/** settings.ini do save; no LARP More Better e no Suspect Classic, o .toml da pasta deles. */
 export function settingsFile(larpDir: string): string {
-  if (larpPaths(larpDir).port === 'lmb') return path.join(larpDir, 'lmb.toml');
+  const port = settingsPortOf(larpDir);
+  if (usesToml(port)) return path.join(larpDir, port === 'suspect' ? 'suspect.toml' : 'lmb.toml');
   return path.join(titleDir(larpDir), 'settings.ini');
 }
 
-/** O catálogo da pasta: o do port, ou o da DELUXE do VIctory Bogdy, que tem os seus próprios ajustes. */
+/** O catálogo da pasta: o do port, ou o do motor que tem os seus próprios ajustes (DELUXE do VIctory Bogdy, Suspect Nativo). */
 export function settingsPortOf(larpDir: string): SettingsPort {
-  return isDeluxeDir(larpDir) ? 'bogdy-deluxe' : larpPaths(larpDir).port;
+  const native = bogdyNative(larpDir);
+  if (native) return native === 'NVIDIA' ? 'bogdy-nvidia' : 'bogdy-deluxe';
+  const { port, mode } = larpPaths(larpDir);
+  return port === 'suspect' && mode === 'native' ? 'suspect-native' : port;
 }
+
+/** Resolução e VSync ficam no launcher-config.json do port, e não (só) no settings.ini. */
+const mirrorsLaunch = (port: SettingsPort): boolean => port === 'tequila' || isVodkaPort(port);
 
 function entry(line: string, port: SettingsPort): { key: string; value: string } | null {
   const t = line.trim();
@@ -70,7 +77,7 @@ const BOGDY_ALIASES: Record<string, Record<string, string>> = {
 };
 
 export function parseSettings(text: string, port: SettingsPort = 'larpcity'): Record<string, string> {
-  if (port === 'lmb') return lmbValues(text);
+  if (usesToml(port)) return lmbValues(text);
   const values: Record<string, string> = {};
   for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
     const e = entry(line, port);
@@ -81,7 +88,7 @@ export function parseSettings(text: string, port: SettingsPort = 'larpcity'): Re
 
 /** Aplica as mudanças como o menu F10 faria, preservando todo o resto do arquivo. */
 export function applySettings(text: string, patch: Record<string, string>, port: SettingsPort = 'larpcity'): string {
-  if (port === 'lmb') return applyLmb(text, patch);
+  if (usesToml(port)) return applyLmb(text, patch);
   const defs = settingsByKeyFor(port);
   const eol = /\r\n/.test(text) ? '\r\n' : '\n';
   const lines = text.replace(/^﻿/, '').split(/\r?\n/);
@@ -170,7 +177,7 @@ export function readGameSettings(larpDir: string, larpVersion: string | null): G
   const port = settingsPortOf(larpDir);
   const values = parseSettings(text, port);
   if (port === 'bogdy') delete values[BOGDY_PICKED_KEY];
-  if (isVodkaPort(port)) {
+  if (mirrorsLaunch(port)) {
     const launch = readLaunchOptions(larpDir);
     if (typeof launch.resolution === 'string' && launch.resolution && launch.resolution !== 'default') values.resolution = launch.resolution;
     if (launch.vsync === true) values.sync_interval = '1';
@@ -183,7 +190,7 @@ export function readGameSettings(larpDir: string, larpVersion: string | null): G
     unknownKeys: Object.keys(values).filter(k => !settingsByKeyFor(port)[k]),
     catalogVersion: catalogVersionFor(port),
     larpVersion,
-    overriddenBy: port === 'larpcity' || isVodkaPort(port) ? ENV_FROM_LAUNCHER : {},
+    overriddenBy: port === 'larpcity' || (port !== 'tequila' && mirrorsLaunch(port)) ? ENV_FROM_LAUNCHER : {},
   };
 }
 
@@ -196,7 +203,7 @@ export async function writeGameSettings(larpDir: string, patch: Record<string, s
     text = decodeText(await fsp.readFile(file));
     await fsp.copyFile(file, `${file}.bak`);
   } catch {
-    text = port === 'lmb' ? '' : '; Ajustes do LARP City para este jogo (os mesmos do menu F10). Criado pelo VIceStation.\n; "default" mantém o valor do próprio jogo.\n';
+    text = usesToml(port) ? '' : '; Ajustes do LARP City para este jogo (os mesmos do menu F10). Criado pelo VIceStation.\n; "default" mantém o valor do próprio jogo.\n';
   }
   const full = port === 'bogdy' && 'resolution' in patch ? { ...patch, [BOGDY_PICKED_KEY]: patch.resolution === 'default' ? 'none' : 'f10' } : patch;
   const next = applySettings(text, full, port);
@@ -205,7 +212,7 @@ export async function writeGameSettings(larpDir: string, patch: Record<string, s
   await fsp.rename(tmp, file);
   log('info', `${path.basename(file)} atualizado (${Object.entries(patch).map(([k, v]) => `${k}=${v}`).join(', ')}).`);
   // VODKA: espelha resolução/VSync no launcher-config.json, que é de onde o launcher dele os lê.
-  if (isVodkaPort(port)) {
+  if (mirrorsLaunch(port)) {
     const final = parseSettings(next, port);
     const launchPatch: Record<string, unknown> = {};
     if ('resolution' in final) launchPatch.resolution = final.resolution;

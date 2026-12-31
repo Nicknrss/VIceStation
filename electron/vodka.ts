@@ -24,10 +24,11 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { PortComponent, Profile, VodkaLaunchOptions } from '../shared/types';
+import { PORT_NAMES, type PortComponent, type Profile, type VodkaLaunchOptions } from '../shared/types';
 import { autoResolution } from '../shared/vodka/launch';
 import { settingsFor } from '../shared/larp/port-settings';
-import { larpPaths, parseOptions } from './larp';
+import { compareVersions } from '../shared/versions';
+import { larpPaths, parseOptions, vodkaChangelogVersion } from './larp';
 import { readGameSettings, writeGameSettings } from './game-settings';
 import { ensureContinuedBindings, launchOptionPresent, readLaunchOptions, readVodkaBindings } from './vodka-bindings';
 import { log } from './logger';
@@ -168,7 +169,17 @@ export async function installOptional(dir: string, ids: OptionalRuntime[] = want
 }
 
 async function runRuntimesScript(dir: string, script: string, components: readonly string[], signal?: AbortSignal): Promise<void> {
-  log('info', `VODKA: baixando componentes (${components.join(', ')}) com scripts\\get-runtimes.ps1 em ${dir}`);
+  try {
+    await getRuntimes(dir, script, components, signal);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error(T('Não foi possível baixar os componentes do Vodka Continued (Direct3D 12, DLSS, Streamline): {v0}', { v0: error instanceof Error ? error.message : String(error) }));
+  }
+}
+
+/** Roda um get-runtimes.ps1 (o do Tequila recebe os mesmos parâmetros). O erro é a primeira linha útil do script. */
+export async function getRuntimes(dir: string, script: string, components: readonly string[], signal?: AbortSignal): Promise<void> {
+  log('info', `${PORT_NAMES[larpPaths(dir).port]}: baixando componentes (${components.join(', ')}) com scripts\\get-runtimes.ps1 em ${dir}`);
   try {
     // -Command, e não -File: com -File a lista "D3D12,DLSS,..." chega como um texto só e o ValidateSet do
     // script recusa. Caminhos entre aspas simples (aspas internas dobradas), como o PowerShell pede.
@@ -188,7 +199,7 @@ async function runRuntimesScript(dir: string, script: string, components: readon
     const text = (e.stderr || e.message || '').trim();
     log('error', 'get-runtimes.ps1 falhou:', text, e.stdout ?? '');
     const first = text.split(/\r?\n/).find(l => l.trim() && !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)) ?? text;
-    throw new Error(T('Não foi possível baixar os componentes do Vodka Continued (Direct3D 12, DLSS, Streamline): {v0}', { v0: first.trim() }));
+    throw new Error(first.trim());
   }
 }
 
@@ -207,7 +218,7 @@ export async function syncLauncherConfig(dir: string, gameDir: string | null, la
     /* ainda não existe */
   }
   const paths = { ...((config.paths as Record<string, unknown> | undefined) ?? {}) };
-  paths.larpExe = larpPaths(dir).vodkaExe;
+  paths.larpExe = larpPaths(dir).larpExe;
   paths.dataDir = path.join(dir, 'data');
   paths.cacheDir = path.join(dir, 'cache');
   if (gameDir) paths.gameDir = gameDir;
@@ -312,7 +323,7 @@ export function vodkaDlssPlan(o: {
 }
 
 /** O TrueKeys está instalado de verdade: o truekeys.ini e o loader do FidelityFX trocado (diferente do original guardado). */
-function truekeysInstalled(gameDir: string): boolean {
+export function truekeysInstalled(gameDir: string): boolean {
   try {
     if (!fs.statSync(path.join(gameDir, 'truekeys.ini')).isFile()) return false;
     const a = path.join(gameDir, 'amd_fidelityfx_loader_xbox_original.dll');
@@ -329,6 +340,7 @@ function truekeysInstalled(gameDir: string): boolean {
 /** Variáveis LARP_* que o launcher do VODKA controla (MANAGED_LARP_ENV_KEYS dele + as do catálogo): as do sistema são tiradas, como ele faz. */
 const MANAGED = new Set([
   'LARP_LOG', 'LARP_GAME_DIR', 'LARP_CACHE_DIR', 'LARP_SHADER_REPLACE', 'LARP_DATA_DIR', 'LARP_DLSS_PATH', 'LARP_FSR_PATH', 'LARP_XESS_PATH', 'LARP_STREAMLINE_DIR', 'LARP_MNK_BINDINGS', 'LARP_PROMPTS', 'LARP_OVERLAY_THEME', 'LARP_XESS_FG', 'LARP_MFG_UNLOCKER', 'LARP_DLSS_PRESET', 'LARP_DLSS_INT8', 'LARP_DLSS_INT8_DIR', 'LARP_OWNED', 'LARP_RT', 'LARP_SUBRENDER_WORKERS', 'LARP_LAZY_PIPELINES', 'LARP_PERF_OVERLAY', 'LARP_HIDE_PIPELINE_BANNER', 'LARP_GAME_LANGUAGE', 'LARP_ULTRAWIDE', 'LARP_MODS_DIR', 'LARP_NO_TEARING', 'LARP_VSYNC', 'LARP_ASYNC_COMPUTE', 'LARP_WEATHER_FIX', 'LARP_RAIN_FIX', 'LARP_DLSS_INT8_FG', 'LARP_DS_TRIGGERS', 'LARP_DS_HAPTICS', 'LARP_DS_TRIGGER_STRENGTH', 'LARP_DS_LIGHTBAR', 'LARP_MIP_BIAS', 'LARP_KEPT_MIPS_MB', 'LARP_DSTORAGE_CACHE_GB',
+  'LARP_CONSOLE', 'LARP_STREAM_BUDGET_MB', 'LARP_CARD_BUDGET_MB', 'VODKA_NATIVE_ROOT', 'VODKA_PT_FULL',
   'LARP_RR_PRESET', 'LARP_NO_LETTERBOX', 'LARP_RESIZABLE_BAR', 'LARP_DISPLAY',
   ...[...settingsFor('larpcity'), ...settingsFor('vodka'), ...settingsFor('vodka-rdna')].flatMap(d => (d.env ? [d.env.toUpperCase()] : [])),
 ]);
@@ -366,7 +378,7 @@ export function mfgMenuSeen(text: string): string | null {
   return [...lines, ''].join('\r\n');
 }
 
-function markMfgMenuSeen(dir: string): void {
+export function markMfgMenuSeen(dir: string): void {
   const file = path.join(dir, 'RTX40MFG-UI.ini');
   try {
     const next = mfgMenuSeen(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
@@ -385,6 +397,16 @@ function continuedEnv(out: NodeJS.ProcessEnv, launch: VodkaLaunchOptions, env: N
   if (launch.steadierSound) for (const [k, v] of [['LARP_AUDIO_BUFFER_MS', '150'], ['LARP_AUDIO_MMCSS', '1']]) if (!inherited(k)) out[k] = v;
   out.LARP_RAIN_FIX = launch.rainFix ? '1' : '0';
   if (launch.gameDisplay && launch.gameDisplay !== 'last') out.LARP_DISPLAY = launch.gameDisplay;
+}
+
+/** O vodka-native.exe desta pasta é da 1.1.4 ou mais novo? A versão é a do CHANGELOG.md do pacote. */
+function nativeTakesMore(dir: string): boolean {
+  try {
+    const v = vodkaChangelogVersion(fs.readFileSync(larpPaths(dir).changelog, 'utf8'));
+    return !!v && compareVersions(v, '1.1.4') >= 0;
+  } catch {
+    return false;
+  }
 }
 
 /** Comando e ambiente para abrir o jogo pelo Vodka Continued, como o vodka-continued-launcher.exe monta. */
@@ -562,7 +584,22 @@ export function vodkaCommand(
     out.LARP_CONSOLE = profile === 'series-s' ? 'series-s' : 'series-x';
     if (budget) out.LARP_STREAM_BUDGET_MB = budget;
     out.VODKA_NATIVE_ROOT = path.join(cache, 'native');
-    return { exe: p.nativeExe, args: ['play', gameDir, '--hosted', ...(nvidia ? ['--nvidia'] : [])], env: out };
+    if (launch.cardBudget != null) out.LARP_CARD_BUDGET_MB = String(launch.cardBudget);
+    const native = ['play', gameDir, '--hosted', ...(nvidia ? ['--nvidia'] : [])];
+    // Desde a 1.1.4 (launcher/src-tauri/src/native.rs): um native mais antigo recusaria os argumentos novos.
+    if (nativeTakesMore(dir)) {
+      if (launch.prepareMode === 'full' && !launch.lazyPipelines) native.push('--warmup-learned');
+      if (!skipIntro) native.push('--intro', 'show');
+      if (launch.cardBudget != null) native.push('--card-budget', String(launch.cardBudget));
+      if (launch.gpuCrashDiagnostics) native.push('--dred', 'full');
+    }
+    return { exe: p.nativeExe, args: native, env: out };
+  }
+  if (p.continued && nvidia && launch.pathTracing) {
+    // O path tracing só trabalha com o DLSS e sem geração de quadros; é o que o launcher dele passa.
+    const ptOut = path.join(data, 'path-tracing');
+    fs.mkdirSync(ptOut, { recursive: true });
+    Object.assign(out, { VODKA_PT_FULL: '1', VODKA_PT_OUT: ptOut, LARP_UPSCALER: 'dlss', LARP_FRAME_GENERATION: 'off' });
   }
   if (budget) args.push('--stream-budget', budget);
   if (launch.cardBudget != null) args.push('--card-budget', String(launch.cardBudget));

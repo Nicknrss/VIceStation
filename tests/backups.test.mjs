@@ -57,7 +57,8 @@ function setup() {
   return { userData, larp, title, slot1, backups: path.join(userData, 'backups') };
 }
 
-const env = { VICE_STATION_LARP_API: 'http://127.0.0.1:9' };
+// Só o jogo desta suíte: outra, rodando ao mesmo tempo, abre processos de mentira com os nomes de verdade.
+const env = { VICE_STATION_LARP_API: 'http://127.0.0.1:9', VICE_STATION_TEST_GAME_PROCESSES: 'vs-backups-teste.exe' };
 
 /** Espera o fim da sessão do launch.ps1 falso (consulta o status de verdade, a cada 500 ms). */
 async function waitGameClosed(page, timeout = 30000) {

@@ -1,5 +1,72 @@
 # Changelog
 
+## 4.0.0 (2026-12-31)
+
+VIceStation is now a hub for GTA 6 on PC: ten ports, the whole VIce Codex guide, mods, multiplayer servers and your saves, in a new design. This is everything that changed since 3.7.1.
+
+### Ports
+- **Four new ports, ten in total.** [Suspect](https://github.com/DKSus17/Suspect), [Tequila](https://github.com/recompdev/tequila), [Mandy](https://github.com/MandyFR/mandy) and [Darner](https://git.gtahub.st/TrustNo1/Darner) join LARP City, Vodka Continued (NVIDIA and AMD), Clancy, VIctory Bogdy and LARP More Better.
+- **Native or Legacy, your choice.** Every port says which engines it has. Where there are two, choose when you install, when you update or at any time, next to Play. The recommended one for your card is marked, engines your PC can't run are blocked with the reason, and your newest saves follow the switch.
+- **More native engines:** Clancy, LARP More Better 0.9, and VIctory Bogdy V3.3 and newer, now with its NVIDIA edition too.
+- **Ordered by how they run on your card**, from player tests on [PortWatch](https://portwatch-vi.xyz). Each port and engine shows an expected FPS range, a compatibility score and the disk space it needs. After you play, the FPS measured on your PC appears next to it.
+- **Several ports side by side.** Every installed port is on the Overview, and one click switches. The newest save comes along, the one it replaces becomes a backup, and a new version of that port is looked up right away.
+- **Manage ports from Updates:** install another, update, use or uninstall each one, even the one in use. Each port always gets its own folder, and saves are backed up before anything is removed.
+- **Shaders before the game.** Vodka Continued, Tequila and Clancy Native prepare them on a VIceStation screen with percentage and time left, and the game opens only when they are ready. The other engines can only prepare inside the game.
+- **Get this PC ready:** recommended graphics, shaders, Windows and the best port in one place. All optional, and the graphics can be undone.
+- Vodka Continued: experimental path tracing on NVIDIA RTX with the Legacy engine.
+
+### VIce Codex, in place of Map and Achievements
+- **The whole [VIce Codex](https://github.com/Nicknrss/vice-codex) (1.0 beta 2) runs inside VIceStation**, ticked by your newest save: the 100% guide, missions, secrets, codes, map, weapons, cars, tips and achievements. In Portuguese and English.
+- **A cover in three pages** (Highlights, Guides, and Weapons, cars and more) that reaches nearly everything in it.
+- **Achievements are at the front of the cover**, each with its own picture. Select one on the Overview, in Big Picture or in the notice over the game to see how to get it. A notice shows where they live now.
+- **Everything works with a controller:** guides, tabs, search with an on-screen keyboard, and the map.
+- Open it on another monitor, in a small window over the game or on your phone. What you marked on the old map and in the standalone VIce Codex comes along.
+- It updates from its own GitHub. Check for a new version and install it from Updates, next to VIceStation and the port, or from its own tab.
+
+### Mods
+- **A Mods tab** with the community catalogue from [PortWatch](https://portwatch-vi.xyz): pictures, categories, search and the ports each mod was tested on. Those with a ready package install and uninstall in one click.
+- **Import your own:** drop a file, a folder or a package and VIceStation puts it where it belongs (zip, 7z, rar, .asi, .luau and .dll).
+- **Mod updates**, one or all at once, keeping your settings. Mods you imported are updated from a file.
+- [VISE](https://github.com/letilav0/VISE), the script loader many mods need, comes along when required.
+- **[VIceTubeRadio](https://github.com/Nicknrss/VIceTubeRadio)** in one click: YouTube Music as a station on the car radio.
+- **[VIceMenu](https://github.com/Nicknrss/VIceMenu) 0.5.1, our own menu**, takes the place of the previous one and updates on its own: player, honor, weapons, vehicles, characters, teleport, world, radio, places from the VIce Codex guide, search, favorites and control from your phone.
+
+### Servers
+- **See who is playing multiplayer right now**, with search and a platform filter, and join from there.
+- **Open your own server.** VIceStation downloads the open source [VI:MP](https://vimp.app) server, runs it on your PC and shows the address to share, with a short guide.
+
+### Design, controller and Big Picture
+- **New design, same themes:** softer shapes, new icons and lettering, the game's art, pages that use the whole window and a tab bar that moves. The menu can go on top or on the side.
+- **New app icon** with a Vice City sunset.
+- **Fewer tabs.** My game holds Installation, Game settings, Updates and What's new. Saves and Backups are one page, and each backup shows the version its saves were made in.
+- **Overview:** a chart of your week, a trophy that fills up with your achievements and suggestions worth trying.
+- **Big Picture opens with shotgun blasts**, with an original animation and sound. You can turn it off.
+- **Controller test drawn like yours** (Xbox, DualSense, DualShock 4 or Switch Pro). Hold B to leave.
+
+### Help
+- **What's new** shows what changed after each update, by screen, and stays in My game to see again.
+- **Report a problem**, on every page: the GitHub form opens filled in, with your user name, email and IP taken out. Nothing is sent until you submit it.
+- **Troubleshooting** also checks the power plan, monitor refresh rate, game drive, Game Mode, memory and battery.
+- **A guide** goes through the features on their own pages.
+- "Never show this notice again" for update and new port notices, and a one-time question about the Ultimate and Vintage Vice City packs you own.
+
+### Fixed
+- The achievement notice stays on top of the game, and no longer depends on finding the game's process.
+- Backups made after a port update showed the wrong version. Existing ones are corrected too.
+- Leftovers from interrupted downloads are found and removed.
+- A port could be installed inside another port's folder.
+- Every page opens at its top.
+- Leaving the controller test could open Big Picture, and the first button pressed could change pages.
+- A port whose site didn't answer held back the notices about the others.
+
+### Removed
+- The Map and Achievements pages, now part of VIce Codex, and with them ticking achievements by hand.
+
+### Good to know
+- Not tested with the real game yet: Suspect, Tequila, Mandy, Darner, and the native engines of Clancy, LARP More Better and VIctory Bogdy V3.3+. If one gives you trouble, use **Report a problem**.
+- VIceMenu's new teleport and honor pages have not been tested in the real game. If you play as someone else, go back to Jason or Lucia before you save, and back up first.
+- PortWatch does not separate Native from Legacy, so both engines of a port start from the same player tests.
+
 ## 3.7.1 (2026-12-27)
 
 ### Fixed

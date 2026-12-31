@@ -36,6 +36,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
           <div className="muted-note">{t('errorText')}</div>
           <button className="button primary" onClick={() => location.reload()}>
             {t('reload')}
+          </button>{' '}
+          <button className="button secondary" onClick={() => void api.openReport(this.state.error?.message ?? '', true)}>
+            {t('rpTitle')}
           </button>
         </div>
       </div>

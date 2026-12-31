@@ -1,7 +1,7 @@
 /**
  * VIceMenu em todos os ports: instala o menu na pasta de mods do port, mantém o mesmo atalho do controle em
  * todos e lê a situação dele no jogo. O menu é um plugin do ViceHook: os ports carregam a pasta de mods sozinhos,
- * sem injetor. Arquivos em assets/vicemenu; código e créditos em native/vicemenu.
+ * sem injetor. Arquivos em assets/vicemenu; o código é um projeto à parte.
  *
  * No VIctory Bogdy ele toma o lugar do BogdyMenu que vem com o port: o original fica guardado ao lado (.off) e o
  * que o jogador salvou nele (roupas, ajustes, pontos de restauração) é copiado uma vez.
@@ -17,6 +17,10 @@ import { readClancyLaunch } from './clancy';
 import { editionsExeDir } from './editions';
 import { larpPaths } from './larp';
 import { readLmbLaunch } from './lmb';
+import { readSuspectLaunch } from './suspect';
+import { readTequilaLaunch } from './tequila';
+import { readMandyLaunch } from './mandy';
+import { readDarnerLaunch } from './darner';
 import { isVodkaPort, readLaunchOptions } from './vodka-bindings';
 
 const ASI = 'VIceMenu.asi';
@@ -43,6 +47,10 @@ export function modsDisabled(larpDir: string): boolean {
   try {
     if (port === 'bogdy') return !readBogdyLaunch(larpDir).mods;
     if (port === 'lmb') return !readLmbLaunch(larpDir).mods;
+    if (port === 'suspect') return !readSuspectLaunch(larpDir).mods;
+    if (port === 'tequila') return !readTequilaLaunch(larpDir).mods;
+    if (port === 'mandy') return !readMandyLaunch(larpDir).mods;
+    if (port === 'darner') return !readDarnerLaunch(larpDir).mods;
     if (port === 'clancy') return !readClancyLaunch(larpDir).mods;
     if (isVodkaPort(port)) return readLaunchOptions(larpDir).disableNativeMods;
   } catch {
@@ -260,7 +268,7 @@ export function viceMenuWasInGame(larpDir: string, since: number): boolean {
 /** Quanto esperar antes de dizer que o menu não entrou (o jogo leva um tempo para abrir). */
 const GIVE_UP_MS = 5 * 60_000;
 
-export function viceMenuState(opts: { larpDir: string | null; enabled: boolean; pad: string; game: { running: boolean; startedAt: string | null }; last: ViceMenuPrepared | null; now?: number }): ViceMenuState {
+export function viceMenuState(opts: { larpDir: string | null; enabled: boolean; pad: string; game: { running: boolean; startedAt: string | null }; last: ViceMenuPrepared | null; now?: number }): Omit<ViceMenuState, 'version' | 'update'> {
   const { larpDir, enabled, pad, game, last } = opts;
   const exists = !!larpDir && fs.existsSync(larpDir);
   const mods = exists ? viceMenuModsDir(larpDir!) : null;

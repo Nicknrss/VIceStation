@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { larpPaths } from './larp';
 import type { PerfSample } from '../shared/types';
 
-const LINE = /(?:larp|clancy|bogdy)_gpu::host: ([\d.]+) fps, ([\d.]+) ms\/frame.*?the card about (\d+)% busy/;
+const LINE = /(?:larp|clancy|bogdy|suspect|leonida)_gpu::host: ([\d.]+) fps, ([\d.]+) ms\/frame.*?the card about (\d+)% busy/;
 const STAMP = /(\d{4}-\d\d-\d\dT[\d:.]+Z)/;
 const SKIP = 6;
 const KEEP = 120;

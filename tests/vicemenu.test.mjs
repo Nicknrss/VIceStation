@@ -16,11 +16,11 @@ after(cleanup);
 /** Pacote pequeno no lugar do real, para os testes de instalação. */
 function bundle() {
   const dir = tempDir('vm-src');
-  fs.mkdirSync(path.join(dir, 'VIceMenu', 'locales'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'VIceMenu', 'lang'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'VIceMenu.asi'), 'menu 1');
   fs.writeFileSync(path.join(dir, 'ViceHook.dll'), 'hook 1');
   fs.writeFileSync(path.join(dir, 'VIceMenu', 'vehicles.txt'), 'lista');
-  fs.writeFileSync(path.join(dir, 'VIceMenu', 'locales', 'pt-BR.ini'), 'x');
+  fs.writeFileSync(path.join(dir, 'VIceMenu', 'lang', 'pt-BR.ini'), 'x');
   return dir;
 }
 const PORTS = { larpcity: ['bin/larp.exe', 'bin/mods'], vodka: ['vodka.exe', 'mods'], clancy: ['bin/clancy.exe', 'bin/mods'], bogdy: ['victory-amd.exe', 'mods'] };
@@ -62,7 +62,7 @@ describe('instalação por port', () => {
       assert.deepEqual(prepare(dir, source, { pad: 'LS+RS' }), { ok: true, problem: null, pad: 'LS+RS' });
       assert.equal(read(mods, 'VIceMenu.asi'), 'menu 1');
       assert.equal(read(mods, 'ViceHook.dll'), 'hook 1');
-      assert.equal(read(mods, 'VIceMenu', 'locales', 'pt-BR.ini'), 'x');
+      assert.equal(read(mods, 'VIceMenu', 'lang', 'pt-BR.ini'), 'x');
       assert.match(read(mods, 'VIceMenu', 'settings.ini'), /^menu_pad=LS\+RS$/m);
       assert.match(read(mods, 'VIceMenu', 'settings.ini'), /^language=pt-BR$/m);
       // O que o menu gravou fica; só o atalho muda. O idioma escolhido dentro do jogo também fica.
@@ -169,10 +169,10 @@ describe('instalação por port', () => {
 
 describe('pacote que vai no app', () => {
   test('plugin próprio, ViceHook fixado, traduções, licenças e nome', () => {
-    assert.equal(sha256(fs.readFileSync(path.join(SOURCE, 'ViceHook.dll'))), 'f9925ee7590e8d06f4d4e8a0e1ea7922a268b86b993008e852df206a63cd406b');
+    assert.equal(sha256(fs.readFileSync(path.join(SOURCE, 'ViceHook.dll'))), '6a316d709d0207e884f69c271c27beea58dcdbaa067037e064df015cda14ca65');
     const asi = fs.readFileSync(path.join(SOURCE, 'VIceMenu.asi'));
-    for (const s of ['[VIceMenu] ', 'vicestation.ini', 'ByBogdy']) assert.ok(asi.includes(s) || asi.includes(Buffer.from(s, 'utf16le')), s);
-    for (const f of ['banner.png', 'vehicles.txt', 'locales/pt-BR.ini', 'licenses/BogdyMenu-LICENSE.txt', 'licenses/ViceHook-LICENSE.txt']) assert.ok(fs.existsSync(path.join(SOURCE, 'VIceMenu', f)), f);
+    for (const s of ['[VIceMenu] ', 'menu_pad']) assert.ok(asi.includes(s) || asi.includes(Buffer.from(s, 'utf16le')), s);
+    for (const f of ['images/header.png', 'lang/pt-BR.ini', 'licenses/VIceMenu.txt', 'licenses/ViceHook.txt']) assert.ok(fs.existsSync(path.join(SOURCE, 'VIceMenu', f)), f);
     const pkg = JSON.parse(read(ROOT, 'package.json'));
     assert.ok(pkg.build.extraResources.some(r => r.from === 'assets/vicemenu' && r.to === 'vicemenu'));
   });

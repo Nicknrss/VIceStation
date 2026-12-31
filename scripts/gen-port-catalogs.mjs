@@ -5,12 +5,16 @@
  *   node scripts/gen-port-catalogs.mjs <port>=<versão>=<caminho do settings.rs> ...
  *   ex.: vodka=0.7.5=../vodka/crates/larp-game/src/settings.rs
  *
+ * Tequila, Mandy e Darner: só entram as opções que outro port já tem (e traduzidas); as novas ficam no menu do jogo.
+ *
  * O settings.rs é só lido como texto (nada dele é executado).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Os ports de que só entram as opções que outro já tem. */
+const PARTIAL = ['tequila', 'mandy', 'darner'];
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Pula um texto, comentário ou caractere a partir de i; devolve o índice seguinte (ou i, se não há nada a pular). */
@@ -68,8 +72,10 @@ const str = v => {
   return JSON.parse(`"${m[1].replace(/\\\r?\n\s*/g, '').replace(/\r?\n/g, '\\n').replace(/\\'/g, "'")}"`);
 };
 
-function parse(file) {
-  const s = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+function parse(file, lenient = false) {
+  // include!("x.rs"): listas que o port guarda num arquivo ao lado.
+  const read = f => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+  const s = read(file).replace(/^include!\("([\w.]+)"\);/gm, (all, name) => (fs.existsSync(path.join(path.dirname(file), name)) ? read(path.join(path.dirname(file), name)) : all));
   const constBody = name => {
     const m = new RegExp(`const ${name}: [^=]*=\\s*&?\\[`).exec(s);
     if (!m) throw new Error(`const ${name} não encontrada`);
@@ -83,8 +89,14 @@ function parse(file) {
     const open = m.index + m[0].length - 1;
     return `${m[1].startsWith('&') || m[1] === '[' ? '&' : m[1].replace(/\s*\[$/, '')}[${s.slice(open + 1, close(s, open))}]`;
   };
+  /** Um texto entre aspas ou o nome de uma constante com ele. */
+  const textOf = v => str(/^[A-Z_]+$/.test(v.trim()) ? (new RegExp(`const ${v.trim()}: &(?:'static )?str = ("[^"]*")`).exec(s)?.[1] ?? v) : v);
   const choices = v => {
     v = v.trim();
+    // Tequila: TitleChoices::Fixed(…) em volta da lista; Taa é a dele, fixa.
+    const fixed = /^TitleChoices::Fixed\(([\s\S]*)\)$/.exec(v);
+    if (fixed) return choices(fixed[1]);
+    if (v === 'TitleChoices::Taa') return ['0', '1', '2'];
     if (/^[A-Z_]+$/.test(v)) return choices(constExpr(v));
     // degrees![…] e numbers![…]: números soltos, o texto de cada opção é o próprio número.
     const d = /^&?(?:degrees|numbers)!\s*[([{]([\s\S]*)[)\]}]$/.exec(v);
@@ -97,7 +109,7 @@ function parse(file) {
       if (ref) return choices(ref[1])[Number(ref[2])];
       const cm = /^c\(([\s\S]*)\)$/.exec(c);
       if (!cm) throw new Error(`escolha: ${c.slice(0, 120)}`);
-      return str(split(cm[1])[0]);
+      return textOf(split(cm[1])[0]);
     });
   };
   const when = v => {
@@ -107,12 +119,14 @@ function parse(file) {
   };
   const env = v => {
     const m = /^Some\(([\s\S]*)\)$/.exec(v.trim());
-    return m ? str(m[1]) : null;
+    if (!m) return null;
+    // Some(NOME): o texto está numa constante.
+    return textOf(m[1]);
   };
   const section = v => (/Untested/.test(v) ? 'untested' : 'picture');
   const iniSection = v => ({ Picture: 'picture', Untested: 'untested', Textures: 'textures', RayTracing: 'ray_tracing', Controller: 'controller' })[/Page::(\w+)/.exec(v)?.[1]] ?? 'picture';
   const defs = [];
-  for (const item of split(constBody('SETTINGS'))) {
+  const parseItem = item => {
     const call = /^(\w+)\s*([({])([\s\S]*)[)}]$/.exec(item);
     if (!call) throw new Error(`item: ${item.slice(0, 80)}`);
     const [, name, , body] = call;
@@ -120,7 +134,7 @@ function parse(file) {
     let def;
     if (name === 'Setting') {
       const f = Object.fromEntries(a.map(x => [x.slice(0, x.indexOf(':')).trim(), x.slice(x.indexOf(':') + 1).trim()]));
-      if (/Readout/.test(f.target)) continue;
+      if (/Readout/.test(f.target)) return;
       def = { key: str(f.key), label: str(f.label), about: str(f.about), choices: choices(f.choices), when: when(f.when), env: env(f.env), section: section(f.page), ini: iniSection(f.page) };
     } else if (name === 'untested') def = { key: str(a[0]), label: str(a[1]), about: str(a[2]), choices: choices(a[5]), when: when(a[6]), env: null, section: 'untested', ini: 'untested' };
     else if (name === 'on_page') def = { key: str(a[1]), label: str(a[2]), about: str(a[3]), choices: choices(a[6]), when: when(a[7]), env: null, section: 'picture', ini: iniSection(a[0]) };
@@ -130,9 +144,18 @@ function parse(file) {
     } else if (name === 'pad') {
       const pads = split(constBody('PAD_SWITCHES')).map(str);
       def = { key: str(a[0]), label: str(a[1]), about: 'What this gamepad button gives the game. Default: itself. Live.', choices: choices('PAD_CHOICES'), when: { kind: 'now' }, env: pads[Number(a[2])], section: 'picture', ini: 'controller' };
-    } else if (name === 'readout') continue;
+    } else if (name === 'readout') return;
     else throw new Error(`construtor desconhecido: ${name}`);
     defs.push(def);
+  };
+  for (const item of split(constBody('SETTINGS'))) {
+    try {
+      parseItem(item);
+    } catch (error) {
+      // Tequila, Mandy e Darner: listas calculadas em Rust e construtores próprios. Ficam no menu do jogo.
+      if (!lenient) throw error;
+      console.log('   fora do catálogo:', /key: "(\w+)"/.exec(item)?.[1] ?? item.slice(0, 60), '-', error.message);
+    }
   }
   let renamed = [];
   if (/const RENAMED_KEYS/.test(s)) renamed = split(constBody('RENAMED_KEYS')).map(p => split(p.slice(1, -1)).map(str));
@@ -144,7 +167,10 @@ const { LARP_SETTINGS, LARP_SETTINGS_BY_KEY } = await import('../shared/larp/cat
 const out = { ...(await import('../shared/larp/port-catalogs.ts')).PORT_CATALOGS };
 for (const arg of process.argv.slice(2)) {
   const [port, version, file] = arg.split('=');
-  const { defs, renamed } = parse(file);
+  const { defs: all, renamed } = parse(file, PARTIAL.includes(port));
+  const known = new Set([...LARP_SETTINGS.map(d => d.key), ...Object.entries(out).filter(([p]) => !PARTIAL.includes(p)).flatMap(([, c]) => c.items.map(i => (typeof i === 'string' ? i : i.key)))]);
+  const defs = PARTIAL.includes(port) ? all.filter(d => known.has(d.key)) : all;
+  if (defs.length < all.length) console.log('   só no F10:', all.filter(d => !known.has(d.key)).map(d => d.key).join(' '));
   const same = d => {
     const b = LARP_SETTINGS_BY_KEY[d.key];
     return b && b.section === d.section && d.ini === b.section && b.choices.join('|') === d.choices.join('|') && b.when.kind === d.when.kind && b.env === d.env;
@@ -173,6 +199,6 @@ export interface PortCatalog {
   items: (string | LarpSettingDef)[];
 }
 
-export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy', PortCatalog> = ${JSON.stringify(out, null, 1)};
+export const PORT_CATALOGS: Record<'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy' | 'tequila' | 'mandy' | 'darner', PortCatalog> = ${JSON.stringify(out, null, 1)};
 `;
 fs.writeFileSync(path.join(ROOT, 'shared', 'larp', 'port-catalogs.ts'), text);

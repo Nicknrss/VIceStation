@@ -18,6 +18,12 @@
  *
  *  - LARP More Better (qualquer placa DX12 Ultimate): github.com e git.gtahub.st, com os mesmos arquivos, unidos
  *    por tag. Pacote: LarpMoreBetter-<versão>.zip; o -dropin-from-… só serve por cima de outra versão e fica de fora.
+ *    Da 0.9.0 em diante o motor é outro (Nativo): cada release diz o motor dela em `mode`.
+ *  - Suspect: github.com. Cada release traz os dois motores, que têm versões próprias (a v3.2.0 traz o Native 3.2.0 e o
+ *    Classic 3.1.0): aqui ela vira uma release por motor, com a versão do nome do arquivo (splitSuspect).
+ *  - Tequila (qualquer placa DX12 Ultimate): github.com. Pacote: tequila-win64.zip, com os dois motores.
+ *  - Mandy (qualquer placa DX12 Ultimate): github.com. Pacote: mandy-win64.zip, com os dois motores.
+ *  - Darner (só o motor nativo): Forgejo git.gtahub.st. Pacote: o próprio darner.exe, com o SHA-256 nas notas.
  *
  * A API do GitHub (api.github.com) não é usada: sem login ela limita a 60 consultas por hora.
  *
@@ -33,7 +39,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_FORGE, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_OLD_FORGE, BOGDY_REPO, BOGDY_MIRROR_FORGE, LMB_FORGE, LMB_REPO, BOGDY_MIRROR_REPO, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { APP_VERSION, LARP_FORGE, LARP_REPO, VODKA_FORGE, VODKA_MIRROR_FORGE, VODKA_REPO, CLANCY_REPO, BOGDY_FORGE, BOGDY_OLD_FORGE, BOGDY_REPO, BOGDY_MIRROR_FORGE, LMB_FORGE, LMB_REPO, BOGDY_MIRROR_REPO, SUSPECT_REPO, TEQUILA_REPO, MANDY_REPO, DARNER_REPO, DARNER_FORGE, type LarpPort, type LarpRelease, type LarpReleaseAsset, type LarpReleasesResult, type LarpVariant } from '../shared/types';
+import { bogdyMode, lmbMode } from '../shared/render-mode';
 import { T } from './i18n';
 export { compareVersions, coreVersion, pickFull } from '../shared/versions';
 
@@ -70,14 +77,24 @@ const isContinuedRelease = (r: { htmlUrl: string }) => r.htmlUrl.includes(`/${VO
 export const CLANCY_ASSET_RE = /^Clancy-v?\d+(?:\.\d+)*(?:-(?!linux)[0-9A-Za-z.]+)?\.zip$/i;
 
 /**
- * O pacote do VIctory Bogdy: victory-bogdy-v<versão>-windows-x64….zip, um só para qualquer placa. A DELUXE
- * (…-deluxe-windows-…) também casa e só é oferecida em Radeon RX 6000 ou mais nova (isDeluxe, deluxeGpu). A edição NVIDIA
- * (victory-bogdy-nvidia-…) fica de fora.
+ * Os pacotes do VIctory Bogdy. Até a V3.2, victory-bogdy-v<versão>-windows-x64….zip é o motor de sempre, para qualquer placa. O
+ * motor nativo (bogdyMode) tem um pacote por fabricante: esse mesmo nome na V3.2 DELUXE e da V3.3 em diante, para Radeon, e
+ * victory-bogdy-nvidia-<versão>-… da V1.1 em diante. A edição NVIDIA antiga (V1.0, motor de sempre) fica de fora.
  */
 export const BOGDY_ASSET_RE = /^victory-bogdy-v?\d+(?:\.\d+)*[0-9A-Za-z._-]*-windows-x64[0-9A-Za-z._-]*\.zip$/i;
 
+export const BOGDY_NVIDIA_ASSET_RE = /^victory-bogdy-nvidia-v?\d+(?:\.\d+)*[0-9A-Za-z._-]*-windows-x64[0-9A-Za-z._-]*\.zip$/i;
+
 /** O pacote completo do LARP More Better: LarpMoreBetter-<versão>.zip, um só para qualquer placa. */
 export const LMB_ASSET_RE = /^LarpMoreBetter-\d+(?:\.\d+)*(?:-(?!dropin)[0-9A-Za-z.]+)?\.zip$/i;
+
+/** Os motores do Suspect: o Classic (Legacy) num zip e o Native num .exe só. O -source.zip fica de fora. */
+export const SUSPECT_CLASSIC_RE = /^Suspect-Classic-(\d+\.\d+\.\d+(?:-(?!source)[0-9A-Za-z.]+)?)\.zip$/i;
+export const SUSPECT_NATIVE_RE = /^Suspect-Native-(\d+\.\d+\.\d+(?:-(?!source)[0-9A-Za-z.]+)?)\.exe$/i;
+
+export const TEQUILA_ASSET = 'tequila-win64.zip';
+export const MANDY_ASSET = 'mandy-win64.zip';
+export const DARNER_ASSET = 'darner.exe';
 
 export function parseAsset(a: GhAsset, port: LarpPort = 'larpcity'): LarpReleaseAsset | null {
   const digest = typeof a.digest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(a.digest) ? a.digest.slice(7).toLowerCase() : null;
@@ -86,11 +103,18 @@ export function parseAsset(a: GhAsset, port: LarpPort = 'larpcity'): LarpRelease
     return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'NVIDIA', kind: 'FULL', port, universal: true };
   }
   if (port === 'bogdy') {
-    if (!BOGDY_ASSET_RE.test(a.name)) return null;
-    return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'AMD', kind: 'FULL', port, universal: true, ...(a.parts ? { parts: a.parts } : {}) };
+    const nvidia = BOGDY_NVIDIA_ASSET_RE.test(a.name);
+    const native = bogdyMode(a.name) === 'native';
+    if (nvidia ? !native : !BOGDY_ASSET_RE.test(a.name)) return null;
+    return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: nvidia ? 'NVIDIA' : 'AMD', kind: 'FULL', port, ...(native ? {} : { universal: true }), ...(a.parts ? { parts: a.parts } : {}) };
   }
-  if (port === 'lmb') {
-    if (!LMB_ASSET_RE.test(a.name)) return null;
+  if (port === 'mandy' || port === 'darner') {
+    if (a.name.toLowerCase() !== (port === 'mandy' ? MANDY_ASSET : DARNER_ASSET)) return null;
+    return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'NVIDIA', kind: 'FULL', port, universal: true };
+  }
+  if (port === 'lmb' || port === 'tequila' || port === 'suspect') {
+    const ours = port === 'lmb' ? LMB_ASSET_RE.test(a.name) : port === 'tequila' ? a.name.toLowerCase() === TEQUILA_ASSET : SUSPECT_CLASSIC_RE.test(a.name) || SUSPECT_NATIVE_RE.test(a.name);
+    if (!ours) return null;
     return { name: a.name, size: a.size, url: a.browser_download_url, sha256: digest, variant: 'NVIDIA', kind: 'FULL', port, universal: true };
   }
   if (port === 'vodka') {
@@ -110,7 +134,7 @@ export function parseAsset(a: GhAsset, port: LarpPort = 'larpcity'): LarpRelease
 
 export function parseReleases(raw: unknown, port: LarpPort = 'larpcity'): LarpRelease[] {
   if (!Array.isArray(raw)) throw new Error(T('Resposta inesperada do GitHub.'));
-  return (raw as GhRelease[])
+  const list = (raw as GhRelease[])
     .filter(r => r && !r.draft && typeof r.tag_name === 'string')
     .map(r => ({
       tag: port === 'vodka' || port === 'vodka-rdna' ? r.tag_name.replace(VODKA_TAG_RE, 'v') : r.tag_name,
@@ -121,9 +145,29 @@ export function parseReleases(raw: unknown, port: LarpPort = 'larpcity'): LarpRe
       htmlUrl: r.html_url,
       assets: (r.assets ?? []).map(a => parseAsset(a, port)).filter((a): a is LarpReleaseAsset => !!a),
       port,
+      ...(port === 'lmb' ? { mode: lmbMode(r.tag_name) } : port === 'bogdy' ? { mode: bogdyMode(r.tag_name) } : {}),
     }))
     .filter(r => r.assets.length > 0)
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  return port === 'suspect' ? splitSuspect(list) : list;
+}
+
+/**
+ * Uma release do Suspect por motor, com a versão do próprio pacote. O mesmo Classic acompanha várias releases: vale a
+ * primeira que o trouxe (a data em que ele saiu de verdade).
+ */
+function splitSuspect(list: LarpRelease[]): LarpRelease[] {
+  const byKey = new Map<string, LarpRelease>();
+  for (const r of list) {
+    for (const asset of r.assets) {
+      const native = SUSPECT_NATIVE_RE.exec(asset.name);
+      const version = (native ?? SUSPECT_CLASSIC_RE.exec(asset.name))![1];
+      const mode = native ? 'native' : 'legacy';
+      // Da mais nova para a mais antiga: a última gravada é a mais antiga.
+      byKey.set(`${mode}:${version}`, { ...r, tag: `v${version}`, name: `Suspect ${native ? 'Native' : 'Classic'} ${version}`, assets: [asset], mode });
+    }
+  }
+  return [...byKey.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
 /**
@@ -175,6 +219,9 @@ export function mergeReleases(primary: LarpRelease[], secondary: LarpRelease[]):
  *                            VICE_STATION_BOGDY_API ou VICE_STATION_LARP_API e sem esta, a reserva não é consultada
  *   VICE_STATION_LMB_API     páginas no formato do github.com/larp-more-better; com VICE_STATION_LARP_API e sem esta,
  *                            não é consultado
+ *   VICE_STATION_DARNER_FORGE API do Forgejo do Darner (git.gtahub.st); com VICE_STATION_LARP_API e sem esta, não é consultado
+ *   VICE_STATION_SUSPECT_API, VICE_STATION_TEQUILA_API e VICE_STATION_MANDY_API: páginas no formato do github.com; com VICE_STATION_LARP_API e
+ *                            sem elas, esses ports não são consultados
  *   VICE_STATION_LMB_FORGE   API do Forgejo do LARP More Better (git.gtahub.st); com VICE_STATION_LMB_API ou
  *                            VICE_STATION_LARP_API e sem esta, não é consultado
  */
@@ -218,7 +265,29 @@ export function lmbForgeBase(): string | null {
   return process.env.VICE_STATION_LMB_API || process.env.VICE_STATION_LARP_API ? null : LMB_FORGE;
 }
 
+export function suspectBase(): string | null {
+  if (process.env.VICE_STATION_SUSPECT_API) return trim(process.env.VICE_STATION_SUSPECT_API);
+  return process.env.VICE_STATION_LARP_API ? null : PORT_PAGES.suspect;
+}
+export function tequilaBase(): string | null {
+  if (process.env.VICE_STATION_TEQUILA_API) return trim(process.env.VICE_STATION_TEQUILA_API);
+  return process.env.VICE_STATION_LARP_API ? null : PORT_PAGES.tequila;
+}
+
+export function mandyBase(): string | null {
+  if (process.env.VICE_STATION_MANDY_API) return trim(process.env.VICE_STATION_MANDY_API);
+  return process.env.VICE_STATION_LARP_API ? null : PORT_PAGES.mandy;
+}
+export function darnerBase(): string | null {
+  if (process.env.VICE_STATION_DARNER_FORGE) return trim(process.env.VICE_STATION_DARNER_FORGE);
+  return process.env.VICE_STATION_LARP_API ? null : DARNER_FORGE;
+}
+
 export const PORT_PAGES: Record<LarpPort, string> = {
+  suspect: `https://github.com/${SUSPECT_REPO.owner}/${SUSPECT_REPO.repo}`,
+  tequila: `https://github.com/${TEQUILA_REPO.owner}/${TEQUILA_REPO.repo}`,
+  mandy: `https://github.com/${MANDY_REPO.owner}/${MANDY_REPO.repo}`,
+  darner: `${DARNER_FORGE}/${DARNER_REPO.owner}/${DARNER_REPO.repo}`,
   lmb: `https://github.com/${LMB_REPO.owner}/${LMB_REPO.repo}`,
   bogdy: `${BOGDY_FORGE}/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}`,
   clancy: `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}`,
@@ -494,7 +563,7 @@ export function hashesFromText(text: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const line of text.split(/\r?\n/)) {
     const hash = /\b([0-9a-f]{64})\b/i.exec(line)?.[1];
-    const name = /([\w.+-]+\.zip)\b/i.exec(line)?.[1];
+    const name = /([\w.+-]+\.(?:zip|exe))\b/i.exec(line)?.[1];
     if (hash && name && !out.has(name.toLowerCase())) out.set(name.toLowerCase(), hash.toLowerCase());
   }
   return out;
@@ -557,6 +626,12 @@ function forgeErrors(port: LarpPort): { busy: () => string; status: (v0: number)
       status: v0 => T('O site do Vodka Continued respondeu {v0}.', { v0 }),
       unexpected: () => T('Resposta inesperada do site do Vodka Continued.'),
     };
+  if (port === 'darner')
+    return {
+      busy: () => T('O site do {port} pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.', { port: 'Darner' }),
+      status: v0 => T('O site do {port} respondeu {v0}.', { port: 'Darner', v0 }),
+      unexpected: () => T('Resposta inesperada do site do {port}.', { port: 'Darner' }),
+    };
   return {
     busy: () => T('O site do LARP City pediu para esperar um pouco antes de consultar de novo. Tente novamente em alguns minutos.'),
     status: v0 => T('O site do LARP City respondeu {v0}.', { v0 }),
@@ -566,7 +641,7 @@ function forgeErrors(port: LarpPort): { busy: () => string; status: (v0: number)
 
 /** O pacote que interessa numa release do Forgejo, por port. */
 const forgeWanted = (port: LarpPort, name: string) =>
-  port === 'bogdy' ? BOGDY_ASSET_RE.test(name) : port === 'lmb' ? LMB_ASSET_RE.test(name) : port === 'vodka' || port === 'vodka-rdna' ? name.toLowerCase() === VODKA_ASSET : ASSET_RE.test(name) && /-FULL\.zip$/i.test(name);
+  port === 'darner' ? name.toLowerCase() === DARNER_ASSET : port === 'bogdy' ? BOGDY_ASSET_RE.test(name) : port === 'lmb' ? LMB_ASSET_RE.test(name) : port === 'vodka' || port === 'vodka-rdna' ? name.toLowerCase() === VODKA_ASSET : ASSET_RE.test(name) && /-FULL\.zip$/i.test(name);
 
 /** Quantas releases a API do Forgejo devolve de uma vez (o máximo padrão do Forgejo é 50). */
 export const FORGE_LIMIT = 50;
@@ -660,6 +735,12 @@ interface ReleaseCaches {
   /** LARP More Better: páginas do github.com e hashes do Forgejo, por tag. */
   lmbWeb?: WebCache;
   lmbSums?: Record<string, Record<string, string>>;
+  /** Hashes das notas das releases do Darner, por tag. */
+  darnerSums?: Record<string, Record<string, string>>;
+  /** Páginas do github.com já lidas do Suspect, do Tequila e do Mandy. */
+  suspectWeb?: WebCache;
+  tequilaWeb?: WebCache;
+  mandyWeb?: WebCache;
   /** Até a 3.2.0: páginas do github.com do VIctory Bogdy (o repositório saiu de lá). Descartado. */
   bogdyWeb?: WebCache;
 }
@@ -685,7 +766,7 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     const parsed = JSON.parse(fs.readFileSync(webFile, 'utf8')) as ReleaseCaches & WebCache;
     // Até a 2.0.1 o arquivo era só o cache das páginas do github.com/larpcity/larp, por tag.
     caches =
-      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed || 'vodkaBuildSums' in parsed || 'vodkaContinuedSums' in parsed || 'vodkaMirrorSums' in parsed || 'vodkaRdnaWeb' in parsed || 'clancyWeb' in parsed || 'bogdyWeb' in parsed || 'bogdySums' in parsed || 'lmbWeb' in parsed || 'lmbSums' in parsed
+      'larpWeb' in parsed || 'vodkaWeb' in parsed || 'forgeSums' in parsed || 'vodkaForgeSums' in parsed || 'vodkaBuildSums' in parsed || 'vodkaContinuedSums' in parsed || 'vodkaMirrorSums' in parsed || 'vodkaRdnaWeb' in parsed || 'clancyWeb' in parsed || 'bogdyWeb' in parsed || 'bogdySums' in parsed || 'lmbWeb' in parsed || 'lmbSums' in parsed || 'suspectWeb' in parsed || 'tequilaWeb' in parsed || 'mandyWeb' in parsed || 'darnerSums' in parsed
         ? parsed
         : { larpWeb: parsed as WebCache };
   } catch {
@@ -813,12 +894,36 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
         }, T('Tempo esgotado ao consultar o site do LARP More Better.'))
       : none,
   ]);
-  const [[fromForge, fromGithub], { vodka: vodkaResult, rdna: vodkaRdnaResult }, clancyResult, [bogdyMain, bogdyMirror], [lmbGithub, lmbForge]] = await Promise.all([
+  // Suspect, Tequila e Mandy: só o github.com, como o Clancy.
+  const githubOnly = (port: 'suspect' | 'tequila' | 'mandy', base: string | null, key: 'suspectWeb' | 'tequilaWeb' | 'mandyWeb') =>
+    base
+      ? fetchSource(async () => {
+          const r = await fetchGithubWeb(base, PORT_PAGES[port], caches[key] ?? {});
+          next[key] = r.next;
+          return parseReleases(r.raw, port);
+        }, T('Tempo esgotado ao consultar o GitHub.'))
+      : none;
+  const sb = suspectBase();
+  const tb = tequilaBase();
+  const mb = mandyBase();
+  const db = darnerBase();
+  const darnerGroup = db
+    ? fetchSource(async () => {
+        const r = await fetchForge(db, caches.darnerSums ?? {}, DARNER_REPO, 'darner');
+        next.darnerSums = r.sums;
+        return parseReleases(r.raw, 'darner');
+      }, T('Tempo esgotado ao consultar o site do {port}.', { port: 'Darner' }))
+    : none;
+  const [[fromForge, fromGithub], { vodka: vodkaResult, rdna: vodkaRdnaResult }, clancyResult, [bogdyMain, bogdyMirror], [lmbGithub, lmbForge], suspectResult, tequilaResult, mandyResult, darnerResult] = await Promise.all([
     larpGroup,
     vodkaGroup,
     clancyGroup,
     bogdyGroup,
     lmbGroup,
+    githubOnly('suspect', sb, 'suspectWeb'),
+    githubOnly('tequila', tb, 'tequilaWeb'),
+    githubOnly('mandy', mb, 'mandyWeb'),
+    darnerGroup,
   ]);
   const larp =
     fromForge.list && fromGithub.list ? mergeReleases(fromGithub.list, fromForge.list) : (fromGithub.list ?? fromForge.list);
@@ -834,6 +939,14 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
   const bogdyError = bogdy ? undefined : (bogdyMain.error ?? bogdyMirror.error);
   const lmb = lmbGithub.list && lmbForge.list ? mergeReleases(lmbGithub.list, lmbForge.list) : (lmbGithub.list ?? lmbForge.list);
   const lmbError = lmb ? undefined : (lmbGithub.error ?? lmbForge.error);
+  const suspect = suspectResult.list;
+  const suspectError = suspect ? undefined : suspectResult.error;
+  const tequila = tequilaResult.list;
+  const tequilaError = tequila ? undefined : tequilaResult.error;
+  const mandy = mandyResult.list;
+  const mandyError = mandy ? undefined : mandyResult.error;
+  const darner = darnerResult.list;
+  const darnerError = darner ? undefined : darnerResult.error;
 
   const releases = [
     ...(larp ?? fromPrevious('larpcity')),
@@ -842,7 +955,12 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     ...(vodkaRdna ?? (vfb || vmb ? fromPrevious('vodka-rdna').filter(isContinuedRelease) : [])),
     ...(clancy ?? (cb ? fromPrevious('clancy') : [])),
     ...(bogdy ?? (bb || bmb ? fromPrevious('bogdy').filter(r => !r.htmlUrl.startsWith('https://github.com/') && !r.htmlUrl.startsWith(`${BOGDY_OLD_FORGE}/`)) : [])),
-    ...(lmb ?? (lb || lfb ? fromPrevious('lmb') : [])),
+    // A lista salva por uma versão até a 3.7.1 não diz o motor de cada release.
+    ...(lmb ?? (lb || lfb ? fromPrevious('lmb').map(r => ({ ...r, mode: lmbMode(r.tag) })) : [])),
+    ...(suspect ?? (sb ? fromPrevious('suspect') : [])),
+    ...(tequila ?? (tb ? fromPrevious('tequila') : [])),
+    ...(mandy ?? (mb ? fromPrevious('mandy') : [])),
+    ...(darner ?? (db ? fromPrevious('darner') : [])),
   ].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const fresh = !!larp;
   const result: LarpReleasesResult = {
@@ -855,12 +973,16 @@ export async function fetchReleases(cacheFile: string): Promise<LarpReleasesResu
     ...(clancyError ? { clancyError } : {}),
     ...(bogdyError ? { bogdyError } : {}),
     ...(lmbError ? { lmbError } : {}),
+    ...(suspectError ? { suspectError } : {}),
+    ...(tequilaError ? { tequilaError } : {}),
+    ...(mandyError ? { mandyError } : {}),
+    ...(darnerError ? { darnerError } : {}),
   };
-  if (fresh || vodka || vodkaRdna || clancy || bogdy || lmb) {
+  if (fresh || vodka || vodkaRdna || clancy || bogdy || lmb || suspect || tequila || mandy || darner) {
     try {
       fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
       // O cache guarda o que veio de novo; o que falhou fica como estava.
-      fs.writeFileSync(cacheFile, JSON.stringify({ ...result, fromCache: false, error: undefined, vodkaError: undefined, vodkaRdnaError: undefined, clancyError: undefined, bogdyError: undefined, lmbError: undefined }), 'utf8');
+      fs.writeFileSync(cacheFile, JSON.stringify({ ...result, fromCache: false, error: undefined, vodkaError: undefined, vodkaRdnaError: undefined, clancyError: undefined, bogdyError: undefined, lmbError: undefined, suspectError: undefined, tequilaError: undefined, mandyError: undefined, darnerError: undefined }), 'utf8');
       fs.writeFileSync(webFile, JSON.stringify(next), 'utf8');
     } catch {
       /* cache é opcional */

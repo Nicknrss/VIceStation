@@ -3,7 +3,7 @@
  * Nomes, descrições, gamerscore e secretas conferidos em duas fontes públicas independentes
  * (gta.wiki, que cita Xbox Achievements e PSN Profiles, e GamesFuze), em 2026-12-09.
  * Não é dado oficial da Microsoft nem da Rockstar; os nomes e descrições ficam no original em inglês.
- * Ícones oficiais não são incluídos (arte da Rockstar): a interface usa ícones próprios.
+ * As imagens oficiais (arte da Rockstar) não vão no pacote: o app as busca na gta.wiki (electron/achievement-images.ts).
  */
 export type AchievementTier = 'platinum' | 'gold' | 'silver' | 'bronze';
 

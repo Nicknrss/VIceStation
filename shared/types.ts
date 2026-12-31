@@ -3,10 +3,15 @@
  * Este arquivo contém apenas tipos e constantes puras: nada aqui pode depender de Node ou do DOM.
  */
 
-import type { DisplayInfo, MapAction, MapState, SecondScreenState } from './map';
+import type { HostConfig, HostState, JoinResult, ServersInfo } from './servers';
+import type { ModsInfo } from './mods';
+import type { CodexInfo } from './codex';
+import type { DisplayInfo } from './displays';
+import type { PerformanceInfo } from './fps-estimate';
+import type { RenderMode, RenderModeChange, RenderModeState } from './render-mode';
 import type { ViceMenuState } from './vicemenu';
 
-export const APP_VERSION = '3.7.1';
+export const APP_VERSION = '4.0.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -45,13 +50,31 @@ export const BOGDY_MIRROR_REPO = { owner: 'ByBogdy', repo: 'victory-bogdy' } as 
 export const LMB_REPO = { owner: 'larp-more-better', repo: 'larp-more-better' } as const;
 export const LMB_FORGE = 'https://git.gtahub.st';
 
-export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy' | 'lmb';
-export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy', 'lmb'];
-export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Continued Nvidia', 'vodka-rdna': 'Vodka Continued AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy', lmb: 'LARP More Better' };
+/**
+ * Suspect: um launcher e dois motores, "Suspect Native" (qualquer placa) e "Suspect Classic" (só NVIDIA), publicados na
+ * mesma página do github.com. O VIceStation instala cada motor na sua pasta e abre direto, sem o launcher.
+ */
+export const SUSPECT_REPO = { owner: 'DKSus17', repo: 'Suspect' } as const;
+
+/** Tequila: derivado do VODKA para NVIDIA RTX (AMD e Intel Arc em suporte inicial), com o motor nativo no mesmo pacote. */
+export const TEQUILA_REPO = { owner: 'recompdev', repo: 'tequila' } as const;
+
+/** Mandy: derivado do LARP, um pacote para qualquer placa, com o motor de sempre ("Stable") e o Nativo. */
+export const MANDY_REPO = { owner: 'MandyFR', repo: 'mandy' } as const;
+/** Darner: um .exe só, com o motor nativo. Publica só no Forgejo git.gtahub.st. */
+export const DARNER_REPO = { owner: 'TrustNo1', repo: 'Darner' } as const;
+export const DARNER_FORGE = 'https://git.gtahub.st';
+
+export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy' | 'lmb' | 'suspect' | 'tequila' | 'mandy' | 'darner';
+export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy', 'lmb', 'suspect', 'tequila', 'mandy', 'darner'];
+/** Ports com um pacote só para qualquer placa: o BUILD.txt não tem fabricante. */
+export const UNIVERSAL_PORTS: LarpPort[] = ['clancy', 'bogdy', 'lmb', 'suspect', 'tequila', 'mandy', 'darner'];
+export const isUniversalPort = (port: LarpPort | null | undefined): boolean => !!port && UNIVERSAL_PORTS.includes(port);
+export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Continued Nvidia', 'vodka-rdna': 'Vodka Continued AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy', lmb: 'LARP More Better', suspect: 'Suspect', tequila: 'Tequila', mandy: 'Mandy', darner: 'Darner' };
 /** Subpastas de backup de saves com o nome que o port tinha até a 3.6.1: continuam lidas. */
 export const PORT_OLD_NAMES: Partial<Record<LarpPort, string>> = { vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD' };
 /** Pasta, ao lado da do jogo, onde ficam as cópias das versões anteriores de cada port. */
-export const PORT_BACKUP_DIRS: Record<LarpPort, string> = { larpcity: 'Larp backups', vodka: 'VODKA backups', 'vodka-rdna': 'Vodka AMD backups', clancy: 'Clancy backups', bogdy: 'VIctory Bogdy backups', lmb: 'LARP More Better backups' };
+export const PORT_BACKUP_DIRS: Record<LarpPort, string> = { larpcity: 'Larp backups', vodka: 'VODKA backups', 'vodka-rdna': 'Vodka AMD backups', clancy: 'Clancy backups', bogdy: 'VIctory Bogdy backups', lmb: 'LARP More Better backups', suspect: 'Suspect backups', tequila: 'Tequila backups', mandy: 'Mandy backups', darner: 'Darner backups' };
 /**
  * Nome da build exata para mostrar ao usuário e gravar nos logs: o LARP City leva o fabricante da build
  * ("LARP City AMD"); os outros ports têm um pacote por fabricante ou um só, e o nome já diz qual é.
@@ -69,6 +92,10 @@ export const PORT_RELEASES: Record<LarpPort, string> = {
   clancy: `https://github.com/${CLANCY_REPO.owner}/${CLANCY_REPO.repo}/releases`,
   bogdy: `${BOGDY_FORGE}/${BOGDY_REPO.owner}/${BOGDY_REPO.repo}/releases`,
   lmb: `https://github.com/${LMB_REPO.owner}/${LMB_REPO.repo}/releases`,
+  suspect: `https://github.com/${SUSPECT_REPO.owner}/${SUSPECT_REPO.repo}/releases`,
+  tequila: `https://github.com/${TEQUILA_REPO.owner}/${TEQUILA_REPO.repo}/releases`,
+  mandy: `https://github.com/${MANDY_REPO.owner}/${MANDY_REPO.repo}/releases`,
+  darner: `${DARNER_FORGE}/${DARNER_REPO.owner}/${DARNER_REPO.repo}/releases`,
 };
 export const GAME_EXE = 'Game_Scarlett_Master.exe';
 
@@ -130,6 +157,16 @@ export interface Settings {
   autoUpdateLarp: boolean;
   /** Antes de instalar uma versão nova (do LARP ou do VIceStation), perguntar. Padrão: sim. */
   askBeforeUpdate: boolean;
+  /** "Nunca mais mostrar" no aviso de atualização do jogo: nem a janela nem a notificação do Windows. A versão nova segue em Atualizações. */
+  hideUpdateNotices: boolean;
+  /** "Nunca mais mostrar" no aviso de um port que também roda nesta placa. */
+  hidePortNotices: boolean;
+  /** Onde fica o menu de navegação: em cima (padrão) ou na lateral. */
+  navPlace: 'top' | 'side';
+  /** Menu na lateral minimizado (só ícones); null = conforme a largura da janela. */
+  navMini: boolean | null;
+  /** Menu em cima: some ao rolar para baixo e volta ao subir ou ao levar o mouse ao topo. */
+  navAutoHide: boolean;
   /**
    * PC com vídeo integrado e placa dedicada de fabricantes diferentes: a build do LARP que o usuário escolheu
    * em Atualizações. null = a recomendada (a da placa dedicada).
@@ -150,6 +187,30 @@ export interface Settings {
   bogdyPromptSeen: boolean;
   /** O aviso de que o LARP More Better também roda no PC já foi mostrado. */
   lmbPromptSeen: boolean;
+  /** Os avisos de que o Suspect, o Tequila, o Mandy e o Darner também rodam no PC já foram mostrados. */
+  suspectPromptSeen: boolean;
+  tequilaPromptSeen: boolean;
+  mandyPromptSeen: boolean;
+  darnerPromptSeen: boolean;
+  /** Convite para a estrela no GitHub: null = ainda não respondido, data ISO = perguntar de novo depois dela, 'done' = encerrado. */
+  starPrompt: string | null;
+  /** Última versão do VIceStation cujas novidades o usuário já viu. */
+  newsSeen: string | null;
+  /** A última versão do VIceStation que abriu aqui, e a de antes dela: "O que há de novo" mostra tudo desde então. */
+  lastVersion: string | null;
+  updatedFrom: string | null;
+  /** O guia da primeira vez já foi visto (ou pulado). */
+  guideSeen: boolean;
+  /** Já viu onde as conquistas ficam desde que saíram da aba própria. */
+  achMovedSeen: boolean;
+  /** Respondeu na Visão geral que não tem as edições pagas (ou não quer o aviso). */
+  editionsAsked: boolean;
+  /** Port recém-atualizado, com as novidades ainda por mostrar. */
+  portNews: { port: LarpPort; version: string } | null;
+  /** Levar o save mais novo ao trocar entre ports instalados. */
+  portCarrySaves: boolean;
+  /** Nativo ou Legacy, por port, quando o usuário escolheu. Sem escolha, vale o da pasta instalada ou o padrão do port. */
+  portModes: Partial<Record<LarpPort, RenderMode>>;
   /**
    * Pular a intro (vídeos de abertura da Rockstar) ao jogar: -skipToIIS para o jogo. É o padrão dos dois ports
    * (launch.ps1 sem -Intro; launcher do VODKA). Desligado, o LARP City recebe -Intro e o VODKA não passa -skipToIIS.
@@ -194,8 +255,6 @@ export interface Settings {
   gameMonitor: number | null;
   /** Monitor em que a janela do mapa interativo abre ao jogar. null = não abrir o mapa ao jogar. */
   mapMonitor: number | null;
-  /** Segunda tela: o mapa pela rede local (celular). Liga sozinha quando há um pacote do mapa. */
-  secondScreen: boolean;
   /** VIceMenu (plugin em todos os ports): entra sozinho no jogo. */
   viceMenu: boolean;
   /** Botões do controle que abrem o VIceMenu, os mesmos em todos os ports (ex.: RB+Down). */
@@ -214,6 +273,8 @@ export interface Settings {
   gamepadNav: boolean;
   /** Modo Big Picture: tela cheia, interface maior, feita para o controle. */
   bigPicture: boolean;
+  /** Animação e som ao entrar no Big Picture. */
+  bigPictureIntro: boolean;
   /** Sons curtos ao navegar com o controle no Big Picture. */
   navSounds: boolean;
   /** Volume dos sons do VIceStation (navegação e conquistas), 0 a 100. */
@@ -222,6 +283,10 @@ export interface Settings {
   preferDedicatedGpu: boolean;
   /** Ajustar a configuração sozinho ao fechar o jogo, pelo FPS medido. Desligado por padrão. */
   autoTune: boolean;
+  /** Preparar os shaders antes de abrir o jogo, nos ports que deixam. Padrão: sim. */
+  prepareShaders: boolean;
+  /** "Não mostrar" no cartão "Deixar pronto para este PC" da Visão geral. */
+  tuneHidden: boolean;
   systemInfo: SystemInfo | null;
   onboarding: {
     completed: boolean;
@@ -254,6 +319,23 @@ export interface AppInfo {
   material: 'mica' | 'none';
   userDataPath: string;
   logFile: string;
+  /** Só nos testes: não abrir sozinho o aviso de novidades. */
+  quietNews?: boolean;
+}
+
+/** Um port instalado na mesma pasta-mãe do que está em uso. */
+export interface InstalledPort {
+  dir: string;
+  port: LarpPort;
+  name: string;
+  /** Nos ports com uma pasta por motor. */
+  mode: RenderMode | null;
+  version: string | null;
+  current: boolean;
+  /** Versão mais nova do mesmo port e motor, quando há uma. */
+  update: string | null;
+  /** Quando o save desta pasta mudou pela última vez (ms). */
+  savesAt: number | null;
 }
 
 export interface ExeResult {
@@ -328,7 +410,7 @@ export interface RecommendationInput {
   /** Desempenho da última sessão, se o play.log tiver as linhas de FPS. */
   perf?: PerfSample | null;
   /** Port instalado: no VODKA a geração de quadros DLSS vale em toda RTX (MFG-Unlocker). */
-  port?: LarpPort | 'bogdy-deluxe';
+  port?: LarpPort | 'bogdy-deluxe' | 'bogdy-nvidia' | 'suspect-native';
 }
 
 /** Desempenho medido na última sessão (mediana das linhas de FPS do play.log). */
@@ -368,6 +450,8 @@ export interface RecommendationsInfo {
   tier: GpuTier | null;
   /** Por que o nível mudou em relação ao da placa, pela medição: 'down', 'up' ou null. */
   tierShift: 'down' | 'up' | null;
+  /** Dá para voltar aos ajustes de antes da última vez que o recomendado foi aplicado. */
+  canUndo?: boolean;
 }
 
 export interface IpcResult<T = undefined> {
@@ -390,6 +474,8 @@ export interface LarpBuild {
   larpExeSha256: string | null;
   /** De qual port é a pasta. O VODKA não traz BUILD.txt: o VIceStation grava um ao instalar. */
   port: LarpPort;
+  /** O motor da pasta, nos ports com uma pasta por motor. */
+  mode?: RenderMode;
 }
 
 /** Variante de build do LARP para Windows: NVIDIA (sem sufixo), AMD (-amd) e Intel Arc (-arc). */
@@ -419,6 +505,8 @@ export interface LarpRelease {
   htmlUrl: string;
   assets: LarpReleaseAsset[];
   port: LarpPort;
+  /** O motor deste pacote, nos ports com um pacote por motor (Suspect e LARP More Better). */
+  mode?: RenderMode;
 }
 
 export interface LarpReleasesResult {
@@ -437,11 +525,33 @@ export interface LarpReleasesResult {
   bogdyError?: string;
   /** Falha ao consultar as releases do LARP More Better. */
   lmbError?: string;
+  suspectError?: string;
+  tequilaError?: string;
+  mandyError?: string;
+  darnerError?: string;
 }
 
 export interface InstallDirChoice {
   dir: string;
   freeBytes: number | null;
+}
+
+/** Onde a instalação vai ficar de verdade: a pasta do port, nunca dentro da de outro. */
+export interface InstallTarget {
+  dir: string;
+  freeBytes: number | null;
+  /** Já há uma instalação deste port nela: a versão nova entra no lugar. */
+  exists: boolean;
+}
+
+export interface InstallTargetRequest {
+  port: LarpPort;
+  variant: LarpVariant;
+  universal: boolean;
+  mode: RenderMode | null;
+  parentDir: string;
+  updateDir?: string;
+  replaceCurrent?: boolean;
 }
 
 export interface InstallRequest {
@@ -453,10 +563,14 @@ export interface InstallRequest {
    */
   port?: LarpPort;
   parentDir: string;
+  /** Atualizar este port já instalado, na pasta dele. O port em uso continua o mesmo. */
+  updateDir?: string;
   /** Instalação anterior de onde copiar saves (data\), controls.ini, game-dir.txt e as opções. */
   migrateFrom: string | null;
   /** Atualizar dentro da pasta da instalação atual (settings.larpDir), em vez de parentDir. */
   replaceCurrent?: boolean;
+  /** Troca de port: mandar o atual para a Lixeira depois de instalar o novo (com backup dos saves). */
+  removeOld?: boolean;
 }
 
 /** Atualização automática do LARP City, feita pelo VIceStation em segundo plano. */
@@ -576,7 +690,7 @@ export interface BackupsInfo {
 
 export interface GameSettingsInfo {
   /** Port da instalação: cada um oferece as suas opções (shared/larp/port-settings.ts). */
-  port: LarpPort | 'bogdy-deluxe';
+  port: LarpPort | 'bogdy-deluxe' | 'bogdy-nvidia' | 'suspect-native';
   /** data\7952987A\settings.ini */
   file: string;
   exists: boolean;
@@ -649,7 +763,10 @@ export type DiagnosisActionId =
   | 'hags-on'
   | 'open-driver-page'
   | 'remove-foreign-shaders'
-  | 'disable-mfg-unlocker';
+  | 'disable-mfg-unlocker'
+  | 'power-balanced'
+  | 'game-mode-on'
+  | 'open-display-settings';
 
 export interface DiagnosisAction {
   id: DiagnosisActionId;
@@ -716,6 +833,8 @@ export interface VodkaLaunchOptions {
   allowTearing: boolean;
   vsync: boolean;
   asyncCompute: boolean;
+  /** Path tracing do Vodka Continued 1.1.4 (só no Legacy e em NVIDIA RTX). */
+  pathTracing: boolean;
   weatherFix: boolean;
   gpuCrashDiagnostics: boolean;
   dsInput: string;
@@ -759,7 +878,7 @@ export interface ControlsPatch {
 }
 
 export interface TroubleshootCheck {
-  id: 'nv-heap' | 'vram' | 'hybrid-gpu' | 'ttdb' | 'rt-local-shadows' | 'gpu-support' | 'pagefile' | 'driver' | 'hags' | 'gamefiles' | 'foreign-shaders' | 'remappers' | 'overlays' | 'memory-disk';
+  id: 'nv-heap' | 'vram' | 'hybrid-gpu' | 'ttdb' | 'rt-local-shadows' | 'gpu-support' | 'pagefile' | 'driver' | 'hags' | 'gamefiles' | 'foreign-shaders' | 'remappers' | 'overlays' | 'memory-disk' | 'power-plan' | 'refresh-rate' | 'game-disk' | 'game-mode' | 'battery' | 'ram-speed';
   status: 'ok' | 'warn' | 'problem' | 'info';
   title: string;
   detail: string;
@@ -878,6 +997,27 @@ export interface ClancyLaunchOptions {
 /** Como o jogo terminou: parado pelo VIceStation, fechado pelo usuário (janela/quit) ou erro. */
 export type ExitKind = 'stopped' | 'user' | 'crash';
 
+/** Preparo de um motor nativo antes de o jogo abrir. `done` de 0 a 1; null enquanto não há contagem. */
+export interface GamePreparing {
+  step: number;
+  steps: number;
+  done: number | null;
+  /** O jogo abre sozinho no fim; sem isto, é só o preparo. */
+  play?: boolean;
+  /** Dá para pular e jogar agora. */
+  canSkip?: boolean;
+  /** Vodka Continued nativo: o jogo precisa abrir uma vez para listar os shaders, e quem manda é o jogador. */
+  ask?: boolean;
+  startedAt?: string;
+}
+
+/** before: o VIceStation prepara com o jogo fechado · opening: o port prepara ao abrir, com o andamento aqui · ingame: dentro do jogo. */
+export interface ShaderStatus {
+  how: 'before' | 'opening' | 'ingame';
+  ready: boolean;
+  port: LarpPort;
+}
+
 export interface GameStatus {
   running: boolean;
   /** 'vice-station' quando foi iniciado por nós; 'external' quando já estava aberto por fora. */
@@ -885,7 +1025,8 @@ export interface GameStatus {
   pid: number | null;
   startedAt: string | null;
   /** Última execução encerrada (iniciada pelo VIceStation). */
-  lastExit: { code: number | null; at: string; durationSec: number; stoppedByUser?: boolean; exitKind?: ExitKind; compat?: boolean } | null;
+  lastExit: { code: number | null; at: string; durationSec: number; stoppedByUser?: boolean; exitKind?: ExitKind; compat?: boolean; /** Abertura só para preparar os shaders. */ prepOnly?: boolean; prepared?: boolean } | null;
+  preparing?: GamePreparing | null;
 }
 
 export interface LaunchResult {
@@ -912,6 +1053,14 @@ export interface ViceStationApi {
   stopGame(): Promise<LaunchResult>;
   launchGame(opts?: { ignoreVendorMismatch?: boolean; compat?: boolean }): Promise<LaunchResult>;
   getGameStatus(): Promise<GameStatus>;
+  /** Pula o preparo do motor nativo em andamento. */
+  /** 'skip': para o preparo e abre o jogo; 'cancel': para e não abre. */
+  stopPreparing(how: 'skip' | 'cancel'): Promise<boolean>;
+  /** Prepara os shaders agora, sem abrir o jogo. */
+  prepareNow(): Promise<LaunchResult>;
+  getShaderStatus(): Promise<ShaderStatus | null>;
+  /** Mostra um aviso de conquista de teste depois de alguns segundos. */
+  testOverlay(): Promise<'shown' | 'exclusive' | 'failed'>;
   onGameStatus(cb: (status: GameStatus) => void): () => void;
   readPlayLog(lines: number): Promise<string>;
   openPath(target: 'larp' | 'game' | 'logs-larp'): Promise<void>;
@@ -943,6 +1092,7 @@ export interface ViceStationApi {
   onLarpFilesChanged(cb: (files: string[]) => void): () => void;
   /** Pasta onde o LARP é instalado/atualizado (a escolhida ou a da instalação atual). */
   getInstallDir(): Promise<InstallDirChoice | null>;
+  getInstallTarget(request: InstallTargetRequest): Promise<InstallTarget | null>;
   getLarpAutoUpdate(): Promise<LarpAutoUpdateState>;
   onLarpAutoUpdate(cb: (s: LarpAutoUpdateState) => void): () => void;
   /** O usuário aceitou a versão nova do LARP: instala agora (ou quando o jogo fechar). */
@@ -960,6 +1110,7 @@ export interface ViceStationApi {
   createSavesFolder(): Promise<IpcResult<string>>;
   getRecommendations(): Promise<IpcResult<RecommendationsInfo>>;
   applyRecommendations(keys: string[]): Promise<IpcResult<RecommendationsInfo>>;
+  undoRecommendations(): Promise<IpcResult<RecommendationsInfo>>;
   getAutoTune(): Promise<AutoTuneState>;
   /** Volta a configuração de antes do último ajuste automático e desliga o ajuste automático. */
   undoAutoTune(): Promise<IpcResult<AutoTuneState>>;
@@ -968,35 +1119,30 @@ export interface ViceStationApi {
   getPlayStats(): Promise<PlayStats>;
   /** Capa do jogo lida da pasta do jogo instalado (data URLs), ou null sem imagem. */
   getGameArt(): Promise<GameArt>;
-  /** newly: ids desbloqueados agora (a Mítica pode vir junto, por último). */
-  unlockAchievement(id: string): Promise<IpcResult<{ state: AchievementsState; newly: string[] }>>;
-  lockAchievement(id: string): Promise<IpcResult<AchievementsState>>;
-  /** Diz qual conquista é um nº do jogo pendente; dali em diante ela desbloqueia sozinha. */
+  /** Diz qual conquista é um nº do jogo pendente; dali em diante ela desbloqueia sozinha. newly: desbloqueadas agora (a Mítica pode vir junto, por último). */
   assignAchievement(xboxId: string, id: string): Promise<IpcResult<{ state: AchievementsState; newly: string[] }>>;
   dismissAchievement(xboxId: string): Promise<IpcResult<AchievementsState>>;
   /** Lê o play.log agora (o resultado com novidade chega por onAchievementsDetected). */
   scanAchievements(): Promise<AchievementsState>;
   onAchievementsDetected(cb: (r: { state: AchievementsState; newly: string[]; pendingAdded: string[] }) => void): () => void;
-  // ---------- Mapa interativo ----------
-  getMap(): Promise<MapState>;
-  /** Descrições dos marcadores do mapa no idioma (null: sem arquivo, fica o texto do pacote). */
-  getMapTexts(locale: string): Promise<Record<string, string> | null>;
-  mapAction(action: MapAction): Promise<IpcResult<MapState>>;
-  /** Escolhe uma pasta ou um .zip com o pacote do mapa e importa. null = cancelado. */
-  onMapChanged(cb: (s: MapState) => void): () => void;
-  getSecondScreen(): Promise<SecondScreenState>;
-  setSecondScreen(enabled: boolean): Promise<SecondScreenState>;
-  onSecondScreen(cb: (s: SecondScreenState) => void): () => void;
-  /** QR code do endereço (SVG), gerado no próprio PC. */
-  qrSvg(text: string): Promise<string>;
+  // ---------- VIce Codex ----------
+  getCodex(): Promise<CodexInfo>;
+  /** Procura no GitHub uma versão nova do Codex. */
+  /** now: consulta o GitHub na hora, em vez de valer a consulta dos últimos minutos. */
+  checkCodex(now?: boolean): Promise<CodexInfo>;
+  /** Baixa e confere a versão nova; a aba recarrega sozinha. */
+  installCodex(): Promise<IpcResult<string>>;
+  /** Abre (ou leva) a janela do Codex para um monitor; null = o monitor do VIceStation. */
+  openCodexWindow(displayId: number | null, route: string): Promise<void>;
+  onCodexChanged(cb: (info: CodexInfo) => void): () => void;
   listDisplays(): Promise<DisplayInfo[]>;
-  /** Abre (ou leva) a janela do mapa para um monitor; null = o monitor do VIceStation. */
-  openMapWindow(displayId: number | null): Promise<void>;
   onDisplaysChanged(cb: () => void): () => void;
   // ---------- VIceMenu ----------
   /** Console que o port usa ao jogar com este perfil. */
   getConsole(profile: Profile): Promise<Profile>;
   getViceMenu(): Promise<ViceMenuState>;
+  checkViceMenu(force: boolean): Promise<{ ok: boolean; data?: ViceMenuState; error?: string }>;
+  updateViceMenu(): Promise<{ ok: boolean; data?: ViceMenuState; error?: string }>;
   onViceMenu(cb: (s: ViceMenuState) => void): () => void;
   /** Troca o atalho do controle em todos os ports (com o jogo aberto, vale na hora). */
   setViceMenuPad(pad: string): Promise<IpcResult<ViceMenuState>>;
@@ -1009,9 +1155,37 @@ export interface ViceStationApi {
   setVodkaLaunch(patch: Partial<VodkaLaunchOptions>): Promise<IpcResult<VodkaLaunchOptions>>;
   getClancyLaunch(): Promise<IpcResult<ClancyLaunchOptions | null>>;
   setClancyLaunch(patch: Partial<ClancyLaunchOptions>): Promise<IpcResult<ClancyLaunchOptions>>;
-  /** Opções de abertura do VIctory Bogdy; null nos outros ports. */
+  /** Opções de abertura do VIctory Bogdy, do LARP More Better, do Suspect e do Tequila; null nos outros ports. */
   getBogdyLaunch(): Promise<IpcResult<BogdyLaunchOptions | null>>;
   setBogdyLaunch(patch: Partial<BogdyLaunchOptions>): Promise<IpcResult<BogdyLaunchOptions>>;
+  /** Nativo × Legacy da instalação atual; null nos ports sem a escolha. */
+  getRenderMode(): Promise<RenderModeState | null>;
+  listInstalledPorts(): Promise<InstalledPort[]>;
+  useInstalledPort(dir: string): Promise<IpcResult<{ savesCopied: boolean }>>;
+  removeInstalledPort(dir: string): Promise<IpcResult<null>>;
+  getMods(force?: boolean): Promise<IpcResult<ModsInfo>>;
+  installMod(id: string): Promise<IpcResult<ModsInfo>>;
+  getServers(): Promise<IpcResult<ServersInfo>>;
+  joinServer(id: string): Promise<IpcResult<JoinResult>>;
+  openServerPage(id: string): Promise<void>;
+  getHost(): Promise<HostState>;
+  startHost(config: HostConfig): Promise<IpcResult<HostState>>;
+  stopHost(): Promise<IpcResult<HostState>>;
+  openHostFolder(): Promise<void>;
+  setVise(on: boolean): Promise<IpcResult<ModsInfo>>;
+  removeMod(id: string): Promise<IpcResult<ModsInfo>>;
+  /** null abre a janela de escolha; o resultado vem nulo quando o jogador desiste. */
+  importMods(files: File[] | null, replace?: string): Promise<IpcResult<ModsInfo | null>>;
+  /** Quantos mods do port em uso têm versão nova. */
+  countModUpdates(): Promise<number>;
+  /** Abre a janela da VIceTubeRadio. */
+  openRadio(): Promise<IpcResult<null>>;
+  openModPage(id: string): Promise<void>;
+  setRenderMode(mode: RenderMode): Promise<IpcResult<RenderModeChange>>;
+  /** O motor que uma instalação nova do port vai baixar. */
+  chooseRenderMode(port: LarpPort, mode: RenderMode): Promise<Settings>;
+  /** FPS esperado (e medido) e espaço em disco de cada port que roda neste PC, por motor. */
+  getPerformance(): Promise<PerformanceInfo>;
   /** Baixa e confere os componentes que faltam ao port instalado (VODKA, Vodka AMD, Clancy). */
   installPortComponents(): Promise<IpcResult<LarpInfo>>;
   getEditions(): Promise<IpcResult<EditionsState>>;
@@ -1025,6 +1199,10 @@ export interface ViceStationApi {
   scanGameLog(): Promise<LogReport | null>;
   runDiagnosisAction(id: DiagnosisActionId): Promise<IpcResult<string>>;
   readLogTail(lines: number): Promise<string>;
+  /** O que vai junto de um relato de problema, já sem dados pessoais. */
+  getReport(): Promise<import('./report').ReportInfo>;
+  /** Abre no navegador o formulário do GitHub já preenchido. */
+  openReport(what: string, withLog: boolean): Promise<void>;
   openLogFolder(): Promise<void>;
   showInFolder(file: string): Promise<void>;
   log(level: 'info' | 'warn' | 'error', message: string): void;
@@ -1051,6 +1229,8 @@ export interface PlayStats {
   sessions: number;
   lastPlayedAt: string | null;
   lastDurationSec: number | null;
+  /** Segundos jogados por dia (AAAA-MM-DD, hora local), nos últimos 60 dias. */
+  daily?: Record<string, number>;
 }
 
 export interface AchievementPending {

@@ -1,41 +1,40 @@
-name: Problema no VIceStation
-description: Algo no launcher não funciona como deveria.
+name: Problem in VIceStation
+description: Something in the launcher does not work as it should. / Algo no launcher não funciona como deveria.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        O VIceStation é um launcher **não oficial**. Problemas do jogo rodando (gráficos, travamentos dentro do jogo, desempenho)
-        são do LARP City: reporte em https://git.larpcity.xyz/larpcity/larp/issues.
+        Easiest way: in VIceStation, press **Report a problem**, at the top of any page. It fills in this form for you.
+        VIceStation is an **unofficial** GTA 6 hub. Problems inside the running game (graphics, crashes, performance) usually belong to the port you use.
+        Write in any language. / Escreva em qualquer idioma.
   - type: input
     id: version
     attributes:
-      label: Versão do VIceStation
-      description: Configurações → Sobre.
-      placeholder: 0.2.9
+      label: VIceStation version
+      placeholder: 4.0.0
     validations:
       required: true
   - type: input
     id: larp
     attributes:
-      label: Build do LARP City
-      description: Primeira linha do BUILD.txt (ou Meu jogo → LARP City).
-      placeholder: LarpCity v1.3.0-amd - Windows AMD (FULL)
+      label: Port, version and engine
+      placeholder: VIctory Bogdy v3.4.1 - Windows (native)
   - type: input
     id: system
     attributes:
-      label: Sistema e placa de vídeo
-      placeholder: Windows 11 24H2, AMD Radeon RX 7800 XT
+      label: Windows and graphics card
+      placeholder: Windows 11, AMD Radeon RX 7800 XT
   - type: textarea
     id: what
     attributes:
-      label: O que aconteceu
-      description: Passo a passo para reproduzir e o que você esperava.
+      label: What happened
+      description: What you did, what happened and what you expected.
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
       label: Log
-      description: Configurações → Logs → Abrir pasta. Cole o trecho relevante de vice-station.log (confira antes se não há dados pessoais).
+      description: Settings > Help > Open logs folder, vice-station.log. Check it for personal data first.
       render: text

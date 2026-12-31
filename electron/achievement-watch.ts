@@ -277,6 +277,22 @@ export function scanPlayLog(larpDir: string, userData: string, now = new Date())
   return result;
 }
 
+/** Tamanho e data do log, do achievements.txt e dos saves: muda quando o jogo grava algo. */
+export function filesMark(larpDir: string): string {
+  const data = path.join(larpDir, 'data', TITLE_ID);
+  const files = ['play.log', 'play.log.err'].map(n => path.join(larpPaths(larpDir).logsDir, n));
+  files.push(path.join(data, 'achievements.txt'), path.join(larpDir, 'data', 'achievements.txt'));
+  try {
+    for (const f of fs.readdirSync(path.join(data, 'saves'), { recursive: true })) files.push(path.join(data, 'saves', String(f)));
+  } catch {
+    /* ainda sem saves */
+  }
+  return [larpDir, ...files.map(f => {
+    const s = fs.statSync(f, { throwIfNoEntry: false });
+    return s ? `${s.size}:${s.mtimeMs}` : '';
+  })].join('|');
+}
+
 /**
  * Vigia o play.log: a cada `intervalMs` enquanto o jogo roda, uma vez ao fechar o jogo e uma vez ao
  * iniciar. `emit` recebe só resultados com novidade.
@@ -298,8 +314,16 @@ export function startAchievementWatch(opts: {
       log('warn', 'Falha ao ler conquistas do play.log:', error);
     }
   };
+  // Com o jogo aberto, lê sempre. Sem ele à vista, só quando o log ou os saves mudam: nos motores nativos o programa que
+  // abre o jogo pode terminar antes dele, e a leitura não pode depender só de achar o processo.
+  let mark = '';
   const timer = setInterval(() => {
-    if (opts.gameRunning()) scanNow();
+    const dir = opts.larpDir();
+    if (!dir) return;
+    const now = filesMark(dir);
+    if (!opts.gameRunning() && now === mark) return;
+    mark = now;
+    scanNow();
   }, opts.intervalMs ?? 4000);
   return { scanNow, stop: () => clearInterval(timer) };
 }

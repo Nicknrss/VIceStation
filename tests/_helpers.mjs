@@ -50,8 +50,8 @@ export async function launch(userData, extraEnv = {}) {
     executablePath: ELECTRON,
     args: [ROOT, '--lang=pt-BR', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
     // A atualização automática do LARP fica fora dos testes, menos nos que a ligam com um atraso curto.
-    // O mapa que vem com o app também (os testes partem sem mapa), menos nos que passam VICE_STATION_MAP_DIR.
-    env: { ...process.env, VICE_STATION_USER_DATA: userData, VICE_STATION_TEST_DISABLE_THROTTLING: '1', VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '3600000', VICE_STATION_MAP_DIR: path.join(userData, 'no-bundled-map'), ...extraEnv },
+    // As marcações do VIce Codex instalado neste PC também.
+    env: { ...process.env, VICE_STATION_USER_DATA: userData, VICE_STATION_TEST_DISABLE_THROTTLING: '1', VICE_STATION_TEST_QUIET_NEWS: '1', VICE_STATION_TEST_NO_INTRO: '1', VICE_STATION_TEST_PC_FACTS: '{}', VICE_STATION_MODS_URL: 'http://127.0.0.1:9/mods.json', VICE_STATION_SERVERS_URL: 'http://127.0.0.1:9', VICE_STATION_MODS_GITHUB: 'http://127.0.0.1:9', VICE_STATION_ACH_IMAGES: 'http://127.0.0.1:9', VICE_STATION_LARP_AUTO_UPDATE_DELAY_MS: '3600000', VICE_STATION_CODEX_APPDATA: userData, ...extraEnv },
     timeout: 30000,
   });
   running.add(app);
@@ -85,7 +85,11 @@ export async function focusEmulation(app) {
 }
 
 export async function navigate(page, id, expected) {
-  await page.click(`.nav-item[data-page="${id}"]`);
+  // Páginas reunidas numa aba do menu: Meu jogo (instalação, ajustes, atualizações) e Saves e backups.
+  const parent = { gameSettings: 'game', updates: 'game', news: 'game', backups: 'saves' }[id] ?? id;
+  await page.click(`.nav-item[data-page="${parent}"]`);
+  if (parent === 'game') await page.click(`[data-testid="page-tabs"] [data-tab="${id}"]`);
+  if (parent === 'game' || parent === 'saves') return void (await page.waitForSelector(`[data-page-body="${parent === 'saves' ? 'saves' : id}"]`, { timeout: 5000 }));
   await page.waitForFunction(t => document.querySelector('[data-testid="page-title"]')?.textContent === t, expected, { timeout: 5000 });
 }
 

@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { cleanup, launch, makeFakeLarp, makeFakeLarpZip, navigate, readSettings, safeClose, serveGithubWeb, sha256, tempDir, autoConfirm } from './_helpers.mjs';
+import { ROOT, cleanup, launch, makeFakeLarp, makeFakeLarpZip, navigate, readSettings, safeClose, serveGithubWeb, sha256, tempDir, autoConfirm } from './_helpers.mjs';
 
 let server;
 let base;
@@ -227,7 +228,7 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
     try {
       // Desligada, ainda avisa que há versão nova (na Visão geral e no menu).
       await page.waitForSelector('[data-testid="auto-update-banner"]:has-text("Nova versão do LARP City AMD disponível: v9.9.9")', { timeout: 30000 });
-      await page.waitForSelector('[data-testid="nav-dot-updates"]');
+      await page.waitForSelector('[data-testid="nav-dot-game"]');
       await navigate(page, 'updates', 'Atualizações');
       await page.waitForSelector('[data-testid="update-status"]:has-text("Nova versão disponível")');
       await page.waitForSelector('[data-testid="larp-update-notify"]:checked');
@@ -529,6 +530,124 @@ describe('Instalação do LARP City', { timeout: 240000 }, () => {
       await page.waitForSelector('[data-testid="check-all-updates"]:not([disabled])');
       await navigate(page, 'settings', 'Configurações');
       assert.equal(await page.locator('[data-testid="app-update-card"]').count(), 0);
+    } finally {
+      await safeClose(app);
+    }
+  });
+});
+
+describe('Vários ports lado a lado', { timeout: 240000 }, () => {
+  const { outsidePorts } = createRequire(import.meta.url)(path.join(ROOT, 'build', 'electron', 'installed-ports.js'));
+  const write = (f, data) => {
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, data);
+  };
+  /** Port em uso (Suspect) em `port1`; com `older`, um LARP City parado em `port2`. */
+  function seed(older) {
+    const parent = tempDir('lado');
+    const one = path.join(parent, 'port1');
+    const two = path.join(parent, 'port2');
+    write(path.join(one, 'suspect-classic.exe'), Buffer.alloc(4096, 7));
+    write(path.join(one, 'suspect.toml'), '[graphics]\n');
+    write(path.join(one, 'BUILD.txt'), 'Suspect v1.0.0\n');
+    write(path.join(one, 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'meu save');
+    if (older) makeFakeLarp(two, { version: '9.8.0-amd' });
+    const ud = prepared('lado-ud');
+    const s = readSettings(ud);
+    write(path.join(ud, 'settings.json'), JSON.stringify({ ...s, larpDir: one, larpPort: 'suspect', editionsAsked: true, guideSeen: true }));
+    return { parent, one, two, ud };
+  }
+
+  test('a pasta de um port nunca serve para outro', () => {
+    const { parent, one } = seed(false);
+    assert.equal(outsidePorts(one), parent);
+    assert.equal(outsidePorts(path.join(one, 'data', 'x')), parent);
+    assert.equal(outsidePorts(parent), parent);
+  });
+
+  test('sobra de instalação interrompida: sai ao abrir; save sem cópia vira backup, e o resto da pasta não é tocado', { timeout: 60000 }, async () => {
+    const { parent, one, ud } = seed(false);
+    const same = path.join(parent, '.vice-station-download-1798629880562');
+    write(path.join(same, 'extract', 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'meu save');
+    const only = path.join(parent, '.vice-station-download-1798629880999');
+    write(path.join(only, 'extract', 'Pacote', 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'só aqui');
+    write(path.join(one, 'data', '.vicestation-import-1798629880000', 'x'), 'x');
+    const mine = path.join(parent, '.vice-station-download-fotos');
+    write(path.join(mine, 'a.txt'), 'do usuário');
+    const { app, page, errors } = await launch(ud, { VICE_STATION_LARP_API: base });
+    try {
+      await page.waitForSelector('[data-testid="overview"]');
+      for (let i = 0; i < 60 && (fs.existsSync(same) || fs.existsSync(only)); i++) await page.waitForTimeout(250);
+      assert.deepEqual(fs.readdirSync(parent).sort(), ['.vice-station-download-fotos', 'port1']);
+      assert.ok(!fs.existsSync(path.join(one, 'data', '.vicestation-import-1798629880000')));
+      assert.equal(fs.readFileSync(path.join(one, 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'utf8'), 'meu save');
+      const zips = fs.readdirSync(path.join(ud, 'backups'), { recursive: true }).map(String).filter(f => f.endsWith('.zip'));
+      assert.equal(zips.length, 1, 'só o save que não existia em nenhum port');
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('Atualizações › Instalar outro port: escolher a pasta do port atual instala ao lado, e não dentro', { timeout: 100000 }, async () => {
+    const { parent, one, ud } = seed(false);
+    const { app, page, errors } = await launch(ud, { VICE_STATION_LARP_API: base, VICE_STATION_TEST_PICK_INSTALL_DIR: path.join(one, 'data') });
+    page.setDefaultTimeout(15000);
+    try {
+      await navigate(page, 'updates', 'Atualizações');
+      await page.click('[data-testid="updates-page"] [data-testid="ports-add"]');
+      await page.click('[data-testid="installer-larpcity"]');
+      const wanted = path.join(parent, 'Larp AMD');
+      const target = '[data-testid="port-installer"] [data-testid="install-target"]';
+      await page.waitForFunction(([s, w]) => document.querySelector(s)?.textContent === w, [target, wanted]);
+      await page.click('[data-testid="port-installer"] [data-testid="choose-install-dir"]');
+      await page.waitForSelector('[data-testid="port-installer"] [data-testid="install-dir-hint"]:has-text("fica na pasta dele")');
+      assert.equal(await page.textContent(target), wanted);
+      assert.equal(await page.locator('[data-testid="port-keep"] [data-testid="port-replace"]').count(), 1, 'manter ou substituir o atual');
+      await page.click('[data-testid="port-installer"] [data-testid="start-install"]');
+      await page.waitForSelector('[data-testid="installer-done"]', { timeout: 60000 });
+      assert.equal(readSettings(ud).larpDir, wanted);
+      assert.ok(fs.existsSync(path.join(one, 'suspect-classic.exe')));
+      assert.deepEqual(fs.readdirSync(parent).sort(), ['Larp AMD', 'port1']);
+      assert.ok(!fs.readdirSync(one, { recursive: true }).some(f => /BUILD\.txt$/.test(String(f)) && String(f) !== 'BUILD.txt'), 'nada instalado dentro do port1');
+      assert.deepEqual(errors, []);
+    } finally {
+      await safeClose(app);
+    }
+  });
+
+  test('atualiza na própria pasta um port que não está em uso, e desinstala o que está', { timeout: 100000 }, async () => {
+    const { parent, one, two, ud } = seed(true);
+    const trash = tempDir('lixeira');
+    const { app, page, errors } = await launch(ud, { VICE_STATION_LARP_API: base, VICE_STATION_TEST_TRASH: trash });
+    page.setDefaultTimeout(15000);
+    try {
+      await navigate(page, 'updates', 'Atualizações');
+      await page.click('[data-testid="check-all-updates"]');
+      await navigate(page, 'overview', 'Visão geral');
+      await navigate(page, 'updates', 'Atualizações');
+      await page.click('[data-testid="installed-port"][data-port="larpcity"] [data-testid="port-update-go"]');
+      await page.waitForFunction(w => document.querySelector('[data-testid="port-installer"] [data-testid="install-target"]')?.textContent === w, two);
+      await page.click('[data-testid="port-installer"] [data-testid="start-install"]');
+      await page.waitForSelector('[data-testid="installer-done"]', { timeout: 60000 });
+      assert.match(fs.readFileSync(path.join(two, 'BUILD.txt'), 'utf8'), /9\.9\.9/);
+      assert.equal(readSettings(ud).larpDir, one, 'o port em uso continua o mesmo');
+      assert.ok(!fs.existsSync(path.join(parent, 'Larp AMD')));
+      await page.click('[data-testid="port-installer-close"]');
+
+      await autoConfirm(page);
+      await page.click('[data-testid="port-remove-current"]');
+      await page.waitForSelector('[data-testid="installed-port"][data-port="larpcity"][data-current="1"]');
+      assert.equal(readSettings(ud).larpDir, two);
+      assert.ok(!fs.existsSync(one) && fs.existsSync(path.join(trash, 'port1')));
+      assert.equal(fs.readFileSync(path.join(two, 'data', '7952987A', 'saves', 'slot', 'SARC0000'), 'utf8'), 'meu save', 'o save foi para o outro port');
+
+      // O último: fica sem port, e a tela oferece instalar de novo.
+      await page.click('[data-testid="port-remove-current"]');
+      await page.waitForSelector('[data-testid="installed-ports"]', { state: 'detached' });
+      assert.equal(readSettings(ud).larpDir, null);
+      await page.waitForSelector('[data-testid="installed-version"]:has-text("Não instalado")');
+      assert.deepEqual(errors, []);
     } finally {
       await safeClose(app);
     }

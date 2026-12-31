@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameSettingsInfo } from '../../shared/types';
 import { PORT_NAMES, type LarpPort } from '../../shared/types';
 import { settingsByKeyFor } from '../../shared/larp/port-settings';
@@ -19,7 +19,8 @@ export function QuickSettings({ port, onOpenAll }: { port: LarpPort; onOpenAll()
   const { t, settings, locale } = useApp();
   const running = !!useGameStatus()?.running;
   const [info, setInfo] = useState<GameSettingsInfo | null>(null);
-  const [busy, setBusy] = useState(false);
+  // O valor muda na hora e a lista não é travada ao gravar: travada, ela perderia o foco do teclado e do controle.
+  const last = useRef(0);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -35,18 +36,22 @@ export function QuickSettings({ port, onOpenAll }: { port: LarpPort; onOpenAll()
   useEffect(() => api.onLarpFilesChanged(files => void (files.includes('settings.ini') && refresh())), [refresh]);
 
   async function save(patch: Record<string, string>) {
-    setBusy(true);
+    const mine = ++last.current;
+    setInfo(cur => cur && { ...cur, values: { ...cur.values, ...patch } });
     setMsg(null);
     try {
       const r = await api.setGameSettings(patch);
+      if (mine !== last.current) return;
       if (r.ok && r.data) {
         setInfo(r.data);
         setMsg({ ok: true, text: t('ctlSaved') });
-      } else setMsg({ ok: false, text: r.error ?? '' });
+      } else {
+        await refresh();
+        setMsg({ ok: false, text: r.error ?? '' });
+      }
     } catch (e) {
+      await refresh();
       setMsg({ ok: false, text: errorMessage(e) });
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -55,7 +60,7 @@ export function QuickSettings({ port, onOpenAll }: { port: LarpPort; onOpenAll()
   const level = rtLevel(info.port, info.values);
   const lowest = t(rtTurnsOff(info.port) ? 'ctlOff' : 'rtOff');
   const name = (l: RtLevel) => (l === 'off' ? lowest : t(l === 'light' ? 'rtLight' : 'rtFull'));
-  const disabled = busy || running;
+  const disabled = running;
   return (
     <article className="settings-card" data-testid="quick-settings">
       <h2>{t('quickTitle')}</h2>

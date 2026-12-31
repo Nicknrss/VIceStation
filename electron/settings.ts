@@ -10,6 +10,7 @@ import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { LOCALES, PALETTES, PORTS, type LarpPort, type Palette, type GpuDetails, type LegacyLocalData, type Locale, type Settings, type SettingsPatch, type SystemInfo, type ThemeMode } from '../shared/types';
+import { hasRenderModes, RENDER_MODES, type RenderMode } from '../shared/render-mode';
 import { normalizeViceMenuPad, VICEMENU_DEFAULT_PAD, VICEMENU_OLD_DEFAULT_PAD } from '../shared/vicemenu';
 import { matchLocale } from '../shared/locale';
 import { setMainLocale } from './i18n';
@@ -28,6 +29,11 @@ const DEFAULTS: Settings = {
   autoCheckAppUpdates: true,
   autoUpdateLarp: true,
   askBeforeUpdate: true,
+  hideUpdateNotices: false,
+  hidePortNotices: false,
+  navPlace: 'top',
+  navMini: null,
+  navAutoHide: true,
   larpBuildVendor: null,
   larpPort: null,
   portPromptSeen: false,
@@ -35,6 +41,20 @@ const DEFAULTS: Settings = {
   clancyPromptSeen: false,
   bogdyPromptSeen: false,
   lmbPromptSeen: false,
+  suspectPromptSeen: false,
+  tequilaPromptSeen: false,
+  mandyPromptSeen: false,
+  darnerPromptSeen: false,
+  starPrompt: null,
+  newsSeen: null,
+  lastVersion: null,
+  updatedFrom: null,
+  guideSeen: false,
+  achMovedSeen: false,
+  editionsAsked: false,
+  portNews: null,
+  portCarrySaves: true,
+  portModes: {},
   skipIntro: true,
   editionUltimate: false,
   editionVintage: false,
@@ -48,7 +68,6 @@ const DEFAULTS: Settings = {
   gameOnAppMonitor: true,
   gameMonitor: null,
   mapMonitor: null,
-  secondScreen: true,
   viceMenu: true,
   viceMenuPad: VICEMENU_DEFAULT_PAD,
   viceMenuPadV2: true,
@@ -56,9 +75,12 @@ const DEFAULTS: Settings = {
   discordPresence: true,
   gamepadNav: true,
   bigPicture: false,
+  bigPictureIntro: true,
   navSounds: true,
   soundVolume: 50,
   autoTune: false,
+  prepareShaders: true,
+  tuneHidden: false,
   preferDedicatedGpu: true,
   systemInfo: null,
   onboarding: { completed: false, completedAt: null, appVersion: null },
@@ -124,6 +146,18 @@ function normalizeSystemInfo(v: unknown): SystemInfo | null {
   };
 }
 
+function normalizePortNews(v: unknown): Settings['portNews'] {
+  const n = v as { port?: unknown; version?: unknown } | null;
+  const port = PORTS.find(p => p === n?.port);
+  return port && typeof n?.version === 'string' ? { port, version: n.version.slice(0, 80) } : null;
+}
+
+/** Nativo ou Legacy por port; o que não for um dos dois é ignorado. */
+function normalizeModes(raw: unknown): Settings['portModes'] {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return Object.fromEntries(PORTS.filter(p => hasRenderModes(p) && RENDER_MODES.includes(r[p] as RenderMode)).map(p => [p, r[p]])) as Settings['portModes'];
+}
+
 function normalize(raw: unknown): Settings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const ob = (r.onboarding && typeof r.onboarding === 'object' ? r.onboarding : {}) as Record<string, unknown>;
@@ -140,6 +174,11 @@ function normalize(raw: unknown): Settings {
     autoCheckAppUpdates: r.autoCheckAppUpdates !== false,
     autoUpdateLarp: r.autoUpdateLarp !== false,
     askBeforeUpdate: r.askBeforeUpdate !== false,
+    hideUpdateNotices: r.hideUpdateNotices === true,
+    hidePortNotices: r.hidePortNotices === true,
+    navPlace: r.navPlace === 'side' ? 'side' : 'top',
+    navMini: typeof r.navMini === 'boolean' ? r.navMini : null,
+    navAutoHide: r.navAutoHide !== false,
     larpHoldVersion: typeof r.larpHoldVersion === 'string' && r.larpHoldVersion ? r.larpHoldVersion : null,
     larpBuildVendor: r.larpBuildVendor === 'AMD' || r.larpBuildVendor === 'NVIDIA' || r.larpBuildVendor === 'Intel' ? r.larpBuildVendor : null,
     larpPort: PORTS.includes(r.larpPort as LarpPort) ? (r.larpPort as LarpPort) : null,
@@ -148,6 +187,20 @@ function normalize(raw: unknown): Settings {
     clancyPromptSeen: r.clancyPromptSeen === true,
     bogdyPromptSeen: r.bogdyPromptSeen === true,
     lmbPromptSeen: r.lmbPromptSeen === true,
+    suspectPromptSeen: r.suspectPromptSeen === true,
+    tequilaPromptSeen: r.tequilaPromptSeen === true,
+    mandyPromptSeen: r.mandyPromptSeen === true,
+    darnerPromptSeen: r.darnerPromptSeen === true,
+    starPrompt: r.starPrompt === 'done' || (typeof r.starPrompt === 'string' && Number.isFinite(Date.parse(r.starPrompt))) ? r.starPrompt : null,
+    newsSeen: typeof r.newsSeen === 'string' ? r.newsSeen : null,
+    lastVersion: typeof r.lastVersion === 'string' ? r.lastVersion : null,
+    updatedFrom: typeof r.updatedFrom === 'string' ? r.updatedFrom : null,
+    guideSeen: r.guideSeen === true,
+    achMovedSeen: r.achMovedSeen === true,
+    editionsAsked: r.editionsAsked === true,
+    portNews: normalizePortNews(r.portNews),
+    portCarrySaves: r.portCarrySaves !== false,
+    portModes: normalizeModes(r.portModes),
     skipIntro: r.skipIntro !== false,
     editionUltimate: r.editionUltimate === true,
     editionVintage: r.editionVintage === true,
@@ -159,7 +212,6 @@ function normalize(raw: unknown): Settings {
     gameOnAppMonitor: r.gameOnAppMonitor !== false,
     gameMonitor: Number.isInteger(r.gameMonitor) ? (r.gameMonitor as number) : null,
     mapMonitor: Number.isInteger(r.mapMonitor) ? (r.mapMonitor as number) : null,
-    secondScreen: r.secondScreen !== false,
     // Até a 3.5.1 havia também o menu clássico (Z-ROX): quem jogava com ele passa para o VIceMenu.
     viceMenu: r.viceMenu !== false || r.modMenuAutoStart === true,
     // Até a 3.4.0 o padrão era RB + ←: quem estava nele passa para o novo (RB + ↓), uma vez só.
@@ -172,9 +224,12 @@ function normalize(raw: unknown): Settings {
     discordPresence: r.discordPresence !== false,
     gamepadNav: r.gamepadNav !== false,
     bigPicture: r.bigPicture === true,
+    bigPictureIntro: r.bigPictureIntro !== false && !process.env.VICE_STATION_TEST_NO_INTRO,
     navSounds: r.navSounds !== false,
     soundVolume: Number.isInteger(r.soundVolume) && (r.soundVolume as number) >= 0 && (r.soundVolume as number) <= 100 ? (r.soundVolume as number) : 50,
     autoTune: r.autoTune === true,
+    prepareShaders: r.prepareShaders !== false,
+    tuneHidden: r.tuneHidden === true,
     preferDedicatedGpu: r.preferDedicatedGpu !== false,
     autoBackupKeep: Number.isInteger(r.autoBackupKeep) && (r.autoBackupKeep as number) >= 1 && (r.autoBackupKeep as number) <= 100 ? (r.autoBackupKeep as number) : 10,
     systemInfo: normalizeSystemInfo(r.systemInfo),

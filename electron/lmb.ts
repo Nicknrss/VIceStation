@@ -11,14 +11,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { BogdyLaunchOptions, LarpVariant, Profile } from '../shared/types';
 import { T } from './i18n';
-import { larpPaths, LMB_LAUNCHER } from './larp';
+import { larpPaths, LMB_LAUNCHER, lmbNativeReady } from './larp';
 import { parseToml, setToml, type TomlValue } from './lmb-toml';
 import { log } from './logger';
 
 export const STORE_ULTIMATE = '9PN4LLBR8RCH';
 export const STORE_VICE_CITY = '9PLVSSH8849X';
 
-export const lmbToml = (dir: string) => path.join(dir, 'lmb.toml');
+/** O Suspect Classic usa o mesmo esquema, em suspect.toml. */
+export const lmbToml = (dir: string) => path.join(dir, larpPaths(dir).port === 'suspect' ? 'suspect.toml' : 'lmb.toml');
 
 function readToml(dir: string): string {
   try {
@@ -29,7 +30,7 @@ function readToml(dir: string): string {
 }
 
 /** Grava várias chaves de uma vez, só se algo mudou; a versão anterior fica em lmb.toml.bak. */
-function writeToml(dir: string, entries: [section: string, key: string, value: TomlValue | null][]): void {
+export function writeToml(dir: string, entries: [section: string, key: string, value: TomlValue | null][]): void {
   const before = readToml(dir);
   let text = before;
   for (const [section, key, value] of entries) text = setToml(text, section, key, value);
@@ -120,18 +121,18 @@ export function lmbToastEntries(text: string, ownToast: boolean, markedByUs: boo
 }
 
 /** Aplica lmbToastEntries no lmb.toml e mantém a marca em dia. */
-function syncLmbToasts(dir: string, ownToast: boolean): void {
+export function syncLmbToasts(dir: string, ownToast: boolean): void {
   const mark = path.join(dir, LMB_TOASTS_MARK);
   const text = readToml(dir);
   const current = parseToml(text)['achievements.toasts'];
   const entries = lmbToastEntries(text, ownToast, fs.existsSync(mark));
   if (entries.length) writeToml(dir, entries);
-  if (ownToast && current !== LMB_TOASTS_OFF) fs.writeFileSync(mark, 'VIceStation turned off the LARP More Better achievement toast in lmb.toml ([achievements] toasts = "off"), because it shows its own.\r\n', 'utf8');
+  if (ownToast && current !== LMB_TOASTS_OFF) fs.writeFileSync(mark, `VIceStation turned off the port's own achievement toast in ${path.basename(lmbToml(dir))} ([achievements] toasts = "off"), because it shows its own.\r\n`, 'utf8');
   else if (!ownToast) fs.rmSync(mark, { force: true });
 }
 
 /** Antes de abrir: pasta do jogo e as escolhas do VIceStation gravadas no lmb.toml. */
-export function prepareLmbLaunch(dir: string, o: LmbLaunch): { ok: true; exe: string; args: string[]; env: NodeJS.ProcessEnv } | { ok: false; message: string } {
+export function prepareLmbLaunch(dir: string, o: LmbLaunch): { ok: true; exe: string; args: string[]; env: NodeJS.ProcessEnv; note: string | null } | { ok: false; message: string } {
   const p = larpPaths(dir);
   let gameDir: string | null = null;
   try {
@@ -145,8 +146,8 @@ export function prepareLmbLaunch(dir: string, o: LmbLaunch): { ok: true; exe: st
     writeToml(dir, [
       ['meta', 'game_dir', gameDir],
       ['meta', 'console', o.profile],
-      // "off" deixaria as TVs do jogo sem vídeo; "intro" pula só a abertura.
-      ['graphics', 'movies', o.skipIntro ? 'intro' : 'all'],
+      // "off" deixaria as TVs do jogo sem vídeo; "intro" pula só a abertura. A 0.9 (motor nativo) só tem "off" e "all".
+      ['graphics', 'movies', o.skipIntro ? (p.mode === 'native' ? 'off' : 'intro') : 'all'],
       ['addons', 'ultimate_edition', o.ownedIds.includes(STORE_ULTIMATE)],
       ['addons', 'vice_city_pack', o.ownedIds.includes(STORE_VICE_CITY)],
     ]);
@@ -155,8 +156,12 @@ export function prepareLmbLaunch(dir: string, o: LmbLaunch): { ok: true; exe: st
     log('warn', 'LARP More Better: lmb.toml não gravado:', error);
     return { ok: false, message: T('Não foi possível gravar o lmb.toml do {port}: {v0}', { v0: error instanceof Error ? error.message : String(error) }) };
   }
+  // Motor nativo ainda sem o "Native Setup": só a janela do launcher dele o faz. Ela já abre com a pasta do jogo escolhida.
+  if (p.mode === 'native' && !lmbNativeReady(dir)) {
+    return { ok: true, exe: path.join(dir, LMB_LAUNCHER), args: [], env: { ...process.env }, note: T('O launcher do LARP More Better foi aberto para o preparo do motor nativo: escolha "Native Setup" e espere terminar (uns 65 GB). Depois disso, Jogar abre o jogo direto.') };
+  }
   // LMB_LAUNCHER_PARENT: uma falha vem pela saída do launcher (mostrada aqui), sem a caixa de mensagem dele.
-  return { ok: true, exe: path.join(dir, LMB_LAUNCHER), args: ['--play'], env: { ...process.env, LMB_LAUNCHER_PARENT: '1' } };
+  return { ok: true, exe: path.join(dir, LMB_LAUNCHER), args: ['--play'], env: { ...process.env, LMB_LAUNCHER_PARENT: '1' }, note: null };
 }
 
 /** Depois de instalar: Jogar já abre direto e Ajustes do jogo mostram os valores certos para a placa. */

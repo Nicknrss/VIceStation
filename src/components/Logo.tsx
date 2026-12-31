@@ -1,20 +1,20 @@
 import { useId } from 'react';
 
 /**
- * Marca do VIceStation: monograma "VC" (V com vértice arredondado + C anguloso com cortes diagonais),
+ * Marca do VIceStation: monograma "VS" (V com vértice arredondado + S anguloso com cortes diagonais),
  * em acabamento prateado. As cores vêm de variáveis CSS, então a marca acompanha o tema.
  */
-export const VC_PATHS = {
+export const VS_PATHS = {
   v: 'M0 0H66L152 146L238 0H304L178 214Q152 256 126 214Z',
-  c: 'M640 0L594 58H432Q376 58 376 120Q376 182 432 182H604L558 240H420Q308 240 308 120Q308 0 420 0Z',
+  s: 'M640 0L594 58H412Q392 58 392 74.5Q392 91 412 91H534Q634 91 634 165.5Q634 240 534 240H284L330 182H540Q566 182 566 165.5Q566 149 540 149H412Q324 149 324 74.5Q324 0 412 0Z',
   /** O V em dois braços (a mesma curva do vértice, dividida ao meio), para a dobra do metal. */
   vLeft: 'M0 0H66L152 146V235Q139 235 126 214Z',
   vRight: 'M152 146L238 0H304L178 214Q165 235 152 235Z',
 };
 
 /**
- * Monograma VC com acabamento metálico: o braço direito do V mais escuro (a dobra, como no logotipo de
- * referência), brilho diagonal no C e um fio de luz na borda de cima. Cores por tema: --logo-a (luz),
+ * Monograma VS com acabamento metálico: o braço direito do V mais escuro (a dobra, como no logotipo de
+ * referência), brilho diagonal no S e um fio de luz na borda de cima. Cores por tema: --logo-a (luz),
  * --logo-b (sombra) e --logo-fold (a dobra).
  */
 export function LogoMark({ size = 40, title = 'VIceStation' }: { size?: number; title?: string }) {
@@ -36,21 +36,22 @@ export function LogoMark({ size = 40, title = 'VIceStation' }: { size?: number; 
           <stop offset="1" stopColor="var(--logo-a)" stopOpacity="0.85" />
         </linearGradient>
       </defs>
-      <path d={VC_PATHS.vRight} fill={`url(#vs-r-${id})`} />
-      <path d={VC_PATHS.vLeft} fill={`url(#vs-l-${id})`} />
-      <path d={VC_PATHS.c} fill={`url(#vs-c-${id})`} />
+      <path d={VS_PATHS.vRight} fill={`url(#vs-r-${id})`} />
+      <path d={VS_PATHS.vLeft} fill={`url(#vs-l-${id})`} />
+      <path d={VS_PATHS.s} fill={`url(#vs-c-${id})`} />
     </svg>
   );
 }
 
-/** Marca + nome, usada na barra superior. */
-export function Brand({ compact = false, credit }: { compact?: boolean; credit: string }) {
+/** Marca, nome e autor, na barra superior. O crédito é o mesmo dos outros projetos, em todos os idiomas. */
+export const CREDIT = 'Made by Nicknrss';
+export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className="brand" aria-label="VIceStation">
       <LogoMark size={compact ? 18 : 20} />
       <div className="brand-word">
         <strong>VIceStation</strong>
-        {!compact && <small data-testid="brand-credit">{credit}</small>}
+        {!compact && <small data-testid="brand-credit">{CREDIT}</small>}
       </div>
     </div>
   );

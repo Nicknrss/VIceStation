@@ -1,4 +1,22 @@
-# VIceStation — status 3.7.1
+# VIceStation — status 4.0.0
+
+## 4.0.0 (2026-12-31)
+Sucede a 3.7.1. O que mudou para quem usa está no `CHANGELOG.md`; aqui ficam as decisões e onde cada parte mora.
+- **Identidade**: central do GTA 6, não launcher do LARP City. Logo "VS" com as cores do tema dentro do app; a arte de Vice City só no ícone do aplicativo (`assets/logo.svg`, `vicestation-2.ico`). Só a forma mudou (`src/styles.css`, letra Outfit em `src/fonts`); as cores saem do tema.
+- **Ports novos**: `electron/suspect.ts` (um pacote e uma pasta por motor), `electron/tequila.ts` (`launch.engine` no `launcher-config.json`), `electron/mandy.ts` (`leonida.exe`, dois motores na mesma pasta), `electron/darner.ts` (só Nativo, versões de quatro partes).
+- **Nativo × Legacy**: `shared/render-mode.ts` (regras, `portEngines`), `electron/render-modes.ts` (troca e saves), `ModeChoice.tsx`, `EngineSwitch.tsx`. A escolha fica em `settings.portModes`. Clancy nativo em `electron/clancy-native.ts`.
+- **Ordem, FPS e espaço**: `portScore`/`sortPorts` em `shared/gpu.ts` e `shared/fps-estimate.ts`, sobre `shared/portwatch-data.ts` (gerado por `scripts/gen-portwatch.mjs`). O PortWatch não separa Nativo de Legacy; sem relatos vale `FALLBACK`. Parte dos números de espaço é estimativa.
+- **Ports lado a lado**: `electron/installed-ports.ts`; `installPlan` em `electron/main.ts` calcula a pasta e `outsidePorts` impede um port dentro de outro. Um download por vez. `electron/leftovers.ts` limpa sobras com o nome exato que o VIceStation dá.
+- **Shaders antes do jogo**: `electron/shader-prep.ts`, `PrepScreen.tsx`. "Deixar pronto para este PC": `TunePc.tsx`, `electron/pc-checks.ts`.
+- **VIce Codex**: a tela dele roda em `vicecodex://app` (`src/codex/CodexFrame.tsx`, `electron/codex-main.ts`), isolada; `assets/codex/shim.js` faz o papel do Tauri e `pad.js` cuida do controle, da barra e das cores. O motor (`codex/engine`) compila os `.rs` do próprio Codex. O pacote em `assets/codex/app` é refeito com `codex/station.mjs`. Capa em três páginas: `src/codex/CodexCover.tsx`. Saíram o mapa e as conquistas em abas próprias.
+- **Atualização do Codex**: `electron/codex-update.ts` procura `VIce-Codex-VIceStation.zip` nas releases de Nicknrss/vice-codex. **Até a 1.0.0-beta.2 elas não têm esse arquivo**: sem ele, o VIceStation só avisa da versão nova.
+- **Mods**: `shared/mods.ts`, `electron/mods.ts`, `ModsPage.tsx`; VISE em `electron/vise.ts`. **Servidores**: `electron/servers.ts`, `ServersPage.tsx`.
+- **VIceMenu 0.5.1** em `assets/vicemenu`, do projeto próprio dele; `electron/vicemenu-update.ts` atualiza pelo GitHub.
+- **Novidades**: `shared/whats-new.ts` (uma lista por versão, **preencher a cada release**; o teste cobra). Listas grandes saem agrupadas por tela (`newsGroups`).
+- **Backups**: guardam a versão que fez os saves (`savesVersion`), não a instalada; os antigos são corrigidos uma vez.
+- **Aviso de conquista**: `electron/overlay.ts` volta à frente a cada 250 ms. Tela cheia exclusiva continua escondendo o aviso.
+- **Relatar problema**: `shared/report.ts` preenche o formulário do GitHub sem nome de usuário, e-mail nem IP.
+- **Não testado com o jogo real**: Suspect, Tequila, Mandy, Darner; os motores nativos do Clancy, LARP More Better 0.9 e VIctory Bogdy V3.3+; path tracing no Vodka Continued; "Levar para o site" até o fim; a janela do Codex por cima do jogo.
 
 ## 3.7.1 (2026-12-27)
 - **VIctory Bogdy em endereço novo** (pedido do usuário): `BOGDY_FORGE = https://victorybogdy.xyz/git` (Forgejo numa subpasta). O git.victorybogdy.com responde 503 ("Moved"); releases salvas de lá são descartadas (`BOGDY_OLD_FORGE`). A reserva git.gtahub.st/ByBogdy continua. Conferido: os SHA-256 da V2.5.0 são iguais nos dois sites.

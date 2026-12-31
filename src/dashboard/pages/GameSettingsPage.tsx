@@ -1,4 +1,3 @@
-import { isDeluxe } from "../../../shared/versions";
 import {
   useCallback,
   useEffect,
@@ -589,6 +588,7 @@ export function GameSettingsPage() {
         </div>
       </div>
 
+      <div className="tabs-side">
       {!filtering && (
         <nav
           className="gs-tabs"
@@ -617,6 +617,7 @@ export function GameSettingsPage() {
         </nav>
       )}
 
+      <div className="tabs-main">
       {filtering && results.length === 0 && (
         <div className="muted-note gs-empty" data-testid="gs-no-match">
           {t("gsNoMatch")}
@@ -809,6 +810,9 @@ export function GameSettingsPage() {
         </article>
       )}
 
+      </div>
+      </div>
+
       {changed.length > 0 && (
         <div
           className="gs-savebar"
@@ -851,8 +855,8 @@ function LarpOptionsTab() {
   const vodka = port === "vodka" || port === "vodka-rdna";
   // Clancy: as opções ficam no launcher.ini (as do Clancy Launcher), não num options.ini.
   if (port === "clancy") return info.ok ? <ClancyLaunchCard /> : null;
-  // VIctory Bogdy (vicestation-bogdy.json) e LARP More Better (lmb.toml): as mesmas opções; as de Radeon só no primeiro.
-  if (port === "bogdy" || port === "lmb") return info.ok ? <BogdyLaunchCard bogdy={port === "bogdy"} deluxe={isDeluxe(info.build?.version)} /> : null;
+  // VIctory Bogdy (vicestation-bogdy.json) LARP More Better (lmb.toml), Suspect e Tequila: as mesmas opções; as de Radeon só no primeiro.
+  if (port === "bogdy" || port === "lmb" || port === "suspect" || port === "tequila" || port === "mandy" || port === "darner") return info.ok ? <BogdyLaunchCard bogdy={port === "bogdy"} deluxe={info.build?.mode === "native"} /> : null;
   return (
     <>
       {!info.ok || Object.keys(info.options).length === 0 ? (
@@ -1287,7 +1291,8 @@ function VodkaLaunchCard({ nvidia }: { nvidia: boolean }) {
 
       <h3>{t("vlSecPerf")}</h3>
       <div className="gs-list">
-        {vc && row(t("vlRenderer"), t("vlRendererHint"), sel(opts.renderer, [["normal", t("vlRendererNormal")], ["native", t("vlRendererNative")]], (v) => void save({ renderer: v }), "vl-renderer"))}
+        {vc && row(t("vlRenderer"), t("vlRendererHint"), sel(opts.renderer, [["normal", t("modeLegacy")], ["native", t("modeNative")]], (v) => void save({ renderer: v }), "vl-renderer"))}
+        {vc && nvidia && opts.renderer !== "native" && check("vlPathTracing", opts.pathTracing, (v) => void save({ pathTracing: v }), "vl-pt", "vlPathTracingHint")}
         {check("vlWeather", opts.weatherFix, (v) => void save({ weatherFix: v }), "vl-weather")}
         {vc && check("vlRainFix", opts.rainFix, (v) => void save({ rainFix: v }), "vl-rain")}
         {vc && check("vlResizableBar", opts.resizableBar, (v) => void save({ resizableBar: v }), "vl-rebar", "vlResizableBarHint")}

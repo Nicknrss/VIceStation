@@ -36,9 +36,3 @@ export function autoResolution(console: string, display: { width: number; height
   }
   return best?.text ?? '1280x720';
 }
-
-/** Por que este PC não roda o renderer nativo (native::refused do launcher), ou null. */
-export function nativeRendererBlock(gpuName: string | null | undefined, windowsBuild: number | null): 'gpu' | 'windows' | null {
-  if (/\bRX\s*6\d{3}/i.test(gpuName ?? '')) return 'gpu';
-  return windowsBuild && windowsBuild < 26100 ? 'windows' : null;
-}

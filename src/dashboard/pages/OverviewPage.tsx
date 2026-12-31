@@ -1,3 +1,9 @@
+import { TuneNote } from '../../components/TunePc';
+import { TileIcon } from '../../bigpicture/BigPicture';
+import { EditionsPrompt } from '../../components/Editions';
+import { PortSwitch } from '../../components/PortSwitch';
+import { Trophy } from '../../components/Trophy';
+import { StarCard } from '../../components/StarCard';
 import { achievementName } from '../../../shared/achievement-texts';
 import { primaryGpu } from '../../../shared/gpu';
 import { useEffect, useState } from 'react';
@@ -5,13 +11,22 @@ import { ACHIEVEMENTS, ACHIEVEMENTS_TOTAL_G } from '../../../shared/achievements
 import type { AchievementsState, BackupsInfo, PlayStats, SavesInfo } from '../../../shared/types';
 import { api } from '../../api';
 import { AchievementIcon } from '../../components/AchievementIcon';
+import { AchMoved } from '../../components/AchMoved';
 import { LaunchButton } from '../../components/LaunchButton';
-import { MonitorChoice } from '../../map/MonitorChoice';
+import { EngineSwitch } from '../../components/EngineSwitch';
+import { OverviewInsights, PlayTime } from '../../components/OverviewInsights';
+import { awardRoute } from '../../../shared/codex';
+import { MonitorChoice } from '../../codex/MonitorChoice';
 import { LogoMark } from '../../components/Logo';
 import { useApp } from '../../state/AppContext';
 import { useGameArt, useGameStatus, useLarpInfo } from '../../state/useGame';
 import type { PageId } from '../Dashboard';
 
+const TIERS = [
+  { tier: 'gold', label: 'tierGold' },
+  { tier: 'silver', label: 'tierSilver' },
+  { tier: 'bronze', label: 'tierBronze' },
+] as const;
 const BY_ID = new Map(ACHIEVEMENTS.map(a => [a.id, a]));
 
 /** "há 3 horas", "ontem"… no idioma escolhido. */
@@ -35,18 +50,7 @@ function duration(sec: number, locale: string): string {
   return h > 0 ? `${fmt(h, 'hour')} ${fmt(m, 'minute')}` : fmt(m, 'minute');
 }
 
-function Ring({ value }: { value: number }) {
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg className="ov-ring" viewBox="0 0 80 80" aria-hidden="true">
-      <circle cx="40" cy="40" r={r} className="ov-ring-track" />
-      <circle cx="40" cy="40" r={r} className="ov-ring-fill" strokeDasharray={`${(c * value) / 100} ${c}`} transform="rotate(-90 40 40)" />
-    </svg>
-  );
-}
-
-export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void }) {
+export function OverviewPage({ onNavigate, onCodex }: { onNavigate(page: PageId): void; onCodex(route: string): void }) {
   const { t, settings, locale, update } = useApp();
   const sys = settings.systemInfo;
   const gpu = primaryGpu(sys?.gpuDetails);
@@ -83,11 +87,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
   return (
     <div data-testid="overview">
       <div className={`welcome-card${art?.wide || art?.square ? ' has-art' : ''}`}>
-        {art?.wide && <div className="welcome-banner" style={{ backgroundImage: `url("${art.wide}")` }} data-testid="ov-banner" aria-hidden="true" />}
         <div className="welcome-copy">
-          <div className="pill">
-            <span /> VIceStation
-          </div>
           <h2>{t('dashboardWelcome')}</h2>
           <p>
             {stats?.lastPlayedAt
@@ -100,6 +100,10 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
               <span>{t('viewGame')}</span> <span>→</span>
             </button>
           </div>
+          <div className="hero-port">
+            <PortSwitch onOpenUpdates={() => onNavigate('updates')} />
+            <EngineSwitch onOpenUpdates={() => onNavigate('updates')} />
+          </div>
           {/* Vale na próxima abertura do jogo, nos dois ports (-skipToIIS). */}
           <label className="intro-toggle" title={t('skipIntroHint')}>
             <input type="checkbox" checked={settings.skipIntro} onChange={e => void update({ skipIntro: e.target.checked })} data-testid="skip-intro" />
@@ -110,7 +114,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
           </label>
           <MonitorChoice />
         </div>
-        {art?.square ? (
+        {art?.wide ? null : art?.square ? (
           <div className="welcome-cover">
             <img src={art.square} alt={t('ovCoverAlt')} data-testid="ov-cover" draggable={false} />
           </div>
@@ -120,11 +124,16 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
             <div className="orbit orbit-two" />
             <LogoMark size={46} />
             <div className="art-caption">
-              VIceStation <small>LAUNCHER</small>
+              VIceStation <small>{t('hubName')}</small>
             </div>
           </div>
         )}
       </div>
+
+      <AchMoved onOpen={() => onCodex('conquistas')} />
+      <TuneNote onOpen={() => onNavigate('troubleshoot')} />
+      <EditionsPrompt />
+      <StarCard stats={stats} />
 
       <div className="section-title">
         <div>
@@ -134,20 +143,36 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
       </div>
 
       <div className="ov-grid">
-        <button className="ov-card ov-progress" onClick={() => onNavigate('achievements')} data-testid="ov-progress">
-          <div className="ov-ring-box">
-            <Ring value={pct} />
-            <strong>{pct}%</strong>
-          </div>
+        <PlayTime stats={stats} duration={sec => duration(sec, locale)} />
+        <button className="ov-card ov-progress" onClick={() => onCodex('conquistas')} data-testid="ov-progress">
+          <Trophy value={pct} className="ov-trophy" />
           <div className="ov-progress-text">
             <span className="ov-label">{t('ovProgress')}</span>
+            <strong className="ov-pct" data-testid="ov-progress-pct">{pct}%</strong>
             <strong data-testid="ov-progress-count">{t('ovProgressCount', { n: unlocked.length, total: ACHIEVEMENTS.length })}</strong>
             <small>
               {gEarned} / {ACHIEVEMENTS_TOTAL_G} G
             </small>
-            <small className="ov-note">{t('ovProgressNote')}</small>
             {ach && ach.pending.length > 0 && <b className="warn-text">{t('ovPending', { n: ach.pending.length })}</b>}
           </div>
+          <span className="ov-tiers">
+            {TIERS.map(({ tier, label }) => {
+              const all = ACHIEVEMENTS.filter(a => a.tier === tier);
+              const n = unlocked.filter(a => a.tier === tier).length;
+              return (
+                <span key={tier} className={`ov-tier tier-${tier}`}>
+                  <Trophy plain value={(n / all.length) * 100} />
+                  <span>
+                    <strong>
+                      {n}/{all.length}
+                    </strong>
+                    <small>{t(label)}</small>
+                  </span>
+                </span>
+              );
+            })}
+          </span>
+          <small className="ov-note">{t('ovProgressNote')}</small>
         </button>
 
         <article className="ov-card" data-testid="ov-latest">
@@ -160,40 +185,38 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
                 const a = BY_ID.get(id)!;
                 return (
                   <li key={id}>
-                    <AchievementIcon id={id} size={30} />
-                    <div>
-                      <strong>{achievementName(a.id, a.name, locale)}</strong>
-                      <small>
-                        {relative(u.at, locale)} · {a.gamerscore} G
-                      </small>
-                    </div>
+                    <button onClick={() => onCodex(awardRoute(id))} data-testid={`ov-latest-${id}`}>
+                      <AchievementIcon id={id} size={30} />
+                      <span>
+                        <strong>{achievementName(a.id, a.name, locale)}</strong>
+                        <small>
+                          {relative(u.at, locale)} · {a.gamerscore} G
+                        </small>
+                      </span>
+                    </button>
                   </li>
                 );
               })}
             </ul>
           )}
-          <button className="button text" onClick={() => onNavigate('achievements')}>
-            {t('ovSeeAll')} →
+          <button className="button text" onClick={() => onCodex('conquistas')}>
+            {t('codexAwardsAll')} →
           </button>
         </article>
 
-        <article className="ov-card" data-testid="ov-playtime">
-          <span className="ov-label">{t('ovPlaytime')}</span>
-          <strong className="ov-big">{stats && stats.sessions > 0 ? duration(stats.totalSec, locale) : '—'}</strong>
-          <small>{stats && stats.sessions > 0 ? t('ovSessions', { n: stats.sessions }) : t('ovNoSessions')}</small>
-          <small className="ov-note">{t('ovPlaytimeNote')}</small>
-        </article>
 
         <article className="ov-card" data-testid="ov-saves">
           <span className="ov-label">{t('ovSaves')}</span>
           <strong className="ov-big">{saves?.lastModifiedAt ? relative(saves.lastModifiedAt, locale) : '—'}</strong>
           <small>{saves?.exists ? t('ovSavesLast') : t('ovSavesNone')}</small>
           <small>{lastBackup ? t('ovBackupLast', { when: relative(lastBackup, locale) }) : t('ovBackupNone')}</small>
-          <button className="button text" onClick={() => onNavigate('backups')}>
-            {t('backups')} →
+          <button className="button text" onClick={() => onNavigate('saves')}>
+            {t('savesTab')} →
           </button>
         </article>
       </div>
+
+      <OverviewInsights onNavigate={onNavigate} />
 
       <div className="section-title">
         <div>
@@ -207,7 +230,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
         <article className="stat-card">
           <div className="stat-top">
             <span>{t('originalGame')}</span>
-            <span className="stat-icon">▣</span>
+            <TileIcon id="game" />
           </div>
           <strong className="stat-value">{settings.gameExePath ? 'Game_Scarlett_Master.exe' : t('noExe')}</strong>
           <small title={settings.gameExePath ?? undefined}>{settings.gameExePath ?? '—'}</small>
@@ -215,7 +238,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
         <article className="stat-card">
           <div className="stat-top">
             <span data-testid="dash-port-name">{t('portVersion')}</span>
-            <span className="stat-icon">↻</span>
+            <TileIcon id="updates" />
           </div>
           <strong className="stat-value" data-testid="dash-larp-version">
             {larp?.build?.version ? `v${larp.build.version}` : '—'}
@@ -225,7 +248,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
         <article className="stat-card">
           <div className="stat-top">
             <span>{t('hardware')}</span>
-            <span className="stat-icon">⌁</span>
+            <TileIcon id="settings" />
           </div>
           <strong className="stat-value" data-testid="dash-gpu">
             {gpu?.name ?? sys?.gpu ?? t('notDetected')}
@@ -235,7 +258,7 @@ export function OverviewPage({ onNavigate }: { onNavigate(page: PageId): void })
         <article className="stat-card">
           <div className="stat-top">
             <span>{t('activeProfile')}</span>
-            <span className="stat-icon">◉</span>
+            <TileIcon id="controls" />
           </div>
           <strong className="stat-value">{settings.profile === 'series-s' ? t('seriesS') : settings.profile === 'series-x' ? t('seriesX') : t('notConfigured')}</strong>
           <small>{t('profileLater')}</small>
