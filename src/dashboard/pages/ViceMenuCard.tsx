@@ -62,6 +62,7 @@ export function ViceMenuCard() {
   if (!state) return <article className="settings-card" aria-busy="true" />;
   const status = statusOf(state);
   return (
+    <>
     <article className="settings-card vicemenu-card" data-testid="vicemenu">
       <div className="mod-head">
         <div className="mod-brand">
@@ -152,5 +153,15 @@ export function ViceMenuCard() {
         {t("vmCredit")}
       </p>
     </article>
+    <article className="settings-card">
+      <label className="check-row">
+        <input type="checkbox" checked={settings.exitRow} onChange={(e) => void update({ exitRow: e.target.checked })} data-testid="exit-row-enabled" />
+        <span>
+          <strong>{t("exitRow")}</strong>
+          <small>{t("exitRowHint")}</small>
+        </span>
+      </label>
+    </article>
+    </>
   );
 }

@@ -621,4 +621,9 @@ export const tr: Record<string, string> = {
   "Tempo esgotado ao consultar o site do {port}.": "{port} sitesi denetlenirken zaman aşımı oldu.",
   "O motor nativo do {port} não abriu ({v0}). O jogo foi aberto no Legacy.": "{port} yerel motoru açılmadı ({v0}). Oyun Legacy ile açıldı.",
   "O motor nativo do {port} não está inteiro na pasta. O antivírus pode ter removido um arquivo. Reinstale pela página Atualizações ou use o Legacy.": "{port} yerel motoru klasörde eksik. Antivirüs bir dosyayı silmiş olabilir. Güncellemeler sayfasından yeniden yükle veya Legacy kullan.",
+  "Sair do jogo": "Oyundan çık",
+  "Sair do jogo?": "Oyundan çıkılsın mı?",
+  "O que você fez depois do último save será perdido.": "Son kayıttan sonra yaptıkların kaybolacak.",
+  "Sair": "Çık",
+  "Voltar": "Geri",
 };

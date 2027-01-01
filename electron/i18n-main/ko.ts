@@ -621,4 +621,9 @@ export const ko: Record<string, string> = {
   "Tempo esgotado ao consultar o site do {port}.": "{port} 사이트 확인 시간이 초과되었습니다.",
   "O motor nativo do {port} não abriu ({v0}). O jogo foi aberto no Legacy.": "{port}의 네이티브 엔진이 시작되지 않았습니다({v0}). 게임을 Legacy로 열었습니다.",
   "O motor nativo do {port} não está inteiro na pasta. O antivírus pode ter removido um arquivo. Reinstale pela página Atualizações ou use o Legacy.": "{port}의 네이티브 엔진 파일이 폴더에 모두 있지 않습니다. 백신이 파일을 삭제했을 수 있습니다. 업데이트 페이지에서 다시 설치하거나 Legacy를 사용하세요.",
+  "Sair do jogo": "게임 종료",
+  "Sair do jogo?": "게임을 종료할까요?",
+  "O que você fez depois do último save será perdido.": "마지막 저장 이후의 진행 상황은 사라집니다.",
+  "Sair": "종료",
+  "Voltar": "뒤로",
 };

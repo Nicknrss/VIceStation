@@ -1,6 +1,6 @@
 {
   "name": "vice-station",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "VIceStation: central do GTA 6 no PC",
   "license": "GPL-3.0-only",
   "author": "Nicknrss",
@@ -84,6 +84,13 @@
       {
         "from": "assets/vicemenu",
         "to": "vicemenu",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "assets/viceexit",
+        "to": "viceexit",
         "filter": [
           "**/*"
         ]

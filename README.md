@@ -104,7 +104,7 @@ The whole [VIce Codex](https://github.com/Nicknrss/vice-codex) runs inside VIceS
 <table>
 <tr>
 <td width="50%"><img src="docs/images/vicemenu.jpg" alt="VIceMenu tab"></td>
-<td width="50%"><b><a href="https://github.com/Nicknrss/VIceMenu">VIceMenu</a>, our own in-game menu.</b> The same in every port, with one shortcut on the controller: player, honor, weapons, vehicles, characters, teleport, world and radio, with search and favorites. Story mode only.</td>
+<td width="50%"><b><a href="https://github.com/Nicknrss/VIceMenu">VIceMenu</a>, our own in-game menu.</b> The same in every port, with one shortcut on the controller: player, honor, weapons, vehicles, characters, teleport, world and radio, with search and favorites. Story mode only. VIceStation also adds <b>Quit game</b> to the pause menu, which closes the game with the controller.</td>
 </tr>
 </table>
 
@@ -255,6 +255,7 @@ Electron, React, TypeScript and Vite. GitHub Actions runs the tests on Windows. 
 | VIce Codex tab | `electron/codex-main.ts`, `electron/codex-update.ts`, `src/codex/`, `codex/engine/` |
 | Mods, VISE and servers | `electron/mods.ts`, `electron/vise.ts`, `electron/servers.ts` |
 | VIceMenu | `electron/vicemenu.ts`, `electron/vicemenu-update.ts` |
+| Quit game in the pause menu | `native/viceexit`, `electron/exit-row.ts` |
 | Interface | `src/` |
 </details>
 

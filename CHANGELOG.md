@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.1 (2027-01-01)
+
+- **Quit game from the pause menu.** Press Start and choose **Quit game**, below Settings. It asks first, waits for an autosave that is being written, and then closes the game. It works with a controller, in the language you use in VIceStation, with VIceMenu on or off.
+- It is on by default, unless you play with VIceMenu turned off. Turn it on or off in the VIceMenu tab.
+- It doesn't show while [VISE](https://github.com/letilav0/VISE) is installed in the port: the two can't use the pause menu together.
+
 ## 4.0.0 (2026-12-31)
 
 VIceStation is now a hub for GTA 6 on PC: ten ports, the whole VIce Codex guide, mods, multiplayer servers and your saves, in a new design. This is everything that changed since 3.7.1.

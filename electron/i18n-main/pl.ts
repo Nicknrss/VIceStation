@@ -621,4 +621,9 @@ export const pl: Record<string, string> = {
   "Tempo esgotado ao consultar o site do {port}.": "Przekroczono czas oczekiwania na stronę {port}.",
   "O motor nativo do {port} não abriu ({v0}). O jogo foi aberto no Legacy.": "Silnik natywny {port} nie uruchomił się ({v0}). Gra została otwarta w Legacy.",
   "O motor nativo do {port} não está inteiro na pasta. O antivírus pode ter removido um arquivo. Reinstale pela página Atualizações ou use o Legacy.": "Silnik natywny {port} jest niekompletny w folderze. Antywirus mógł usunąć plik. Zainstaluj ponownie na stronie Aktualizacje lub użyj Legacy.",
+  "Sair do jogo": "Wyjdź z gry",
+  "Sair do jogo?": "Wyjść z gry?",
+  "O que você fez depois do último save será perdido.": "Wszystko od ostatniego zapisu przepadnie.",
+  "Sair": "Wyjdź",
+  "Voltar": "Wróć",
 };

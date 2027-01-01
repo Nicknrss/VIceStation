@@ -69,6 +69,7 @@ const DEFAULTS: Settings = {
   gameMonitor: null,
   mapMonitor: null,
   viceMenu: true,
+  exitRow: true,
   viceMenuPad: VICEMENU_DEFAULT_PAD,
   viceMenuPadV2: true,
   compatLaunch: false,
@@ -214,6 +215,8 @@ function normalize(raw: unknown): Settings {
     mapMonitor: Number.isInteger(r.mapMonitor) ? (r.mapMonitor as number) : null,
     // Até a 3.5.1 havia também o menu clássico (Z-ROX): quem jogava com ele passa para o VIceMenu.
     viceMenu: r.viceMenu !== false || r.modMenuAutoStart === true,
+    // Novo na 4.0.1. Quem joga com o VIceMenu desligado, às vezes porque o jogo fechava, não ganha outro plugin sem pedir.
+    exitRow: typeof r.exitRow === 'boolean' ? r.exitRow : r.viceMenu !== false,
     // Até a 3.4.0 o padrão era RB + ←: quem estava nele passa para o novo (RB + ↓), uma vez só.
     viceMenuPad:
       r.viceMenuPadV2 !== true && normalizeViceMenuPad(r.viceMenuPad) === VICEMENU_OLD_DEFAULT_PAD

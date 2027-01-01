@@ -31,7 +31,7 @@ const MAX_BYTES = 400 * 1024 * 1024;
 const MAX_FILES = 3000;
 const RECORD = '.vicestation-mods.json';
 /** Arquivos do próprio VIceStation e do port: um mod nunca os troca nem os apaga. */
-const RESERVED = /^(vicehook\.(dll|log|ini)|vicemenu\.asi|bogdymenu\.asi(\.off)?|\.vicestation.*|vicemenu[\\/].*|bogdymenu[\\/].*)$/i;
+const RESERVED = /^(vicehook\.(dll|log|ini)|vicemenu\.asi|viceexit\.(asi|ini)|bogdymenu\.asi(\.off)?|\.vicestation.*|vicemenu[\\/].*|bogdymenu[\\/].*)$/i;
 /** Os plugins do próprio VISE, que alguns pacotes repetem. */
 const VISE_OWN = /^plugins[\\/](vise-[^\\/]*\.asi|locales[\\/].*)$/i;
 /** Nada que o Windows execute sozinho entra na pasta. */

@@ -11,7 +11,7 @@ import type { PerformanceInfo } from './fps-estimate';
 import type { RenderMode, RenderModeChange, RenderModeState } from './render-mode';
 import type { ViceMenuState } from './vicemenu';
 
-export const APP_VERSION = '4.0.0';
+export const APP_VERSION = '4.0.1';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -257,6 +257,8 @@ export interface Settings {
   mapMonitor: number | null;
   /** VIceMenu (plugin em todos os ports): entra sozinho no jogo. */
   viceMenu: boolean;
+  /** "Sair do jogo" no menu de pausa (electron/exit-row.ts). */
+  exitRow: boolean;
   /** Botões do controle que abrem o VIceMenu, os mesmos em todos os ports (ex.: RB+Down). */
   viceMenuPad: string;
   /** O atalho já passou pela troca do padrão RB + ← para RB + ↓ (3.5.0). Feita uma vez só: depois, RB + ← é escolha. */

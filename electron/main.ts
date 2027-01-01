@@ -43,6 +43,7 @@ import { AchievementOverlay, exclusiveFullscreen, overlayPayloads } from './over
 import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
 import { closeCodexWindows, displayRects, initCodex, openCodexForGame, stopCodex, type CodexDeps } from './codex-main';
+import { installExitRow, removeExitRow } from './exit-row';
 import { padFromGame, prepareViceMenu, sendPadToGame, viceMenuState, viceMenuWasInGame, type ViceMenuPrepared } from './vicemenu';
 import { checkViceMenu, downloadViceMenu, viceMenuSource, viceMenuUpdate } from './vicemenu-update';
 import { CODEX_ORIGIN } from '../shared/codex';
@@ -276,7 +277,9 @@ async function broadcastViceMenu(): Promise<void> {
 /** Instala (ou tira) o menu no port; devolve o aviso para a mensagem de lançamento, vazio se deu certo. */
 function installViceMenu(dir: string): string {
   const s = loadSettings();
+  if (!s.exitRow) removeExitRow(dir);
   const r = prepareViceMenu({ larpDir: dir, source: menuSource().dir, enabled: s.viceMenu, pad: s.viceMenuPad, locale: s.language });
+  if (s.exitRow) installExitRow(dir, resourceDir('viceexit'), path.join(menuSource().dir, 'ViceHook.dll'));
   viceMenuLast = r;
   if (r.pad !== s.viceMenuPad) updateSettings({ viceMenuPad: r.pad });
   if (r.ok) return '';
@@ -362,7 +365,7 @@ function registerIpc(): void {
     // Big Picture: tela cheia; ao sair, volta à janela.
     if (patch && 'bigPicture' in patch) mainWindow?.setFullScreen(next.bigPicture);
     if (patch && 'discordPresence' in patch) void refreshDiscord();
-    if (patch && ('viceMenu' in patch || 'larpDir' in patch)) void applyViceMenu();
+    if (patch && ('viceMenu' in patch || 'exitRow' in patch || 'larpDir' in patch)) void applyViceMenu();
     return next;
   });
   handle('console:get', (_e, value: unknown) => realConsole(value === 'series-s' ? 'series-s' : 'series-x'));
@@ -868,6 +871,7 @@ function registerIpc(): void {
     let menuNote = '';
     if (!(await getStatus()).running) {
       if (compat) {
+        removeExitRow(info.dir);
         viceMenuLast = prepareViceMenu({ larpDir: info.dir, source: menuSource().dir, enabled: false, pad: s.viceMenuPad, locale: s.language });
       } else menuNote = installViceMenu(info.dir);
     }
@@ -1754,7 +1758,8 @@ function registerIpc(): void {
           return T('Reinstalação do {port} {v0} iniciada. O andamento aparece no topo da página e em Atualizações.', { v0: st.version ?? '' });
         }
         case 'disable-vicemenu':
-          updateSettings({ viceMenu: false });
+          // O teste é sem nenhum plugin do VIceStation no jogo.
+          updateSettings({ viceMenu: false, exitRow: false });
           await applyViceMenu();
           return T('VIceMenu desligado. Jogue uma sessão sem o menu para testar.');
         case 'pagefile-system-managed':

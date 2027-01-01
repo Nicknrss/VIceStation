@@ -1,4 +1,10 @@
-# VIceStation — status 4.0.0
+# VIceStation — status 4.0.1
+
+## 4.0.1 (2027-01-01)
+- **"Sair do jogo" no menu de pausa** (pedido do usuário: "um plugin dentro do jogo para fechar o jogo ali pela aba de Start"): `native/viceexit` (C++, `build.ps1` compila, testa com um ViceHook de mentira e copia para `assets/viceexit`), instalado por `electron/exit-row.ts` junto do VIceMenu, antes de cada abertura. Setting `exitRow`, na aba VIceMenu.
+- **Como funciona**: `pauseRowAdd` do ViceHook põe a linha; durante a escolha o plugin a tira e a põe de volta, o que impede a página só com "Back" do ViceHook, e abre a dele com `alertOpen` (Sair/Voltar). Sair espera o autosave, manda WM_CLOSE e, depois de 20 s, encerra o processo com código 0.
+- **Texto branco no branco**: até a 0.39.0 o ViceHook abre essas páginas sem a aparência do jogo (corrigido no repositório dele em 2026-12-31, ainda sem versão). O plugin põe a aparência certa só nas páginas abertas pelo ViceHook (`fixLook`); pode sair quando o ViceHook do pacote tiver a correção.
+- **Limite**: com o VISE no port, o ViceHook desliga as linhas de pausa. Na abertura compatível o plugin não entra, e "Desligar o VIceMenu" no Diagnóstico desliga os dois.
 
 ## 4.0.0 (2026-12-31)
 Sucede a 3.7.1. O que mudou para quem usa está no `CHANGELOG.md`; aqui ficam as decisões e onde cada parte mora.

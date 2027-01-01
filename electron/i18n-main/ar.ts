@@ -621,4 +621,9 @@ export const ar: Record<string, string> = {
   "Tempo esgotado ao consultar o site do {port}.": "انتهت المهلة أثناء التحقق من موقع {port}.",
   "O motor nativo do {port} não abriu ({v0}). O jogo foi aberto no Legacy.": "لم يعمل المحرك الأصلي لـ {port} ({v0}). فُتحت اللعبة بـ Legacy.",
   "O motor nativo do {port} não está inteiro na pasta. O antivírus pode ter removido um arquivo. Reinstale pela página Atualizações ou use o Legacy.": "المحرك الأصلي لـ {port} غير مكتمل في المجلد. ربما حذف برنامج مكافحة الفيروسات ملفًا. أعد التثبيت من صفحة التحديثات أو استخدم Legacy.",
+  "Sair do jogo": "الخروج من اللعبة",
+  "Sair do jogo?": "الخروج من اللعبة؟",
+  "O que você fez depois do último save será perdido.": "ستفقد كل ما فعلته بعد آخر حفظ.",
+  "Sair": "خروج",
+  "Voltar": "رجوع",
 };

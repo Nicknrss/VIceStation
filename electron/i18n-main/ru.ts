@@ -621,4 +621,9 @@ export const ru: Record<string, string> = {
   "Tempo esgotado ao consultar o site do {port}.": "Истекло время ожидания ответа сайта {port}.",
   "O motor nativo do {port} não abriu ({v0}). O jogo foi aberto no Legacy.": "Нативный движок {port} не запустился ({v0}). Игра открыта в Legacy.",
   "O motor nativo do {port} não está inteiro na pasta. O antivírus pode ter removido um arquivo. Reinstale pela página Atualizações ou use o Legacy.": "Нативный движок {port} в папке неполный. Возможно, антивирус удалил файл. Переустановите его на странице «Обновления» или используйте Legacy.",
+  "Sair do jogo": "Выйти из игры",
+  "Sair do jogo?": "Выйти из игры?",
+  "O que você fez depois do último save será perdido.": "Всё, что сделано после последнего сохранения, пропадёт.",
+  "Sair": "Выйти",
+  "Voltar": "Назад",
 };

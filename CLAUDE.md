@@ -13,6 +13,7 @@ VIceStation é a central do GTA 6 no PC (não o apresente como launcher do LARP 
 - i18n: todo texto novo entra nos 14 idiomas.
   - Interface: `src/i18n/locales/*`.
   - Processo principal: `electron/i18n-main/*`, com `T('frase pt')`.
+- "Sair do jogo" no menu de pausa: o código do plugin fica em `native/viceexit`; depois de mudar, rode `native/viceexit/build.ps1` (precisa do MSVC), que atualiza `assets/viceexit`.
 - Aba VIce Codex: `assets/codex/app` é o pacote pronto do projeto Nicknrss/vice-codex; não edite à mão, refaça com `node codex/station.mjs <pasta do vice-codex>`.
 - Ajustes do jogo: cada port tem o seu catálogo (`shared/larp/port-settings.ts`, gerado por `scripts/gen-port-catalogs.mjs`). Use `settingsFor(port)`, nunca `LARP_SETTINGS` direto.
 - O registro de cada versão está em `PROJECT_STATUS.md` (pt) e no `CHANGELOG.md` (inglês, também usado nas notas de release). README e notas de release são em inglês.

@@ -621,4 +621,9 @@ export const ja: Record<string, string> = {
   "Tempo esgotado ao consultar o site do {port}.": "{port} のサイトの確認がタイムアウトしました。",
   "O motor nativo do {port} não abriu ({v0}). O jogo foi aberto no Legacy.": "{port} のネイティブエンジンは起動しませんでした（{v0}）。ゲームは Legacy で開きました。",
   "O motor nativo do {port} não está inteiro na pasta. O antivírus pode ter removido um arquivo. Reinstale pela página Atualizações ou use o Legacy.": "{port} のネイティブエンジンのファイルが不足しています。ウイルス対策ソフトが削除した可能性があります。「更新」ページから再インストールするか、Legacy を使ってください。",
+  "Sair do jogo": "ゲームを終了",
+  "Sair do jogo?": "ゲームを終了しますか？",
+  "O que você fez depois do último save será perdido.": "最後のセーブ以降の進行状況は失われます。",
+  "Sair": "終了",
+  "Voltar": "戻る",
 };

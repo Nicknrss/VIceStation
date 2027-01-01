@@ -621,4 +621,9 @@ export const zhCN: Record<string, string> = {
   "Tempo esgotado ao consultar o site do {port}.": "查询 {port} 网站超时。",
   "O motor nativo do {port} não abriu ({v0}). O jogo foi aberto no Legacy.": "{port} 的原生引擎未能启动（{v0}）。游戏已用 Legacy 打开。",
   "O motor nativo do {port} não está inteiro na pasta. O antivírus pode ter removido um arquivo. Reinstale pela página Atualizações ou use o Legacy.": "文件夹中 {port} 的原生引擎不完整。杀毒软件可能删除了某个文件。请在“更新”页面重新安装，或使用 Legacy。",
+  "Sair do jogo": "退出游戏",
+  "Sair do jogo?": "退出游戏？",
+  "O que você fez depois do último save será perdido.": "上次存档之后的进度将会丢失。",
+  "Sair": "退出",
+  "Voltar": "返回",
 };

@@ -621,4 +621,9 @@ export const nl: Record<string, string> = {
   "Tempo esgotado ao consultar o site do {port}.": "Time-out bij het controleren van de site van {port}.",
   "O motor nativo do {port} não abriu ({v0}). O jogo foi aberto no Legacy.": "De native engine van {port} is niet gestart ({v0}). Het spel is met Legacy geopend.",
   "O motor nativo do {port} não está inteiro na pasta. O antivírus pode ter removido um arquivo. Reinstale pela página Atualizações ou use o Legacy.": "De native engine van {port} is niet compleet in de map. Je virusscanner heeft misschien een bestand verwijderd. Installeer opnieuw via de pagina Updates of gebruik Legacy.",
+  "Sair do jogo": "Spel afsluiten",
+  "Sair do jogo?": "Spel afsluiten?",
+  "O que você fez depois do último save será perdido.": "Alles sinds je laatste save gaat verloren.",
+  "Sair": "Afsluiten",
+  "Voltar": "Terug",
 };
