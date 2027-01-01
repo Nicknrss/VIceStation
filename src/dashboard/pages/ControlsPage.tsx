@@ -4,6 +4,7 @@ import { vodkaActionGroups, vodkaActionLabel } from '../../../shared/vodka/contr
 import type { StringKey } from '../../i18n';
 import { api, errorMessage } from '../../api';
 import { GamepadTester } from '../../components/GamepadTester';
+import { SelfManaged } from '../../components/SelfManaged';
 import { ACTION_GROUPS, actionAbout, actionGroupTitle, actionLabel, keyFromEvent, keyFromMouse, prettyKeys } from '../../i18n/larpControls';
 import { useApp } from '../../state/AppContext';
 import { useGameStatus } from '../../state/useGame';
@@ -144,6 +145,18 @@ function ControlsEditor() {
         <article className="settings-card">
           <p>{t('gsNoLarp')}</p>
         </article>
+        <article className="settings-card">
+          <h2>{t('ctlTester')}</h2>
+          <GamepadTester />
+        </article>
+      </div>
+    );
+  }
+
+  if (info?.port === 'cnf') {
+    return (
+      <div data-testid="controls-page">
+        <SelfManaged port="cnf" what="selfControls" />
         <article className="settings-card">
           <h2>{t('ctlTester')}</h2>
           <GamepadTester />

@@ -6,6 +6,7 @@ import { Trophy } from '../../components/Trophy';
 import { StarCard } from '../../components/StarCard';
 import { achievementName } from '../../../shared/achievement-texts';
 import { primaryGpu } from '../../../shared/gpu';
+import { versionLabel } from '../../../shared/versions';
 import { useEffect, useState } from 'react';
 import { ACHIEVEMENTS, ACHIEVEMENTS_TOTAL_G } from '../../../shared/achievements';
 import type { AchievementsState, BackupsInfo, PlayStats, SavesInfo } from '../../../shared/types';
@@ -241,7 +242,7 @@ export function OverviewPage({ onNavigate, onCodex }: { onNavigate(page: PageId)
             <TileIcon id="updates" />
           </div>
           <strong className="stat-value" data-testid="dash-larp-version">
-            {larp?.build?.version ? `v${larp.build.version}` : '—'}
+            {larp?.build?.version ? versionLabel(larp.build.version) : '—'}
           </strong>
           <small>{larp?.build ? `${larp.build.vendor ?? t('universalBuild')} · ${larp.build.kind ?? '?'} · ${larp.integrity === 'ok' ? t('integrityOkShort') : larp.integrity === 'mismatch' ? t('integrityMismatchShort') : t('integrityUnknownShort')}` : t('waitingInstall')}</small>
         </article>

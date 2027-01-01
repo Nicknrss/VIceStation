@@ -167,7 +167,7 @@ describe('interface', () => {
     page.setDefaultTimeout(8000);
     try {
       await page.waitForSelector('[data-testid="whats-new"]');
-      assert.deepEqual(await page.locator('[data-testid="news-version"]').evaluateAll(e => e.map(x => x.dataset.version)), ['4.0.1', '4.0.0', '3.7.0']);
+      assert.deepEqual(await page.locator('[data-testid="news-version"]').evaluateAll(e => e.map(x => x.dataset.version)), ['4.1.0', '4.0.1', '4.0.0', '3.7.0']);
       await page.click('[data-testid="whats-new-ok"]');
       assert.equal(await page.locator('[data-testid="guide"]').count(), 0, 'quem atualizou não recebe o guia sozinho');
       await navigate(page, 'settings', 'Configurações');

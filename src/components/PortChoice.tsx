@@ -1,5 +1,5 @@
 import type { LarpPort } from '../../shared/types';
-import { PORT_NAMES, PORT_RELEASES, PORTS } from '../../shared/types';
+import { isImportOnly, PORT_NAMES, PORT_RELEASES, PORTS } from '../../shared/types';
 import { bestPort, primaryGpu, sortPorts } from '../../shared/gpu';
 import { portReports } from '../../shared/fps-estimate';
 import { PORTWATCH_AT, PORTWATCH_PORTS, type WatchedBrand, type WatchedPort } from '../../shared/portwatch-data';
@@ -10,7 +10,7 @@ import { usePerformance } from '../state/usePerformance';
 import { EngineTag } from './EngineTag';
 import { PerfLines, PerfNote } from './PerfLines';
 
-const PORT_TEXT = { larpcity: 'portLarpText', vodka: 'portVodkaText', 'vodka-rdna': 'portVodkaRdnaText', clancy: 'portClancyText', bogdy: 'portBogdyText', lmb: 'portLmbText', suspect: 'portSuspectText', tequila: 'portTequilaText', mandy: 'portMandyText', darner: 'portDarnerText' } as const;
+const PORT_TEXT = { larpcity: 'portLarpText', vodka: 'portVodkaText', 'vodka-rdna': 'portVodkaRdnaText', clancy: 'portClancyText', bogdy: 'portBogdyText', lmb: 'portLmbText', suspect: 'portSuspectText', tequila: 'portTequilaText', mandy: 'portMandyText', darner: 'portDarnerText', cnf: 'portCnfText' } as const;
 /** Placas com relatos de menos no PortWatch: vale o suporte que cada autor declara. */
 const WHY = { gtx16: 'portWhyGtx16', intel: 'portWhyIntel' } as const;
 /** Os ports medidos numa marca, do melhor ao pior, com o FPS de uma placa média (força da RTX 3070) e os relatos. */
@@ -108,7 +108,7 @@ export function PortChoice({
               <EngineTag port={port} text={!compact} />
               {!compact && <span>{t(PORT_TEXT[port])}</span>}
               {perf?.items.filter(i => i.port === port).map(i => <PerfLines key={i.mode ?? 'one'} item={i} showMode />)}
-              {!compact && <span
+              {!compact && !isImportOnly(port) && <span
                 className="port-link"
                 role="link"
                 tabIndex={-1}

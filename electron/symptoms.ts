@@ -15,6 +15,8 @@ export interface SymptomContext {
 }
 
 export function symptomHelp(ctx: SymptomContext): SymptomHelp[] {
+  // Nenhuma destas correções existe no CNF, que só se ajusta no menu dele.
+  if (ctx.port === 'cnf') return [];
   const rt = rtOffAction(ctx.port, ctx.values);
   const safe = safeAction(ctx.port, ctx.values);
   const seriesS = seriesSAction(ctx.profile);

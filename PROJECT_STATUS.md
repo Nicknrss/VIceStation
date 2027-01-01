@@ -1,4 +1,12 @@
-# VIceStation — status 4.0.1
+# VIceStation — status 4.1.0
+
+## 4.1.0 (2027-01-01)
+- **Importar build** (pedido do usuário: "tem algumas builds que não estão em Git… eu quero que a gente possa importar nossa própria build… tanto para zip quanto por pasta"): `electron/import-build.ts` reconhece e extrai; `importBuild` em `electron/larp-install.ts` segue a instalação comum a partir da pasta já extraída; `import:pick` (só olha) e `import:run` em `electron/main.ts`. Tela: `src/components/ImportBuild.tsx`.
+- **Como reconhece**: a lista do arquivo vira um esqueleto de arquivos vazios numa pasta temporária, e as regras de `larp.ts` (`portOf`) decidem. Recusa caminhos para fora, mais de um port e pacote sem port conhecido. O `.7z` é aberto pelo `tar.exe` do Windows 11; se ele não abrir, pelo 7-Zip instalado.
+- **Port CNF** (`electron/cnf.ts`): só por importação (`isImportOnly`), e ajustes, controles, mods e saves fora do alcance do VIceStation (`isSelfManaged`). Os dados ficam em `%LOCALAPPDATA%\cnf`, comuns a todas as builds dele; os backups levam só `GameSave`, `PersistentLocalStorage` e `settings.ini`. A versão é o commit do nome do pacote.
+- **Janela do CNF**: ele não pode ser aberto com `windowsHide` (obedece e fecha com "no visible window to present to").
+- **Build importada mais antiga que a publicada**: fica (`larpHoldVersion`), até o usuário liberar as atualizações.
+- **Testado com o jogo real** (RX 9070 XT): o `cnf-ee424ca0e9.7z` importado pelo arquivo e por pasta, aberto pelo VIceStation até a tela inicial, com a abertura pulada, e fechado com código 0. **Não testado**: jogar além da tela inicial, `.rar`, placas NVIDIA.
 
 ## 4.0.1 (2027-01-01)
 - **"Sair do jogo" no menu de pausa** (pedido do usuário: "um plugin dentro do jogo para fechar o jogo ali pela aba de Start"): `native/viceexit` (C++, `build.ps1` compila, testa com um ViceHook de mentira e copia para `assets/viceexit`), instalado por `electron/exit-row.ts` junto do VIceMenu, antes de cada abertura. Setting `exitRow`, na aba VIceMenu.
@@ -202,7 +210,7 @@ Sucede a 3.7.1. O que mudou para quem usa está no `CHANGELOG.md`; aqui ficam as
   - Notificações do próprio Z-ROX no jogo ("Z-ROX is in the game…", "Unload Z-ROX") são strings Rust no código (tamanho fixo): ficam como estão.
 - **Mouse x controle** (pedido do usuário): `body[data-input="pad|mouse"]`, posto pelo GamepadNav (controle → pad; mousemove com o cursor em outro lugar da janela (clientX/Y, > 2 px; movementX e screenX vêm zerados no CI), mousedown ou wheel → mouse). No Big Picture com `pad`: `cursor: none` e `pointer-events: none` em `.bp-shell` e `.modal-backdrop`. Os hovers do Big Picture (`.bp-tile`, `.bp-recent-item`, `.bp-rail-item`) só valem com `body:not([data-input="pad"])`: o Chromium nem sempre recalcula o `:hover` do mouse parado (falhou no CI). Testes que clicam depois do controle chamam `wakeMouse(page)` (gamepad.test.mjs).
 - **Sons de navegação:** `src/gamepad/sounds.ts` (Web Audio, sem arquivos): move, select, back, page, edge. Setting `navSounds` (padrão true), só no Big Picture. Teste conta `createOscillator`.
-- **Pacote Leonida** (fora do app, `N:\VIceStation\Mapa-Leonida.zip`): imagem + lugares do gtadb.org e colecionáveis/atividades/serviços/contornos do fbritoferreira/gta6 (CC BY 4.0), ícones Lucide (ISC). Ainda não embutido no app.
+- **Pacote Leonida** (fora do app, `N:\VIceStation\Mapa de Leonida\Mapa-Leonida.zip`): imagem + lugares do gtadb.org e colecionáveis/atividades/serviços/contornos do fbritoferreira/gta6 (CC BY 4.0), ícones Lucide (ISC). Ainda não embutido no app.
 
 
 ## Resumo

@@ -11,7 +11,7 @@ import type { PerformanceInfo } from './fps-estimate';
 import type { RenderMode, RenderModeChange, RenderModeState } from './render-mode';
 import type { ViceMenuState } from './vicemenu';
 
-export const APP_VERSION = '4.0.1';
+export const APP_VERSION = '4.1.0';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -65,16 +65,21 @@ export const MANDY_REPO = { owner: 'MandyFR', repo: 'mandy' } as const;
 export const DARNER_REPO = { owner: 'TrustNo1', repo: 'Darner' } as const;
 export const DARNER_FORGE = 'https://git.gtahub.st';
 
-export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy' | 'lmb' | 'suspect' | 'tequila' | 'mandy' | 'darner';
-export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy', 'lmb', 'suspect', 'tequila', 'mandy', 'darner'];
+/** O CNF não publica releases em lugar nenhum: só entra por "Importar build". */
+export type LarpPort = 'larpcity' | 'vodka' | 'vodka-rdna' | 'clancy' | 'bogdy' | 'lmb' | 'suspect' | 'tequila' | 'mandy' | 'darner' | 'cnf';
+export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', 'bogdy', 'lmb', 'suspect', 'tequila', 'mandy', 'darner', 'cnf'];
 /** Ports com um pacote só para qualquer placa: o BUILD.txt não tem fabricante. */
-export const UNIVERSAL_PORTS: LarpPort[] = ['clancy', 'bogdy', 'lmb', 'suspect', 'tequila', 'mandy', 'darner'];
+export const UNIVERSAL_PORTS: LarpPort[] = ['clancy', 'bogdy', 'lmb', 'suspect', 'tequila', 'mandy', 'darner', 'cnf'];
+/** Sem página de releases: não há o que procurar nem baixar, só importar. */
+export const isImportOnly = (port: LarpPort | null | undefined): port is 'cnf' => port === 'cnf';
+/** Ajustes, controles e saves só pelo menu do próprio jogo (F11), e sem carregador de mods: o VIceStation não mexe neles. */
+export const isSelfManaged = (port: LarpPort | null | undefined): port is 'cnf' => port === 'cnf';
 export const isUniversalPort = (port: LarpPort | null | undefined): boolean => !!port && UNIVERSAL_PORTS.includes(port);
-export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Continued Nvidia', 'vodka-rdna': 'Vodka Continued AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy', lmb: 'LARP More Better', suspect: 'Suspect', tequila: 'Tequila', mandy: 'Mandy', darner: 'Darner' };
+export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Continued Nvidia', 'vodka-rdna': 'Vodka Continued AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy', lmb: 'LARP More Better', suspect: 'Suspect', tequila: 'Tequila', mandy: 'Mandy', darner: 'Darner', cnf: 'CNF' };
 /** Subpastas de backup de saves com o nome que o port tinha até a 3.6.1: continuam lidas. */
 export const PORT_OLD_NAMES: Partial<Record<LarpPort, string>> = { vodka: 'Vodka Nvidia', 'vodka-rdna': 'Vodka AMD' };
 /** Pasta, ao lado da do jogo, onde ficam as cópias das versões anteriores de cada port. */
-export const PORT_BACKUP_DIRS: Record<LarpPort, string> = { larpcity: 'Larp backups', vodka: 'VODKA backups', 'vodka-rdna': 'Vodka AMD backups', clancy: 'Clancy backups', bogdy: 'VIctory Bogdy backups', lmb: 'LARP More Better backups', suspect: 'Suspect backups', tequila: 'Tequila backups', mandy: 'Mandy backups', darner: 'Darner backups' };
+export const PORT_BACKUP_DIRS: Record<LarpPort, string> = { larpcity: 'Larp backups', vodka: 'VODKA backups', 'vodka-rdna': 'Vodka AMD backups', clancy: 'Clancy backups', bogdy: 'VIctory Bogdy backups', lmb: 'LARP More Better backups', suspect: 'Suspect backups', tequila: 'Tequila backups', mandy: 'Mandy backups', darner: 'Darner backups', cnf: 'CNF backups' };
 /**
  * Nome da build exata para mostrar ao usuário e gravar nos logs: o LARP City leva o fabricante da build
  * ("LARP City AMD"); os outros ports têm um pacote por fabricante ou um só, e o nome já diz qual é.
@@ -85,7 +90,7 @@ export function portBuildName(port: LarpPort | null | undefined, vendor?: string
   return `LARP City ${vendor === 'Intel' ? 'Intel Arc' : vendor}`;
 }
 /** Página de releases de cada port (o que a tela abre no navegador). */
-export const PORT_RELEASES: Record<LarpPort, string> = {
+export const PORT_RELEASES: Record<Exclude<LarpPort, 'cnf'>, string> = {
   larpcity: `${LARP_FORGE}/${LARP_REPO.owner}/${LARP_REPO.repo}/releases`,
   vodka: `${VODKA_FORGE}/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases`,
   'vodka-rdna': `${VODKA_FORGE}/${VODKA_REPO.owner}/${VODKA_REPO.repo}/releases`,
@@ -533,6 +538,28 @@ export interface LarpReleasesResult {
   darnerError?: string;
 }
 
+/** O que há no arquivo ou na pasta que o usuário escolheu importar, antes de copiar qualquer coisa. */
+export interface ImportPreview {
+  /** Só o nome do arquivo ou da pasta. */
+  source: string;
+  kind: 'archive' | 'folder';
+  port: LarpPort;
+  /** "LARP City AMD", "CNF"… */
+  name: string;
+  version: string | null;
+  mode: RenderMode | null;
+  /** Tamanho depois de extraído (ou o da pasta). */
+  bytes: number | null;
+  /** A pasta em que vai ficar. */
+  dir: string;
+  freeBytes: number | null;
+  /** Já há este port nessa pasta: a versão atual vira uma cópia. null = pasta nova. */
+  replaces: string | null;
+  /** A pasta já está ao lado dos outros ports: é usada onde está, sem copiar. */
+  inPlace: boolean;
+  warnings: string[];
+}
+
 export interface InstallDirChoice {
   dir: string;
   freeBytes: number | null;
@@ -604,7 +631,7 @@ export interface LarpAutoUpdateState {
   at: string | null;
 }
 
-export type InstallPhase = 'preparing' | 'downloading' | 'verifying' | 'extracting' | 'validating' | 'migrating' | 'runtimes' | 'finishing' | 'done' | 'error' | 'cancelled';
+export type InstallPhase = 'preparing' | 'downloading' | 'verifying' | 'extracting' | 'copying' | 'validating' | 'migrating' | 'runtimes' | 'finishing' | 'done' | 'error' | 'cancelled';
 
 export interface InstallProgress {
   phase: InstallPhase;
@@ -1163,6 +1190,10 @@ export interface ViceStationApi {
   /** Nativo × Legacy da instalação atual; null nos ports sem a escolha. */
   getRenderMode(): Promise<RenderModeState | null>;
   listInstalledPorts(): Promise<InstalledPort[]>;
+  /** Escolhe um .zip/.7z/.rar ou uma pasta e diz que port é. null em data quando o usuário desiste. */
+  pickBuild(kind: 'archive' | 'folder'): Promise<IpcResult<ImportPreview | null>>;
+  /** Importa a build que o pickBuild acabou de mostrar. O andamento vem por onInstallProgress. */
+  importBuild(): Promise<InstallResult>;
   useInstalledPort(dir: string): Promise<IpcResult<{ savesCopied: boolean }>>;
   removeInstalledPort(dir: string): Promise<IpcResult<null>>;
   getMods(force?: boolean): Promise<IpcResult<ModsInfo>>;

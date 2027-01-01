@@ -45,6 +45,8 @@ const api: ViceStationApi = {
   cachedLarpReleases: () => ipcRenderer.invoke('larp:releases-cached'),
   chooseInstallDir: () => ipcRenderer.invoke('larp:choose-install-dir'),
   installLarp: request => ipcRenderer.invoke('larp:install', request),
+  pickBuild: kind => ipcRenderer.invoke('import:pick', kind),
+  importBuild: () => ipcRenderer.invoke('import:run'),
   cancelInstall: () => ipcRenderer.invoke('larp:install-cancel'),
   onInstallProgress: cb => {
     const listener = (_e: IpcRendererEvent, p: InstallProgress) => cb(p);

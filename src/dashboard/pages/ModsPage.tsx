@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MOD_CATEGORIES, RADIO, modAdvice, modVerdict, type ModAdvice, type ModCategory, type ModEntry, type ModsInfo } from '../../../shared/mods';
-import { PORT_NAMES } from '../../../shared/types';
+import { isSelfManaged, PORT_NAMES } from '../../../shared/types';
+import { SelfManaged } from '../../components/SelfManaged';
 import type { StringKey } from '../../i18n';
 import { api, errorMessage } from '../../api';
 import { askConfirm } from '../../components/ConfirmDialog';
@@ -215,7 +216,7 @@ export function ModsPage() {
       );
     }
     const have = installed.get(m.id);
-    const blocked = !port || running || !!busy;
+    const blocked = !port || isSelfManaged(port) || running || !!busy;
     return (
       <>
         {have && (
@@ -256,6 +257,7 @@ export function ModsPage() {
 
   return (
     <div data-testid="mods-page" className="mods-page">
+      {port && isSelfManaged(port) && <SelfManaged port={port} what="selfMods" />}
       <div className="tabs-side">
         <nav className="gs-tabs" role="tablist" aria-label={t('mods')}>
           {views.map(v => (
@@ -284,7 +286,7 @@ export function ModsPage() {
               }}
             >
               <strong>{t('modsImportDrop')}</strong>
-              <button className="button primary" disabled={!port || running || !!busy} onClick={() => void importMods(null)} data-testid="mod-pick">
+              <button className="button primary" disabled={!port || isSelfManaged(port) || running || !!busy} onClick={() => void importMods(null)} data-testid="mod-pick">
                 {t(busy === 'import' ? 'modsInstalling' : 'modsImportPick')}
               </button>
               <p className="muted-note">{t('modsImportHint')}</p>

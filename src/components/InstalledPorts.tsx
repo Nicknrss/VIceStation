@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import type { InstalledPort } from '../../shared/types';
+import { versionLabel } from '../../shared/versions';
 import { useApp } from '../state/AppContext';
 import { useInstalledPorts } from '../state/useInstalledPorts';
 import { askConfirm } from './ConfirmDialog';
+import { ImportBuildButton } from './ImportBuild';
 import { PortInstaller } from './PortInstaller';
 
 /** Os ports instalados lado a lado: qual abre, versão nova de cada um, trocar, instalar outro e mandar um para a Lixeira. */
@@ -24,15 +26,18 @@ export function InstalledPorts({ running, onSwitched, onOpenUpdates }: { running
           <h2>{t('portsTitle')}</h2>
           <p>{t('portsHint')}</p>
         </div>
-        <button className="button primary" disabled={running || !!busy} onClick={() => setAdding(true)} data-testid="ports-add">
-          {t('portsAdd')}
-        </button>
+        <div className="button-row">
+          <ImportBuildButton disabled={running || !!busy} onDone={() => { load(); onSwitched(); }} />
+          <button className="button primary" disabled={running || !!busy} onClick={() => setAdding(true)} data-testid="ports-add">
+            {t('portsAdd')}
+          </button>
+        </div>
       </div>
       <ul className="port-list">
         {ports.map(p => (
           <li key={p.dir} data-testid="installed-port" data-port={p.port} data-current={p.current ? '1' : '0'}>
             <div>
-              <strong>{label(p)}</strong> {p.version && <span>v{p.version.replace(/^v/i, '')}</span>}
+              <strong>{label(p)}</strong> {p.version && <span>{versionLabel(p.version)}</span>}
               <small title={p.dir}>{p.dir}</small>
               {p.update && (
                 <small className="port-update" data-testid="port-update">

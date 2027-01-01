@@ -283,7 +283,7 @@ export function darnerBase(): string | null {
   return process.env.VICE_STATION_LARP_API ? null : DARNER_FORGE;
 }
 
-export const PORT_PAGES: Record<LarpPort, string> = {
+export const PORT_PAGES: Record<Exclude<LarpPort, 'cnf'>, string> = {
   suspect: `https://github.com/${SUSPECT_REPO.owner}/${SUSPECT_REPO.repo}`,
   tequila: `https://github.com/${TEQUILA_REPO.owner}/${TEQUILA_REPO.repo}`,
   mandy: `https://github.com/${MANDY_REPO.owner}/${MANDY_REPO.repo}`,

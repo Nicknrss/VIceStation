@@ -12,7 +12,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { isUniversalPort, type InstallProgress, type LarpAutoUpdateState, type LarpVariant } from '../shared/types';
+import { isImportOnly, isUniversalPort, type InstallProgress, type LarpAutoUpdateState, type LarpVariant } from '../shared/types';
 import { compareVersions, coreVersion, pickFull, releaseMode } from '../shared/versions';
 import { inspectLarp, installedBuild } from './larp';
 import { installLarp, isInstalling } from './larp-install';
@@ -63,6 +63,10 @@ export async function runAutoUpdate(deps: AutoUpdateDeps): Promise<LarpAutoUpdat
     const vendor = info.build?.vendor ?? (isUniversalPort(info.build?.port) ? (deps.detectedVendor() ?? 'NVIDIA') : null);
     if (!installed || !vendor || info.build?.kind !== 'FULL') {
       set(deps, { status: 'idle', message: null });
+      return state;
+    }
+    if (isImportOnly(info.build?.port)) {
+      set(deps, { status: 'idle', version: null, message: null });
       return state;
     }
     const releases = await fetchReleases(deps.releasesCache);

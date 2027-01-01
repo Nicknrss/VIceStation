@@ -16,11 +16,34 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SaveContainer, SavesInfo } from '../shared/types';
+import { CNF_USER_PARTS, cnfDataDir } from './cnf';
+import { larpPaths } from './larp';
 
 export const TITLE_ID = '7952987A';
 
+const isCnf = (larpDir: string) => larpPaths(larpDir).port === 'cnf';
+
+/** A pasta dos dados do jogo. No CNF, a do Windows: a mesma para todas as builds dele. */
 export function titleDir(larpDir: string): string {
+  if (isCnf(larpDir)) return cnfDataDir();
   return path.join(larpDir, 'data', TITLE_ID);
+}
+
+/** O que é do jogador dentro da titleDir, ou null quando é ela inteira. No CNF ela também tem caches de muitos GB, que não entram em backup. */
+export const userParts = (larpDir: string): string[] | null => (isCnf(larpDir) ? CNF_USER_PARTS : null);
+/** As pastas que fazem um save: as duas andam sempre juntas. */
+export const savePartsOf = (larpDir: string): [saves: string, storage: string] => (isCnf(larpDir) ? ['GameSave', 'PersistentLocalStorage'] : ['saves', 'storage']);
+
+/** Tamanho, data e número de arquivos do que é do jogador. */
+export function userStats(larpDir: string): ReturnType<typeof treeStats> {
+  const dir = titleDir(larpDir);
+  const parts = userParts(larpDir);
+  if (!parts) return treeStats(dir);
+  const all = parts.map(p => path.join(dir, p)).map(f => {
+    const st = fs.statSync(f, { throwIfNoEntry: false });
+    return st?.isFile() ? { bytes: st.size, newest: st.mtimeMs, files: 1 } : treeStats(f);
+  });
+  return { bytes: all.reduce((n, s) => n + s.bytes, 0), newest: Math.max(0, ...all.map(s => s.newest)), files: all.reduce((n, s) => n + s.files, 0) };
 }
 
 function parseManifest(buf: Buffer): string[] | null {
@@ -141,24 +164,32 @@ function readContainer(dir: string, savesRoot: string): SaveContainer | null {
   };
 }
 
+/** O formato do CNF não é lido: cada pasta do GameSave é um save, com o nome e a data dela. */
+function cnfContainer(dir: string, savesRoot: string): SaveContainer | null {
+  const s = treeStats(dir);
+  return s.files ? { name: path.basename(dir), display: '', relPath: path.relative(savesRoot, dir), version: 0, blobs: s.files, bytes: s.bytes, modifiedAt: new Date(s.newest).toISOString() } : null;
+}
+
 export function listSaves(larpDir: string): SavesInfo {
   const tdir = titleDir(larpDir);
-  const savesRoot = path.join(tdir, 'saves');
+  const [savesName, storageName] = savePartsOf(larpDir);
+  const savesRoot = path.join(tdir, savesName);
   const containers: SaveContainer[] = [];
+  const cnf = isCnf(larpDir);
   // saves\<usuário>\<config>\<container>
   for (const user of safeDirs(savesRoot)) {
     for (const config of safeDirs(path.join(savesRoot, user))) {
       for (const c of safeDirs(path.join(savesRoot, user, config))) {
-        const info = readContainer(path.join(savesRoot, user, config, c), savesRoot);
+        const info = cnf ? cnfContainer(path.join(savesRoot, user, config, c), savesRoot) : readContainer(path.join(savesRoot, user, config, c), savesRoot);
         if (info) containers.push(info);
       }
     }
   }
   containers.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
   const saves = treeStats(savesRoot);
-  const storageDir = path.join(tdir, 'storage');
+  const storageDir = path.join(tdir, storageName);
   const storage = treeStats(storageDir);
-  const all = treeStats(tdir);
+  const all = userStats(larpDir);
   return {
     larpDir,
     titleDir: tdir,

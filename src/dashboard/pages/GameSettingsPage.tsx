@@ -30,6 +30,7 @@ import { useGameStatus } from "../../state/useGame";
 import { RecommendedSetup } from "../../components/RecommendedSetup";
 import { SettingsTransfer } from "../../components/SettingsTransfer";
 import { SettingControl } from "../../components/SettingControl";
+import { SelfManaged } from "../../components/SelfManaged";
 import { LarpOptionsCard } from "../../components/LarpOptionsCard";
 import { useLarpInfo } from "../../state/useGame";
 import { useUnsavedGuard } from "../../state/unsaved";
@@ -349,6 +350,13 @@ export function GameSettingsPage() {
       </div>
     );
   }
+
+  if (info?.port === "cnf")
+    return (
+      <div data-testid="game-settings-page">
+        <SelfManaged port="cnf" what="selfSettings" />
+      </div>
+    );
 
   const port = info?.port ?? "larpcity";
   const catalog = settingsFor(port);

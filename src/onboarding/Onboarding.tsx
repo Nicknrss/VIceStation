@@ -8,6 +8,7 @@ import { LOCALES, type Locale } from '../../shared/types';
 import { api, errorMessage } from '../api';
 import { HardwareGrid } from '../components/HardwareGrid';
 import { LarpPicker, ProfilePicker } from '../components/LarpPicker';
+import { ImportBuildButton } from '../components/ImportBuild';
 import { InstallLarp } from '../components/InstallLarp';
 import { PortChoice } from '../components/PortChoice';
 import { isUniversalPort, PORT_NAMES } from '../../shared/types';
@@ -314,6 +315,9 @@ export function Onboarding() {
                 <>
                   <h3 className="larp-step-title">{t('larpPickTitle')}</h3>
                   <LarpPicker info={larp.info} onInfo={larp.setInfo} />
+                  <div className="button-row">
+                    <ImportBuildButton onDone={() => void larp.refresh()} />
+                  </div>
                 </>
               ) : null}
               {larpMode === 'download' && releases.multi && (

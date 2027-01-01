@@ -14,7 +14,7 @@ import { PORT_CATALOGS } from './port-catalogs';
  * Igual a LarpPort (shared/types.ts), repetido para este módulo não depender dele, mais os motores com ajustes próprios: o
  * nativo do VIctory Bogdy (edições AMD, "bogdy-deluxe", e NVIDIA) e o Suspect Nativo. "suspect" é o Suspect Classic, que guarda tudo num .toml igual ao do LMB.
  */
-export type SettingsPort = 'larpcity' | 'lmb' | 'suspect' | 'suspect-native' | 'bogdy-deluxe' | 'bogdy-nvidia' | keyof typeof PORT_CATALOGS;
+export type SettingsPort = 'larpcity' | 'lmb' | 'suspect' | 'suspect-native' | 'bogdy-deluxe' | 'bogdy-nvidia' | 'cnf' | keyof typeof PORT_CATALOGS;
 
 /** O motor nativo do VIctory Bogdy, em qualquer das edições. */
 export const isBogdyNative = (port: SettingsPort): boolean => port === 'bogdy-deluxe' || port === 'bogdy-nvidia';
@@ -35,6 +35,8 @@ export const lmbFields = (): ReadonlyMap<string, LmbField> => lmb().fields;
 
 export function settingsFor(port: SettingsPort): LarpSettingDef[] {
   if (port === 'larpcity') return LARP_SETTINGS;
+  // O CNF só se ajusta no menu dele (F11).
+  if (port === 'cnf') return [];
   if (port === 'lmb' || port === 'suspect') return lmb().defs;
   if (port === 'suspect-native') return SUSPECT_NATIVE_SETTINGS;
   if (port === 'bogdy-deluxe') return DELUXE_SETTINGS;
@@ -58,14 +60,14 @@ export function settingsByKeyFor(port: SettingsPort): Record<string, LarpSetting
 }
 
 export function catalogVersionFor(port: SettingsPort): string {
-  return port === 'larpcity' ? LARP_SETTINGS_VERSION : port === 'lmb' ? LMB_SETTINGS_VERSION : port === 'suspect' ? '3.1.0' : port === 'suspect-native' ? SUSPECT_NATIVE_VERSION : port === 'bogdy-deluxe' ? DELUXE_SETTINGS_VERSION : port === 'bogdy-nvidia' ? BOGDY_NVIDIA_SETTINGS_VERSION : PORT_CATALOGS[port].version;
+  return port === 'cnf' ? '' : port === 'larpcity' ? LARP_SETTINGS_VERSION : port === 'lmb' ? LMB_SETTINGS_VERSION : port === 'suspect' ? '3.1.0' : port === 'suspect-native' ? SUSPECT_NATIVE_VERSION : port === 'bogdy-deluxe' ? DELUXE_SETTINGS_VERSION : port === 'bogdy-nvidia' ? BOGDY_NVIDIA_SETTINGS_VERSION : PORT_CATALOGS[port].version;
 }
 
 const NONE = new Map<string, string>();
 const OLD_TO_NEW = new Map(LARP_RENAMED_KEYS);
 const NEW_TO_OLD = new Map(LARP_RENAMED_KEYS.map(([old, now]) => [now, old] as [string, string]));
 
-const currentNames = (port: SettingsPort) => port === 'larpcity' || port === 'lmb' || port === 'suspect' || port === 'suspect-native' || port === 'bogdy-deluxe' || port === 'bogdy-nvidia' || PORT_CATALOGS[port].currentNames;
+const currentNames = (port: SettingsPort) => port === 'larpcity' || port === 'cnf' || port === 'lmb' || port === 'suspect' || port === 'suspect-native' || port === 'bogdy-deluxe' || port === 'bogdy-nvidia' || PORT_CATALOGS[port].currentNames;
 
 /** Chaves antigas que o próprio port ainda lê como as atuais no settings.ini dele. */
 export function renamedFor(port: SettingsPort): ReadonlyMap<string, string> {

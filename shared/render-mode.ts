@@ -10,7 +10,7 @@
  *   Mandy                         também na mesma pasta; `engine` no vicestation-mandy.json
  *   Suspect, LARP More Better e VIctory Bogdy    um pacote por motor; cada um fica na sua pasta, lado a lado, e os saves acompanham
  *
- * Com um motor só: LARP City (Legacy) e Darner (Nativo).
+ * Com um motor só: LARP City (Legacy), Darner e CNF (Nativo).
  *
  * Só funções puras: usado pelo processo principal e pela interface.
  */
@@ -29,7 +29,7 @@ export const modeHasOwnFolder = (port: LarpPort | null | undefined): boolean => 
 
 /** Os motores que o port oferece: os dois, ou só um. É o que o cartão de cada port diz. */
 export type PortEngines = 'both' | RenderMode;
-export const portEngines = (port: LarpPort): PortEngines => (hasRenderModes(port) ? 'both' : port === 'darner' ? 'native' : 'legacy');
+export const portEngines = (port: LarpPort): PortEngines => (hasRenderModes(port) ? 'both' : port === 'darner' || port === 'cnf' ? 'native' : 'legacy');
 
 export interface ModeCard {
   vendor?: string | null;

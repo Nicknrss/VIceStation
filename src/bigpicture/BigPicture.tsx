@@ -17,6 +17,7 @@ import { AchMoved } from '../components/AchMoved';
 import { padKind, type PadKind } from '../gamepad/pads';
 import type { AchievementsState, PlayStats } from '../../shared/types';
 import { PORT_NAMES } from '../../shared/types';
+import { versionLabel } from '../../shared/versions';
 import { api } from '../api';
 import { LaunchButton } from '../components/LaunchButton';
 import { EngineSwitch } from '../components/EngineSwitch';
@@ -176,7 +177,7 @@ function Home({ tiles, onOpen, onCodex, onExit }: { tiles: Tile[]; onOpen(id: Pa
     <main className="bp-home" data-testid="bp-home">
       <section className={`bp-hero${running ? ' playing' : ''}`}>
         <div className="bp-hero-text">
-          <span className="bp-kicker">{PORT_NAMES[info?.build?.port ?? settings.larpPort ?? 'larpcity']} {info?.build?.version ? `v${info.build.version}` : ''}</span>
+          <span className="bp-kicker">{PORT_NAMES[info?.build?.port ?? settings.larpPort ?? 'larpcity']} {info?.build?.version ? versionLabel(info.build.version) : ''}</span>
           <h2>{running ? t('bpInGame') : t('bpHeroTitle')}</h2>
           <p data-testid="bp-hero-line">
             {running && elapsed !== null

@@ -97,7 +97,7 @@ const calls = dir => (fs.existsSync(path.join(dir, 'chamadas.txt')) ? fs.readFil
 describe('Mandy e Darner', () => {
   test('todo port diz os motores que tem', () => {
     assert.deepEqual(Object.fromEntries(PORTS.map(p => [p, portEngines(p)])), {
-      larpcity: 'legacy', vodka: 'both', 'vodka-rdna': 'both', clancy: 'both', bogdy: 'both', lmb: 'both', suspect: 'both', tequila: 'both', mandy: 'both', darner: 'native',
+      larpcity: 'legacy', vodka: 'both', 'vodka-rdna': 'both', clancy: 'both', bogdy: 'both', lmb: 'both', suspect: 'both', tequila: 'both', mandy: 'both', darner: 'native', cnf: 'native',
     });
     for (const p of PORTS) assert.equal(portEngines(p) === 'both', hasRenderModes(p), p);
     assert.equal(defaultMode('mandy', RX, 26100), 'native');

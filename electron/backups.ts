@@ -26,19 +26,19 @@ import { PORT_NAMES, PORT_OLD_NAMES, PORTS, type BackupEntry, type BackupReason,
 import { freeBytes } from './larp-install';
 import { larpPaths } from './larp';
 import { log } from './logger';
-import { TITLE_ID, titleDir, treeStats } from './saves';
+import { savePartsOf, titleDir, treeStats, userParts, userStats } from './saves';
 
 import { T } from './i18n';
 import { renameLarpDir } from './larp-locks';
 const execFileAsync = promisify(execFile);
 /** Nome do backup: com port e versão (3.1.0+) ou só data (antes). Só letras, números, ponto e hífen. */
-const ID_RE = /^VIceStation-saves-(?:[A-Za-z][A-Za-z0-9-]*?-(?:v[0-9][0-9A-Za-z.-]*?-)?)?\d{8}-\d{6}(?:-\d+)?-(manual|before-launch|before-restore)$/;
+const ID_RE = /^VIceStation-saves-(?:[A-Za-z][A-Za-z0-9-]*?-(?:v[0-9a-f][0-9A-Za-z.-]*?-)?)?\d{8}-\d{6}(?:-\d+)?-(manual|before-launch|before-restore)$/;
 
 /** Parte do nome com o port e a versão: "Clancy-v1.9.0", "LARP-City-v1.3.1", "Vodka-AMD" (versão desconhecida). */
 export function portTag(port: LarpPort, version: string | null): string {
   const name = PORT_NAMES[port].replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const v = (version ?? '').replace(/^v/i, '').replace(/[^0-9A-Za-z.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-  return /^[0-9]/.test(v) ? `${name}-v${v}` : name;
+  return /^[0-9]/.test(v) || port === 'cnf' && v ? `${name}-v${v}` : name;
 }
 
 /** Subpasta dos backups de cada port, dentro da pasta de backups. */
@@ -63,7 +63,7 @@ async function sha256File(file: string): Promise<string> {
 
 /** Identifica o estado atual dos saves para não repetir backup automático sem mudanças. */
 export function fingerprint(larpDir: string): string {
-  const s = treeStats(titleDir(larpDir));
+  const s = userStats(larpDir);
   return `${s.files}:${s.bytes}:${Math.round(s.newest)}`;
 }
 
@@ -99,12 +99,12 @@ function readFolder(folder: string): Located[] {
 const backupFolders = (dir: string) => [dir, ...PORTS.map(p => portBackupDir(dir, p)), ...Object.values(PORT_OLD_NAMES).map(name => path.join(dir, name))];
 
 /** A versão que jogou por último com estes saves, ao lado deles: segue com a data\ nas atualizações. */
-const playedFile = (larpDir: string) => path.join(larpDir, 'data', 'vicestation-saves.json');
-const savesNewest = (larpDir: string) => treeStats(path.join(titleDir(larpDir), 'saves')).newest;
+const playedFile = (larpDir: string) => (userParts(larpDir) ? path.join(titleDir(larpDir), 'vicestation-saves.json') : path.join(larpDir, 'data', 'vicestation-saves.json'));
+const savesNewest = (larpDir: string) => treeStats(path.join(titleDir(larpDir), savePartsOf(larpDir)[0])).newest;
 
 export function markSavesVersion(larpDir: string, version: string | null): void {
   try {
-    if (version && fs.existsSync(path.join(larpDir, 'data'))) fs.writeFileSync(playedFile(larpDir), JSON.stringify({ version, port: larpPaths(larpDir).port }), 'utf8');
+    if (version && fs.existsSync(path.dirname(playedFile(larpDir)))) fs.writeFileSync(playedFile(larpDir), JSON.stringify({ version, port: larpPaths(larpDir).port }), 'utf8');
   } catch (error) {
     log('warn', 'Versão dos saves não anotada:', error);
   }
@@ -176,18 +176,19 @@ export async function listBackups(dir: string, isDefaultDir: boolean, port?: Lar
   return { dir, isDefaultDir, freeBytes: fs.existsSync(dir) ? await freeBytes(dir) : null, backups };
 }
 
-/** Lista o zip e confirma que tudo está dentro de 7952987A\ (sem caminhos absolutos nem ".."). */
+/** O que há no zip. */
 async function zipEntries(zip: string): Promise<string[]> {
   const { stdout } = await execFileAsync(tarExe(), ['-tf', zip], { windowsHide: true, maxBuffer: 64 * 1024 * 1024, timeout: 120000 });
   return stdout.split(/\r?\n/).filter(Boolean);
 }
 
-function entriesValid(entries: string[]): boolean {
+/** Tudo dentro da pasta do título (7952987A\\, ou cnf\\ no CNF), sem caminhos absolutos nem "..". */
+function entriesValid(entries: string[], root: string): boolean {
   return (
     entries.length > 0 &&
     entries.every(e => {
       const n = e.replace(/\\/g, '/');
-      return (n === `${TITLE_ID}/` || n.startsWith(`${TITLE_ID}/`)) && !n.split('/').includes('..') && !/^[a-z]:/i.test(n);
+      return (n === `${root}/` || n.startsWith(`${root}/`)) && !n.split('/').includes('..') && !/^[a-z]:/i.test(n);
     })
   );
 }
@@ -203,7 +204,9 @@ export interface CreateOptions {
 
 export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
   const tdir = titleDir(o.larpDir);
-  const stats = treeStats(tdir);
+  const stats = userStats(o.larpDir);
+  const root = path.basename(tdir);
+  const parts = userParts(o.larpDir)?.filter(p => fs.existsSync(path.join(tdir, p))).map(p => `${root}/${p}`) ?? [root];
   if (!fs.existsSync(tdir) || stats.files === 0) throw new Error(T('Não há saves nesta instalação do {port} para copiar.'));
   const port = larpPaths(o.larpDir).port;
   const folder = portBackupDir(o.dir, port);
@@ -218,11 +221,11 @@ export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
   const zip = path.join(folder, `${id}.zip`);
   const partial = path.join(folder, `${id}.partial.zip`);
   try {
-    await execFileAsync(tarExe(), ['-a', '-c', '-f', partial, '-C', path.join(o.larpDir, 'data'), TITLE_ID], { windowsHide: true, timeout: 10 * 60000, maxBuffer: 16 * 1024 * 1024 });
+    await execFileAsync(tarExe(), ['-a', '-c', '-f', partial, '-C', path.dirname(tdir), ...parts], { windowsHide: true, timeout: 10 * 60000, maxBuffer: 16 * 1024 * 1024 });
     // Conferência: o zip abre, contém só a pasta do título e o mesmo número de arquivos.
     const entries = await zipEntries(partial);
     const fileCount = entries.filter(e => !e.endsWith('/')).length;
-    if (!entriesValid(entries) || fileCount !== stats.files) throw new Error(T('Backup incompleto: {v0} de {v1} arquivos.', { v0: fileCount, v1: stats.files }));
+    if (!entriesValid(entries, root) || fileCount !== stats.files) throw new Error(T('Backup incompleto: {v0} de {v1} arquivos.', { v0: fileCount, v1: stats.files }));
     const sha256 = await sha256File(partial);
     const zipBytes = (await fsp.stat(partial)).size;
     await fsp.rename(partial, zip);
@@ -252,8 +255,7 @@ export async function createBackup(o: CreateOptions): Promise<BackupEntry> {
 
 /** Backup automático antes de jogar: só se os saves mudaram desde o último backup; aplica o limite. */
 export async function autoBackupBeforeLaunch(o: Omit<CreateOptions, 'reason' | 'note'> & { keep: number }): Promise<BackupEntry | null> {
-  const tdir = titleDir(o.larpDir);
-  if (!fs.existsSync(tdir) || treeStats(tdir).files === 0) return null;
+  if (userStats(o.larpDir).files === 0) return null;
   fixVersions(o.dir);
   const current = fingerprint(o.larpDir);
   const last = readSidecars(o.dir).find(s => s.larpDir === o.larpDir);
@@ -296,6 +298,25 @@ export interface RestoreOptions {
   containers: number;
 }
 
+/** Troca só estas partes de `to` pelas de `from`; as de agora vão para `old`. Se uma falhar, todas voltam. */
+async function swapParts(from: string, to: string, old: string, parts: string[]): Promise<void> {
+  await fsp.mkdir(old, { recursive: true });
+  const done: string[] = [];
+  try {
+    for (const p of parts) {
+      if (fs.existsSync(path.join(to, p))) await fsp.rename(path.join(to, p), path.join(old, p));
+      done.push(p);
+      if (fs.existsSync(path.join(from, p))) await fsp.rename(path.join(from, p), path.join(to, p));
+    }
+  } catch (error) {
+    for (const p of done) {
+      await fsp.rm(path.join(to, p), { recursive: true, force: true });
+      if (fs.existsSync(path.join(old, p))) await fsp.rename(path.join(old, p), path.join(to, p));
+    }
+    throw error;
+  }
+}
+
 export async function restoreBackup(o: RestoreOptions): Promise<{ safetyBackup: BackupEntry | null }> {
   if (!ID_RE.test(o.id)) throw new Error(T('Backup inválido.'));
   const sidecar = readSidecars(o.dir).find(s => s.id === o.id);
@@ -306,15 +327,18 @@ export async function restoreBackup(o: RestoreOptions): Promise<{ safetyBackup: 
   }
   if ((await sha256File(zip)) !== sidecar.sha256) throw new Error(T('O arquivo do backup foi alterado ou está corrompido (SHA-256 não confere). Nada foi restaurado.'));
   const entries = await zipEntries(zip);
-  if (!entriesValid(entries)) throw new Error(T('O backup não tem a estrutura esperada ({v0}\\). Nada foi restaurado.', { v0: TITLE_ID }));
-
-  const dataDir = path.join(o.larpDir, 'data');
   const tdir = titleDir(o.larpDir);
+  const root = path.basename(tdir);
+  const parts = userParts(o.larpDir);
+  if (!entriesValid(entries, root)) throw new Error(T('O backup não tem a estrutura esperada ({v0}\\). Nada foi restaurado.', { v0: root }));
+
+  // Onde trocar as pastas: no mesmo disco dos saves.
+  const dataDir = parts ? tdir : path.dirname(tdir);
   await fsp.mkdir(dataDir, { recursive: true });
 
   // 1. Backup de segurança do estado atual (se houver algo).
   let safetyBackup: BackupEntry | null = null;
-  if (fs.existsSync(tdir) && treeStats(tdir).files > 0) {
+  if (userStats(o.larpDir).files > 0) {
     safetyBackup = await createBackup({ dir: o.dir, larpDir: o.larpDir, larpVersion: o.larpVersion, reason: 'before-restore', note: T('Antes de restaurar {v0}', { v0: o.id }), containers: o.containers });
   }
 
@@ -325,15 +349,16 @@ export async function restoreBackup(o: RestoreOptions): Promise<{ safetyBackup: 
   await fsp.mkdir(staging, { recursive: true });
   try {
     await execFileAsync(tarExe(), ['-xf', zip, '-C', staging], { windowsHide: true, timeout: 10 * 60000, maxBuffer: 16 * 1024 * 1024 });
-    const restored = path.join(staging, TITLE_ID);
+    const restored = path.join(staging, root);
     const count = treeStats(restored).files;
     if (count !== entries.filter(e => !e.endsWith('/')).length) throw new Error(T('A extração do backup ficou incompleta. Nada foi restaurado.'));
 
     // 3. Troca: atual → replaced, restaurado → atual; se falhar, desfaz.
-    const hadCurrent = fs.existsSync(tdir);
-    if (hadCurrent) await renameLarpDir(tdir, replaced); // a pasta é vigiada pelo VIceStation (F10)
+    const hadCurrent = parts ? true : fs.existsSync(tdir);
+    if (parts) await swapParts(restored, tdir, replaced, parts);
+    else if (hadCurrent) await renameLarpDir(tdir, replaced); // a pasta é vigiada pelo VIceStation (F10)
     try {
-      await fsp.rename(restored, tdir);
+      if (!parts) await fsp.rename(restored, tdir);
     } catch (error) {
       if (hadCurrent) await fsp.rename(replaced, tdir);
       throw error;

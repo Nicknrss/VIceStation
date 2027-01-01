@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { RenderMode } from '../shared/render-mode';
+import { versionLabel } from '../shared/versions';
 import { DARNER_FORGE, DARNER_REPO, MANDY_REPO, portBuildName, PORT_NAMES, SUSPECT_REPO, TEQUILA_REPO, VODKA_FORGE, VODKA_REPO, type LarpBuild, type LarpInfo, type LarpOptionKey, type LarpPort } from '../shared/types';
 
 import { T } from './i18n';
@@ -88,20 +89,23 @@ export const MANDY_NATIVE_FILES = ['native/leonida-native.exe', 'native/leonida_
 const isMandy = (dir: string) => fs.existsSync(path.join(dir, MANDY_EXE));
 /** O Darner: um .exe só. A native\\ que ele cria também tem um darner.exe, mas não é a pasta do port. */
 export const DARNER_EXE = 'darner.exe';
+/** O CNF: bin\\cnf.exe, e a versão é o commit ("cnf-ee424ca0e9"). */
+export const CNF_EXE = 'cnf.exe';
+const isCnf = (dir: string) => fs.existsSync(path.join(dir, 'bin', CNF_EXE));
 const isDarner = (dir: string) => path.basename(dir).toLowerCase() !== 'native' && fs.existsSync(path.join(dir, DARNER_EXE));
 
-/** O motor da pasta, nos ports com uma pasta por motor (Suspect, LARP More Better e VIctory Bogdy) e no Darner, que só tem o nativo. */
+/** O motor da pasta, nos ports com uma pasta por motor (Suspect, LARP More Better e VIctory Bogdy) e nos que só têm o nativo (Darner e CNF). */
 export function folderMode(dir: string): RenderMode | undefined {
   if (portOf(dir) === 'bogdy') return isDeluxeDir(dir) ? 'native' : 'legacy';
   if (isLmb(dir)) return isLmbNative(dir) ? 'native' : 'legacy';
-  if (portOf(dir) === 'darner') return 'native';
+  if (['darner', 'cnf'].includes(portOf(dir))) return 'native';
   const exe = suspectExe(dir);
   return exe ? (exe === SUSPECT_NATIVE_EXE ? 'native' : 'legacy') : undefined;
 }
 
 /** A pasta tem o programa de algum port, mesmo sem BUILD.txt? */
 export const hasPortExe = (dir: string): boolean =>
-  hasVodkaExe(dir) || fs.existsSync(path.join(dir, 'bin', 'clancy.exe')) || hasBogdyExe(dir) || isLmb(dir) || !!suspectExe(dir) || isTequila(dir) || isMandy(dir) || isDarner(dir);
+  hasVodkaExe(dir) || fs.existsSync(path.join(dir, 'bin', 'clancy.exe')) || hasBogdyExe(dir) || isLmb(dir) || !!suspectExe(dir) || isTequila(dir) || isMandy(dir) || isDarner(dir) || isCnf(dir);
 
 /**
  * De qual port é a pasta. VIctory Bogdy: victory-amd.exe na raiz. Clancy: bin\clancy.exe (o pacote traz também Clancy Launcher.exe e VERSION).
@@ -116,6 +120,7 @@ export function portOf(dir: string): LarpPort {
   if (isTequila(dir)) return 'tequila';
   if (isMandy(dir)) return 'mandy';
   if (isDarner(dir)) return 'darner';
+  if (isCnf(dir)) return 'cnf';
   if (fs.existsSync(path.join(dir, 'bin', 'larp.exe')) || !hasVodkaExe(dir)) return 'larpcity';
   // AMD: o "Port: vodka-rdna" do BUILD.txt, o scripts\shader-pack.sha256 que só ele traz, ou o nome da pasta.
   try {
@@ -135,14 +140,14 @@ export const larpPaths = (dir: string) => {
   const clancy = port === 'clancy';
   const lmb = port === 'lmb';
   const lmbNative = lmb && isLmbNative(dir);
-  const inBin = clancy || (lmb && !lmbNative);
+  const inBin = clancy || port === 'cnf' || (lmb && !lmbNative);
   const mode = folderMode(dir);
   return {
   port,
   /** Só nos ports com uma pasta por motor. */
   mode,
   /** O executável do port: bin\larp.exe (LARP City), vodka-continued.exe (Vodka Continued) ou bin\clancy.exe (Clancy). */
-  larpExe: port === 'suspect' ? path.join(dir, suspectExe(dir) ?? SUSPECT_NATIVE_EXE) : port === 'tequila' ? path.join(dir, TEQUILA_EXE) : port === 'mandy' ? path.join(dir, MANDY_EXE) : port === 'darner' ? path.join(dir, DARNER_EXE) : lmbNative ? path.join(dir, 'larp.exe') : port === 'bogdy' ? bogdyExeOf(dir) : clancy ? path.join(dir, 'bin', 'clancy.exe') : port !== 'larpcity' && !lmb ? vodkaExeOf(dir) : path.join(dir, 'bin', 'larp.exe'),
+  larpExe: port === 'suspect' ? path.join(dir, suspectExe(dir) ?? SUSPECT_NATIVE_EXE) : port === 'tequila' ? path.join(dir, TEQUILA_EXE) : port === 'mandy' ? path.join(dir, MANDY_EXE) : port === 'darner' ? path.join(dir, DARNER_EXE) : port === 'cnf' ? path.join(dir, 'bin', CNF_EXE) : lmbNative ? path.join(dir, 'larp.exe') : port === 'bogdy' ? bogdyExeOf(dir) : clancy ? path.join(dir, 'bin', 'clancy.exe') : port !== 'larpcity' && !lmb ? vodkaExeOf(dir) : path.join(dir, 'bin', 'larp.exe'),
   vodkaExe: vodkaExeOf(dir),
   /** Vodka Continued (true) ou uma instalação do VODKA antigo (false). */
   continued: fs.existsSync(path.join(dir, VODKA_EXE)),
@@ -212,10 +217,10 @@ export function parseBuildTxt(text: string): LarpBuild {
   const vendorText = /\bWindows\s+(AMD|NVIDIA|Intel(?:\s+Arc)?)\b/i.exec(title)?.[1]?.toUpperCase();
   const vendor: LarpBuild['vendor'] | undefined = vendorText?.startsWith('INTEL') ? 'Intel' : (vendorText as LarpBuild['vendor'] | undefined);
   const kind = /\((FULL|UPDATE)\)/i.exec(title)?.[1]?.toUpperCase() as LarpBuild['kind'] | undefined;
-  const sha = field('larp.exe SHA-256') ?? field(`${VODKA_EXE} SHA-256`) ?? field(`${OLD_VODKA_EXE} SHA-256`) ?? field('clancy.exe SHA-256') ?? field(`${BOGDY_EXE} SHA-256`) ?? field(`${BOGDY_NVIDIA_EXE} SHA-256`) ?? [...SUSPECT_CLASSIC_EXES, SUSPECT_NATIVE_EXE, TEQUILA_EXE, MANDY_EXE, DARNER_EXE].map(n => field(`${n} SHA-256`)).find(Boolean) ?? null;
+  const sha = field('larp.exe SHA-256') ?? field(`${VODKA_EXE} SHA-256`) ?? field(`${OLD_VODKA_EXE} SHA-256`) ?? field('clancy.exe SHA-256') ?? field(`${BOGDY_EXE} SHA-256`) ?? field(`${BOGDY_NVIDIA_EXE} SHA-256`) ?? [...SUSPECT_CLASSIC_EXES, SUSPECT_NATIVE_EXE, TEQUILA_EXE, MANDY_EXE, DARNER_EXE, CNF_EXE].map(n => field(`${n} SHA-256`)).find(Boolean) ?? null;
   const portField = field('Port')?.toLowerCase();
   const port: LarpPort =
-    portField === 'lmb' || portField === 'suspect' || portField === 'tequila' || portField === 'mandy' || portField === 'darner'
+    portField === 'lmb' || portField === 'suspect' || portField === 'tequila' || portField === 'mandy' || portField === 'darner' || portField === 'cnf'
       ? portField
       : portField === 'bogdy' || /^VIctory Bogdy\b/i.test(title)
       ? 'bogdy'
@@ -228,7 +233,7 @@ export function parseBuildTxt(text: string): LarpBuild {
           : 'larpcity';
   return {
     title,
-    version: /\bv(\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)/.exec(title)?.[1] ?? null,
+    version: /\bv(\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)/.exec(title)?.[1] ?? (port === 'cnf' ? field('Commit') : null),
     vendor: vendor ?? null,
     kind: kind ?? null,
     branch: field('Branch'),
@@ -316,7 +321,7 @@ export async function adoptVodkaBuild(info: LarpInfo): Promise<void> {
 export function clancyBuildTxt(version: string, clancyExeSha256: string, tag?: string): string {
   const v = version.replace(/^v/i, '');
   return [
-    `Clancy v${v} - Windows (FULL)`,
+    `Clancy${v && ` v${v}`} - Windows (FULL)`,
     'Port: clancy',
     `Source: https://github.com/ka1qux/clancy-larp/releases/tag/${tag ?? `v${v}`}`,
     `clancy.exe SHA-256: ${clancyExeSha256.toUpperCase()}`,
@@ -334,7 +339,7 @@ export async function writeClancyBuild(dir: string, version: string, tag?: strin
 export function bogdyBuildTxt(version: string, exeSha256: string, tag?: string): string {
   const v = version.replace(/^v/i, '');
   return [
-    `VIctory Bogdy v${v} - Windows (FULL)`,
+    `VIctory Bogdy${v && ` v${v}`} - Windows (FULL)`,
     'Port: bogdy',
     `Source: https://victorybogdy.xyz/git/victory-bogdy/victory-bogdy/releases/tag/${tag ?? `v${v}`}`,
     `${BOGDY_EXE} SHA-256: ${exeSha256.toUpperCase()}`,
@@ -352,7 +357,7 @@ export async function writeBogdyBuild(dir: string, version: string, tag?: string
 export function lmbBuildTxt(version: string, exeSha256: string, tag?: string): string {
   const v = version.replace(/^v/i, '');
   return [
-    `LARP More Better v${v} - Windows (FULL)`,
+    `LARP More Better${v && ` v${v}`} - Windows (FULL)`,
     'Port: lmb',
     `Source: https://github.com/larp-more-better/larp-more-better/releases/tag/${tag ?? `v${v}`}`,
     `larp.exe SHA-256: ${exeSha256.toUpperCase()}`,
@@ -364,8 +369,9 @@ export function lmbBuildTxt(version: string, exeSha256: string, tag?: string): s
 /** BUILD.txt do Suspect, do Tequila, do Mandy e do Darner, no mesmo formato dos outros. */
 function ownBuildTxt(o: { name: string; port: LarpPort; version: string; exe: string; sha: string; source: string }): string {
   return [
-    `${o.name} v${o.version.replace(/^v/i, '')} - Windows (FULL)`,
+    `${o.name}${o.version ? ` ${versionLabel(o.version)}` : ''} - Windows (FULL)`,
     `Port: ${o.port}`,
+    ...(o.port === 'cnf' && o.version ? [`Commit: ${o.version}`] : []),
     `Source: ${o.source}`,
     `${o.exe} SHA-256: ${o.sha.toUpperCase()}`,
     'Written by VIceStation: the package has no BUILD.txt of its own.',
@@ -388,6 +394,23 @@ export async function writeMandyBuild(dir: string, version: string): Promise<voi
 export async function writeDarnerBuild(dir: string, version: string): Promise<void> {
   const source = `${DARNER_FORGE}/${DARNER_REPO.owner}/${DARNER_REPO.repo}/releases`;
   await fsp.writeFile(path.join(dir, 'BUILD.txt'), ownBuildTxt({ name: 'Darner', port: 'darner', version, exe: DARNER_EXE, sha: await sha256File(path.join(dir, DARNER_EXE)), source }), 'utf8');
+}
+
+/** O commit do CNF: no nome do arquivo ou da pasta ("cnf-ee424ca0e9") ou, com a pasta renomeada, dentro do próprio cnf.exe. */
+export const cnfCommitIn = (name: string): string | null => /\bcnf-([0-9a-f]{7,40})(?![0-9a-z])/i.exec(name)?.[1].toLowerCase() ?? null;
+export async function cnfCommit(dir: string): Promise<string | null> {
+  return cnfCommitIn(path.basename(dir)) ?? cnfCommitIn(await fsp.readFile(path.join(dir, 'bin', CNF_EXE), 'latin1').catch(() => ''));
+}
+
+export async function writeCnfBuild(dir: string, commit: string): Promise<void> {
+  await fsp.writeFile(path.join(dir, 'BUILD.txt'), ownBuildTxt({ name: 'CNF', port: 'cnf', version: commit, exe: CNF_EXE, sha: await sha256File(path.join(dir, 'bin', CNF_EXE)), source: 'imported by the user' }), 'utf8');
+}
+
+/** O BUILD.txt do VIceStation na pasta de um port que não traz o seu (todos, menos o LARP City). `version` vazio: desconhecida. */
+export async function writePortBuild(dir: string, port: Exclude<LarpPort, 'larpcity'>, version: string): Promise<void> {
+  const write = { clancy: writeClancyBuild, bogdy: writeBogdyBuild, lmb: writeLmbBuild, suspect: writeSuspectBuild, tequila: writeTequilaBuild, mandy: writeMandyBuild, darner: writeDarnerBuild, cnf: writeCnfBuild };
+  if (port === 'vodka' || port === 'vodka-rdna') await writeVodkaBuild(dir, version, port);
+  else await write[port](dir, version);
 }
 
 export async function writeTequilaBuild(dir: string, version: string): Promise<void> {
@@ -477,6 +500,7 @@ export async function inspectLarp(input: string, detectedVendor: string | null):
   if (p.port === 'tequila') return inspectTequila(dir);
   if (p.port === 'mandy') return inspectMandy(dir);
   if (p.port === 'darner') return inspectDarner(dir);
+  if (p.port === 'cnf') return inspectCnf(dir);
   if (p.port !== 'larpcity') return inspectVodka(dir, detectedVendor);
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -772,7 +796,7 @@ async function simpleInfo(dir: string, name: string, version: string | null, res
   return {
     dir,
     ok: found.problems.length === 0,
-    build: { title: `${name}${version ? ` v${version}` : ''} - Windows (FULL)`, version, vendor: null, kind: 'FULL', branch: null, commit: null, larpExeSha256: sha, port: p.port, ...(p.mode ? { mode: p.mode } : {}) },
+    build: { title: `${name}${version ? ` ${versionLabel(version)}` : ''} - Windows (FULL)`, version, vendor: null, kind: 'FULL', branch: null, commit: null, larpExeSha256: sha, port: p.port, ...(p.mode ? { mode: p.mode } : {}) },
     files: { larpExe: exists(exe), launchPs1: false, configurePs1: false, optionsIni: false, seriesX: false, seriesS: false },
     gameDir: (await readText(p.gameDirTxt))?.split(/\r?\n/)[0]?.trim() || null,
     options: {},
@@ -908,4 +932,16 @@ async function inspectDarner(dir: string): Promise<LarpInfo> {
   const { problems, ...sha } = await ownIntegrity(p.larpExe, [written?.larpExeSha256]);
   const replaced = sha.integrity === 'mismatch';
   return simpleInfo(dir, 'Darner', replaced ? null : (written?.version ?? null), { ...sha, problems, warnings: replaced ? [replacedText(DARNER_EXE)] : [], sha: written?.larpExeSha256 ?? null, exe: p.larpExe });
+}
+
+/** Pasta do CNF. O pacote vem completo; a versão é o commit, do BUILD.txt gravado ao importar ou do nome da pasta. */
+async function inspectCnf(dir: string): Promise<LarpInfo> {
+  const p = larpPaths(dir);
+  const buildText = await readText(p.build);
+  const written = buildText ? parseBuildTxt(buildText) : null;
+  const { problems, ...sha } = await ownIntegrity(p.larpExe, [written?.larpExeSha256]);
+  const replaced = sha.integrity === 'mismatch';
+  if (!exists(p.d3d12Core) || !exists(path.join(p.bin, 'shaders.bin'))) problems.push(T('A pasta do {port} está incompleta: importe o pacote inteiro de novo.', { port: 'CNF' }));
+  const warnings = replaced ? [T('O {v0} foi trocado fora do VIceStation, e a versão dele é desconhecida. Importe a build de novo.', { v0: CNF_EXE })] : [];
+  return simpleInfo(dir, 'CNF', replaced ? null : (written?.version ?? cnfCommitIn(path.basename(dir))), { ...sha, problems, warnings, sha: written?.larpExeSha256 ?? null, exe: p.larpExe });
 }

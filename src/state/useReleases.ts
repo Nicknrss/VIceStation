@@ -86,6 +86,7 @@ export function useReleases(installedPort?: LarpPort | null, installedMode?: Ren
     tequila: pickMode('tequila', null),
     mandy: pickMode('mandy', null),
     darner: pickMode('darner', null),
+    cnf: null,
   };
   const recommended = picks[port];
   const mode = modeOf(port);

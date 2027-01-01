@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AppUpdateState, InstallDirChoice, InstallProgress, LarpAutoUpdateState, LarpBackup, LarpPort, LarpRelease } from '../../../shared/types';
-import { compareVersions, coreVersion, pickFull, releaseMode } from '../../../shared/versions';
-import { PORT_NAMES, PORT_RELEASES } from '../../../shared/types';
+import { compareVersions, coreVersion, pickFull, releaseMode, versionLabel } from '../../../shared/versions';
+import { isImportOnly, PORT_NAMES, PORT_RELEASES } from '../../../shared/types';
 import { CodexUpdateButton, useCodexInfo } from '../../codex/CodexFrame';
 import { InstalledPorts } from '../../components/InstalledPorts';
 import { PortChoice } from '../../components/PortChoice';
@@ -82,6 +82,8 @@ export function UpdatesPage({ onNews, onMods, modUpdates, menuUpdate, onMenu }: 
   const switchBuild = portSwitch || modeSwitch || (!!installed && !!installedVendor && !!vendor && installedVendor !== vendor);
   const flowVisible = !autoRunning && (!installed || newer || showInstall || switchBuild);
   const newPortError = port === 'suspect' ? data?.suspectError : port === 'tequila' ? data?.tequilaError : port === 'mandy' ? data?.mandyError : port === 'darner' ? data?.darnerError : undefined;
+  /** Sem página de versões (CNF): nada a procurar; a versão nova entra por Importar build. */
+  const importOnly = isImportOnly(port);
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale) : '?');
   const history = (data?.releases ?? []).filter(r => (r.port ?? 'larpcity') === port && (!mode || !releaseMode(r) || releaseMode(r) === mode) && (settings.includePrereleases || !r.prerelease) && r.assets.some(a => a.kind === 'FULL' && (!vendor || a.universal || a.variant === vendor)));
 
@@ -92,6 +94,8 @@ export function UpdatesPage({ onNews, onMods, modUpdates, menuUpdate, onMenu }: 
       ? ['busy', t('pillChecking')]
       : !installed
         ? ['warn', t('notInstalled')]
+        : importOnly
+          ? ['ok', t('pillImported')]
         : switchBuild
           ? ['accent', t('pillSwitch')]
           : newer
@@ -121,7 +125,7 @@ export function UpdatesPage({ onNews, onMods, modUpdates, menuUpdate, onMenu }: 
             eyebrow={t('tileGame')}
             title={`${PORT_NAMES[installedPort ?? port]}${modeState && modeState.port === installedPort ? ` · ${t(modeState.current === 'native' ? 'modeNative' : 'modeLegacy')}` : ''}`}
             pill={gamePill}
-            version={<span data-testid="installed-version">{installed ? `v${installed}` : t('notInstalled')}</span>}
+            version={<span data-testid="installed-version">{installed ? versionLabel(installed) : t('notInstalled')}</span>}
             sub={
               <>
                 <span data-testid="latest-version">{loading && !data ? t('checkingReleases') : latest ? t('tileLatest', { version: latest }) : '—'}</span>
@@ -207,7 +211,12 @@ export function UpdatesPage({ onNews, onMods, modUpdates, menuUpdate, onMenu }: 
         {port === 'lmb' && data?.lmbError && <div className="inline-result error">{t('lmbReleasesError', { error: data.lmbError })}</div>}
         {newPortError && <div className="inline-result error">{t('portReleasesError', { port: PORT_NAMES[port], error: newPortError })}</div>}
         {!vendor && <div className="inline-result error">{t('vendorNoGpu')}</div>}
-        {vendor && data && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && !(port === 'vodka-rdna' && data.vodkaRdnaError) && !(port === 'clancy' && data.clancyError) && !(port === 'bogdy' && data.bogdyError) && !(port === 'lmb' && data.lmbError) && !newPortError && (
+        {importOnly && (
+          <div className="inline-result ok" data-testid="import-only">
+            {t('importOnlyNote', { port: PORT_NAMES[port] })}
+          </div>
+        )}
+        {vendor && data && !importOnly && !recommended && !data.error && !(port === 'vodka' && data.vodkaError) && !(port === 'vodka-rdna' && data.vodkaRdnaError) && !(port === 'clancy' && data.clancyError) && !(port === 'bogdy' && data.bogdyError) && !(port === 'lmb' && data.lmbError) && !newPortError && (
           <div className="inline-result error">{port === 'clancy' ? t('noClancyRelease') : port === 'bogdy' ? t('noBogdyRelease') : port === 'lmb' ? t('noLmbRelease') : ['suspect', 'tequila', 'mandy', 'darner'].includes(port) ? t('noPortRelease', { port: PORT_NAMES[port] }) : port !== 'larpcity' ? t('noVodkaRelease') : t('noBuildForGpu', { vendor })}</div>
         )}
         {multi && (
@@ -236,7 +245,7 @@ export function UpdatesPage({ onNews, onMods, modUpdates, menuUpdate, onMenu }: 
             }}
           />
         )}
-        <ReleaseChannel releases={data?.releases ?? []} vendor={vendor} port={port} mode={mode} />
+        {!importOnly && <ReleaseChannel releases={data?.releases ?? []} vendor={vendor} port={port} mode={mode} />}
         {settings.larpHoldVersion && installed && coreVersion(settings.larpHoldVersion) === coreVersion(installed) && (
           <div className="inline-result ok" data-testid="larp-hold">
             {t('larpHoldNote', { version: settings.larpHoldVersion })}{' '}
@@ -319,7 +328,7 @@ export function UpdatesPage({ onNews, onMods, modUpdates, menuUpdate, onMenu }: 
 
           </>
         )}
-        {installed && (
+        {installed && !importOnly && (
           <fieldset className="update-mode" data-testid="larp-update-mode">
             <legend>{t('larpUpdateMode')}</legend>
             {(
@@ -357,7 +366,7 @@ export function UpdatesPage({ onNews, onMods, modUpdates, menuUpdate, onMenu }: 
         </article>
       )}
 
-      <article className="settings-card" data-testid="release-history">
+      {!isImportOnly(port) && <article className="settings-card" data-testid="release-history">
         <h2>{t('releaseHistory')}</h2>
         <ul className="release-list">
           {(allHistory ? history : history.filter((r, i) => i < HISTORY_SHORT || r.tag === picked)).map(r => {
@@ -416,7 +425,7 @@ export function UpdatesPage({ onNews, onMods, modUpdates, menuUpdate, onMenu }: 
             {PORT_RELEASES[port].replace(/^https:\/\//, '').replace(/\/releases$/, '')} ↗
           </button>
         </div>
-      </article>
+      </article>}
     </div>
   );
 }
@@ -640,7 +649,7 @@ function LarpBackupsCard({ version, onRestored }: { version: string; onRestored(
           {list.map(b => (
             <li key={b.id} data-testid="larp-backup" data-id={b.id}>
               <div>
-                <strong>{b.version ? `v${b.version}` : '?'}</strong>
+                <strong>{b.version ? versionLabel(b.version) : '?'}</strong>
                 <span className="badge">{PORT_NAMES[b.port]}</span>
                 {b.vendor && <span className="badge">{b.vendor}</span>}
               </div>

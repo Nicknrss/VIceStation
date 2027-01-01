@@ -148,7 +148,7 @@ function budgetOf(larpDir: string, options: Record<string, string>): string | un
   if (port === 'suspect') return String(readSuspectLaunch(larpDir).streamBudget ?? 'default');
   if (port === 'tequila') return String(readTequilaLaunch(larpDir).streamBudget ?? 'default');
   if (port === 'mandy') return String(readMandyLaunch(larpDir).streamBudget ?? 'default');
-  if (port === 'darner') return 'default';
+  if (port === 'darner' || port === 'cnf') return 'default';
   return options.stream_budget;
 }
 /** Ports que pedem sempre 2 GB de shader heap. A edição NVIDIA do VIctory Bogdy pede 1 GB nas placas menores, como o LARP. */
@@ -323,6 +323,19 @@ function diagnoseRules(ctx: DiagnoseContext): Diagnosis | null {
     if (m) evidence.push(`${label}: "${m[0].trim().slice(0, 160)}"`);
     return !!m;
   };
+
+  // As regras abaixo são dos ports derivados do LARP City: as correções delas não existem no CNF.
+  if (ctx.port === 'cnf') {
+    return {
+      ...base,
+      id: 'unknown',
+      title: T('O jogo fechou com o código {v0} ({v1})', { v0: code ?? '?', v1: hex(code) }),
+      cause: T('Este erro não está no guia de erros comuns. O play.log e o crashes.log costumam ter os detalhes.'),
+      steps: [T('Mantenha o driver de vídeo atualizado.'), T('Veja o play.log em Meu jogo.')],
+      actions: [zipLogs, { id: 'open-logs', label: T('Abrir a pasta de logs do {port}'), description: T('play.log e pacotes gerados.') }],
+      evidence,
+    };
+  }
 
   // Pacote incompleto (qualquer código)
   if (find(/no replacement shaders[^\n]*/i, 'play.log')) {
@@ -936,7 +949,7 @@ export async function systemChecks(ctx: CheckContext): Promise<TroubleshootCheck
     });
   }
 
-  if (nvidia) {
+  if (nvidia && larpPaths(ctx.larpDir).port !== 'cnf') {
     const port: LarpPort = isVodkaExe(exe) ? 'vodka' : isClancyExe(exe) ? 'clancy' : isBogdyExe(exe) ? 'bogdy' : larpPaths(ctx.larpDir).port;
     const want = wantsBigHeap(port, exe) ? VODKA_HEAP_MB : recommendedHeapMb(nvidia.vramGB);
     const st = await nvHeapStatus(exe);

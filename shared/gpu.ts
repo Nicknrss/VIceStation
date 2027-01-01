@@ -251,6 +251,8 @@ export function effectivePort(
   installedPort?: LarpPort | null,
 ): LarpPort {
   const wanted = chosenPort ?? installedPort;
+  // Só importado, nunca oferecido: vale para quem já o tem ou o escolheu.
+  if (wanted === 'cnf' && installedPort === 'cnf') return 'cnf';
   if (wanted === 'vodka' && canUseVodka(gpus, chosenVendor)) return 'vodka';
   if (wanted === 'vodka-rdna' && canUseVodkaRdna(gpus, chosenVendor)) return 'vodka-rdna';
   if (wanted === 'clancy' && canUseClancy(gpus, chosenVendor)) return 'clancy';

@@ -39,6 +39,12 @@ export function coreVersion(v: string): string {
     .trim();
 }
 
+/** A versão como aparece na tela: "v1.3.0". Um port sem número de versão mostra o commit como ele é ("ee424ca0e9"). */
+export function versionLabel(v: string): string {
+  const bare = v.replace(/^v(?=\d)/i, '');
+  return /^\d+\./.test(bare) ? `v${bare}` : bare;
+}
+
 /** Compara versões semver simples (x.y.z[-pre.n]). Retorna <0, 0 ou >0. Pré-lançamento < estável. */
 export function compareVersions(a: string, b: string): number {
   const parse = (v: string) => {

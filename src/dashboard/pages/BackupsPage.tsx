@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PORT_NAMES, type BackupEntry, type BackupsInfo } from '../../../shared/types';
+import { versionLabel } from '../../../shared/versions';
 import type { StringKey } from '../../i18n';
 import { api, errorMessage } from '../../api';
 import { useApp } from '../../state/AppContext';
@@ -54,7 +55,7 @@ export function Backups({ onChanged }: { onChanged(): void }) {
 
   const groups: { title: string; items: BackupEntry[] }[] = [];
   for (const b of info?.backups ?? []) {
-    const title = `${b.port ? PORT_NAMES[b.port] : 'LARP'}${b.larpVersion ? ` v${b.larpVersion}` : ''}`;
+    const title = `${b.port ? PORT_NAMES[b.port] : 'LARP'}${b.larpVersion ? ` ${versionLabel(b.larpVersion)}` : ''}`;
     const group = groups.find(g => g.title === title);
     if (group) group.items.push(b);
     else groups.push({ title, items: [b] });

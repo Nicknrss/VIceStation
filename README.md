@@ -44,6 +44,8 @@ VIceStation installs, checks, updates, sets up and starts ten ports. Keep severa
 | [Mandy](https://github.com/MandyFR/mandy) | Native and Legacy | DirectX 12 Ultimate cards |
 | [Darner](https://git.gtahub.st/TrustNo1/Darner) | Native | DirectX 12 Ultimate cards |
 
+**Have a build that isn't on any download page?** Choose **Import build** and pick the `.zip`, `.7z` or `.rar` file, or its folder. VIceStation recognizes the port and sets it up next to the others. This is also how you add CNF, a native port with no releases page.
+
 **Legacy** is the compatibility mode, and the most tested one. **Native** is newer and turns the game's data into PC files. VIceStation marks the recommended engine for your card, blocks what your PC can't run and says why.
 
 ### Which port for my card?

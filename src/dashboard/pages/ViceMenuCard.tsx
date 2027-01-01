@@ -3,7 +3,8 @@
  * entrou) e escolhe o atalho do controle, um só para todos os ports.
  */
 import { useEffect, useState } from "react";
-import { PORT_NAMES } from "../../../shared/types";
+import { isSelfManaged, PORT_NAMES } from "../../../shared/types";
+import { SelfManaged } from "../../components/SelfManaged";
 import { VICEMENU_VERSION, viceMenuKey, type ViceMenuState } from "../../../shared/vicemenu";
 import { api, errorMessage } from "../../api";
 import type { StringKey } from "../../i18n";
@@ -60,6 +61,7 @@ export function ViceMenuCard() {
   }
 
   if (!state) return <article className="settings-card" aria-busy="true" />;
+  if (state.port && isSelfManaged(state.port)) return <SelfManaged port={state.port} what="selfMods" />;
   const status = statusOf(state);
   return (
     <>

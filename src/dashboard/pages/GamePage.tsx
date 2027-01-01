@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { isUniversalPort, PORT_NAMES, type EditionsState, type ExeResult, type LarpInfo } from "../../../shared/types";
+import { versionLabel } from "../../../shared/versions";
+import { SelfManaged } from "../../components/SelfManaged";
+import { isSelfManaged, isUniversalPort, PORT_NAMES, type EditionsState, type ExeResult, type LarpInfo } from "../../../shared/types";
 import { primaryGpu } from "../../../shared/gpu";
 import { api, errorMessage } from "../../api";
 import { LarpPicker, ConsoleBadge, ProfilePicker } from "../../components/LarpPicker";
@@ -84,7 +86,7 @@ export function GamePage({ onOpenSettings, onOpenUpdates }: { onOpenSettings(): 
 
   return (
     <div data-testid="game-page">
-      <EditionsCard />
+      {!isSelfManaged(port) && <EditionsCard />}
 
       <div className="page-cols">
         <div>
@@ -116,6 +118,7 @@ export function GamePage({ onOpenSettings, onOpenUpdates }: { onOpenSettings(): 
         </article>
       )}
 
+      {isSelfManaged(port) ? <SelfManaged port={port} what="selfSettings" /> : (
       <article className="settings-card" data-testid="console-card">
         <div className="console-head">
           <h2>{t("profileLabel")}</h2>
@@ -124,10 +127,11 @@ export function GamePage({ onOpenSettings, onOpenUpdates }: { onOpenSettings(): 
         <p className="muted-note">{t("consoleHint")}</p>
         <ProfilePicker />
       </article>
+      )}
 
         </div>
         <div>
-      {info?.ok && <QuickSettings key={port} port={port} onOpenAll={onOpenSettings} />}
+      {info?.ok && !isSelfManaged(port) && <QuickSettings key={port} port={port} onOpenAll={onOpenSettings} />}
 
         </div>
       </div>
@@ -167,7 +171,7 @@ export function GamePage({ onOpenSettings, onOpenUpdates }: { onOpenSettings(): 
             <div className="hardware-item">
               <small>{t("larpVersion")}</small>
               <strong data-testid="larp-version">
-                {info.build.version ? `v${info.build.version}` : "?"}
+                {info.build.version ? versionLabel(info.build.version) : "?"}
               </strong>
             </div>
             <div className="hardware-item">

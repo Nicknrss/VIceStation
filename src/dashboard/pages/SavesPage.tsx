@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { SavesInfo } from '../../../shared/types';
+import { isSelfManaged, type SavesInfo } from '../../../shared/types';
+import { SelfManaged } from '../../components/SelfManaged';
 import { api, errorMessage } from '../../api';
 import { useApp } from '../../state/AppContext';
-import { useGameStatus } from '../../state/useGame';
+import { useGameStatus, useLarpInfo } from '../../state/useGame';
 import { formatBytes } from '../../state/useReleases';
 import { Backups } from './BackupsPage';
 import { askConfirm } from '../../components/ConfirmDialog';
@@ -11,6 +12,7 @@ import { askConfirm } from '../../components/ConfirmDialog';
 export function SavesPage() {
   const { t, settings, locale } = useApp();
   const status = useGameStatus();
+  const port = useLarpInfo().info?.build?.port;
   const [saves, setSaves] = useState<SavesInfo | null | undefined>(undefined);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +71,9 @@ export function SavesPage() {
     }
   }
 
-  const transferCard = (s: SavesInfo) => (
+  const transferCard = (s: SavesInfo) => port && isSelfManaged(port) ? (
+    <SelfManaged port={port} what="selfSaves" />
+  ) : (
     <article className="settings-card" data-testid="saves-transfer">
       <h2>{t('savesTransferTitle')}</h2>
       {!s.exists && <div className="inline-result" data-testid="saves-no-data">{t('savesNoDataFolder')}</div>}

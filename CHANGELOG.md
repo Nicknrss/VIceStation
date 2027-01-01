@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.1.0 (2027-01-01)
+
+- **Import your own build.** For builds that have no download page: choose **Import build** in Updates, My game or the first setup, then pick a `.zip`, `.7z` or `.rar` file, or a folder. VIceStation recognizes the port and its version, shows where it will go and what it replaces, and only then copies it. Your original file or folder is not changed.
+- It works for every port VIceStation knows. An imported build becomes the port in use, and a build that is already next to your other ports is used where it is.
+- **New port: CNF**, with the native engine, for any brand of graphics card. It has no releases page, so Import build is the only way to add or update it.
+- CNF keeps its settings, controls and save import in its own menu (F11), and loads neither mods nor VIceMenu. VIceStation opens it, backs up its saves and says so on the pages it can't control.
+
 ## 4.0.1 (2027-01-01)
 
 - **Quit game from the pause menu.** Press Start and choose **Quit game**, below Settings. It asks first, waits for an autosave that is being written, and then closes the game. It works with a controller, in the language you use in VIceStation, with VIceMenu on or off.

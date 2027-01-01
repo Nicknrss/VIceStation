@@ -19,7 +19,8 @@ import { T } from './i18n';
 import { hasPortExe, inspectLarp, larpPaths } from './larp';
 import { modeFolder } from './larp-install';
 import { log } from './logger';
-import { listSaves, titleDir, treeStats } from './saves';
+import { isSelfManaged } from '../shared/types';
+import { listSaves, savePartsOf, titleDir, treeStats } from './saves';
 import { mandyMode, setMandyMode } from './mandy';
 import { setTequilaMode, tequilaMode } from './tequila';
 import { readLaunchOptions, syncLaunchOptions } from './vodka-bindings';
@@ -76,7 +77,7 @@ const originVersion = async (dir: string, backupDir: string) => savesVersion(dir
 
 /** Quando os saves da pasta mudaram pela última vez (0 = não há nenhum). */
 export function savesTime(dir: string): number {
-  return Math.max(0, ...PARTS.map(part => path.join(titleDir(dir), part)).map(p => treeStats(p).newest));
+  return Math.max(0, ...savePartsOf(dir).map(part => path.join(titleDir(dir), part)).map(p => treeStats(p).newest));
 }
 
 /**
@@ -84,6 +85,8 @@ export function savesTime(dir: string): number {
  * arquivos vai junto: trocar de volta sem ter jogado não copia nada.
  */
 export async function carrySaves(from: string, to: string, backupDir: string, note = T('Antes de trocar entre Nativo e Legacy')): Promise<boolean> {
+  // O CNF guarda os saves noutro formato e noutro lugar: não passam entre ele e os outros ports.
+  if (isSelfManaged(larpPaths(from).port) || isSelfManaged(larpPaths(to).port)) return false;
   const a = savesTime(from);
   const b = savesTime(to);
   // 2 s: a precisão do relógio de arquivos de discos exFAT.

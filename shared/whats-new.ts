@@ -2,6 +2,7 @@
 import { compareVersions } from './versions';
 
 export const WHATS_NEW: Record<string, readonly string[]> = {
+  '4.1.0': ['news410_1', 'news410_2'],
   '4.0.1': ['news401_1'],
   '4.0.0': [
     'news383_4', 'news380_1', 'news400_1', 'news380_4', 'news390_1', 'news390_2', 'news390_3', 'news380_5',
@@ -24,13 +25,14 @@ export const WHATS_NEW: Record<string, readonly string[]> = {
 
 /** Quando cada versão ficou pronta. */
 export const NEWS_DATE: Record<string, string> = {
-  '4.0.1': '2027-01-01', '4.0.0': '2026-12-31', '3.7.0': '2026-12-27', '3.6.0': '2026-12-22',
+  '4.1.0': '2027-01-01', '4.0.1': '2027-01-01', '4.0.0': '2026-12-31', '3.7.0': '2026-12-27', '3.6.0': '2026-12-22',
   '3.5.0': '2026-12-19', '3.4.0': '2026-12-18', '3.3.0': '2026-12-16', '3.2.0': '2026-12-15', '3.1.0': '2026-12-14', '3.0.0': '2026-12-14',
 };
 
 export type NewsPageId = 'overview' | 'codex' | 'mods' | 'servers' | 'modmenu' | 'game' | 'gameSettings' | 'updates' | 'news' | 'controls' | 'saves' | 'troubleshoot' | 'settings';
 /** A tela onde cada mudança está. Sem entrada: vale para o aplicativo inteiro. */
 export const NEWS_PAGE: Record<string, NewsPageId> = {
+  news410_1: 'updates', news410_2: 'updates',
   news401_1: 'modmenu',
   news400_1: 'updates', news400_2: 'updates', news400_4: 'updates',
   news393_1: 'codex', news393_3: 'codex', news393_4: 'codex',

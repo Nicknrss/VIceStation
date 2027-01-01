@@ -127,6 +127,8 @@ export function InstallLarp({
         return t('phaseVerifying');
       case 'extracting':
         return t('phaseExtracting');
+      case 'copying':
+        return t('phaseCopying', { done: formatBytes(p.received), total: formatBytes(p.total) });
       case 'validating':
         return t('phaseValidating');
       case 'migrating':

@@ -25,8 +25,9 @@ import { launchScriptFor, PS_WILDCARD } from './controls';
 import fs from 'node:fs';
 import os from 'node:os';
 import { modeBlock } from '../shared/render-mode';
-import { BOGDY_EXE, BOGDY_NVIDIA_EXE, DELUXE_EXE, isDeluxeDir, larpPaths, LMB_LAUNCHER, SUSPECT_CLASSIC_EXES, SUSPECT_NATIVE_EXE, TEQUILA_EXE, MANDY_EXE, MANDY_GAME_EXE, DARNER_EXE } from './larp';
+import { BOGDY_EXE, BOGDY_NVIDIA_EXE, DELUXE_EXE, isDeluxeDir, larpPaths, LMB_LAUNCHER, SUSPECT_CLASSIC_EXES, SUSPECT_NATIVE_EXE, TEQUILA_EXE, MANDY_EXE, MANDY_GAME_EXE, DARNER_EXE, CNF_EXE } from './larp';
 import { installMandyRuntimes, mandyCommand, mandyFallback, mandyMode, mandyNativeLog } from './mandy';
+import { cnfCommand, configureCnfGameDir } from './cnf';
 import { DARNER_WINDOW, darnerCommand, darnerStep, installDarnerParts } from './darner';
 import { newestLog, SHARED_NAMES, stopPreparing, waitNativeGame, withoutHelpers } from './native-game';
 import { configureSuspectGameDir, installSuspectParts, isSuspectNative, suspectClassicCommand, suspectNativeCommand, suspectStep } from './suspect';
@@ -45,7 +46,7 @@ import { T } from './i18n';
 const execFileAsync = promisify(execFile);
 const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File'];
 /** VICE_STATION_TEST_GAME_PROCESSES (só nos testes) limita a lista: rodar a suíte não pode fechar um jogo aberto de verdade. */
-const GAME_PROCESSES = process.env.VICE_STATION_TEST_GAME_PROCESSES?.split(',') ?? ['larp.exe', 'vodka-continued.exe', 'vodka.exe', 'vodka-native.exe', 'hustler.exe', 'clancy.exe', CLANCY_GAME_EXE, BOGDY_EXE, BOGDY_NVIDIA_EXE, DELUXE_EXE, 'larp-znver5.exe', ...SUSPECT_CLASSIC_EXES, 'suspect-classic-znver5.exe', SUSPECT_NATIVE_EXE, TEQUILA_EXE, MANDY_EXE, MANDY_GAME_EXE, DARNER_EXE, LMB_LAUNCHER, 'game_scarlett_master.exe'];
+const GAME_PROCESSES = process.env.VICE_STATION_TEST_GAME_PROCESSES?.split(',') ?? ['larp.exe', 'vodka-continued.exe', 'vodka.exe', 'vodka-native.exe', 'hustler.exe', 'clancy.exe', CLANCY_GAME_EXE, BOGDY_EXE, BOGDY_NVIDIA_EXE, DELUXE_EXE, 'larp-znver5.exe', ...SUSPECT_CLASSIC_EXES, 'suspect-classic-znver5.exe', SUSPECT_NATIVE_EXE, TEQUILA_EXE, MANDY_EXE, MANDY_GAME_EXE, DARNER_EXE, CNF_EXE, LMB_LAUNCHER, 'game_scarlett_master.exe'];
 /** Tempo em que uma falha imediata do launch.ps1 (options.ini inválido, game-dir.txt ausente…) é reportada. */
 const EARLY_FAILURE_MS = 5000;
 
@@ -238,6 +239,7 @@ export async function configureGameDir(larpDir: string, gameDir: string): Promis
       else if (port === 'suspect') configureSuspectGameDir(larpDir, gameDir);
       else if (port === 'tequila') await configureTequilaGameDir(larpDir, gameDir);
       else if (port === 'mandy' || port === 'darner') fs.writeFileSync(larpPaths(larpDir).gameDirTxt, gameDir, 'utf8');
+      else if (port === 'cnf') configureCnfGameDir(larpDir, gameDir);
       else if (port === 'clancy') await configureClancyGameDir(larpDir, gameDir);
       else await configureVodkaGameDir(larpDir, gameDir);
     } catch (error) {
@@ -363,6 +365,7 @@ export async function launch(
   const tequila = port === 'tequila';
   const mandy = port === 'mandy';
   const darner = port === 'darner';
+  const cnf = port === 'cnf';
   const mandyNative = mandy && mandyMode(larpDir) === 'native';
   /** O jogo que segue em native\\ depois que o programa aberto termina. */
   const nativeExe = suspect && isSuspectNative(larpDir) ? path.join(larpDir, 'native', SUSPECT_NATIVE_EXE) : tequila && tequilaMode(larpDir) === 'native' ? path.join(larpDir, 'native', TEQUILA_EXE) : darner ? path.join(larpDir, 'native', DARNER_EXE) : null;
@@ -380,18 +383,19 @@ export async function launch(
     scriptNote = prepared.note;
     log('info', `Iniciando o jogo pelo LARP More Better: ${[LMB_LAUNCHER, ...prepared.args].join(' ')} em ${larpDir}`);
     child = spawn(prepared.exe, prepared.args, { cwd: larpDir, env: prepared.env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  } else if (suspect || tequila || mandy || darner) {
+  } else if (suspect || tequila || mandy || darner || cnf) {
     const prepared = await prepareOwnLaunch(larpDir, gpu.vendor ?? null, nvidia);
     if (!prepared.ok) return prepared;
     scriptNote = prepared.note;
     const o = { profile, skipIntro, ownedIds, gpu, ownToast: ownToast && !compat, severalNvidia, language };
-    const { exe, args, env } = mandy ? mandyCommand(larpDir, prepared.gameDir, o) : darner ? darnerCommand(larpDir, prepared.gameDir, o) : tequila ? tequilaCommand(larpDir, prepared.gameDir, o) : nativeExe ? suspectNativeCommand(larpDir, prepared.gameDir, o) : await suspectClassicCommand(larpDir, prepared.gameDir, o);
+    const { exe, args, env } = cnf ? cnfCommand(larpDir, prepared.gameDir, o) : mandy ? mandyCommand(larpDir, prepared.gameDir, o) : darner ? darnerCommand(larpDir, prepared.gameDir, o) : tequila ? tequilaCommand(larpDir, prepared.gameDir, o) : nativeExe ? suspectNativeCommand(larpDir, prepared.gameDir, o) : await suspectClassicCommand(larpDir, prepared.gameDir, o);
     ownExe = path.basename(exe);
     log('info', `Iniciando o jogo pelo ${PORT_NAMES[port]}${nativeExe || mandyNative ? ' (nativo)' : ''}: ${ownExe} ${args.join(' ')} em ${larpDir}`);
     fs.mkdirSync(larpPaths(larpDir).logsDir, { recursive: true });
     playLog = fs.createWriteStream(larpPaths(larpDir).playLog, { flags: 'w' });
     playLog.write(`VIceStation: ${new Date().toISOString()} ${ownExe} ${args.join(' ')}\r\n`);
-    child = spawn(exe, args, { cwd: larpDir, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    // O CNF obedece ao pedido de janela oculta e fecha ("no visible window to present to"). Ele não tem console para esconder.
+    child = spawn(exe, args, { cwd: larpDir, env, windowsHide: !cnf, stdio: ['ignore', 'pipe', 'pipe'] });
   } else if (bogdy) {
     const prepared = await prepareBogdyLaunch(larpDir, host);
     if (!prepared.ok) return prepared;
@@ -589,7 +593,9 @@ export async function launch(
   const early = await Promise.race([exited, new Promise<'running'>(r => setTimeout(() => r('running'), EARLY_FAILURE_MS))]);
   if (early === 'running') return { ok: true, message: T('Jogo iniciado. A primeira execução de uma versão nova monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.') + (scriptNote ? ` ${scriptNote}` : '') };
   if (early === 0) return { ok: true, message: lmb || ownExe ? T('O {port} terminou sem erro.') : bogdy ? T('O VIctory Bogdy terminou sem erro.') : clancy ? T('O Clancy terminou sem erro.') : vodka ? T('O Vodka Continued terminou sem erro.') : T('O launch.ps1 terminou sem erro.') };
-  const reason = output.filter(l => !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)).slice(-3).join(' ') || T('código {v0}', { v0: early });
+  // O CNF diz o motivo numa linha FATAL e segue escrevendo depois dela.
+  const fatal = cnf ? output.find(l => /\bFATAL\b/.test(l) && !/\bstack:/.test(l))?.replace(/^.*\]\s*/, '') : null;
+  const reason = fatal || output.filter(l => !/^\s*(At |No |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)).slice(-3).join(' ') || T('código {v0}', { v0: early });
   return { ok: false, message: bogdy ? T('O VIctory Bogdy não iniciou: {v0}', { v0: reason }) : clancy ? T('O Clancy não iniciou: {v0}', { v0: reason }) : vodka ? T('O Vodka Continued não iniciou: {v0}', { v0: reason }) : T('O {port} não iniciou: {v0}', { v0: reason }) };
 }
 
@@ -637,7 +643,7 @@ async function prepareVodkaLaunch(dir: string, gpuName: string | null): Promise<
  */
 const NATIVE_LOG = /^(?!.*-previous)(tequila|suspect-native-play-.*|darner-play-.*)-native[^\\]*(?<!pipelines)\.log$/i;
 
-/** Antes de abrir o Suspect, o Tequila, o Mandy ou o Darner: pasta do jogo registrada, componentes que faltam e o ajudante anterior parado. */
+/** Antes de abrir o Suspect, o Tequila, o Mandy, o Darner ou o CNF: pasta do jogo registrada, componentes que faltam e o ajudante anterior parado. */
 async function prepareOwnLaunch(dir: string, vendor: string | null, nvidia: boolean): Promise<{ ok: true; gameDir: string; note: string | null } | { ok: false; message: string }> {
   const p = larpPaths(dir);
   let gameDir: string | null = null;
@@ -652,7 +658,7 @@ async function prepareOwnLaunch(dir: string, vendor: string | null, nvidia: bool
   }
   try {
     await stopPreparing(dir);
-    const notes = p.port === 'mandy' ? await installMandyRuntimes(dir, nvidia) : p.port === 'darner' ? await installDarnerParts(dir, vendor) : p.port === 'suspect' ? await installSuspectParts(dir, vendor) : tequilaComponents(dir, nvidia).some(c => !c.ok) ? await installTequilaRuntimes(dir, nvidia) : [];
+    const notes = p.port === 'mandy' ? await installMandyRuntimes(dir, nvidia) : p.port === 'darner' ? await installDarnerParts(dir, vendor) : p.port === 'suspect' ? await installSuspectParts(dir, vendor) : p.port === 'tequila' && tequilaComponents(dir, nvidia).some(c => !c.ok) ? await installTequilaRuntimes(dir, nvidia) : [];
     return { ok: true, gameDir, note: notes.join(' ') || null };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) };

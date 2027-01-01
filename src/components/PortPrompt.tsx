@@ -9,7 +9,7 @@ import { NeverAgain } from './NeverAgain';
 import { NoticeDialog } from './NoticeDialog';
 import { PortChoice } from './PortChoice';
 
-type Secondary = Exclude<LarpPort, 'larpcity'>;
+type Secondary = Exclude<LarpPort, 'larpcity' | 'cnf'>;
 const SEEN_KEY = { vodka: 'portPromptSeen', 'vodka-rdna': 'vodkaRdnaPromptSeen', clancy: 'clancyPromptSeen', bogdy: 'bogdyPromptSeen', lmb: 'lmbPromptSeen', suspect: 'suspectPromptSeen', tequila: 'tequilaPromptSeen', mandy: 'mandyPromptSeen', darner: 'darnerPromptSeen' } as const;
 
 /**
@@ -21,7 +21,7 @@ export function PortPrompt({ onOpenUpdates }: { onOpenUpdates(): void }) {
   const { settings } = useApp();
   const [done, setDone] = useState(false);
   const gpus = settings.systemInfo?.gpuDetails;
-  const candidates = availablePorts(gpus, settings.larpBuildVendor).filter((p): p is Secondary => p !== 'larpcity');
+  const candidates = availablePorts(gpus, settings.larpBuildVendor).filter((p): p is Secondary => p !== 'larpcity' && p !== 'cnf');
   const unseen = candidates.filter(p => !settings[SEEN_KEY[p]] && settings.larpPort !== p);
   if (done || !unseen.length || settings.hidePortNotices) return null;
   return <PortPromptDialog unseen={unseen} onOpenUpdates={onOpenUpdates} onClosed={() => setDone(true)} />;

@@ -9,11 +9,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { APP_REPO, APP_VERSION, LARP_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, LMB_FORGE, LMB_REPO, VODKA_MIRROR_FORGE, VODKA_REPO, type AppInfo, type ShaderStatus, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallTarget, type InstallTargetRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, PORT_BACKUP_DIRS, PORTS, portBuildName, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
+import { APP_REPO, APP_VERSION, LARP_REPO, BOGDY_MIRROR_FORGE, BOGDY_MIRROR_REPO, LMB_FORGE, LMB_REPO, VODKA_MIRROR_FORGE, VODKA_REPO, type AppInfo, type ShaderStatus, type ClancyLaunchOptions, type EditionsResult, type EditionsState, type InstallDirChoice, type InstallRequest, type InstallTarget, type InstallTargetRequest, type InstallResult, type LarpInfo, type LarpVariant, type LarpOptionKey, type LaunchResult, type LegacyLocalData, type ImportPreview, isSelfManaged, isUniversalPort, PORT_BACKUP_DIRS, PORTS, portBuildName, type AutoTuneState, type Profile, type Recommendation, type RecommendationsInfo, type SettingsPatch, type ThemeMode } from '../shared/types';
 import { chooseGameExe, inspectGameExe } from './game';
 import { checkForUpdate, downloadUpdate, gameClosed, getUpdateState, installUpdate, onUpdateState, updateAndRestart } from './app-updater';
 import { autoBackupBeforeLaunch, createBackup, deleteBackup, listBackups, restoreBackup, markSavesVersion, savesVersion } from './backups';
-import { adoptVodkaBuild, hasPortExe, inspectLarp, installedBuild, larpPaths, readPlayLog, writeBogdyBuild, writeClancyBuild, writeLmbBuild, larpExes, writeOptions, writeSuspectBuild, writeTequilaBuild, writeMandyBuild, writeDarnerBuild, writeVodkaBuild } from './larp';
+import { adoptVodkaBuild, hasPortExe, inspectLarp, installedBuild, larpPaths, readPlayLog, writePortBuild, larpExes, writeOptions } from './larp';
+import { ARCHIVE_TYPES, inspectSource, type BuildSource, type FoundBuild } from './import-build';
 import { installSuspectParts, readSuspectLaunch, suspectComponents, writeSuspectLaunch } from './suspect';
 import { installMandyRuntimes, mandyComponents, readMandyLaunch, writeMandyLaunch } from './mandy';
 import { darnerComponents, installDarnerParts, readDarnerLaunch, writeDarnerLaunch } from './darner';
@@ -70,7 +71,7 @@ function appMonitor(win: BrowserWindow): { monitor: Rect; work: Rect } {
 import { rtPatch, safePatch } from '../shared/raytracing';
 import { symptomHelp } from './symptoms';
 import { VODKA_HEAP_MB, diagnose, gpuHighPerformance, isVodkaExe, nvHeapStatus, recommendedHeapMb, removeForeignShaders, runHagsOn, runNvProfile, runPagefileManaged, runZipLogs, setGpuHighPerformance, signedCode, systemChecks, type LastSession } from './diagnose';
-import { cancelInstall, freeBytes, installLarp, isInstalling, modeFolder } from './larp-install';
+import { cancelInstall, freeBytes, importBuild, installLarp, isInstalling, modeFolder } from './larp-install';
 import { cachedReleases, fetchReleases, PORT_PAGES } from './larp-releases';
 import { approveAndRun, getAutoUpdateState, runAutoUpdate, runCleanReinstall, type AutoUpdateDeps } from './larp-auto-update';
 import * as larpBackups from './larp-backups';
@@ -276,6 +277,8 @@ async function broadcastViceMenu(): Promise<void> {
 
 /** Instala (ou tira) o menu no port; devolve o aviso para a mensagem de lançamento, vazio se deu certo. */
 function installViceMenu(dir: string): string {
+  // Sem carregador de mods, os arquivos ficariam na pasta à toa.
+  if (isSelfManaged(larpPaths(dir).port)) return '';
   const s = loadSettings();
   if (!s.exitRow) removeExitRow(dir);
   const r = prepareViceMenu({ larpDir: dir, source: menuSource().dir, enabled: s.viceMenu, pad: s.viceMenuPad, locale: s.language });
@@ -588,6 +591,94 @@ function registerIpc(): void {
     return result;
   });
   handle('larp:install-cancel', () => cancelInstall());
+
+  // ---------- Importar uma build do usuário (arquivo ou pasta) ----------
+  /** O que o import:pick mostrou por último: é só isso que o import:run importa. */
+  let toImport: { src: BuildSource; parentDir: string; inPlace: boolean } | null = null;
+  /** Para onde vai: no lugar deste mesmo port, se ele já estiver instalado (em uso ou não); senão, na pasta dele, ao lado dos outros. */
+  const importPlan = async (found: FoundBuild, parentDir: string) => {
+    const s = loadSettings();
+    const mine = s.larpDir ? (await listInstalledPorts(s.larpDir)).find(p => p.port === found.port && p.name === found.name && (!modeHasOwnFolder(p.port) || p.mode === found.mode)) : undefined;
+    const plan = await installPlan({ port: found.port, variant: found.vendor, universal: isUniversalPort(found.port), mode: found.mode, parentDir, replaceCurrent: true, updateDir: mine && !mine.current ? mine.dir : undefined });
+    return { ...plan, dir: plan.targetDir ?? modeFolder(plan.parentDir, found.vendor, found.port, found.mode ?? undefined) };
+  };
+  handle('import:pick', (event, kind: unknown) =>
+    result(async (): Promise<ImportPreview | null> => {
+      toImport = null;
+      if (isInstalling()) throw new Error(T('Já existe uma instalação em andamento.'));
+      const folder = kind === 'folder';
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const options: Electron.OpenDialogOptions = folder ? { title: T('Escolha a pasta da build'), properties: ['openDirectory'] } : { title: T('Escolha o arquivo da build'), properties: ['openFile'], filters: [{ name: '.zip, .7z, .rar', extensions: ARCHIVE_TYPES }] };
+      const file = process.env.VICE_STATION_TEST_PICK_BUILD || (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths[0];
+      if (!file) return null;
+      const card = gpuVendor();
+      const src = await inspectSource(file, folder ? 'folder' : 'archive', card);
+      const s = loadSettings();
+      // Sem nenhum port ainda: uma pasta pode ficar onde está; para um arquivo, pergunta onde.
+      let parentDir = s.larpDir && fs.existsSync(s.larpDir) ? path.dirname(s.larpDir) : s.installParentDir && fs.existsSync(s.installParentDir) ? s.installParentDir : src.root ? path.dirname(src.root) : null;
+      if (!parentDir) {
+        const where: Electron.OpenDialogOptions = { title: T('Escolha onde instalar o LARP City'), properties: ['openDirectory', 'createDirectory'], defaultPath: path.dirname(file) };
+        parentDir = process.env.VICE_STATION_TEST_PICK_INSTALL_DIR || (win ? await dialog.showOpenDialog(win, where) : await dialog.showOpenDialog(where)).filePaths[0] || null;
+        if (!parentDir) return null;
+        updateSettings({ installParentDir: parentDir });
+      }
+      parentDir = outsidePorts(parentDir);
+      const inPlace = !!src.root && same(path.dirname(src.root), parentDir);
+      const { dir } = inPlace ? { dir: src.root! } : await importPlan(src, parentDir);
+      const old = !inPlace && hasPortExe(dir) ? ((await inspectLarp(dir, null)).build?.version ?? '?') : null;
+      const warnings = src.port === 'larpcity' && card && src.vendor !== card ? [T('Esta é uma build {v0}, mas a placa de vídeo detectada é {v1}. Use a build FULL {v2}.', { v0: src.vendor, v1: card, v2: card })] : [];
+      toImport = { src, parentDir, inPlace };
+      log('info', `Importar build: ${file} é ${src.name} ${src.version ?? '?'}; vai para ${dir}${inPlace ? ' (já está lá)' : ''}.`);
+      return { source: path.basename(file), kind: src.kind, port: src.port, name: src.name, version: src.version, mode: src.mode, bytes: src.bytes, dir, freeBytes: await freeBytes(path.dirname(dir)), replaces: old, inPlace, warnings };
+    }),
+  );
+  handle('import:run', async (event): Promise<InstallResult> => {
+    const picked = toImport;
+    if (!picked) return { ok: false, message: T('Escolha a build de novo.') };
+    if (isInstalling()) return { ok: false, message: T('Já existe uma instalação em andamento.') };
+    try {
+      await ensureGameClosed();
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    }
+    const before = loadSettings();
+    const current = before.larpDir && fs.existsSync(before.larpDir) ? before.larpDir : null;
+    if (current) markSavesVersion(current, savesVersion(current, (await inspectLarp(current, null)).build?.version ?? null, backupDir()));
+    let found: FoundBuild = picked.src;
+    let done: InstallResult;
+    if (picked.inPlace) {
+      const dir = picked.src.root!;
+      if (found.port !== 'larpcity' && !fs.existsSync(path.join(dir, 'BUILD.txt'))) await writePortBuild(dir, found.port, found.version ?? '').catch(error => log('warn', 'Não foi possível gravar o BUILD.txt do port:', error));
+      const info = await inspectLarp(dir, gpuVendor());
+      done = info.ok ? { ok: true, larpDir: dir, message: T('{v0} pronto para jogar em {v1}.', { v0: found.name, v1: dir }) } : { ok: false, message: info.problems.join(' ') };
+    } else {
+      done = await importBuild(picked.src, {
+        parentDir: picked.parentDir,
+        card: gpuVendor(),
+        onProgress: p => event.sender.send('larp:install-progress', p),
+        plan: async f => {
+          found = f;
+          const { parentDir, targetDir, switching, portSwitch } = await importPlan(f, picked.parentDir);
+          // Como numa instalação: a versão nova leva tudo do mesmo port; um port novo, só os saves.
+          const migrateFrom = targetDir ?? (portSwitch && !before.portCarrySaves ? null : switching ? current : null);
+          const samePort = !!migrateFrom && larpPaths(migrateFrom).port === f.port && !portSwitch;
+          return { parentDir, targetDir, migrateFrom, migrateMode: samePort ? 'full' : 'saves-only', mode: f.mode ?? undefined, detectedVendor: gpuVendor(), nvidia: hasNvidia(), cardVendor: mainGpu().vendor };
+        },
+      });
+    }
+    if (!done.ok || !done.larpDir) return done;
+    toImport = null;
+    const dir = done.larpDir;
+    const s = loadSettings();
+    if (current && !same(current, dir) && s.portCarrySaves) await carrySaves(current, dir, backupDir(), T('Antes de trocar de port')).catch(error => log('warn', 'Saves não levados para a build importada:', error));
+    // Há uma versão publicada mais nova: a importada fica, até o usuário liberar as atualizações.
+    const newest = pickFull((await cachedReleases(releasesCache()))?.releases ?? [], found.vendor, s.includePrereleases, found.port, found.mode);
+    const hold = newest && found.version && compareVersions(newest.release.tag, found.version) > 0 ? found.version : null;
+    updateSettings({ larpDir: dir, larpPort: found.port, larpHoldVersion: hold, ...(found.mode ? { portModes: { ...s.portModes, [found.port]: found.mode } } : {}) });
+    if (found.port === 'bogdy') finishBogdyInstall(dir, s.gameExePath, bogdyHost());
+    finishPortInstall(dir, s.gameExePath);
+    return done;
+  });
   handle('larp:release-hold', async () => {
     updateSettings({ larpHoldVersion: null });
     log('info', `Atualizações do ${installedBuild(loadSettings().larpDir).name} liberadas de novo.`);
@@ -653,14 +744,7 @@ function registerIpc(): void {
     // CHANGELOG.md (VODKA) ou do VERSION (Clancy), para a integridade do executável ser conferida depois.
     if (info.ok && info.build?.port && info.build.port !== 'larpcity' && info.build.version && !fs.existsSync(path.join(info.dir, 'BUILD.txt'))) {
       try {
-        if (info.build.port === 'clancy') await writeClancyBuild(info.dir, info.build.version);
-        else if (info.build.port === 'bogdy') await writeBogdyBuild(info.dir, info.build.version);
-        else if (info.build.port === 'lmb') await writeLmbBuild(info.dir, info.build.version);
-        else if (info.build.port === 'suspect') await writeSuspectBuild(info.dir, info.build.version);
-        else if (info.build.port === 'tequila') await writeTequilaBuild(info.dir, info.build.version);
-        else if (info.build.port === 'mandy') await writeMandyBuild(info.dir, info.build.version);
-        else if (info.build.port === 'darner') await writeDarnerBuild(info.dir, info.build.version);
-        else await writeVodkaBuild(info.dir, info.build.version, info.build.port);
+        await writePortBuild(info.dir, info.build.port, info.build.version);
         info = await inspectLarp(info.dir, gpuVendor());
       } catch (error) {
         log('warn', 'Não foi possível gravar o BUILD.txt do port:', error);
@@ -800,7 +884,7 @@ function registerIpc(): void {
     // Pacotes de edição do Xbox ligados: regrava durables.txt/user.env (inclusive após atualizar
     // o port) e completa o desbloqueio se faltar. Falha não impede o jogo; só deixa o aviso.
     let editionsNote = '';
-    if (s.editionUltimate || s.editionVintage) {
+    if ((s.editionUltimate || s.editionVintage) && !isSelfManaged(info.build?.port)) {
       try {
         const ensured = await ensureEditions(info.dir, { ultimate: s.editionUltimate, vintage: s.editionVintage });
         if (ensured.note) editionsNote = ` ${ensured.note}`;
@@ -899,6 +983,10 @@ function registerIpc(): void {
     const info = await inspectLarp(s.larpDir, gpuVendor());
     return { dir: info.dir, version: info.build?.version ?? null };
   };
+  /** O CNF só se ajusta no menu dele, guarda os saves noutro formato e não carrega mods: nada disso é escrito na pasta dele. */
+  const ensureManaged = (dir: string) => {
+    if (isSelfManaged(larpPaths(dir).port)) throw new Error(T('O {port} não aceita isto pelo VIceStation: use o menu do próprio jogo (F11).'));
+  };
   const ensureGameClosed = async () => {
     if (isPreparing()) throw new Error(T('O jogo está sendo preparado. Espere terminar ou cancele o preparo.'));
     if ((await getStatus()).running) throw new Error(T('Feche o jogo antes: os saves podem estar sendo gravados.'));
@@ -959,6 +1047,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
+      ensureManaged(ctx.dir);
       const port = settingsPortOf(ctx.dir);
       const valid = validatePatch(patch, port);
       await writeGameSettings(ctx.dir, valid);
@@ -970,6 +1059,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
+      ensureManaged(ctx.dir);
       const current = readGameSettings(ctx.dir, ctx.version);
       const patch = Object.fromEntries(Object.keys(current.values).filter(k => !current.unknownKeys.includes(k) && current.values[k] !== 'default').map(k => [k, 'default']));
       if (Object.keys(patch).length) await writeGameSettings(ctx.dir, patch);
@@ -1169,6 +1259,7 @@ function registerIpc(): void {
     const dir = loadSettings().larpDir;
     if (typeof id !== 'string') throw new Error(T('Ajustes inválidos.'));
     if (!dir || !fs.existsSync(dir)) throw new Error(T('A pasta do {port} não está configurada.'));
+    ensureManaged(dir);
     await ensureGameClosed();
     if (isInstalling()) throw new Error(T('Já existe uma instalação em andamento.'));
     return { dir, id };
@@ -1330,6 +1421,7 @@ function registerIpc(): void {
     const s = loadSettings();
     if (!s.larpDir) throw new Error(T('A pasta do {port} não está configurada.'));
     const ctx = await larpContext();
+    ensureManaged(ctx.dir);
     const state = await fn(ctx.dir);
     return { state, settings: loadSettings() };
   };
@@ -1428,6 +1520,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
+      ensureManaged(ctx.dir);
       await writeControls(ctx.dir, validateControlsPatch(patch, larpPaths(ctx.dir).port, controlsAreExtended(ctx.dir)));
       return readControls(ctx.dir);
     }),
@@ -1453,6 +1546,7 @@ function registerIpc(): void {
   handle('transfer:export-settings', event =>
     result(async () => {
       const ctx = await larpContext();
+      ensureManaged(ctx.dir);
       const dest = await pickSave(event, T('Exportar configurações do {port}'), SETTINGS_EXPORT_NAME, { name: T('Configurações do {port} (.ini)'), extensions: ['ini'] });
       if (!dest) return null;
       await exportSettingsTo(ctx.dir, dest);
@@ -1463,6 +1557,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
+      ensureManaged(ctx.dir);
       const file = await pickOpen(event, T('Importar configurações do {port}'), ['openFile'], [{ name: T('Configurações do {port} (.ini)'), extensions: ['ini', 'txt'] }]);
       if (!file) return null;
       return importSettingsFrom(ctx.dir, file);
@@ -1472,6 +1567,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
+      ensureManaged(ctx.dir);
       const dest = await pickSave(event, T('Exportar saves do {port}'), `LARP-saves-${stamp()}.zip`, { name: 'Saves (.zip)', extensions: ['zip'] });
       if (!dest) return null;
       await exportSaves(ctx.dir, dest);
@@ -1482,6 +1578,7 @@ function registerIpc(): void {
     result(async () => {
       await ensureGameClosed();
       const ctx = await larpContext();
+      ensureManaged(ctx.dir);
       const source =
         kind === 'folder'
           ? await pickOpen(event, T('Importar saves: escolha a pasta (7952987A, saves ou a que contém as duas)'), ['openDirectory'])
@@ -1494,6 +1591,7 @@ function registerIpc(): void {
   handle('transfer:create-saves-folder', () =>
     result(async () => {
       const ctx = await larpContext();
+      ensureManaged(ctx.dir);
       return ensureSavesFolder(ctx.dir);
     }),
   );
@@ -1521,7 +1619,8 @@ function registerIpc(): void {
       perf: readPerf(ctx.dir),
       port: settingsPortOf(ctx.dir),
     };
-    return { input, ...recommendFull(input), canUndo: !!recommendUndo()?.stamp };
+    const full = recommendFull(input);
+    return { input, ...full, ...(isSelfManaged(info.build?.port) ? { items: [] } : {}), canUndo: !!recommendUndo()?.stamp };
   };
   handle('recommend:get', () => result(recommendations));
   handle('achievements:get', () => readAchievements(app.getPath('userData')));

@@ -27,8 +27,10 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { RenderMode } from '../shared/render-mode';
-import { PORT_NAMES, portBuildName, type InstallProgress, type InstallResult, type LarpPort, type LarpReleaseAsset, type LarpVariant } from '../shared/types';
-import { applyOptions, clancyVersionOf, BOGDY_EXE, BOGDY_NVIDIA_EXE, folderMode, hasPortExe, inspectLarp, larpPaths, portOf, LMB_LAUNCHER, writeLmbBuild, SUSPECT_CLASSIC_EXES, SUSPECT_NATIVE_EXE, TEQUILA_EXE, MANDY_EXE, DARNER_EXE, writeSuspectBuild, writeTequilaBuild, writeMandyBuild, writeDarnerBuild, parseOptions, VODKA_EXE, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writeVodkaBuild } from './larp';
+import { isUniversalPort, PORT_NAMES, portBuildName, type InstallProgress, type InstallResult, type LarpPort, type LarpReleaseAsset, type LarpVariant } from '../shared/types';
+import { applyOptions, clancyVersionOf, BOGDY_EXE, BOGDY_NVIDIA_EXE, folderMode, hasPortExe, inspectLarp, larpPaths, portOf, LMB_LAUNCHER, writeLmbBuild, SUSPECT_CLASSIC_EXES, SUSPECT_NATIVE_EXE, TEQUILA_EXE, MANDY_EXE, DARNER_EXE, writeSuspectBuild, writeTequilaBuild, writeMandyBuild, writeDarnerBuild, parseOptions, VODKA_EXE, VODKA_OPTIONS_INI, writeBogdyBuild, writeClancyBuild, writePortBuild, writeVodkaBuild } from './larp';
+import { unpackSource, type BuildSource, type FoundBuild } from './import-build';
+import { treeStats } from './saves';
 import { installRuntimes, syncLauncherConfig, VODKA_KEEP } from './vodka';
 import { carryViceMenu } from './vicemenu';
 import { carryMods } from './mods';
@@ -131,7 +133,7 @@ async function migrate(from: string, to: string): Promise<string[]> {
   const fromPort = larpPaths(from).port;
   if (fromPort !== 'larpcity' && fromPort === larpPaths(to).port) {
     // Fora do VODKA: entra na pasta que o pacote novo já traz, sem sobrescrever o que é dele.
-    const keep: Partial<Record<LarpPort, string[]>> = { clancy: CLANCY_KEEP, bogdy: BOGDY_KEEP, lmb: LMB_KEEP, suspect: SUSPECT_KEEP, tequila: TEQUILA_KEEP, mandy: MANDY_KEEP, darner: DARNER_KEEP };
+    const keep: Partial<Record<LarpPort, string[]>> = { clancy: CLANCY_KEEP, bogdy: BOGDY_KEEP, lmb: LMB_KEEP, suspect: SUSPECT_KEEP, tequila: TEQUILA_KEEP, mandy: MANDY_KEEP, darner: DARNER_KEEP, cnf: [] };
     const merge = fromPort in keep;
     for (const name of keep[fromPort] ?? VODKA_KEEP) {
       const src = path.join(from, name);
@@ -206,7 +208,7 @@ export const SUSPECT_KEEP = ['suspect.toml', 'vicestation-suspect.json', 'vicest
 /** `mode`: nos ports com uma pasta por motor, cada um tem a sua. */
 export function larpFolderName(variant: LarpVariant, port: LarpPort = 'larpcity', mode?: RenderMode): string {
   if (port === 'suspect') return mode === 'native' ? 'Suspect Native' : 'Suspect Classic';
-  if (port === 'tequila' || port === 'mandy' || port === 'darner') return PORT_NAMES[port];
+  if (port === 'tequila' || port === 'mandy' || port === 'darner' || port === 'cnf') return PORT_NAMES[port];
   if (port === 'clancy') return 'Clancy';
   if (port === 'bogdy') return mode === 'native' ? 'VIctory Bogdy Native' : 'VIctory Bogdy';
   if (port === 'lmb') return mode === 'native' ? 'LARP More Better Native' : 'LARP More Better';
@@ -343,14 +345,89 @@ export interface InstallJob {
   onProgress(p: InstallProgress): void;
 }
 
-export async function installLarp(job: InstallJob): Promise<InstallResult> {
+/** Uma instalação por vez, e o cancelamento vale para ela inteira. */
+async function alone(work: (controller: AbortController) => Promise<InstallResult>): Promise<InstallResult> {
   if (current) return { ok: false, message: T('Já existe uma instalação em andamento.') };
   const controller = new AbortController();
   current = controller;
+  try {
+    return await work(controller);
+  } finally {
+    current = null;
+  }
+}
+
+export const installLarp = (job: InstallJob): Promise<InstallResult> => alone(controller => install(job, controller));
+
+/** Uma build do usuário, já extraída ou copiada para `dir`, dentro de `staging`. */
+interface LocalBuild {
+  staging: string;
+  dir: string;
+}
+
+/**
+ * Importa a build que o usuário escolheu (import-build.ts). `plan` diz para onde ela vai: só com os arquivos em mãos se sabe
+ * ao certo que port é. O pacote não tem hash publicado para conferir; vale o que a validação de cada port confere.
+ */
+export function importBuild(src: BuildSource, o: { parentDir: string; card: LarpVariant | null; onProgress(p: InstallProgress): void; plan(found: FoundBuild): Promise<Omit<InstallJob, 'asset' | 'version' | 'onProgress'>> }): Promise<InstallResult> {
+  return alone(async controller => {
+    const staging = path.join(o.parentDir, `.vice-station-download-${Date.now()}`);
+    const fail = (message: string): InstallResult => {
+      log('warn', `Importação de ${path.basename(src.path)} não concluída: ${message}`);
+      o.onProgress({ phase: 'error', message });
+      return { ok: false, message };
+    };
+    try {
+      o.onProgress({ phase: 'preparing' });
+      const need = (src.bytes ?? (await fsp.stat(src.path)).size * 4) + SAFETY_BYTES;
+      const free = await freeBytes(o.parentDir);
+      if (free !== null && free < need) return fail(T('Espaço insuficiente em {v0}: livres {v1} GB, necessários cerca de {v2} GB.', { v0: o.parentDir, v1: (free / 1024 ** 3).toFixed(1), v2: (need / 1024 ** 3).toFixed(1) }));
+      const extractDir = path.join(staging, 'extract');
+      await fsp.mkdir(extractDir, { recursive: true });
+      log('info', `Importando ${src.path} (${src.name} ${src.version ?? '?'}) para ${staging}`);
+      o.onProgress(src.kind === 'folder' ? { phase: 'copying', received: 0, total: src.bytes ?? undefined } : { phase: 'extracting' });
+      const { dir, found } = await unpackSource(src, extractDir, o.card, controller.signal, (received, total) => o.onProgress({ phase: 'copying', received, total }));
+      const asset: LarpReleaseAsset = { name: path.basename(src.path), size: src.bytes ?? 0, url: '', sha256: null, variant: found.vendor, kind: 'FULL', port: found.port, universal: isUniversalPort(found.port) };
+      return await install({ ...(await o.plan(found)), asset, version: found.version ?? '', onProgress: o.onProgress }, controller, { staging, dir });
+    } catch (error) {
+      if (controller.signal.aborted) {
+        o.onProgress({ phase: 'cancelled' });
+        return { ok: false, message: T('Instalação cancelada. Nenhum arquivo foi mantido.') };
+      }
+      const e = error as { stderr?: string; message?: string };
+      const text = (e.stderr || e.message || String(error)).trim();
+      const av = text.split(/\r?\n/).find(l => AV_TEXT.test(l));
+      return fail(av ? antivirusMessage(av.trim()) : /ENOSPC/.test(text) ? T('Espaço em disco esgotado durante a instalação. Nada foi instalado.') : T('Falha na instalação: {v0}', { v0: text.split(/\r?\n/)[0] }));
+    } finally {
+      await fsp.rm(staging, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(error => log('warn', `Pasta temporária da importação não apagada (${staging}):`, error));
+    }
+  });
+}
+
+/** O BUILD.txt de uma build importada diz que ela veio do usuário, e não da página do port. */
+async function adoptLocal(dir: string, port: LarpPort, version: string): Promise<void> {
+  if (port === 'larpcity') return;
+  if (port === 'mandy') await settleMandyNative(dir);
+  await writePortBuild(dir, port, version);
+  const p = larpPaths(dir);
+  await fsp.writeFile(p.build, (await fsp.readFile(p.build, 'utf8')).replace(/^Source: .*$/m, 'Source: imported by the user'), 'utf8');
+  if ((port === 'vodka' || port === 'vodka-rdna') && !fs.existsSync(p.options)) await fsp.writeFile(p.options, VODKA_OPTIONS_INI, 'utf8');
+}
+
+/** Os saves que a pasta importada já traz contra os da instalação de agora: ficam os mais novos, sem misturar os dois. */
+async function keepNewestSaves(dir: string, from: string): Promise<string | null> {
+  const mine = treeStats(path.join(dir, 'data', '7952987A', 'saves')).newest;
+  if (!mine) return from;
+  if (mine >= treeStats(path.join(from, 'data', '7952987A', 'saves')).newest) return null;
+  await fsp.rm(path.join(dir, 'data'), { recursive: true, force: true });
+  return from;
+}
+
+async function install(job: InstallJob, controller: AbortController, local?: LocalBuild): Promise<InstallResult> {
   const { asset, onProgress } = job;
   const parentDir = job.targetDir ? path.dirname(job.targetDir) : job.parentDir;
   const stamp = Date.now();
-  const staging = path.join(parentDir, `.vice-station-download-${stamp}`);
+  const staging = local?.staging ?? path.join(parentDir, `.vice-station-download-${stamp}`);
   // Nome fixo por fabricante ("Larp AMD", "Larp NVIDIA", "Larp Intel Arc"): fácil de achar e o mesmo a cada versão.
   // Numa atualização, a versão nova entra na própria pasta da instalação atual, com o mesmo nome.
   const port: LarpPort = asset.port ?? 'larpcity';
@@ -379,74 +456,78 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
       }
       previousDir = finalDir;
     }
-    const free = await freeBytes(parentDir);
-    const estimate = asset.size * 4 + SAFETY_BYTES;
-    if (free !== null && free < estimate) {
-      return fail(T('Espaço insuficiente em {v0}: livres {v1} GB, necessários cerca de {v2} GB.', { v0: parentDir, v1: (free / 1024 ** 3).toFixed(1), v2: (estimate / 1024 ** 3).toFixed(1) }));
-    }
-    await fsp.mkdir(extractDir, { recursive: true });
-
-    // 2. Download (retoma depois de uma queda; o SHA-256 é calculado no arquivo pronto)
-    log('info', `Baixando ${asset.name} (${(asset.size / MB).toFixed(0)} MB) para ${staging}`);
-    const sources = asset.parts ?? [{ url: asset.url, size: asset.size }];
-    let total = asset.size;
-    let received = 0;
-    let lastEmit = 0;
-    for (const [i, source] of sources.entries()) {
-      const before = received;
-      const got = await fetchToFile(source.url, zipFile, {
-        signal: controller.signal,
-        append: i > 0,
-        onProgress(bytes, size) {
-          received = before + bytes;
-          if (!asset.parts) total = size ?? asset.size;
-          const now = Date.now();
-          if (now - lastEmit > 200) {
-            lastEmit = now;
-            onProgress({ phase: 'downloading', received, total });
-          }
-        },
-      });
-      received = before + got;
-      if (asset.parts && got !== source.size) return fail(T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.'));
-    }
-    onProgress({ phase: 'downloading', received, total });
-
-    // 3. Verificação
-    onProgress({ phase: 'verifying' });
-    const actual = (await sha256Of(zipFile)).toLowerCase();
-    if (asset.sha256) {
-      if (actual !== asset.sha256)
-        return fail(port === 'bogdy' || port === 'darner' ? T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.') : T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.'));
-    } else {
-      log('warn', `Release sem digest SHA-256 para ${asset.name}; a integridade será verificada pelo BUILD.txt.`);
-    }
-
     // O Suspect Nativo e o Darner são um programa só, sem pacote para extrair.
     const bare = /\.exe$/i.test(asset.name);
-    const needed = bare ? asset.size : await uncompressedSize(zipFile);
-    const freeNow = await freeBytes(parentDir);
-    if (needed && freeNow !== null && freeNow < needed + SAFETY_BYTES) {
-      return fail(T('Espaço insuficiente para extrair: são necessários {v0} GB livres.', { v0: ((needed + SAFETY_BYTES) / 1024 ** 3).toFixed(1) }));
-    }
+    if (!local) {
+      const free = await freeBytes(parentDir);
+      const estimate = asset.size * 4 + SAFETY_BYTES;
+      if (free !== null && free < estimate) {
+        return fail(T('Espaço insuficiente em {v0}: livres {v1} GB, necessários cerca de {v2} GB.', { v0: parentDir, v1: (free / 1024 ** 3).toFixed(1), v2: (estimate / 1024 ** 3).toFixed(1) }));
+      }
+      await fsp.mkdir(extractDir, { recursive: true });
 
-    // 4. Extração
-    onProgress({ phase: 'extracting', total: needed ?? undefined });
-    try {
-      if (bare) await fsp.copyFile(zipFile, path.join(extractDir, port === 'darner' ? DARNER_EXE : SUSPECT_NATIVE_EXE));
-      else await execFileAsync(tarExe(), ['-xf', zipFile, '-C', extractDir], { windowsHide: true, timeout: 15 * 60000, maxBuffer: 16 * MB, signal: controller.signal });
-    } catch (error) {
-      if (controller.signal.aborted) throw error;
-      const e = error as { stderr?: string; message?: string };
-      const text = (e.stderr || e.message || '').trim();
-      const av = text.split(/\r?\n/).find(l => AV_TEXT.test(l));
-      if (av) return fail(antivirusMessage(av.trim()));
-      return fail(T('Falha ao extrair o pacote: {v0}', { v0: text.split(/\r?\n/)[0] }));
+      // 2. Download (retoma depois de uma queda; o SHA-256 é calculado no arquivo pronto)
+      log('info', `Baixando ${asset.name} (${(asset.size / MB).toFixed(0)} MB) para ${staging}`);
+      const sources = asset.parts ?? [{ url: asset.url, size: asset.size }];
+      let total = asset.size;
+      let received = 0;
+      let lastEmit = 0;
+      for (const [i, source] of sources.entries()) {
+        const before = received;
+        const got = await fetchToFile(source.url, zipFile, {
+          signal: controller.signal,
+          append: i > 0,
+          onProgress(bytes, size) {
+            received = before + bytes;
+            if (!asset.parts) total = size ?? asset.size;
+            const now = Date.now();
+            if (now - lastEmit > 200) {
+              lastEmit = now;
+              onProgress({ phase: 'downloading', received, total });
+            }
+          },
+        });
+        received = before + got;
+        if (asset.parts && got !== source.size) return fail(T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.'));
+      }
+      onProgress({ phase: 'downloading', received, total });
+
+      // 3. Verificação
+      onProgress({ phase: 'verifying' });
+      const actual = (await sha256Of(zipFile)).toLowerCase();
+      if (asset.sha256) {
+        if (actual !== asset.sha256)
+          return fail(port === 'bogdy' || port === 'darner' ? T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado. Nada foi instalado.') : T('O arquivo baixado está corrompido: o SHA-256 não confere com o publicado no GitHub. Nada foi instalado.'));
+      } else {
+        log('warn', `Release sem digest SHA-256 para ${asset.name}; a integridade será verificada pelo BUILD.txt.`);
+      }
+
+      const needed = bare ? asset.size : await uncompressedSize(zipFile);
+      const freeNow = await freeBytes(parentDir);
+      if (needed && freeNow !== null && freeNow < needed + SAFETY_BYTES) {
+        return fail(T('Espaço insuficiente para extrair: são necessários {v0} GB livres.', { v0: ((needed + SAFETY_BYTES) / 1024 ** 3).toFixed(1) }));
+      }
+
+      // 4. Extração
+      onProgress({ phase: 'extracting', total: needed ?? undefined });
+      try {
+        if (bare) await fsp.copyFile(zipFile, path.join(extractDir, port === 'darner' ? DARNER_EXE : SUSPECT_NATIVE_EXE));
+        else await execFileAsync(tarExe(), ['-xf', zipFile, '-C', extractDir], { windowsHide: true, timeout: 15 * 60000, maxBuffer: 16 * MB, signal: controller.signal });
+      } catch (error) {
+        if (controller.signal.aborted) throw error;
+        const e = error as { stderr?: string; message?: string };
+        const text = (e.stderr || e.message || '').trim();
+        const av = text.split(/\r?\n/).find(l => AV_TEXT.test(l));
+        if (av) return fail(antivirusMessage(av.trim()));
+        return fail(T('Falha ao extrair o pacote: {v0}', { v0: text.split(/\r?\n/)[0] }));
+      }
+
     }
 
     // 5. Validação pelo BUILD.txt (no VODKA, pelos arquivos do pacote; o BUILD.txt é gravado aqui)
     onProgress({ phase: 'validating' });
-    if (port === 'clancy') {
+    if (local) await adoptLocal(local.dir, port, job.version);
+    else if (port === 'clancy') {
       const prepared = await prepareClancy(extractDir, job.version);
       if ('problem' in prepared) return fail(prepared.problem);
     } else if (port === 'bogdy') {
@@ -464,11 +545,12 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     } else if (port === 'mandy' || port === 'darner') {
       const prepared = await (port === 'mandy' ? prepareMandy : prepareDarner)(extractDir, job.version);
       if ('problem' in prepared) return fail(prepared.problem);
-    } else if (port !== 'larpcity') {
+    } else if (port === 'vodka' || port === 'vodka-rdna') {
       const prepared = await prepareVodka(extractDir, job.version, port);
       if ('problem' in prepared) return fail(prepared.problem);
     }
-    const buildDir = await findBuildDir(extractDir);
+    const buildDir = local ? local.dir : await findBuildDir(extractDir);
+    if (local && !fs.existsSync(path.join(local.dir, 'BUILD.txt'))) return fail(T('O pacote não contém BUILD.txt. Nada foi instalado.'));
     if (!buildDir) return fail(T('O pacote não contém BUILD.txt. Nada foi instalado.'));
     const info = await inspectLarp(buildDir, job.detectedVendor);
     if (info.build?.kind !== 'FULL') return fail(T('O BUILD.txt indica um pacote {v0}, não FULL. Nada foi instalado.', { v0: info.build?.kind ?? 'desconhecido' }));
@@ -478,7 +560,7 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     // O motor nativo do LARP More Better só ganha o larp.exe no preparo do launcher dele.
     const mainExe = port === 'lmb' && folderMode(buildDir) === 'native' ? path.join(buildDir, LMB_LAUNCHER) : larpPaths(buildDir).larpExe;
     if (!fs.existsSync(mainExe)) {
-      if (port === 'suspect' || port === 'tequila' || port === 'mandy' || port === 'darner') return fail(missingExe(PORT_NAMES[port], path.basename(mainExe)));
+      if (port === 'suspect' || port === 'tequila' || port === 'mandy' || port === 'darner' || port === 'cnf') return fail(missingExe(PORT_NAMES[port], path.basename(mainExe)));
       if (port === 'clancy') return fail(T('O pacote do Clancy não contém o bin\\clancy.exe. O mais provável é que o antivírus o tenha removido. Nada foi instalado.'));
       return fail(T('O bin\\larp.exe não estava na pasta logo depois da extração. O mais provável é que o Windows Defender (ou outro antivírus) o tenha colocado em quarentena. Nada foi instalado. Veja em Segurança do Windows → Proteção contra vírus e ameaças → Histórico de proteção; se o arquivo for do pacote oficial do LARP, permita-o e tente de novo.'));
     }
@@ -487,9 +569,11 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
 
     // 6. Migração opcional
     let migrated: string[] = [];
-    if (job.migrateFrom && fs.existsSync(job.migrateFrom)) {
+    // Os saves do CNF ficam fora da pasta dele e noutro formato: não há o que trazer de outro port.
+    const from = job.migrateFrom && fs.existsSync(job.migrateFrom) && !(port === 'cnf' && job.migrateMode === 'saves-only') ? (local ? await keepNewestSaves(buildDir, job.migrateFrom) : job.migrateFrom) : null;
+    if (from) {
       onProgress({ phase: 'migrating' });
-      migrated = job.migrateMode === 'saves-only' ? await migrateSavesOnly(job.migrateFrom, buildDir) : await migrate(job.migrateFrom, buildDir);
+      migrated = job.migrateMode === 'saves-only' ? await migrateSavesOnly(from, buildDir) : await migrate(from, buildDir);
     }
 
     // 6b. VODKA: componentes de terceiros, pelo get-runtimes.ps1 do pacote (confere hash e assinatura).
@@ -577,7 +661,6 @@ export async function installLarp(job: InstallJob): Promise<InstallResult> {
     const msg = error instanceof Error ? error.message : String(error);
     return fail(/ENOSPC/.test(msg) ? T('Espaço em disco esgotado durante a instalação. Nada foi instalado.') : T('Falha na instalação: {v0}', { v0: msg }));
   } finally {
-    current = null;
     // Cancelado, um programa do pacote ainda pode segurar um arquivo por instantes. O que restar sai na próxima limpeza (leftovers.ts).
     await fsp.rm(staging, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(error => log('warn', `Pasta temporária da instalação não apagada (${staging}):`, error));
   }

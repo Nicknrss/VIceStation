@@ -19,7 +19,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { PORT_BACKUP_DIRS, PORT_NAMES, PORTS, type LarpBackup, type LarpPort, type LarpVariant } from '../shared/types';
-import { applyOptions, BOGDY_EXE, inspectLarp, isDeluxeDir, larpPaths, parseOptions } from './larp';
+import { versionLabel } from '../shared/versions';
+import { applyOptions, BOGDY_EXE, cnfCommitIn, inspectLarp, isDeluxeDir, larpPaths, parseOptions } from './larp';
 import { stopPreparing } from './native-game';
 import { coreVersion } from './larp-releases';
 import { log } from './logger';
@@ -106,6 +107,7 @@ async function portOf(dir: string): Promise<LarpPort> {
   if (/^tequila/i.test(base)) return 'tequila';
   if (/^mandy/i.test(base)) return 'mandy';
   if (/^darner/i.test(base)) return 'darner';
+  if (/^cnf/i.test(base)) return 'cnf';
   return /vodka[\s-]*(continued[\s-]*)?(rdna|amd)/i.test(base) ? 'vodka-rdna' : /vodka/i.test(base) ? 'vodka' : 'larpcity';
 }
 
@@ -113,7 +115,7 @@ async function readVersion(dir: string): Promise<string | null> {
   try {
     const first = (await fsp.readFile(path.join(dir, 'BUILD.txt'), 'utf8')).replace(/^﻿/, '').split(/\r?\n/)[0];
     const raw = /\bv(\d+\.\d+\.\d+[^\s]*)/.exec(first)?.[1];
-    return raw ? coreVersion(raw) : null;
+    return raw ? coreVersion(raw) : cnfCommitIn(first.replace(/^CNF /, 'cnf-'));
   } catch {
     return null;
   }
@@ -148,7 +150,7 @@ async function readMarker(dir: string): Promise<Marker | null> {
 
 function backupName(folder: string, version: string | null, at: Date, root: string): string {
   const day = at.toISOString().slice(0, 10);
-  const base = `${folder} ${version ? `v${version}` : T('versão desconhecida')} (${day})`;
+  const base = `${folder} ${version ? versionLabel(version) : T('versão desconhecida')} (${day})`;
   let candidate = path.join(root, base);
   for (let i = 2; fs.existsSync(candidate); i++) candidate = path.join(root, `${base} ${i}`);
   return candidate;

@@ -206,7 +206,7 @@ describe('LARP More Better: lmb.toml', () => {
 
 describe('ray tracing e placa, em todos os ports', () => {
   test('cada nível grava só o que o port tem, e é reconhecido depois', () => {
-    for (const port of PORTS) {
+    for (const port of PORTS.filter(p => p !== 'cnf')) { // os ajustes do CNF só existem no menu dele
       const defs = catalogs.settingsByKeyFor(port);
       for (const level of rt.RT_LEVELS) {
         const patch = rt.rtPatch(port, level);
