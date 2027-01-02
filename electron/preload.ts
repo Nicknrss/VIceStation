@@ -47,6 +47,7 @@ const api: ViceStationApi = {
   installLarp: request => ipcRenderer.invoke('larp:install', request),
   pickBuild: kind => ipcRenderer.invoke('import:pick', kind),
   importBuild: () => ipcRenderer.invoke('import:run'),
+  pickBuildDir: () => ipcRenderer.invoke('import:dir'),
   cancelInstall: () => ipcRenderer.invoke('larp:install-cancel'),
   onInstallProgress: cb => {
     const listener = (_e: IpcRendererEvent, p: InstallProgress) => cb(p);

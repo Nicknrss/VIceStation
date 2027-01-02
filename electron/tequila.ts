@@ -23,7 +23,7 @@ import { T } from './i18n';
 import { larpPaths, TEQUILA_EXE } from './larp';
 import { log } from './logger';
 import { getRuntimes, markMfgMenuSeen, syncLauncherConfig, truekeysInstalled } from './vodka';
-import { defaultVodkaBindings, formatVodkaBindings, readLauncherConfig, syncLaunchOptions } from './vodka-bindings';
+import { defaultVodkaBindings, formatVodkaBindings, readLauncherConfig, syncLaunchOptions, readVodkaBindings, continuedBindingFile } from './vodka-bindings';
 
 const GAME_EXE = 'game_scarlett_master.exe';
 
@@ -242,7 +242,7 @@ export function tequilaCommand(dir: string, gameDir: string, o: TequilaLaunch, e
     const place = pick('trophyPlace', 'top');
     if (place) set('ACHIEVEMENT_PLACE', place);
   }
-  if (!on(l.keyboardMouse, true)) set('MNK', 0);
+  if (!on(l.keyboardMouse, true) || !readVodkaBindings(continuedBindingFile(dir, gameDir)).state.enabled) set('MNK', 0);
   if (!('LARP_MOUSE_RAW_THREAD' in out) && truekeysInstalled(gameDir)) set('MOUSE_RAW_THREAD', 0);
   if (!on(l.allowTearing, true)) set('NO_TEARING', 1);
   if (on(l.vsync, false)) set('VSYNC', 1);

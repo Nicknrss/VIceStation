@@ -637,4 +637,7 @@ export const zhCN: Record<string, string> = {
   "Escolha a build de novo.": "请重新选择版本。",
   "{v0} pronto para jogar em {v1}.": "{v0} 已可在 {v1} 中游玩。",
   "O {port} não aceita isto pelo VIceStation: use o menu do próprio jogo (F11).": "{port} 不支持通过 VIceStation 执行此操作：请使用游戏自带的菜单（F11）。",
+  "Estes mods vieram junto e ainda não foram testados no {v0}: {v1}.": "这些模组已一并转移，但尚未在 {v0} 上测试：{v1}。",
+  "Escolha onde instalar o {v0}": "选择 {v0} 的安装位置",
+  "Jogo iniciado.": "游戏已启动。",
 };

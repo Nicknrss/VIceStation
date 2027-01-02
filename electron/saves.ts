@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { SaveContainer, SavesInfo } from '../shared/types';
 import { CNF_USER_PARTS, cnfDataDir } from './cnf';
+import { readVersioned } from './cnf-saves';
 import { larpPaths } from './larp';
 
 export const TITLE_ID = '7952987A';
@@ -164,10 +165,9 @@ function readContainer(dir: string, savesRoot: string): SaveContainer | null {
   };
 }
 
-/** O formato do CNF não é lido: cada pasta do GameSave é um save, com o nome e a data dela. */
 function cnfContainer(dir: string, savesRoot: string): SaveContainer | null {
-  const s = treeStats(dir);
-  return s.files ? { name: path.basename(dir), display: '', relPath: path.relative(savesRoot, dir), version: 0, blobs: s.files, bytes: s.bytes, modifiedAt: new Date(s.newest).toISOString() } : null;
+  const c = readVersioned(dir, true);
+  return c ? { name: c.name, display: c.display, relPath: path.relative(savesRoot, dir), version: c.version, blobs: c.blobs.length, bytes: treeStats(c.dir).bytes, modifiedAt: new Date(c.newest).toISOString() } : null;
 }
 
 export function listSaves(larpDir: string): SavesInfo {

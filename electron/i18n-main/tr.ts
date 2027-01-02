@@ -637,4 +637,7 @@ export const tr: Record<string, string> = {
   "Escolha a build de novo.": "Sürümü yeniden seç.",
   "{v0} pronto para jogar em {v1}.": "{v0}, {v1} içinde oynanmaya hazır.",
   "O {port} não aceita isto pelo VIceStation: use o menu do próprio jogo (F11).": "{port} bunu VIceStation üzerinden desteklemiyor: oyunun kendi menüsünü kullan (F11).",
+  "Estes mods vieram junto e ainda não foram testados no {v0}: {v1}.": "Bu modlar da geldi ve {v0} üzerinde henüz denenmedi: {v1}.",
+  "Escolha onde instalar o {v0}": "{v0} için kurulum yerini seç",
+  "Jogo iniciado.": "Oyun başlatıldı.",
 };

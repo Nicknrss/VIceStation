@@ -1,6 +1,6 @@
 # VIceStation: instruções para o Claude Code
 
-VIceStation é a central do GTA 6 no PC (não o apresente como launcher do LARP City): um app Electron + React + TypeScript + Vite que assume por completo os ports do jogo (LARP City, Vodka Continued Nvidia/AMD, que substituiu o VODKA na 3.7.0, Clancy, VIctory Bogdy, LARP More Better, Suspect, Tequila, Mandy, Darner e CNF, este só por Importar build). Licença GPL-3.0. Autor: Nicknrss.
+VIceStation é a central do GTA 6 no PC (não o apresente como launcher do LARP City): um app Electron + React + TypeScript + Vite que assume por completo os ports do jogo (LARP City, Vodka Continued Nvidia/AMD, que substituiu o VODKA na 3.7.0, Clancy, VIctory Bogdy, LARP More Better, Suspect, Tequila, Mandy, Darner e CNF, este só por Importar build, com saves mesclados e nunca substituídos). Licença GPL-3.0. Autor: Nicknrss.
 
 ## Projeto
 

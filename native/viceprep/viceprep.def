@@ -1,0 +1,5 @@
+LIBRARY xinput1_4
+EXPORTS
+  XInputGetState=GetState_ @2
+  XInputSetState=SetState_ @3
+  XInputGetCapabilities=GetCapabilities_ @4

@@ -637,4 +637,7 @@ export const en: Record<string, string> = {
   "Escolha a build de novo.": "Choose the build again.",
   "{v0} pronto para jogar em {v1}.": "{v0} is ready to play in {v1}.",
   "O {port} não aceita isto pelo VIceStation: use o menu do próprio jogo (F11).": "{port} doesn't accept this from VIceStation: use the game's own menu (F11).",
+  "Estes mods vieram junto e ainda não foram testados no {v0}: {v1}.": "These mods came along and haven't been tested on {v0} yet: {v1}.",
+  "Escolha onde instalar o {v0}": "Choose where to install {v0}",
+  "Jogo iniciado.": "Game started.",
 };

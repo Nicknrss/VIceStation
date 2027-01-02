@@ -637,4 +637,7 @@ export const ru: Record<string, string> = {
   "Escolha a build de novo.": "Выберите сборку заново.",
   "{v0} pronto para jogar em {v1}.": "{v0} готов к игре в {v1}.",
   "O {port} não aceita isto pelo VIceStation: use o menu do próprio jogo (F11).": "{port} не поддерживает это через VIceStation: используйте меню самой игры (F11).",
+  "Estes mods vieram junto e ainda não foram testados no {v0}: {v1}.": "Эти моды перенесены и ещё не проверены на {v0}: {v1}.",
+  "Escolha onde instalar o {v0}": "Выберите, куда установить {v0}",
+  "Jogo iniciado.": "Игра запущена.",
 };

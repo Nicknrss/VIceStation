@@ -637,4 +637,7 @@ export const ko: Record<string, string> = {
   "Escolha a build de novo.": "빌드를 다시 선택하세요.",
   "{v0} pronto para jogar em {v1}.": "{v0}을(를) {v1}에서 플레이할 준비가 되었습니다.",
   "O {port} não aceita isto pelo VIceStation: use o menu do próprio jogo (F11).": "{port}는 VIceStation에서 이 작업을 할 수 없습니다. 게임 자체 메뉴(F11)를 사용하세요.",
+  "Estes mods vieram junto e ainda não foram testados no {v0}: {v1}.": "다음 모드도 함께 옮겨졌지만 {v0}에서 아직 테스트되지 않았습니다: {v1}.",
+  "Escolha onde instalar o {v0}": "{v0}을(를) 설치할 위치 선택",
+  "Jogo iniciado.": "게임을 시작했습니다.",
 };

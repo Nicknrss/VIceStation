@@ -637,4 +637,7 @@ export const ja: Record<string, string> = {
   "Escolha a build de novo.": "ビルドをもう一度選んでください。",
   "{v0} pronto para jogar em {v1}.": "{v0}は{v1}でプレイできます。",
   "O {port} não aceita isto pelo VIceStation: use o menu do próprio jogo (F11).": "{port}ではVIceStationからこの操作はできません。ゲーム内のメニュー（F11）を使ってください。",
+  "Estes mods vieram junto e ainda não foram testados no {v0}: {v1}.": "次のModも引き継がれましたが、{v0}ではまだ動作確認されていません：{v1}",
+  "Escolha onde instalar o {v0}": "{v0}のインストール先を選択",
+  "Jogo iniciado.": "ゲームを起動しました。",
 };

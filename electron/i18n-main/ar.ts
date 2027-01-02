@@ -637,4 +637,7 @@ export const ar: Record<string, string> = {
   "Escolha a build de novo.": "اختر النسخة من جديد.",
   "{v0} pronto para jogar em {v1}.": "‏{v0} جاهز للعب في {v1}.",
   "O {port} não aceita isto pelo VIceStation: use o menu do próprio jogo (F11).": "لا يتيح {port} ذلك عبر VIceStation: استخدم قائمة اللعبة نفسها (F11).",
+  "Estes mods vieram junto e ainda não foram testados no {v0}: {v1}.": "انتقلت هذه المودات معك ولم تُختبر بعد على {v0}: {v1}.",
+  "Escolha onde instalar o {v0}": "اختر مكان تثبيت {v0}",
+  "Jogo iniciado.": "بدأت اللعبة.",
 };

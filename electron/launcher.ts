@@ -28,6 +28,8 @@ import { modeBlock } from '../shared/render-mode';
 import { BOGDY_EXE, BOGDY_NVIDIA_EXE, DELUXE_EXE, isDeluxeDir, larpPaths, LMB_LAUNCHER, SUSPECT_CLASSIC_EXES, SUSPECT_NATIVE_EXE, TEQUILA_EXE, MANDY_EXE, MANDY_GAME_EXE, DARNER_EXE, CNF_EXE } from './larp';
 import { installMandyRuntimes, mandyCommand, mandyFallback, mandyMode, mandyNativeLog } from './mandy';
 import { cnfCommand, configureCnfGameDir } from './cnf';
+import { proxyIsOurs } from './cnf-mods';
+import { runCnfPrep } from './cnf-prep';
 import { DARNER_WINDOW, darnerCommand, darnerStep, installDarnerParts } from './darner';
 import { newestLog, SHARED_NAMES, stopPreparing, waitNativeGame, withoutHelpers } from './native-game';
 import { configureSuspectGameDir, installSuspectParts, isSuspectNative, suspectClassicCommand, suspectNativeCommand, suspectStep } from './suspect';
@@ -38,7 +40,7 @@ import { clancyCommand, clancyComponents, configureClancyGameDir, installClancyR
 import { CLANCY_GAME_EXE, clancyNativeCommand } from './clancy-native';
 import { bogdyCommand, configureBogdyGameDir, deluxeGameLog, NO_HOST, noteBogdyExit, prepareBogdyLaunch, type BogdyHost, type SlabState } from './bogdy';
 import { configureLmbGameDir, prepareLmbLaunch } from './lmb';
-import { prepCommand, prepEngine, prepProgress, prepStamp, runShaderPrep, prepRunning, shadersReady, type PrepEnd } from './shader-prep';
+import { prepCommand, prepEngine, prepProgress, prepStamp, runShaderPrep, prepRunning, shadersReady, trackCnfPrep, type PrepEnd } from './shader-prep';
 import { followVodka, noteVodkaCompiled, WaitingWindow } from './vodka-stage';
 import { log } from './logger';
 
@@ -171,6 +173,7 @@ export async function stopGame(): Promise<LaunchResult> {
   const first = await targets();
   waitingWindow?.order('end');
   // Os motores nativos gravam o que prepararam antes de sair: pedem mais tempo.
+  // O CNF fechado à força desliga a última opção de vídeo, achando que ela o derrubou: 20 s também.
   const GRACE_MS = nativeRunning ? 20000 : 8000;
   log('info', 'Parar o jogo: pedindo para fechar.');
   if (first.length) await execFileAsync('taskkill.exe', first, { windowsHide: true, timeout: 15000 }).catch(() => {});
@@ -297,15 +300,26 @@ export interface LaunchShape {
   gpu?: { vendor?: string | null; name?: string | null; driver?: string | null };
   display?: { width: number; height: number } | null;
   language?: string;
+  /** O xinput1_4.dll do preparo do CNF (native/viceprep). */
+  cnfHelper?: string;
 }
 
 /** Prepara os shaders com o jogo fechado, nos ports que deixam. `null`: nada a fazer (já prontos, ou o port só prepara sozinho). */
-export async function prepareShaders(larpDir: string, profile: Profile, { skipIntro = true, ownedIds = [], nvidia = false, gpu = {}, display = null, language }: LaunchShape, tell: Partial<GamePreparing>, later = 0): Promise<{ end: PrepEnd; why: string } | null> {
+export async function prepareShaders(larpDir: string, profile: Profile, { skipIntro = true, ownedIds = [], nvidia = false, gpu = {}, display = null, language, cnfHelper }: LaunchShape, tell: Partial<GamePreparing>, later = 0): Promise<{ end: PrepEnd; why: string } | null> {
   if (!prepEngine(larpDir)) return null;
   const { port } = larpPaths(larpDir);
-  const ready = port === 'tequila' || port === 'mandy' ? await prepareOwnLaunch(larpDir, gpu.vendor ?? null, nvidia) : await prepareVodkaLaunch(larpDir, gpu.name ?? null);
+  const ready = port === 'tequila' || port === 'mandy' || port === 'cnf' ? await prepareOwnLaunch(larpDir, gpu.vendor ?? null, nvidia) : await prepareVodkaLaunch(larpDir, gpu.name ?? null);
   if (!ready.ok) return { end: 'failed', why: ready.message };
   if (shadersReady(larpDir, ready.gameDir, profile, gpu)) return null;
+  if (port === 'cnf') {
+    if (!cnfHelper || !proxyIsOurs(larpDir)) return null;
+    try {
+      const prep = runCnfPrep(larpDir, { command: cnfCommand(larpDir, ready.gameDir, { skipIntro: true }), helper: cnfHelper, onProgress: p => setPreparing({ ...p, ...tell }) });
+      return await trackCnfPrep(larpDir, prepStamp(larpDir, ready.gameDir, profile, gpu), prep);
+    } finally {
+      setPreparing(null);
+    }
+  }
   const play = port === 'mandy' ? mandyCommand(larpDir, ready.gameDir, { profile, skipIntro, ownedIds, language }) : port === 'tequila' ? tequilaCommand(larpDir, ready.gameDir, { profile, skipIntro, ownedIds, gpu, language }) : vodkaCommand(larpDir, ready.gameDir, profile, process.env, skipIntro, ownedIds, gpu, false, display);
   try {
     return await runShaderPrep(larpDir, { command: prepCommand(larpDir, ready.gameDir, profile, play), stamp: prepStamp(larpDir, ready.gameDir, profile, gpu), onProgress: p => setPreparing({ ...p, steps: p.steps + later, ...tell }) });
@@ -447,7 +461,7 @@ export async function launch(
   }
   if (compat) log('info', 'Abertura compatível: sem VIceMenu, aviso de conquistas, janela movida nem variáveis extras do VIceStation.');
   const started = Date.now();
-  nativeRunning = !!nativeExe || clancyNative || mandyNative;
+  nativeRunning = !!nativeExe || clancyNative || mandyNative || cnf;
   const vodkaNative = vodka && vodkaExe.toLowerCase() === 'vodka-native.exe';
   if (vodkaNative) nativeRunning = true;
   const waiting = vodkaNative && vodkaPrep ? new WaitingWindow(larpPaths(larpDir).nativeExe) : darner ? new WaitingWindow(larpPaths(larpDir).larpExe, DARNER_WINDOW) : null;
@@ -591,6 +605,7 @@ export async function launch(
     return { ok: false, message: code === 0 || status.lastExit?.stoppedByUser ? T('Preparo cancelado. O que já foi feito fica guardado, e a próxima vez continua daí.') : T('Os shaders não puderam ser preparados antes ({v0}); o jogo prepara ao abrir.', { v0: output.at(-1) ?? `${code}` }) };
   }
   const early = await Promise.race([exited, new Promise<'running'>(r => setTimeout(() => r('running'), EARLY_FAILURE_MS))]);
+  if (early === 'running' && cnf) return { ok: true, message: T('Jogo iniciado.') };
   if (early === 'running') return { ok: true, message: T('Jogo iniciado. A primeira execução de uma versão nova monta o cache de shaders e pode levar de 30 a 60 minutos na tela inicial.') + (scriptNote ? ` ${scriptNote}` : '') };
   if (early === 0) return { ok: true, message: lmb || ownExe ? T('O {port} terminou sem erro.') : bogdy ? T('O VIctory Bogdy terminou sem erro.') : clancy ? T('O Clancy terminou sem erro.') : vodka ? T('O Vodka Continued terminou sem erro.') : T('O launch.ps1 terminou sem erro.') };
   // O CNF diz o motivo numa linha FATAL e segue escrevendo depois dela.

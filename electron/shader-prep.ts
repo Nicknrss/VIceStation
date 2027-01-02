@@ -9,6 +9,8 @@
  * Todos escrevem "PROGRESS feito/total" no stdout, e o Mandy "@progress <etapa> feito total segundos". O Clancy Nativo tem o preparo dele (clancy-native.ts), o Suspect Nativo e o
  * Darner só preparam ao abrir (as linhas "step"), e os outros motores preparam dentro do jogo.
  *
+ * O CNF não tem um programa de preparo: ver cnf-prep.ts.
+ *
  * Um carimbo em cache\vicestation-shaders.json diz para o que o preparo serve. Limpar o cache apaga o carimbo junto.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
@@ -20,6 +22,8 @@ import { larpPaths } from './larp';
 import { mandyMode, mandyPrepareArgs, mandyProgress } from './mandy';
 import { log } from './logger';
 import { tequilaMode } from './tequila';
+import { cnfAlreadyPlayed, type CnfPrep } from './cnf-prep';
+import { cnfWithoutSaves } from './render-modes';
 import { vodkaCompiled } from './vodka-stage';
 import { isVodkaPort, readLauncherConfig, readLaunchOptions } from './vodka-bindings';
 
@@ -33,6 +37,7 @@ export function prepEngine(dir: string): RenderMode | null {
   const p = larpPaths(dir);
   if (p.port === 'tequila') return tequilaMode(dir);
   if (p.port === 'mandy') return mandyMode(dir);
+  if (p.port === 'cnf') return cnfWithoutSaves(dir) ? null : 'native';
   if ((p.port === 'vodka' || p.port === 'vodka-rdna') && p.continued) return readLaunchOptions(dir).renderer === 'native' ? 'native' : 'legacy';
   return null;
 }
@@ -71,18 +76,25 @@ function readStamps(dir: string): Partial<Record<RenderMode, string>> {
   }
 }
 
+function writeStamp(dir: string, engine: RenderMode, stamp: string): void {
+  fs.mkdirSync(path.dirname(stampFile(dir)), { recursive: true });
+  fs.writeFileSync(stampFile(dir), JSON.stringify({ ...readStamps(dir), [engine]: stamp }), 'utf8');
+}
+
 /** Para o que o preparo serve: esta versão do port, este jogo, esta placa e, no Legacy, também o driver, o console e o modo. */
 export function prepStamp(dir: string, gameDir: string, profile: Profile, card: PrepCard): string {
   const p = larpPaths(dir);
   const native = prepEngine(dir) === 'native';
   const exe = native && isVodkaPort(p.port) ? p.nativeExe : p.larpExe;
-  return [mark(exe), mark(path.join(gameDir, 'game_scarlett_master.exe')), card.name ?? '', ...(native ? [] : [card.driver ?? '', profile, prepMode(dir)])].join('|');
+  return [mark(exe), mark(path.join(gameDir, 'game_scarlett_master.exe')), card.name ?? '', ...(p.port === 'cnf' ? [card.driver ?? ''] : native ? [] : [card.driver ?? '', profile, prepMode(dir)])].join('|');
 }
 
 export function shadersReady(dir: string, gameDir: string, profile: Profile, card: PrepCard): boolean {
   const engine = prepEngine(dir);
   if (!engine) return false;
   const kept = readStamps(dir)[engine];
+  // Quem já carregou a história nesta build tem tudo compilado, com ou sem o preparo daqui.
+  if (!kept && larpPaths(dir).port === 'cnf') return cnfAlreadyPlayed(dir);
   // Nativo do Vodka Continued: o arquivo "current" é o que ele publica no fim. Sem ele, não há preparo, com ou sem carimbo;
   // com ele e sem carimbo, foi o launcher do port que preparou, e o próprio motor confere ao abrir.
   if (engine === 'native' && isVodkaPort(larpPaths(dir).port)) {
@@ -115,11 +127,30 @@ export function prepProgress(line: string): { step: number; steps: number; done:
 
 export type PrepEnd = 'done' | 'skip' | 'cancel' | 'failed';
 /** O programa do port está preparando, com o nome do jogo: não é o jogo aberto. */
-export const prepRunning = (): boolean => !!current;
+export const prepRunning = (): boolean => !!current || !!cnf;
+let cnf: { prep: CnfPrep; asked: 'skip' | 'cancel' | null } | null = null;
+
+/** O preparo do CNF: o andamento vem dele, e o carimbo é o mesmo dos outros. */
+export async function trackCnfPrep(dir: string, stamp: string, prep: CnfPrep): Promise<{ end: PrepEnd; why: string }> {
+  cnf = { prep, asked: null };
+  try {
+    const r = await prep.done;
+    if (r.ok) writeStamp(dir, 'native', stamp);
+    log(r.ok || cnf.asked ? 'info' : 'warn', `CNF: preparo ${r.ok ? 'pronto' : cnf.asked ? `interrompido (${cnf.asked})` : `não terminou: ${r.why}`}.`);
+    return { end: cnf.asked ?? (r.ok ? 'done' : 'failed'), why: r.why };
+  } finally {
+    cnf = null;
+  }
+}
 let current: { child: ChildProcess; asked: 'skip' | 'cancel' | null } | null = null;
 
 /** Para o preparo em andamento. O que já ficou pronto está no cache do port e serve da próxima vez. */
 export function stopShaderPrep(how: 'skip' | 'cancel'): boolean {
+  if (cnf) {
+    cnf.asked = how;
+    cnf.prep.stop();
+    return true;
+  }
   if (!current?.child.pid) return false;
   current.asked = how;
   // O programa abre outros para trabalhar: param todos, e só os deste preparo.
@@ -179,8 +210,7 @@ export async function runShaderPrep(
     log('warn', `Preparo dos shaders não terminou (código ${code}): ${last.slice(-4).join(' | ')}`);
     return { end: 'failed', why };
   }
-  fs.mkdirSync(path.dirname(stampFile(dir)), { recursive: true });
-  fs.writeFileSync(stampFile(dir), JSON.stringify({ ...readStamps(dir), [engine]: o.stamp }), 'utf8');
+  writeStamp(dir, engine, o.stamp);
   log('info', 'Shaders preparados.');
   return { end: 'done', why };
 }

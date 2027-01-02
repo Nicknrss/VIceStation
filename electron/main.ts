@@ -19,7 +19,7 @@ import { installSuspectParts, readSuspectLaunch, suspectComponents, writeSuspect
 import { installMandyRuntimes, mandyComponents, readMandyLaunch, writeMandyLaunch } from './mandy';
 import { darnerComponents, installDarnerParts, readDarnerLaunch, writeDarnerLaunch } from './darner';
 import { installTequilaRuntimes, readTequilaLaunch, tequilaComponents, writeTequilaLaunch } from './tequila';
-import { carrySaves, currentMode, renderModeState, siblingDir, switchMode, type ModeContext } from './render-modes';
+import { carrySaves, cnfWithoutSaves, currentMode, renderModeState, siblingDir, switchMode, type ModeContext } from './render-modes';
 import { measuredFor, recordFps } from './fps-history';
 import { communityFps, estimateFps, firstStartGB, packageGB, type PerformanceInfo, type PortPerformance } from '../shared/fps-estimate';
 import { defaultMode, hasRenderModes, modeBlock, modeHasOwnFolder, RENDER_MODES, type RenderMode, type RenderModeChange, type RenderModeState } from '../shared/render-mode';
@@ -45,6 +45,8 @@ import { readGameArt } from './game-art';
 import { startWindowPlacement, stopWindowPlacement, type Rect } from './window-place';
 import { closeCodexWindows, displayRects, initCodex, openCodexForGame, stopCodex, type CodexDeps } from './codex-main';
 import { installExitRow, removeExitRow } from './exit-row';
+import { hookFor, syncCnfLoader } from './cnf-mods';
+import { applyInputMode, inputModeKept, padConnected } from './input-mode';
 import { padFromGame, prepareViceMenu, sendPadToGame, viceMenuState, viceMenuWasInGame, type ViceMenuPrepared } from './vicemenu';
 import { checkViceMenu, downloadViceMenu, viceMenuSource, viceMenuUpdate } from './vicemenu-update';
 import { CODEX_ORIGIN } from '../shared/codex';
@@ -89,7 +91,7 @@ import { findInstalled, listInstalledPorts, outsidePorts, same, trashPort } from
 import { ensureVise, removeVise } from './vise';
 import { achievementImage, fetchAchievementImages } from './achievement-images';
 import { hostFolder, hostState, joinServer, listServers, openServerPage, serverIcon, startHost, stopHost } from './servers';
-import { countUpdates, importMods, installMod, modImage, modsInfo, radioApp, removeMod } from './mods';
+import { bringMods, countUpdates, hasModRecord, hasMods, importMods, installMod, modImage, modsInfo, radioApp, removeMod } from './mods';
 
 import { setMainDefaults, setMainLocale, T } from './i18n';
 import { fillDaysFromLogs, readPlayStats, recordSession } from './play-stats';
@@ -264,6 +266,9 @@ async function clearPictureModeOf(profile: Profile): Promise<void> {
 let viceMenuLast: ViceMenuPrepared | null = null;
 const menuSource = () => viceMenuSource(app.getPath('userData'), process.env.VICE_STATION_VICEMENU_DIR || resourceDir('vicemenu'));
 
+/** O ViceHook que serve neste port (o CNF precisa de um mais novo). */
+const hookFile = (dir: string) => hookFor(dir, path.join(menuSource().dir, 'ViceHook.dll'), resourceDir('vicehook'));
+
 async function viceMenuInfo() {
   const s = loadSettings();
   const st = await getStatus();
@@ -275,14 +280,45 @@ async function broadcastViceMenu(): Promise<void> {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('vicemenu:state', state);
 }
 
+const portLabel = async (dir: string): Promise<string> => {
+  const { build } = await inspectLarp(dir, null);
+  return portBuildName(larpPaths(dir).port, build?.vendor ?? undefined);
+};
+
+/** Os mods do port que se deixa vão para o que passa a valer. Devolve o aviso dos que ninguém testou nele. */
+async function takeMods(from: string, to: string): Promise<string> {
+  try {
+    const list = await bringMods(from, to, { hook: hookFile(to), userData: app.getPath('userData'), fromName: await portLabel(from) });
+    return list.length ? T('Estes mods vieram junto e ainda não foram testados no {v0}: {v1}.', { v0: await portLabel(to), v1: list.join(', ') }) : '';
+  } catch (error) {
+    log('warn', `Mods não levados de ${from} para ${to}:`, error);
+    return '';
+  }
+}
+
+/** O CNF instalado antes da 4.1.1, ou aberto por fora: ainda sem os saves e os mods dos outros ports, vai buscá-los. */
+async function catchUpCnf(dir: string): Promise<void> {
+  if (larpPaths(dir).port !== 'cnf') return;
+  const s = loadSettings();
+  const needSaves = s.portCarrySaves && cnfWithoutSaves(dir);
+  const needMods = !hasModRecord(dir);
+  if (!needSaves && !needMods) return;
+  try {
+    const others = (await listInstalledPorts(dir)).filter(p => !p.current && p.port !== 'cnf').sort((a, b) => (b.savesAt ?? 0) - (a.savesAt ?? 0));
+    if (needSaves && others[0]?.savesAt) await carrySaves(others[0].dir, dir, s.backupDir ?? path.join(app.getPath('userData'), 'backups'), T('Antes de trocar de port'));
+    const withMods = needMods ? others.find(p => hasMods(p.dir)) : undefined;
+    if (withMods) await takeMods(withMods.dir, dir);
+  } catch (error) {
+    log('warn', 'CNF: saves ou mods dos outros ports não trazidos:', error);
+  }
+}
+
 /** Instala (ou tira) o menu no port; devolve o aviso para a mensagem de lançamento, vazio se deu certo. */
 function installViceMenu(dir: string): string {
-  // Sem carregador de mods, os arquivos ficariam na pasta à toa.
-  if (isSelfManaged(larpPaths(dir).port)) return '';
   const s = loadSettings();
   if (!s.exitRow) removeExitRow(dir);
-  const r = prepareViceMenu({ larpDir: dir, source: menuSource().dir, enabled: s.viceMenu, pad: s.viceMenuPad, locale: s.language });
-  if (s.exitRow) installExitRow(dir, resourceDir('viceexit'), path.join(menuSource().dir, 'ViceHook.dll'));
+  const r = prepareViceMenu({ larpDir: dir, source: menuSource().dir, hook: hookFile(dir), enabled: s.viceMenu, pad: s.viceMenuPad, locale: s.language });
+  if (s.exitRow) installExitRow(dir, resourceDir('viceexit'), hookFile(dir));
   viceMenuLast = r;
   if (r.pad !== s.viceMenuPad) updateSettings({ viceMenuPad: r.pad });
   if (r.ok) return '';
@@ -573,6 +609,10 @@ function registerIpc(): void {
         await switchMode(result.larpDir, wanted, ctx, backupDir()).catch(error => log('warn', 'Motor escolhido não gravado na instalação nova:', error));
       }
       if (other) await carrySaves(current!, result.larpDir, backupDir()).catch(error => log('warn', 'Saves não levados na troca de motor:', error));
+      if (current && !updating && !same(current, result.larpDir)) {
+        const note = await takeMods(current, result.larpDir);
+        if (note) result.message += ` ${note}`;
+      }
       if (asset.port === 'bogdy') finishBogdyInstall(result.larpDir, s.gameExePath, bogdyHost());
       finishPortInstall(result.larpDir, s.gameExePath);
       if (older) log('info', `Versão anterior do ${portBuildName(asset.port, asset.variant)} instalada a pedido (${release.tag}); atualizações paradas nela até o usuário liberar.`);
@@ -594,10 +634,18 @@ function registerIpc(): void {
 
   // ---------- Importar uma build do usuário (arquivo ou pasta) ----------
   /** O que o import:pick mostrou por último: é só isso que o import:run importa. */
-  let toImport: { src: BuildSource; parentDir: string; inPlace: boolean } | null = null;
+  let toImport: { src: BuildSource; file: string; parentDir: string; inPlace: boolean; chosen: boolean } | null = null;
   /** Para onde vai: no lugar deste mesmo port, se ele já estiver instalado (em uso ou não); senão, na pasta dele, ao lado dos outros. */
-  const importPlan = async (found: FoundBuild, parentDir: string) => {
+  const importPlan = async (found: FoundBuild, parentDir: string, chosen = false) => {
     const s = loadSettings();
+    // Na pasta que o jogador escolheu: a instalação que houver noutro lugar fica como está.
+    if (chosen) {
+      const current = s.larpDir && fs.existsSync(s.larpDir) ? s.larpDir : null;
+      const dir = modeFolder(parentDir, found.vendor, found.port, found.mode ?? undefined);
+      const targetDir = hasPortExe(dir) ? dir : null;
+      const portSwitch = !!current && larpPaths(current).port !== found.port;
+      return { parentDir, targetDir, switching: !!current && !same(current, dir), portSwitch, dir };
+    }
     const mine = s.larpDir ? (await listInstalledPorts(s.larpDir)).find(p => p.port === found.port && p.name === found.name && (!modeHasOwnFolder(p.port) || p.mode === found.mode)) : undefined;
     const plan = await installPlan({ port: found.port, variant: found.vendor, universal: isUniversalPort(found.port), mode: found.mode, parentDir, replaceCurrent: true, updateDir: mine && !mine.current ? mine.dir : undefined });
     return { ...plan, dir: plan.targetDir ?? modeFolder(plan.parentDir, found.vendor, found.port, found.mode ?? undefined) };
@@ -622,14 +670,30 @@ function registerIpc(): void {
         if (!parentDir) return null;
         updateSettings({ installParentDir: parentDir });
       }
-      parentDir = outsidePorts(parentDir);
-      const inPlace = !!src.root && same(path.dirname(src.root), parentDir);
-      const { dir } = inPlace ? { dir: src.root! } : await importPlan(src, parentDir);
-      const old = !inPlace && hasPortExe(dir) ? ((await inspectLarp(dir, null)).build?.version ?? '?') : null;
-      const warnings = src.port === 'larpcity' && card && src.vendor !== card ? [T('Esta é uma build {v0}, mas a placa de vídeo detectada é {v1}. Use a build FULL {v2}.', { v0: src.vendor, v1: card, v2: card })] : [];
-      toImport = { src, parentDir, inPlace };
-      log('info', `Importar build: ${file} é ${src.name} ${src.version ?? '?'}; vai para ${dir}${inPlace ? ' (já está lá)' : ''}.`);
-      return { source: path.basename(file), kind: src.kind, port: src.port, name: src.name, version: src.version, mode: src.mode, bytes: src.bytes, dir, freeBytes: await freeBytes(path.dirname(dir)), replaces: old, inPlace, warnings };
+      return importPreview(src, file, parentDir, false);
+    }),
+  );
+  /** O que a tela mostra antes de importar; é isto que o import:run faz. */
+  const importPreview = async (src: BuildSource, file: string, parent: string, chosen: boolean): Promise<ImportPreview> => {
+    const card = gpuVendor();
+    const parentDir = outsidePorts(parent);
+    const inPlace = !!src.root && same(path.dirname(src.root), parentDir);
+    const { dir } = inPlace ? { dir: src.root! } : await importPlan(src, parentDir, chosen);
+    const old = !inPlace && hasPortExe(dir) ? ((await inspectLarp(dir, null)).build?.version ?? '?') : null;
+    const warnings = src.port === 'larpcity' && card && src.vendor !== card ? [T('Esta é uma build {v0}, mas a placa de vídeo detectada é {v1}. Use a build FULL {v2}.', { v0: src.vendor, v1: card, v2: card })] : [];
+    toImport = { src, file, parentDir, inPlace, chosen };
+    log('info', `Importar build: ${file} é ${src.name} ${src.version ?? '?'}; vai para ${dir}${inPlace ? ' (já está lá)' : ''}.`);
+    return { source: path.basename(file), kind: src.kind, port: src.port, name: src.name, version: src.version, mode: src.mode, bytes: src.bytes, dir, freeBytes: await freeBytes(path.dirname(dir)), replaces: old, inPlace, warnings };
+  };
+  handle('import:dir', event =>
+    result(async (): Promise<ImportPreview | null> => {
+      const now = toImport;
+      if (!now) throw new Error(T('Escolha a build de novo.'));
+      if (isInstalling()) throw new Error(T('Já existe uma instalação em andamento.'));
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const options: Electron.OpenDialogOptions = { title: T('Escolha onde instalar o {v0}', { v0: now.src.name }), properties: ['openDirectory', 'createDirectory'], defaultPath: now.parentDir };
+      const picked = process.env.VICE_STATION_TEST_PICK_INSTALL_DIR || (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths[0];
+      return picked ? importPreview(now.src, now.file, picked, true) : null;
     }),
   );
   handle('import:run', async (event): Promise<InstallResult> => {
@@ -658,7 +722,7 @@ function registerIpc(): void {
         onProgress: p => event.sender.send('larp:install-progress', p),
         plan: async f => {
           found = f;
-          const { parentDir, targetDir, switching, portSwitch } = await importPlan(f, picked.parentDir);
+          const { parentDir, targetDir, switching, portSwitch } = await importPlan(f, picked.parentDir, picked.chosen);
           // Como numa instalação: a versão nova leva tudo do mesmo port; um port novo, só os saves.
           const migrateFrom = targetDir ?? (portSwitch && !before.portCarrySaves ? null : switching ? current : null);
           const samePort = !!migrateFrom && larpPaths(migrateFrom).port === f.port && !portSwitch;
@@ -674,7 +738,11 @@ function registerIpc(): void {
     // Há uma versão publicada mais nova: a importada fica, até o usuário liberar as atualizações.
     const newest = pickFull((await cachedReleases(releasesCache()))?.releases ?? [], found.vendor, s.includePrereleases, found.port, found.mode);
     const hold = newest && found.version && compareVersions(newest.release.tag, found.version) > 0 ? found.version : null;
-    updateSettings({ larpDir: dir, larpPort: found.port, larpHoldVersion: hold, ...(found.mode ? { portModes: { ...s.portModes, [found.port]: found.mode } } : {}) });
+    const note = current ? await takeMods(current, dir) : '';
+    if (note) done.message += ` ${note}`;
+    // Noutra pasta: os ports das duas continuam na lista.
+    const parents = [...s.portParents, ...(current ? [path.dirname(current)] : []), path.dirname(dir)];
+    updateSettings({ portParents: parents.filter((d, i) => parents.findIndex(x => same(x, d)) === i), larpDir: dir, larpPort: found.port, larpHoldVersion: hold, ...(found.mode ? { portModes: { ...s.portModes, [found.port]: found.mode } } : {}) });
     if (found.port === 'bogdy') finishBogdyInstall(dir, s.gameExePath, bogdyHost());
     finishPortInstall(dir, s.gameExePath);
     return done;
@@ -801,11 +869,15 @@ function registerIpc(): void {
   };
   const prepShape = () => {
     const s = loadSettings();
-    return { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), gpu: prepCard(), display: displayRects(s.gameMonitor)?.monitor ?? primaryMonitorSize(), language: s.language };
+    return { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), gpu: prepCard(), display: displayRects(s.gameMonitor)?.monitor ?? primaryMonitorSize(), language: s.language, cnfHelper: path.join(resourceDir('viceprep'), 'xinput1_4.dll') };
   };
   const clancyPrep = (dir: string, version: string | null | undefined, play: boolean) => {
     const card = prepCard();
     return prepareClancyNative(dir, { gameDir: path.dirname(loadSettings().gameExePath!), version: version ?? '?', card: card.name ?? '', driver: card.driver ?? '', onProgress: p => setPreparing(p && { ...p, play, canSkip: play }) });
+  };
+  /** O preparo do CNF abre o jogo de verdade, com o save carregado. */
+  const backupBeforePrep = async (dir: string, version: string | null) => {
+    await autoBackupBeforeLaunch({ dir: backupDir(), larpDir: dir, larpVersion: version, containers: listSaves(dir).containers.length, keep: loadSettings().autoBackupKeep }).catch(error => log('warn', 'Backup antes do preparo falhou:', error));
   };
   handle('game:shader-status', async (): Promise<ShaderStatus | null> => {
     const s = loadSettings();
@@ -831,6 +903,7 @@ function registerIpc(): void {
     }
     if (shaderStatus(info.dir, path.dirname(s.gameExePath), s.profile ?? 'series-x', prepCard()).how !== 'before') return { ok: false, message: T('Este port prepara os shaders dentro do jogo.') };
     if (isVodkaNative(info.dir)) return launchGame({ prepareOnly: true, ignoreVendorMismatch: true });
+    if (info.build?.port === 'cnf') await backupBeforePrep(info.dir, info.build.version ?? null);
     const r = await prepareShaders(info.dir, s.profile ?? 'series-x', prepShape(), { play: false, canSkip: false });
     if (r?.end === 'failed') return { ok: false, message: T('Os shaders não puderam ser preparados antes ({v0}); o jogo prepara ao abrir.', { v0: r.why }) };
     return r && r.end !== 'done' ? { ok: false, message: PREP_CANCELLED() } : { ok: true, message: T('Os shaders estão prontos.') };
@@ -881,6 +954,7 @@ function registerIpc(): void {
     }
     const configured = await ensureGameDir(false);
     if (!configured.ok) return configured;
+    if (!(await getStatus()).running) await catchUpCnf(info.dir);
     // Pacotes de edição do Xbox ligados: regrava durables.txt/user.env (inclusive após atualizar
     // o port) e completa o desbloqueio se faltar. Falha não impede o jogo; só deixa o aviso.
     let editionsNote = '';
@@ -904,7 +978,9 @@ function registerIpc(): void {
       if (r.fallback) nativeNote = ` ${r.fallback}`;
     } else if ((s.prepareShaders || only) && !compat && !(await getStatus()).running) {
       // Vodka Continued e Tequila: o jogo só abre com os shaders prontos, a não ser que o usuário pule.
-      const native = currentMode(info.dir) === 'native';
+      const cnf = info.build?.port === 'cnf';
+      const native = currentMode(info.dir) === 'native' && !cnf;
+      if (cnf) await backupBeforePrep(info.dir, info.build?.version ?? null);
       const r = await prepareShaders(info.dir, s.profile ?? 'series-x', prepShape(), { play: !only, canSkip: !native }, isVodkaNative(info.dir) ? vodkaLater(info.dir) : 0);
       if (isVodkaNative(info.dir)) vodkaPrep = { packed: r?.end === 'done', only };
       if (r?.end === 'cancel') return { ok: false, message: PREP_CANCELLED() };
@@ -956,8 +1032,13 @@ function registerIpc(): void {
     if (!(await getStatus()).running) {
       if (compat) {
         removeExitRow(info.dir);
-        viceMenuLast = prepareViceMenu({ larpDir: info.dir, source: menuSource().dir, enabled: false, pad: s.viceMenuPad, locale: s.language });
+        viceMenuLast = prepareViceMenu({ larpDir: info.dir, source: menuSource().dir, hook: hookFile(info.dir), enabled: false, pad: s.viceMenuPad, locale: s.language });
       } else menuNote = installViceMenu(info.dir);
+      if (!syncCnfLoader(info.dir, resourceDir('vicehook')) && !compat) log('warn', 'CNF: aberto sem os mods.');
+      // Controle ou mouse, como o jogador escolheu para todos os ports. Falha não impede o jogo.
+      if (s.inputMode !== 'port' || inputModeKept(app.getPath('userData'))) {
+        await applyInputMode(info.dir, s.inputMode, s.inputMode !== 'port' && (await padConnected()), app.getPath('userData')).catch(error => log('warn', 'Escolha entre controle e mouse não gravada no port:', error));
+      }
     }
     const result = await launch(info.dir, s.profile ?? 'series-x', { skipIntro: s.skipIntro, ownedIds: activeEditionIds({ ultimate: s.editionUltimate, vintage: s.editionVintage }), nvidia: hasNvidia(), host: bogdyHost(), gpu: prepCard(), compat, ownToast: s.achievementOverlay, display: placement?.monitor ?? primaryMonitorSize(), severalNvidia: (s.systemInfo?.gpuDetails ?? []).filter(g => g.vendor === 'NVIDIA').length > 1, language: s.language, clancyNative, vodkaPrep });
     if (only) return result;
@@ -983,7 +1064,7 @@ function registerIpc(): void {
     const info = await inspectLarp(s.larpDir, gpuVendor());
     return { dir: info.dir, version: info.build?.version ?? null };
   };
-  /** O CNF só se ajusta no menu dele, guarda os saves noutro formato e não carrega mods: nada disso é escrito na pasta dele. */
+  /** O CNF só se ajusta no menu dele, e guarda os saves noutro formato: aqui, só os ports do formato do LARP City. */
   const ensureManaged = (dir: string) => {
     if (isSelfManaged(larpPaths(dir).port)) throw new Error(T('O {port} não aceita isto pelo VIceStation: use o menu do próprio jogo (F11).'));
   };
@@ -1198,6 +1279,7 @@ function registerIpc(): void {
       const { port } = larpPaths(s.larpDir);
       const changed = await switchMode(s.larpDir, mode as RenderMode, ctx, backupDir());
       const dir = changed.dir ?? s.larpDir;
+      if (dir !== s.larpDir) await takeMods(s.larpDir, dir);
       // Trocar de pasta solta a versão anterior escolhida: ela valia para a outra.
       updateSettings({ larpDir: dir, larpPort: port, portModes: { ...s.portModes, [port]: mode as RenderMode }, ...(dir !== s.larpDir ? { larpHoldVersion: null } : {}) });
       log('info', `${installedBuild(dir).name}: ${mode === 'native' ? 'Nativo' : 'Legacy'}${changed.dir ? ` em ${dir}` : ' (falta instalar)'}.`);
@@ -1221,12 +1303,13 @@ function registerIpc(): void {
       const to = await findInstalled(s.larpDir, dir);
       if (to.current) return { savesCopied: false };
       const savesCopied = s.portCarrySaves && (await carrySaves(s.larpDir!, to.dir, backupDir(), T('Antes de trocar de port')));
+      const modsNote = await takeMods(s.larpDir!, to.dir);
       updateSettings({ larpDir: to.dir, larpPort: to.port, larpHoldVersion: null, ...(to.mode ? { portModes: { ...s.portModes, [to.port]: to.mode } } : {}) });
       finishPortInstall(to.dir, s.gameExePath);
       log('info', `Port em uso: ${to.name} em ${to.dir}.`);
       // O port que passou a valer pode ter versão nova: procura já, sem segurar a troca.
       if (larpUpdateDeps) void runAutoUpdate(larpUpdateDeps);
-      return { savesCopied };
+      return { savesCopied, modsNote };
     }),
   );
   handle('ports:remove', (_e, dir: unknown) =>
@@ -1239,6 +1322,7 @@ function registerIpc(): void {
         // O port em uso: antes de sair, passa a vez ao que tem o save mais novo. Sem outro port, fica anotado onde ele estava.
         const next = (await listInstalledPorts(s.larpDir)).filter(x => !x.current).sort((a, b) => (b.savesAt ?? 0) - (a.savesAt ?? 0))[0];
         if (next && s.portCarrySaves) await carrySaves(p.dir, next.dir, backupDir(), T('Antes de trocar de port'));
+        if (next) await takeMods(p.dir, next.dir);
         updateSettings({ larpDir: next?.dir ?? null, larpHoldVersion: null, installParentDir: path.dirname(p.dir), ...(next ? { larpPort: next.port, ...(next.mode ? { portModes: { ...s.portModes, [next.port]: next.mode } } : {}) } : {}) });
         try {
           await releaseLarpDir();
@@ -1259,12 +1343,10 @@ function registerIpc(): void {
     const dir = loadSettings().larpDir;
     if (typeof id !== 'string') throw new Error(T('Ajustes inválidos.'));
     if (!dir || !fs.existsSync(dir)) throw new Error(T('A pasta do {port} não está configurada.'));
-    ensureManaged(dir);
     await ensureGameClosed();
     if (isInstalling()) throw new Error(T('Já existe uma instalação em andamento.'));
     return { dir, id };
   };
-  const hookFile = () => path.join(menuSource().dir, 'ViceHook.dll');
   /** Mods do próprio jogador: os arquivos soltos na tela ou, sem eles, os escolhidos na janela do Windows. */
   handle('mods:import', (_e, dropped: unknown, replace: unknown) =>
     result(async () => {
@@ -1277,7 +1359,7 @@ function registerIpc(): void {
         paths = process.env.VICE_STATION_TEST_PICK_MOD ? [process.env.VICE_STATION_TEST_PICK_MOD] : (win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)).filePaths;
       }
       if (!paths.length) return null;
-      const done = await importMods({ larpDir: dir, hook: hookFile(), paths, replace: old });
+      const done = await importMods({ larpDir: dir, hook: hookFile(dir), paths, replace: old });
       return { ...(await mods()), ...done };
     }),
   );
@@ -1294,7 +1376,7 @@ function registerIpc(): void {
   handle('mods:install', (_e, id: unknown) =>
     result(async () => {
       const to = await modsTarget(id);
-      const done = await installMod({ userData: app.getPath('userData'), larpDir: to.dir, hook: hookFile(), id: to.id, vendor: gpuVendor() });
+      const done = await installMod({ userData: app.getPath('userData'), larpDir: to.dir, hook: hookFile(to.dir), id: to.id, vendor: gpuVendor() });
       return { ...(await mods()), ...done };
     }),
   );
@@ -2201,6 +2283,10 @@ if (!app.requestSingleInstanceLock()) {
     if (lastDir && fs.existsSync(lastDir)) recordFps(app.getPath('userData'), lastDir, currentMode(lastDir));
     removeOldModMenu();
     void sweepInstallLeftovers();
+    void getStatus().then(st => {
+      const { larpDir } = loadSettings();
+      if (!st.running && larpDir && fs.existsSync(larpDir)) return catchUpCnf(larpDir);
+    });
     setTimeout(() => void fetchAchievementImages(), 8000);
     initCodex(codexDeps);
     createWindow();

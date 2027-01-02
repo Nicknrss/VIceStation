@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { PORT_NAMES, type ControlsInfo, type ControlsPatch } from '../../../shared/types';
+import { INPUT_MODES, PORT_NAMES, type ControlsInfo, type ControlsPatch } from '../../../shared/types';
 import { vodkaActionGroups, vodkaActionLabel } from '../../../shared/vodka/controls';
 import type { StringKey } from '../../i18n';
 import { api, errorMessage } from '../../api';
@@ -51,6 +51,26 @@ const ON_OFF_AUTO: Choice[] = [
  */
 export function ControlsPage() {
   return <ControlsEditor />;
+}
+
+/** Controle ou mouse: uma escolha só, para o port em uso e os que vierem. */
+function InputModeCard() {
+  const { t, settings, update } = useApp();
+  return (
+    <article className="settings-card" data-testid="input-mode">
+      <h2>{t('inputTitle')}</h2>
+      <p className="muted-note">{t('inputText')}</p>
+      <div className="larp-answers" role="radiogroup" aria-label={t('inputTitle')}>
+        {INPUT_MODES.map(m => (
+          <button key={m} type="button" role="radio" aria-checked={settings.inputMode === m} className={`larp-answer port-option${settings.inputMode === m ? ' active' : ''}`} onClick={() => void update({ inputMode: m })} data-testid={`input-${m}`}>
+            <strong>{t(m === 'auto' ? 'inputAuto' : m === 'pad' ? 'inputPad' : 'inputPort')}</strong>
+            <span>{t(m === 'auto' ? 'inputAutoHint' : m === 'pad' ? 'inputPadHint' : 'inputPortHint')}</span>
+          </button>
+        ))}
+      </div>
+      <p className="muted-note">{t('inputWhere')}</p>
+    </article>
+  );
 }
 
 function ControlsEditor() {
@@ -156,6 +176,7 @@ function ControlsEditor() {
   if (info?.port === 'cnf') {
     return (
       <div data-testid="controls-page">
+        <InputModeCard />
         <SelfManaged port="cnf" what="selfControls" />
         <article className="settings-card">
           <h2>{t('ctlTester')}</h2>
@@ -240,6 +261,7 @@ function ControlsEditor() {
 
       {tab === 'general' && (
         <div className="ctl-general">
+          <InputModeCard />
           {!lmb && <article className="settings-card">
             <h2>{t('ctlModeTitle')}</h2>
             <div className="gs-list">

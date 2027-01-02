@@ -65,7 +65,7 @@ export function useInstalledPorts() {
       if (kind === 'use') {
         const r = await api.useInstalledPort(p.dir);
         if (!r.ok) throw new Error(r.error ?? '');
-        text = `${t('portsSwitched', { name: label(p) })}${r.data?.savesCopied ? ` ${t('portsSavesCame')}` : ''}`;
+        text = `${t('portsSwitched', { name: label(p) })}${r.data?.savesCopied ? ` ${t('portsSavesCame')}` : ''}${r.data?.modsNote ? ` ${r.data.modsNote}` : ''}`;
         setSettings(await api.getSettings());
       } else {
         const r = await api.removeInstalledPort(p.dir);

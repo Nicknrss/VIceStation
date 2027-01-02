@@ -1818,8 +1818,10 @@ body.pad-active :focus-visible,
 body.pad-active :focus { outline: 3px solid var(--accent, var(--text)); outline-offset: 3px; border-radius: 8px; }
 body.pad-active .nav-item:focus { outline-offset: 1px; }
 /* Big Picture com o controle em uso: sem cursor, e o mouse parado não destaca nem aciona nada (volta ao mexer). */
-body[data-big-picture][data-input="pad"],
-body[data-big-picture][data-input="pad"] * { cursor: none !important; }
+body[data-input="pad"],
+body[data-input="pad"] * { cursor: none !important; }
+.import-where { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.import-where .path-line { flex: 1 1 260px; margin: 0; overflow-wrap: anywhere; }
 body[data-big-picture][data-input="pad"] .bp-shell,
 body[data-big-picture][data-input="pad"] .modal-backdrop { pointer-events: none; }
 .pad-hints {

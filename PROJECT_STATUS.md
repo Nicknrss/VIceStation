@@ -1,4 +1,13 @@
-# VIceStation — status 4.1.0
+# VIceStation — status 4.1.1
+
+## 4.1.1 (2027-01-02)
+- **Saves do CNF** (`electron/cnf-saves.ts`, `carryCnf` em `render-modes.ts`): converte os dois formatos e **mescla**, nunca substitui (pedido do usuário: "tem que tomar cuidado também para não apagar o save do usuário"). Conteúdo igual é ignorado; save continuado vira versão nova ao lado; slot ocupado por outro save vai para um vazio (SARC0000–0014). Os pares ficam em `vicestation-links.json`, na pasta de dados do CNF. Sem slot vazio, o save fica só na origem e o log diz qual.
+- **Mods no CNF** (`electron/cnf-mods.ts`, `assets/vicehook`): ViceHook 0.40.1 e o carregador dele (`bin\xinput1_4.dll`), posto só quando há mods e nunca por cima de um arquivo de outra pessoa. A 0.38.1 do VIceMenu não serve nele; `hookFor` usa a mais nova das duas.
+- **Mods de port para port** (`bringMods` em `electron/mods.ts`): em toda troca de port, motor com pasta própria, instalação e importação. `from` no registro é o que faz a tela avisar; `.vicestation-mods-removed.json` guarda o que o jogador tirou.
+- **Shaders do CNF antes do jogo** (`electron/cnf-prep.ts`, `native/viceprep`): o CNF não tem comando de preparo. O VIceStation o abre mudo e atrás das janelas, um `xinput1_4.dll` próprio aperta A na tela inicial, o log dá o andamento e o jogo é fechado por WM_CLOSE. Fechá-lo à força desliga a última opção de vídeo (`tried_settings.ini`). Só roda com save de história; há backup antes.
+- **Controle ou mouse** (`electron/input-mode.ts`, setting `inputMode`): `auto` (padrão) tira o ponteiro, `pad` desliga teclado e mouse, `port` não mexe. Gravado a cada abertura, conforme haja controle ligado naquele momento; o valor anterior fica em `input-mode.json`. LARP More Better, Mandy e CNF não têm chave conhecida.
+- **Pasta da importação**: `import:dir`; `settings.portParents` guarda as pastas-mãe.
+- **Testado com o jogo real** (RX 9070 XT, CNF `ee424ca0e9`): saves da Bogdy levados e a história aberta neles, VIceMenu, "Sair do jogo" e o preparo dos shaders; pelo app, o VIceTubeRadio veio sozinho do Vodka Continued. **O VIceTubeRadio carrega no CNF, mas não funciona nele**: fica em "waiting for the game image" (falta suporte no próprio mod; não atrapalha o jogo). **Não testado no jogo**: a volta dos saves do CNF para outro port, o ponteiro e o "Só controle" em cada port, placas NVIDIA.
 
 ## 4.1.0 (2027-01-01)
 - **Importar build** (pedido do usuário: "tem algumas builds que não estão em Git… eu quero que a gente possa importar nossa própria build… tanto para zip quanto por pasta"): `electron/import-build.ts` reconhece e extrai; `importBuild` em `electron/larp-install.ts` segue a instalação comum a partir da pasta já extraída; `import:pick` (só olha) e `import:run` em `electron/main.ts`. Tela: `src/components/ImportBuild.tsx`.

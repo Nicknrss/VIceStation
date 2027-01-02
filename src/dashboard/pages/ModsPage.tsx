@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MOD_CATEGORIES, RADIO, modAdvice, modVerdict, type ModAdvice, type ModCategory, type ModEntry, type ModsInfo } from '../../../shared/mods';
-import { isSelfManaged, PORT_NAMES } from '../../../shared/types';
-import { SelfManaged } from '../../components/SelfManaged';
+import { PORT_NAMES } from '../../../shared/types';
 import type { StringKey } from '../../i18n';
 import { api, errorMessage } from '../../api';
 import { askConfirm } from '../../components/ConfirmDialog';
@@ -201,6 +200,15 @@ export function ModsPage() {
       </p>
     ) : null;
   };
+  /** Veio de outro port na troca, e ninguém o testou neste. */
+  const carried = (m: ModEntry) => {
+    const from = installed.get(m.id)?.from;
+    return port && from && modVerdict(m, port) !== 'yes' ? (
+      <p className="mod-advice mod-carried" data-testid={`mod-carried-${m.id}`}>
+        {t('modsCarried', { name: m.name, port: PORT_NAMES[port], from })}
+      </p>
+    ) : null;
+  };
   const actions = (m: ModEntry) => {
     // O próprio VISE do catálogo: a instalação dele é a do VIceStation (versão conferida, sem o menu).
     if (m.repo === VISE_REPO) {
@@ -216,7 +224,7 @@ export function ModsPage() {
       );
     }
     const have = installed.get(m.id);
-    const blocked = !port || isSelfManaged(port) || running || !!busy;
+    const blocked = !port || running || !!busy;
     return (
       <>
         {have && (
@@ -257,7 +265,6 @@ export function ModsPage() {
 
   return (
     <div data-testid="mods-page" className="mods-page">
-      {port && isSelfManaged(port) && <SelfManaged port={port} what="selfMods" />}
       <div className="tabs-side">
         <nav className="gs-tabs" role="tablist" aria-label={t('mods')}>
           {views.map(v => (
@@ -286,7 +293,7 @@ export function ModsPage() {
               }}
             >
               <strong>{t('modsImportDrop')}</strong>
-              <button className="button primary" disabled={!port || isSelfManaged(port) || running || !!busy} onClick={() => void importMods(null)} data-testid="mod-pick">
+              <button className="button primary" disabled={!port || running || !!busy} onClick={() => void importMods(null)} data-testid="mod-pick">
                 {t(busy === 'import' ? 'modsInstalling' : 'modsImportPick')}
               </button>
               <p className="muted-note">{t('modsImportHint')}</p>
@@ -360,6 +367,7 @@ export function ModsPage() {
                   <small>{m.author}</small>
                   <p>{text(m)}</p>
                   {advice(m)}
+                  {carried(m)}
                 </div>
                 <div className="mod-foot">
                   {version(m)}
@@ -388,6 +396,7 @@ export function ModsPage() {
               </p>
               <p>{text(open)}</p>
               {advice(open)}
+              {carried(open)}
               {!open.local && <h3>{t('modsWhere')}</h3>}
               {open.local ? null : open.works.length ? (
                 <ul className="mod-works">

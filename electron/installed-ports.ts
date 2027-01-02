@@ -1,6 +1,6 @@
 /**
- * Vários ports lado a lado: todos ficam na mesma pasta-mãe, cada um na dele, e o VIceStation usa um por vez. Trocar muda
- * qual abre e, se o usuário quiser, leva o save mais novo (o que seria substituído vira um backup). Remover manda a
+ * Vários ports lado a lado: cada um na pasta dele, na mesma pasta-mãe ou nas outras que o jogador escolheu ao importar, e o
+ * VIceStation usa um por vez. Trocar muda qual abre e, se o usuário quiser, leva o save mais novo (o que seria substituído vira um backup). Remover manda a
  * pasta para a Lixeira, também com backup dos saves; nada é apagado de vez aqui.
  */
 import { shell } from 'electron';
@@ -13,6 +13,7 @@ import { hasPortExe, inspectLarp, larpPaths } from './larp';
 import { log } from './logger';
 import { currentMode, savesTime } from './render-modes';
 import { listSaves } from './saves';
+import { loadSettings } from './settings';
 
 export const same = (a: string, b: string) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 /** Versões guardadas, cópias e downloads pela metade não são um port instalado. */
@@ -60,14 +61,15 @@ async function buildOf(dir: string) {
 
 export async function listInstalledPorts(larpDir: string | null): Promise<InstalledPort[]> {
   if (!larpDir || !fs.existsSync(larpDir)) return [];
-  const parent = path.dirname(larpDir);
-  let names: string[] = [];
-  try {
-    names = fs.readdirSync(parent, { withFileTypes: true }).filter(d => d.isDirectory() && !LEFTOVER.test(d.name)).map(d => d.name);
-  } catch {
-    /* pasta-mãe ilegível: só o port em uso */
-  }
-  const others = names.map(n => path.join(parent, n)).filter(d => !same(d, larpDir));
+  const parents = [path.dirname(larpDir), ...loadSettings().portParents].filter((d, i, all) => all.findIndex(x => same(x, d)) === i);
+  const inside = (parent: string): string[] => {
+    try {
+      return fs.readdirSync(parent, { withFileTypes: true }).filter(d => d.isDirectory() && !LEFTOVER.test(d.name)).map(d => path.join(parent, d.name));
+    } catch {
+      return []; // pasta-mãe ilegível, ou num disco desligado
+    }
+  };
+  const others = parents.flatMap(inside).filter(d => !same(d, larpDir));
   const maybe = await Promise.all(others.map(mayBePort));
   const dirs = others.filter((d, i) => maybe[i] && isPortDir(d));
   return Promise.all([larpDir, ...dirs].map(async dir => {

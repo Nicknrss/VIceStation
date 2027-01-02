@@ -184,8 +184,9 @@ function replaceOriginal(mods: string, bundled: Set<string>): void {
 }
 
 /** Antes de abrir o jogo: instala ou atualiza o menu no port e grava o atalho e o idioma. Com ele desligado, tira-o. */
-export function prepareViceMenu(opts: { larpDir: string; source: string; enabled: boolean; pad: string; locale: string }): ViceMenuPrepared {
+export function prepareViceMenu(opts: { larpDir: string; source: string; /** O ViceHook deste port, quando não é o que vem com o menu. */ hook?: string; enabled: boolean; pad: string; locale: string }): ViceMenuPrepared {
   const { larpDir, source } = opts;
+  const bundled = opts.hook ?? path.join(source, HOOK);
   let pad = normalizeViceMenuPad(opts.pad) ?? VICEMENU_DEFAULT_PAD;
   try {
     const mods = viceMenuModsDir(larpDir);
@@ -195,11 +196,11 @@ export function prepareViceMenu(opts: { larpDir: string; source: string; enabled
       // O ViceHook só sai se for o nosso e nenhum outro plugin o usar.
       const others = fs.existsSync(mods) && fs.readdirSync(mods).some(f => /\.asi$/i.test(f));
       const hook = path.join(mods, HOOK);
-      if (!others && larpPaths(larpDir).port !== 'bogdy' && fs.existsSync(hook) && hashOf(hook) === hashOf(path.join(source, HOOK))) fs.rmSync(hook, { force: true });
+      if (!others && larpPaths(larpDir).port !== 'bogdy' && fs.existsSync(hook) && hashOf(hook) === hashOf(bundled)) fs.rmSync(hook, { force: true });
       return { ok: true, problem: null, pad };
     }
     const want = hashOf(path.join(source, ASI));
-    const wantHook = hashOf(path.join(source, HOOK));
+    const wantHook = hashOf(bundled);
     if (!want || !wantHook) return { ok: false, problem: 'missing', pad };
     const data = path.join(source, DATA);
     const files = filesUnder(data);
@@ -212,7 +213,7 @@ export function prepareViceMenu(opts: { larpDir: string; source: string; enabled
     if (hashOf(hook) !== wantHook) {
       // Outra versão do ViceHook, de outro mod: guardada uma vez antes de trocar.
       if (fs.existsSync(hook) && !fs.existsSync(`${hook}.before-vicemenu`)) fs.copyFileSync(hook, `${hook}.before-vicemenu`);
-      put(path.join(source, HOOK), hook);
+      put(bundled, hook);
     }
     if (hashOf(asi) !== want) put(path.join(source, ASI), asi);
     const ini = settingsIni(larpDir);

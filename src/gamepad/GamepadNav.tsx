@@ -17,7 +17,7 @@
  * menu quando não há mais nada à esquerda, e cai na página aberta; a direita volta para onde se estava na página.
  * Com "Sons de navegação" ligado, cada movimento faz um som curto (src/gamepad/sounds.ts).
  *
- * Controle ou mouse: <body data-input="pad|mouse">. No Big Picture, usar o controle esconde o cursor e o mouse deixa
+ * Controle ou mouse: <body data-input="pad|mouse">. Usar o controle esconde o cursor e, no Big Picture, o mouse deixa
  * de agir sobre a tela (nada fica destacado ou é clicado por estar sob o cursor parado); um movimento de verdade
  * do mouse, um clique ou a rodinha devolvem o mouse. Movimentos "fantasmas" (a tela rolando sob o cursor parado)
  * não contam.

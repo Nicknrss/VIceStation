@@ -37,6 +37,8 @@ export interface InstalledMod {
   name: string;
   tag: string;
   at: string;
+  /** O port de onde o mod veio na troca, quando não foi instalado neste. */
+  from?: string;
   /** A versão mais nova, quando a instalada ficou para trás. */
   update: string | null;
 }

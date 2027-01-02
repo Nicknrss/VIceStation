@@ -29,12 +29,12 @@ function ImportBuild({ onClose, onDone }: { onClose(): void; onDone(): void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => api.onInstallProgress(setProgress), []);
 
-  async function pick(kind: 'archive' | 'folder') {
+  async function pick(kind: 'archive' | 'folder' | 'dir') {
     setMsg(null);
-    setFound(null);
+    if (kind !== 'dir') setFound(null);
     setStage('reading');
     try {
-      const r = await api.pickBuild(kind);
+      const r = await (kind === 'dir' ? api.pickBuildDir() : api.pickBuild(kind));
       if (!r.ok) setMsg({ ok: false, text: r.error ?? '' });
       else if (r.data) setFound(r.data);
     } catch (e) {
@@ -128,9 +128,14 @@ function ImportBuild({ onClose, onDone }: { onClose(): void; onDone(): void }) {
             {found.mode && found.port !== 'cnf' ? ` ${t(found.mode === 'native' ? 'modeNative' : 'modeLegacy')}` : ''} {found.version ? versionLabel(found.version) : ''}
           </h3>
           {!found.version && <p className="muted-note">{t('importNoVersion')}</p>}
-          <p className="path-line" data-testid="import-dir">
-            {t('importGoesTo', { dir: found.dir })}
-          </p>
+          <div className="import-where">
+            <p className="path-line" data-testid="import-dir">
+              {t('importGoesTo', { dir: found.dir })}
+            </p>
+            <button className="button secondary small" disabled={busy} onClick={() => void pick('dir')} data-testid="import-change-dir">
+              {t('changeInstallFolder')}
+            </button>
+          </div>
           {found.inPlace ? (
             <p className="muted-note">{t('importInPlace')}</p>
           ) : (

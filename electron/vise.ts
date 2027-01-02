@@ -48,7 +48,7 @@ function readRecord(dir: string): ViseRecord | null {
 export function viseBlock(larpDir: string): string | null {
   const p = larpPaths(larpDir);
   // Nestes, o motor nativo desenha num programa à parte, em outra pasta.
-  if (p.port !== 'bogdy' && p.port !== 'lmb' && p.port !== 'larpcity' && currentMode(larpDir) === 'native') return T('O VISE não funciona com o motor Nativo deste port. Para usar mods que precisam dele, troque para o Legacy em Meu jogo.');
+  if (p.port !== 'bogdy' && p.port !== 'lmb' && p.port !== 'larpcity' && p.port !== 'cnf' && currentMode(larpDir) === 'native') return T('O VISE não funciona com o motor Nativo deste port. Para usar mods que precisam dele, troque para o Legacy em Meu jogo.');
   try {
     if (fs.readFileSync(p.larpExe).includes(PROXY)) return null;
   } catch {

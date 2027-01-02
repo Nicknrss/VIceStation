@@ -44,7 +44,7 @@ VIceStation installs, checks, updates, sets up and starts ten ports. Keep severa
 | [Mandy](https://github.com/MandyFR/mandy) | Native and Legacy | DirectX 12 Ultimate cards |
 | [Darner](https://git.gtahub.st/TrustNo1/Darner) | Native | DirectX 12 Ultimate cards |
 
-**Have a build that isn't on any download page?** Choose **Import build** and pick the `.zip`, `.7z` or `.rar` file, or its folder. VIceStation recognizes the port and sets it up next to the others. This is also how you add CNF, a native port with no releases page.
+**Have a build that isn't on any download page?** Choose **Import build** and pick the `.zip`, `.7z` or `.rar` file, or its folder. VIceStation recognizes the port and sets it up next to the others. You can also choose the folder it goes to. This is also how you add CNF, a native port with no releases page; your saves and mods move to it by themselves.
 
 **Legacy** is the compatibility mode, and the most tested one. **Native** is newer and turns the game's data into PC files. VIceStation marks the recommended engine for your card, blocks what your PC can't run and says why.
 
@@ -101,6 +101,7 @@ The whole [VIce Codex](https://github.com/Nicknrss/vice-codex) runs inside VIceS
 - **The community catalogue** from [PortWatch](https://portwatch-vi.xyz), with pictures, categories and the ports each mod was tested on. Those with a ready package install and uninstall in one click.
 - **Import your own:** drop a file, a folder or a package and VIceStation puts it where it belongs.
 - **Update** one or all of them, keeping your settings.
+- **Switch ports and your mods come along**, with a notice on those not yet tested there.
 - **[VIceTubeRadio](https://github.com/Nicknrss/VIceTubeRadio)**, YouTube Music as a station on the car radio, is one click away. [VISE](https://github.com/letilav0/VISE), the script loader many mods need, comes along when required.
 
 <table>
@@ -120,7 +121,7 @@ See who is playing multiplayer right now and join from there. Or **open your own
 
 <img src="docs/images/big-picture.jpg" width="100%" alt="Big Picture, the full-screen layout for the TV">
 
-The whole app works with a controller, VIce Codex included. **Big Picture** is the full-screen layout for the TV, and it opens with shotgun blasts.
+The whole app works with a controller, VIce Codex included. Choose once to hide the mouse or play with the controller only, and VIceStation sets it on every port that supports it. **Big Picture** is the full-screen layout for the TV, and it opens with shotgun blasts.
 
 <table>
 <tr>
@@ -278,7 +279,7 @@ Made by **[Nicknrss](https://github.com/Nicknrss)**. [GPL-3.0](LICENSE).
 - **Ports:** [LARP City](https://git.larpcity.xyz/larpcity/larp) by the LarpCity team, [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) by ClemEsBot1 (which carries on skuza's VODKA), [Clancy](https://github.com/ka1qux/clancy-larp) by ka1qux, [VIctory Bogdy](https://victorybogdy.xyz/git/victory-bogdy/victory-bogdy) by ByBogdy, [LARP More Better](https://github.com/larp-more-better/larp-more-better) by its team, [Suspect](https://github.com/DKSus17/Suspect) by DKSus17, [Tequila](https://github.com/recompdev/tequila) by recompdev, [Mandy](https://github.com/MandyFR/mandy) by MandyFR and [Darner](https://git.gtahub.st/TrustNo1/Darner) by TrustNo1. VIceStation downloads their official packages without changing them.
 - **FPS data, mods catalogue and server list:** [PortWatch](https://portwatch-vi.xyz) and its players.
 - **[VIce Codex](https://github.com/Nicknrss/vice-codex)** (GPL-3.0), shipped in `assets/codex`. **Map:** tiles and landmarks © [GTADB.ORG](https://map.gtadb.org) and contributors; collectibles, activities, services and regions from the [Open GTA 6 Map](https://github.com/fbritoferreira/gta6), © fbritoferreira and contributors, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), stitched and converted for VIce Codex ([details](assets/codex/app/web/map/LICENSE.txt)).
-- **[VIceMenu](https://github.com/Nicknrss/VIceMenu)** (GPL-3.0), a plugin for [ViceHook](https://github.com/0x000NULL/vicehook) by 0x000NULL (MIT). Teleport and honor are adapted from [Bogdy Menu](https://github.com/ByBogdy/bogdy-menu) by ByBogdy, based on [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit (MIT). All licenses ship in `assets/vicemenu/VIceMenu/licenses`.
+- **[VIceMenu](https://github.com/Nicknrss/VIceMenu)** (GPL-3.0), a plugin for [ViceHook](https://github.com/0x000NULL/vicehook) by 0x000NULL (MIT). Teleport and honor are adapted from [Bogdy Menu](https://github.com/ByBogdy/bogdy-menu) by ByBogdy, based on [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit (MIT). All licenses ship in `assets/vicemenu/VIceMenu/licenses`; the ViceHook used with CNF has its own in `assets/vicehook`.
 - **[VIceTubeRadio](https://github.com/Nicknrss/VIceTubeRadio)** (MIT), based on GTA VI Spotify Radio by c4k3ss, downloaded from its releases.
 - **Script loader:** [VISE](https://github.com/letilav0/VISE) by letilav0 (MIT), downloaded when a mod needs it. **Your own server:** [VI:MP](https://vimp.app) (GPL-3.0), downloaded when you open one.
 - **Pictures:** game artwork, screenshots and achievement pictures © Rockstar Games. The app downloads them from [gta.wiki](https://gta.wiki) or reads them from your copy of the game; they are not included in the installer.

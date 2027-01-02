@@ -5,7 +5,7 @@
  *
  * Ajustes, controles, importação de saves e o perfil do console ficam no menu do jogo (F11). Os dados ficam em
  * %LOCALAPPDATA%\cnf, os mesmos para toda build do CNF neste PC: trocar de build não move saves. O formato dos saves é
- * outro (GameSave + PersistentLocalStorage), e por isso não passam entre ele e os outros ports.
+ * outro (GameSave + PersistentLocalStorage): cnf-saves.ts converte nos dois sentidos.
  *
  * As variáveis CNF_* herdadas do sistema são tiradas.
  */

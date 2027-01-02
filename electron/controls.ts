@@ -221,7 +221,7 @@ const extendedBindings = (larpDir: string) => {
 };
 
 /** O bindings.ini de cada port: na pasta do jogo (Vodka Continued e Tequila) ou na do próprio port (VIctory Bogdy e Darner). */
-function bindingsOf(larpDir: string): string {
+export function bindingsOf(larpDir: string): string {
   if (extendedBindings(larpDir) || larpPaths(larpDir).port === 'tequila') return continuedBindingFile(larpDir, gameDirOf(larpDir));
   return vodkaBindingFile(larpDir, ['bogdy', 'darner'].includes(larpPaths(larpDir).port) ? null : gameDirOf(larpDir));
 }

@@ -15,7 +15,7 @@ import type { BogdyLaunchOptions, PortComponent, Profile } from '../shared/types
 import { T } from './i18n';
 import { larpPaths } from './larp';
 import { log } from './logger';
-import { defaultVodkaBindings, formatVodkaBindings } from './vodka-bindings';
+import { defaultVodkaBindings, formatVodkaBindings, readVodkaBindings } from './vodka-bindings';
 
 const execFileAsync = promisify(execFile);
 const GAME_EXE = 'game_scarlett_master.exe';
@@ -96,7 +96,7 @@ export function darnerCommand(dir: string, gameDir: string, o: { profile: Profil
   // Teclado e mouse vêm desligados nele. As teclas ficam num bindings.ini, no formato do VODKA, que a página Controles edita.
   const bindings = path.join(dir, 'bindings.ini');
   if (!fs.existsSync(bindings)) fs.writeFileSync(bindings, formatVodkaBindings(defaultVodkaBindings(false)), 'utf8');
-  out.DARNER_MNK = '1';
+  out.DARNER_MNK = readVodkaBindings(bindings).state.enabled ? '1' : '0';
   out.DARNER_MNK_BINDINGS = bindings;
   if (!readDarnerLaunch(dir).mods) out.DARNER_NO_MODS = '1';
   if (o.skipIntro) out.DARNER_SKIP_INTRO = '1';

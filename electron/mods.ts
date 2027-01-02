@@ -13,7 +13,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { GITHUB_REPO, modNewer, parseMods, RADIO, type InstalledMod, type ModEntry, type ModsInfo } from '../shared/mods';
+import { GITHUB_REPO, modNewer, modVerdict, parseMods, RADIO, type InstalledMod, type ModEntry, type ModsInfo } from '../shared/mods';
 import { T } from './i18n';
 import { nativeImage } from 'electron';
 import { larpPaths } from './larp';
@@ -30,6 +30,8 @@ const FRESH_MS = 60 * 60_000;
 const MAX_BYTES = 400 * 1024 * 1024;
 const MAX_FILES = 3000;
 const RECORD = '.vicestation-mods.json';
+/** Os que o jogador tirou deste port: a troca de port não os traz de volta. */
+const REMOVED = '.vicestation-mods-removed.json';
 /** Arquivos do próprio VIceStation e do port: um mod nunca os troca nem os apaga. */
 const RESERVED = /^(vicehook\.(dll|log|ini)|vicemenu\.asi|viceexit\.(asi|ini)|bogdymenu\.asi(\.off)?|\.vicestation.*|vicemenu[\\/].*|bogdymenu[\\/].*)$/i;
 /** Os plugins do próprio VISE, que alguns pacotes repetem. */
@@ -125,6 +127,20 @@ function writeRecord(mods: string, list: Recorded[]): void {
   fs.renameSync(`${file}.tmp`, file);
 }
 
+function readRemoved(mods: string): string[] {
+  try {
+    const v = JSON.parse(fs.readFileSync(path.join(mods, REMOVED), 'utf8')) as unknown;
+    return Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function noteRemoved(mods: string, id: string, gone: boolean): void {
+  const list = readRemoved(mods);
+  if (list.includes(id) === gone) return;
+  fs.writeFileSync(path.join(mods, REMOVED), JSON.stringify(gone ? [...list, id] : list.filter(x => x !== id)), 'utf8');
+}
+
 const hash = (file: string) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const inside = (dir: string, rel: string) => {
   const full = path.resolve(dir, rel);
@@ -170,9 +186,9 @@ export async function modsInfo(userData: string, larpDir: string | null, force =
   return {
     ...list,
     port: ok ? larpPaths(larpDir!).port : null,
-    installed: records.map(({ id, name, tag: mine, at }) => {
+    installed: records.map(({ id, name, tag: mine, at, from }) => {
       const next = known.get(id)?.tag;
-      return { id, name, tag: mine, at, update: next && modNewer(next, mine) ? next : null };
+      return { id, name, tag: mine, at, ...(from ? { from } : {}), update: next && modNewer(next, mine) ? next : null };
     }),
     vise: ok ? viseState(larpDir!) : null,
   };
@@ -399,7 +415,7 @@ async function place(opts: Target, mod: { id: string; name: string; tag: string 
   const viseAdded = vise && (await ensureVise(opts.larpDir));
   // Uma versão nova pode ter mudado de formato: a antiga sai da outra pasta.
   for (const d of modDirs(opts.larpDir)) if (path.resolve(d) !== path.resolve(mods) && readRecord(d).some(m => m.id === mod.id)) removeFrom(d, mod.id);
-  const entry: Recorded = { id: mod.id, name: mod.name, tag: mod.tag, at: new Date().toISOString(), files: [] };
+  const entry: Recorded = { id: mod.id, name: mod.name, tag: mod.tag, at: new Date().toISOString(), ...(old?.from ? { from: old.from } : {}), files: [] };
   // Anotado antes de copiar: se a cópia parar no meio, "Remover" ainda sabe o que tirar.
   const kept = old?.files ?? [];
   for (const f of files) {
@@ -430,6 +446,7 @@ async function place(opts: Target, mod: { id: string; name: string; tag: string 
   writeRecord(mods, [...record.filter(m => m.id !== mod.id), { ...entry, files: [...entry.files, ...stay] }]);
   const hook = path.join(mods, 'ViceHook.dll');
   if (!vise && !fs.existsSync(hook)) await fsp.copyFile(opts.hook, hook);
+  for (const d of modDirs(opts.larpDir)) if (fs.existsSync(d)) noteRemoved(d, mod.id, false);
   log('info', `Mod instalado: ${mod.name} ${mod.tag} (${entry.files.length} arquivos).`);
   return { viseAdded, skipped };
 }
@@ -437,7 +454,76 @@ async function place(opts: Target, mod: { id: string; name: string; tag: string 
 /** Tira só os arquivos que o mod trouxe; um ajuste que o jogador mudou fica na pasta. */
 export function removeMod(larpDir: string, id: string): void {
   if (id === RADIO.id) radioFree(larpDir);
-  for (const dir of modDirs(larpDir)) removeFrom(dir, id);
+  for (const dir of modDirs(larpDir)) {
+    if (readRecord(dir).some(m => m.id === id)) noteRemoved(dir, id, true);
+    removeFrom(dir, id);
+  }
+}
+
+/** A pasta já teve mods pelo VIceStation (mesmo que todos tenham saído)? */
+export const hasModRecord = (larpDir: string): boolean => modDirs(larpDir).some(d => fs.existsSync(path.join(d, RECORD)));
+export const hasMods = (larpDir: string): boolean => modDirs(larpDir).some(d => readRecord(d).length > 0);
+
+/** O catálogo que já está guardado, sem ir à internet. */
+function knownMods(userData: string): ModEntry[] {
+  if (memory) return memory.mods;
+  try {
+    return parseMods(JSON.parse(fs.readFileSync(cacheFile(userData), 'utf8'))).mods;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Troca de port: os mods do anterior vão junto, com o nome dele anotado para a tela avisar que aqui não foram testados. Ficam
+ * de fora os que já estão no destino, os que o jogador tirou de lá, os que os testes dizem que não funcionam nele e os que
+ * trocariam um arquivo que já existe. Devolve os nomes dos que foram sem teste neste port.
+ */
+export async function bringMods(from: string, to: string, o: { hook: string; userData: string; fromName: string }): Promise<string[]> {
+  if (path.resolve(from) === path.resolve(to)) return [];
+  const { port } = larpPaths(to);
+  const catalogMods = knownMods(o.userData);
+  const untested: string[] = [];
+  const vise = [viseDir(from), viseDir(to)] as const;
+  const pairs: (readonly [string, string, boolean])[] = [[viceMenuModsDir(from), viceMenuModsDir(to), false]];
+  if (path.resolve(vise[0]) !== path.resolve(viceMenuModsDir(from))) pairs.push([...vise, true]);
+  for (const [src, dst, needsVise] of pairs) {
+    const all = readRecord(src);
+    if (!all.length) continue;
+    if (needsVise && viseState(to).state === 'none') {
+      if (viseBlock(to)) continue;
+      try {
+        await ensureVise(to);
+      } catch (error) {
+        log('warn', `Mods do VISE não levados para ${to}:`, error instanceof Error ? error.message : error);
+        continue;
+      }
+    }
+    const have = readRecord(dst);
+    const removed = new Set(readRemoved(dst));
+    for (const mod of all) {
+      if (have.some(h => h.id === mod.id) || removed.has(mod.id)) continue;
+      const known = catalogMods.find(m => m.id === mod.id);
+      const verdict = known ? modVerdict(known, port) : 'unknown';
+      if (verdict === 'no') continue;
+      if (mod.id === RADIO.id && fs.existsSync(path.join(dst, 'vi_radio.asi'))) continue;
+      const files = mod.files.filter(f => !RESERVED.test(f.rel)).map(f => ({ ...f, a: inside(src, f.rel), b: inside(dst, f.rel) })).filter((f): f is typeof f & { a: string; b: string } => !!f.a && !!f.b && fs.existsSync(f.a));
+      if (!files.some(f => /\.(asi|dll|luau)$/i.test(f.rel)) || files.some(f => fs.existsSync(f.b))) continue;
+      await fsp.mkdir(dst, { recursive: true });
+      // Anotado antes de copiar, como numa instalação: "Remover" sabe o que tirar mesmo se a cópia parar.
+      have.push({ ...mod, files: files.map(({ rel, sha256 }) => ({ rel, sha256 })), from: o.fromName });
+      writeRecord(dst, have);
+      for (const f of files) {
+        await fsp.mkdir(path.dirname(f.b), { recursive: true });
+        await fsp.copyFile(f.a, f.b);
+      }
+      if (verdict !== 'yes') untested.push(mod.name);
+      log('info', `Mod levado de ${from} para ${to}: ${mod.name}.`);
+    }
+    const hook = path.join(dst, 'ViceHook.dll');
+    if (!needsVise && have.length && !fs.existsSync(hook)) await fsp.copyFile(o.hook, hook);
+  }
+  return untested;
 }
 
 /** Ao atualizar o port: os mods anotados que a pasta nova ainda não tem (no LARP City e no Clancy ela não vem junto). */

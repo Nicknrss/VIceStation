@@ -19,7 +19,7 @@ import { T } from './i18n';
 import { hasPortExe, inspectLarp, larpPaths } from './larp';
 import { modeFolder } from './larp-install';
 import { log } from './logger';
-import { isSelfManaged } from '../shared/types';
+import { hasStorySave, mergeSaves, mergeStorage } from './cnf-saves';
 import { listSaves, savePartsOf, titleDir, treeStats } from './saves';
 import { mandyMode, setMandyMode } from './mandy';
 import { setTequilaMode, tequilaMode } from './tequila';
@@ -72,6 +72,8 @@ export async function renderModeState(dir: string, ctx: ModeContext): Promise<Re
 }
 
 const PARTS = ['saves', 'storage'];
+/** O CNF ainda sem nenhum save de história (só o que ele cria ao abrir). */
+export const cnfWithoutSaves = (dir: string): boolean => larpPaths(dir).port === 'cnf' && !hasStorySave(path.join(titleDir(dir), savePartsOf(dir)[0]), true);
 /** Outro port ou motor: a versão dos saves levados é a da pasta de origem. */
 const originVersion = async (dir: string, backupDir: string) => savesVersion(dir, (await inspectLarp(dir, null)).build?.version ?? null, backupDir);
 
@@ -81,12 +83,35 @@ export function savesTime(dir: string): number {
 }
 
 /**
+ * Entre o CNF e um port do LARP, os saves são convertidos e mesclados: nenhum save do destino é apagado ou trocado. Os dois
+ * lados podem ter histórias próprias, e substituir um conjunto pelo outro custaria a de alguém. Ver mergeSaves.
+ */
+async function carryCnf(from: string, to: string, backupDir: string, note: string): Promise<boolean> {
+  const toCnf = larpPaths(to).port === 'cnf';
+  const [savesFrom, storageFrom] = savePartsOf(from).map(p => path.join(titleDir(from), p));
+  const [savesTo, storageTo] = savePartsOf(to).map(p => path.join(titleDir(to), p));
+  const o = { from: savesFrom, to: savesTo, toCnf, links: path.join(titleDir(toCnf ? to : from), 'vicestation-links.json') };
+  const plan = await mergeSaves({ ...o, dry: true });
+  if (plan.added + plan.updated > 0) {
+    const version = (await inspectLarp(to, null)).build?.version ?? null;
+    if (savesTime(to)) await createBackup({ dir: backupDir, larpDir: to, larpVersion: version, reason: 'before-restore', note, containers: listSaves(to).containers.length });
+    await fsp.mkdir(savesTo, { recursive: true });
+    await mergeStorage(storageFrom, storageTo);
+    await mergeSaves(o);
+    markSavesVersion(to, version);
+  }
+  log(plan.leftOut.length ? 'warn' : 'info', `Saves de ${from} para ${to}: ${plan.added} novos, ${plan.updated} continuados${plan.leftOut.length ? `; sem slot vazio, ficaram só na origem: ${plan.leftOut.join(', ')}` : ''}.`);
+  return plan.added + plan.updated > 0;
+}
+
+/**
  * Leva os saves de uma pasta para a outra se forem os mais novos. Os da outra viram um backup antes. A data dos
- * arquivos vai junto: trocar de volta sem ter jogado não copia nada.
+ * arquivos vai junto: trocar de volta sem ter jogado não copia nada. Entre o CNF e os outros, ver carryCnf.
  */
 export async function carrySaves(from: string, to: string, backupDir: string, note = T('Antes de trocar entre Nativo e Legacy')): Promise<boolean> {
-  // O CNF guarda os saves noutro formato e noutro lugar: não passam entre ele e os outros ports.
-  if (isSelfManaged(larpPaths(from).port) || isSelfManaged(larpPaths(to).port)) return false;
+  // Duas builds do CNF usam os mesmos saves.
+  if (path.resolve(titleDir(from)) === path.resolve(titleDir(to))) return false;
+  if (larpPaths(from).port === 'cnf' || larpPaths(to).port === 'cnf') return carryCnf(from, to, backupDir, note);
   const a = savesTime(from);
   const b = savesTime(to);
   // 2 s: a precisão do relógio de arquivos de discos exFAT.

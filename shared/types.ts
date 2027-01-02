@@ -11,7 +11,7 @@ import type { PerformanceInfo } from './fps-estimate';
 import type { RenderMode, RenderModeChange, RenderModeState } from './render-mode';
 import type { ViceMenuState } from './vicemenu';
 
-export const APP_VERSION = '4.1.0';
+export const APP_VERSION = '4.1.1';
 
 /** Repositório do VIceStation (atualizações do app). Manter igual a build.publish em package.json. */
 export const APP_REPO = { owner: 'Nicknrss', repo: 'VIceStation' } as const;
@@ -72,7 +72,7 @@ export const PORTS: LarpPort[] = ['larpcity', 'vodka', 'vodka-rdna', 'clancy', '
 export const UNIVERSAL_PORTS: LarpPort[] = ['clancy', 'bogdy', 'lmb', 'suspect', 'tequila', 'mandy', 'darner', 'cnf'];
 /** Sem página de releases: não há o que procurar nem baixar, só importar. */
 export const isImportOnly = (port: LarpPort | null | undefined): port is 'cnf' => port === 'cnf';
-/** Ajustes, controles e saves só pelo menu do próprio jogo (F11), e sem carregador de mods: o VIceStation não mexe neles. */
+/** Ajustes e controles só pelo menu do próprio jogo (F11): o VIceStation não mexe neles. */
 export const isSelfManaged = (port: LarpPort | null | undefined): port is 'cnf' => port === 'cnf';
 export const isUniversalPort = (port: LarpPort | null | undefined): boolean => !!port && UNIVERSAL_PORTS.includes(port);
 export const PORT_NAMES: Record<LarpPort, string> = { larpcity: 'LARP City', vodka: 'Vodka Continued Nvidia', 'vodka-rdna': 'Vodka Continued AMD', clancy: 'Clancy', bogdy: 'VIctory Bogdy', lmb: 'LARP More Better', suspect: 'Suspect', tequila: 'Tequila', mandy: 'Mandy', darner: 'Darner', cnf: 'CNF' };
@@ -212,6 +212,10 @@ export interface Settings {
   editionsAsked: boolean;
   /** Port recém-atualizado, com as novidades ainda por mostrar. */
   portNews: { port: LarpPort; version: string } | null;
+  /** Pastas que guardam ports, além da do port em uso: uma build pode ser importada para outro disco. */
+  portParents: string[];
+  /** Controle ou mouse, em todos os ports (electron/input-mode.ts). */
+  inputMode: InputMode;
   /** Levar o save mais novo ao trocar entre ports instalados. */
   portCarrySaves: boolean;
   /** Nativo ou Legacy, por port, quando o usuário escolheu. Sem escolha, vale o da pasta instalada ou o padrão do port. */
@@ -537,6 +541,10 @@ export interface LarpReleasesResult {
   mandyError?: string;
   darnerError?: string;
 }
+
+/** auto: com um controle ligado, some o ponteiro do mouse · pad: com um controle ligado, só ele · port: como cada port vier. */
+export const INPUT_MODES = ['auto', 'pad', 'port'] as const;
+export type InputMode = (typeof INPUT_MODES)[number];
 
 /** O que há no arquivo ou na pasta que o usuário escolheu importar, antes de copiar qualquer coisa. */
 export interface ImportPreview {
@@ -1194,7 +1202,9 @@ export interface ViceStationApi {
   pickBuild(kind: 'archive' | 'folder'): Promise<IpcResult<ImportPreview | null>>;
   /** Importa a build que o pickBuild acabou de mostrar. O andamento vem por onInstallProgress. */
   importBuild(): Promise<InstallResult>;
-  useInstalledPort(dir: string): Promise<IpcResult<{ savesCopied: boolean }>>;
+  /** Escolhe em que pasta a build vai ficar. null = desistiu. */
+  pickBuildDir(): Promise<IpcResult<ImportPreview | null>>;
+  useInstalledPort(dir: string): Promise<IpcResult<{ savesCopied: boolean; modsNote?: string }>>;
   removeInstalledPort(dir: string): Promise<IpcResult<null>>;
   getMods(force?: boolean): Promise<IpcResult<ModsInfo>>;
   installMod(id: string): Promise<IpcResult<ModsInfo>>;

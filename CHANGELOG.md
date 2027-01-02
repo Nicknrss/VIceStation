@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.1.1 (2027-01-02)
+
+- **Saves move between CNF and the other ports by themselves.** They are converted and merged: no save that was already on either side is deleted or replaced, even if you had imported yours from CNF's own menu. When both sides use the same slot for different saves, the one coming in takes an empty slot.
+- **CNF runs mods**, with VIceMenu and **Quit game** in the pause menu.
+- **Mods follow you from port to port.** The ones not yet tested on the new port come with a notice. A mod you removed from a port does not come back.
+- **CNF shaders are prepared before the game opens**, on a VIceStation screen with the progress, muted and behind your other windows. This needs a story save; without one, CNF prepares them inside the game as before.
+- **Choose where an imported build goes.** Import build now has a button to pick another folder, and ports in both folders stay on the list.
+- **Controller or mouse, one choice for every port**, in Controls. With a controller connected when the game opens, VIceStation hides the mouse pointer from the map and menus. **Controller only** turns keyboard and mouse off too. Without a controller, your settings come back. LARP City, Clancy and Suspect only support Controller only; LARP More Better, Mandy and CNF have no such option.
+- The mouse pointer is hidden in all of VIceStation while you use a controller, not only in Big Picture.
+
 ## 4.1.0 (2027-01-01)
 
 - **Import your own build.** For builds that have no download page: choose **Import build** in Updates, My game or the first setup, then pick a `.zip`, `.7z` or `.rar` file, or a folder. VIceStation recognizes the port and its version, shows where it will go and what it replaces, and only then copies it. Your original file or folder is not changed.

@@ -9,7 +9,7 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LOCALES, PALETTES, PORTS, type LarpPort, type Palette, type GpuDetails, type LegacyLocalData, type Locale, type Settings, type SettingsPatch, type SystemInfo, type ThemeMode } from '../shared/types';
+import { INPUT_MODES, LOCALES, PALETTES, type InputMode, PORTS, type LarpPort, type Palette, type GpuDetails, type LegacyLocalData, type Locale, type Settings, type SettingsPatch, type SystemInfo, type ThemeMode } from '../shared/types';
 import { hasRenderModes, RENDER_MODES, type RenderMode } from '../shared/render-mode';
 import { normalizeViceMenuPad, VICEMENU_DEFAULT_PAD, VICEMENU_OLD_DEFAULT_PAD } from '../shared/vicemenu';
 import { matchLocale } from '../shared/locale';
@@ -54,6 +54,8 @@ const DEFAULTS: Settings = {
   editionsAsked: false,
   portNews: null,
   portCarrySaves: true,
+  portParents: [],
+  inputMode: 'auto',
   portModes: {},
   skipIntro: true,
   editionUltimate: false,
@@ -201,6 +203,8 @@ function normalize(raw: unknown): Settings {
     editionsAsked: r.editionsAsked === true,
     portNews: normalizePortNews(r.portNews),
     portCarrySaves: r.portCarrySaves !== false,
+    portParents: Array.isArray(r.portParents) ? [...new Set(r.portParents.filter(isAbsPath))].slice(-12) : [],
+    inputMode: INPUT_MODES.includes(r.inputMode as InputMode) ? (r.inputMode as InputMode) : 'auto',
     portModes: normalizeModes(r.portModes),
     skipIntro: r.skipIntro !== false,
     editionUltimate: r.editionUltimate === true,
